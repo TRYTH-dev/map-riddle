@@ -208,19 +208,19 @@
     // 1-2. 神戸の観光地にピンを表示
     // =====================================
     const kobeSpots = [
-      { id: "01",name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, url:"quiz.html"},
-      { id: "02",name: "メリケンパーク", lat: 34.6815, lng: 135.1892, url:"quiz.html" },
-      { id: "03",name: "神戸ハーバーランド umie", lat: 34.6786, lng: 135.1846, url:"quiz.html" },
-      { id: "04",name: "南京町", lat: 34.6882, lng: 135.1890, url:"quiz.html"},
-      { id: "05",name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url:"quiz.html" },
-      { id: "06",name: "生田神社", lat: 34.6949, lng: 135.1907,url:"quiz.html"},
-      { id: "07",name: "北野異人館街（風見鶏の館）", lat: 34.7014, lng: 135.1895, url:"quiz.html"},
-      { id: "08",name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url:"quiz.html" },
-      { id: "09",name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url:"quiz.html"},
-      { id: "10",name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url:"quiz.html"},
-      { id: "11",name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, url:"quiz.html" },
-      { id: "12",name: "有馬温泉", lat: 34.7973, lng: 135.2478, url:"quiz.html" },
-      { id: "13",name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, url:"quiz.html" }
+      { id: "01",name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, url:"quiz.html?spot_id=1"},
+      { id: "02",name: "メリケンパーク", lat: 34.6815, lng: 135.1892, url:"quiz.html?spot_id=2"},
+      { id: "03",name: "神戸ハーバーランド umie", lat: 34.6786, lng: 135.1846, url:"quiz.html?spot_id=3"},
+      { id: "04",name: "南京町", lat: 34.6882, lng: 135.1890, url:"quiz.html?spot_id=4"},
+      { id: "05",name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url:"quiz.html?spot_id=5"},
+      { id: "06",name: "生田神社", lat: 34.6949, lng: 135.1907,url:"quiz.html?spot_id=6"},
+      { id: "07",name: "北野異人館街（風見鶏の館）", lat: 34.7014, lng: 135.1895, url:"quiz.html?spot_id=7"},
+      { id: "08",name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url:"quiz.html?spot_id=8"},
+      { id: "09",name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url:"quiz.html?spot_id=9"},
+      { id: "10",name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url:"quiz.html?spot_id=10"},
+      { id: "11",name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, url:"quiz.html?spot_id=11" },
+      { id: "12",name: "有馬温泉", lat: 34.7973, lng: 135.2478, url:"quiz.html?spot_id=12" },
+      { id: "13",name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, url:"quiz.html?spot_id=13" }
     ];
    const kobeMarkers = L.layerGroup().addTo(map);
   kobeSpots.forEach((spot) => {

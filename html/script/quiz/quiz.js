@@ -1,252 +1,145 @@
-(() => {
-  "use strict";
+    const params = new URLSearchParams(window.location.search);
+    const spotId = Number(params.get("spot_id"));
 
-  // API連携前の画面確認用。スポットと問題は db/init.sql の初期データに対応。
-  const spots = [
-     {
-      id: "01",
-      name: "神戸ポートタワー",
-      description: "鼓をモチーフにした美しい曲線の観光タワー。",
-      category: "ベイエリア",
-      badge: "ポートタワー 鉄塔の美女バッジ",
-      questions: [
-        {
-          text: "神戸ポートタワーの形状のモチーフとなった日本の伝統楽器は？",
-          choices: ["三味線", "鼓（つづみ）", "琴", "尺八"],
-          correct: 1,
-          explanation: "和楽器の「鼓」を長くしたような形をしています。",
-        },
-      ],
-    },
-      {
-      id: "04",
-      name: "南京町（長安門・広場）",
-      description: "日本三大チャイナタウンの一つ。",
-      category: "グルメ・街並み",
-      badge: "南京町 パンダバッジ",
-      questions: [
-        {
-          text: "南京町の東側入口（大丸神戸店側）に建つ門の名前は？",
-          choices: ["長安門", "西安門", "南楼門", "善隣門"],
-          correct: 0,
-          explanation: "東の入口は「長安門」、西の入口は「西安門」と呼ばれています。",
-        },
-      ],
-    },
-     {
-      id: "06",
-      name: "生田神社",
-      description: "「神戸」の地名の由来となった縁結びの名社。",
-      category: "神社仏閣",
-      badge: "生田神社 縁結びバッジ",
-      questions: [
-        {
-          text: "生田神社の本殿北側に広がる鎮守の森の名前は？",
-          choices: ["生田の森", "湊川の森", "六甲の森", "布引の森"],
-          correct: 0,
-          explanation: "本殿の北側には「生田の森」が広がっています。",
-        },
-      ],
-    },
-  ];
+    let quizzes = [];
+    let currentIndex = 0;
+    let score = 0;
 
-  const params = new URLSearchParams(window.location.search);
-  const requestedSpotId = params.get("spot_id");
+    if (!spotId) {
+      alert("スポットが指定されていません");
+      window.location.href = "map.html";
+    } else {
+      fetch("seed_spots_quiz.sql")
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+          return res.text();
+        })
+        .then(sqlText => {
+          const result = parseSeedSql(sqlText, spotId);
+          quizzes = result.quizzes;
+          document.getElementById("spot-title").textContent = result.spotName;
 
-  const spot = spots.find(item => item.id === requestedSpotId);
-
-  if (!spot) {
-  alert("観光スポットIDが指定されていないか、存在しません。");
-  return;
-  }
-  const views = Object.fromEntries([...document.querySelectorAll("[data-view]")]
-    .map(view => [view.dataset.view, view]));
-  const heading = document.querySelector("#quiz-heading");
-  const form = views.question;
-  const submit = document.querySelector("#quiz-submit");
-  const hint = document.querySelector("#quiz-hint");
-  const hintContent = document.querySelector("#hint-content");
-  const claim = document.querySelector("#claim-stamp-btn");
-  const retry = document.querySelector("#quiz-retry");
-  const startOver = document.querySelector("#quiz-start-over");
-  const letters = ["A", "B", "C", "D"];
-  let activeView = "question";
-  let questionIndex = 0;
-  let correctCount = 0;
-
-  initializeSpot();
-  showQuestion();
-
-  function setValues(view, values) {
-    for (const field of view.querySelectorAll("[data-value]")) {
-      const value = values[field.dataset.value];
-      if (value !== undefined) field.textContent = value;
+          if (quizzes.length === 0) {
+            document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
+            return;
+          }
+          showQuestion();
+        })
+        .catch(err => {
+          console.error("SQL読み込みエラー:", err);
+          document.getElementById("spot-title").textContent = "読み込みエラー";
+          document.getElementById("question-text").textContent = "seed_spots_quiz.sql を読み込めませんでした。";
+        });
     }
-  }
 
-  function initializeSpot() {
-    const portTower = spot.id === "2";
-    document.querySelector("[data-tower-stamp]").toggleAttribute("hidden", !portTower);
-    document.querySelector("[data-generic-stamp]").hidden = portTower;
-    setValues(document, {
-      "spot-name": spot.name,
-      "spot-area": portTower ? "メリケンパーク" : "神戸市中央区",
-      "spot-address": portTower ? "兵庫県神戸市中央区波止場町" : "兵庫県神戸市中央区",
-      "spot-category": spot.category,
-      "spot-description": spot.description,
-      "badge-name": spot.badge,
-    });
-    for (const photo of document.querySelectorAll("[data-photo]")) {
-      photo.hidden = !portTower;
-      photo.nextElementSibling.hidden = portTower;
-      if (portTower) {
-        photo.addEventListener("error", () => {
-          photo.hidden = true;
-          photo.nextElementSibling.hidden = false;
-        }, { once: true });
-        photo.src = photo.dataset.photo;
+    function parseSeedSql(sql, targetSpotId) {
+      const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+      let spotName = `スポット ID: ${targetSpotId}`;
+      const matchedQuizzes = [];
+
+      const splitValues = (str) => {
+        return (str.match(/('(?:''|[^'])*'|[^,]+)/g) || []).map(v => {
+          v = v.trim();
+          if (v.startsWith("'") && v.endsWith("'")) {
+            return v.slice(1, -1).replace(/''/g, "'");
+          }
+          return v === "NULL" ? null : v;
+        });
+      };
+
+      const spotsRegex = /INSERT\s+INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+      let sMatch;
+      while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
+        const rowMatches = sMatch[1].match(/\((?:[^()']|'[^']*')*\)/g) || [];
+        for (const rowStr of rowMatches) {
+          const cols = splitValues(rowStr.slice(1, -1));
+          if (Number(cols[0]) === targetSpotId) {
+            spotName = cols[1] || spotName;
+          }
+        }
       }
+
+      const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+      let qMatch;
+      while ((qMatch = quizRegex.exec(cleanSql)) !== null) {
+        const cols = splitValues(qMatch[1]);
+        if (Number(cols[0]) === targetSpotId) {
+          matchedQuizzes.push({
+            question_text: cols[1],
+            choice_1: cols[2],
+            choice_2: cols[3],
+            choice_3: cols[4],
+            choice_4: cols[5],
+            correct_choice: cols[6],
+            explanation: cols[7] || "",
+            question_order: Number(cols[8] || 0)
+          });
+        }
+      }
+
+      matchedQuizzes.sort((a, b) => a.question_order - b.question_order);
+
+      return { spotName, quizzes: matchedQuizzes };
     }
-  }
 
-  function showView(name, focus = true) {
-    activeView = name;
-    startOver.disabled = name === "question";
-    for (const [key, view] of Object.entries(views)) view.hidden = key !== name;
-    heading.textContent = name === "summary" ? "クイズ結果" : "観光クイズ";
-    if (focus) {
-      window.scrollTo(0, 0);
-      views[name].querySelector('[tabindex="-1"]')?.focus({ preventScroll: true });
+    function showQuestion() {
+      const q = quizzes[currentIndex];
+      document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
+      document.getElementById("question-text").textContent = q.question_text;
+      document.getElementById("feedback-box").style.display = "none";
+
+      const choicesBox = document.getElementById("choices-box");
+      choicesBox.innerHTML = "";
+
+      const choices = [q.choice_1, q.choice_2, q.choice_3, q.choice_4];
+      choices.forEach((choiceText, index) => {
+        const choiceNum = index + 1;
+        const btn = document.createElement("button");
+        btn.className = "choice-btn";
+        btn.textContent = `${choiceNum}. ${choiceText}`;
+        btn.onclick = () => checkAnswer(choiceNum, btn);
+        choicesBox.appendChild(btn);
+      });
     }
-  }
 
-  function updateProgress(view, answered) {
-    const total = spot.questions.length;
-    const current = questionIndex + 1;
-    const percentage = Math.round(answered / total * 100);
-    setValues(view, {
-      "current-question": `第${current}問`,
-      "total-questions": `/ 全${total}問`,
-      "question-count": `第${current}問 / 全${total}問`,
-      "percentage": `${percentage}%`,
-      "achievement": `達成率 ${percentage}%`,
-    });
-    view.querySelector('[role="progressbar"]').setAttribute("aria-valuenow", String(percentage));
-    view.querySelector("[data-progress-fill]").style.width = `${percentage}%`;
-  }
+    function checkAnswer(selectedNum, clickedBtn) {
+      const q = quizzes[currentIndex];
+      const correctNum = Number(q.correct_choice);
+      const allButtons = document.getElementById("choices-box").querySelectorAll("button");
 
-  function showQuestion(focus = false) {
-    const question = spot.questions[questionIndex];
-    form.reset();
-    submit.disabled = true;
-    hint.setAttribute("aria-expanded", "false");
-    hintContent.hidden = true;
-    updateProgress(form, questionIndex);
-    setValues(form, {
-      question: question.text,
-      "question-tag": `第${questionIndex + 1}問`,
-      "selected-summary": "未選択",
-      hint: question.hint ?? "問題文のキーワードを手がかりに、選択肢を見比べてみましょう。",
-    });
-    form.querySelectorAll('[data-value="choice"]').forEach((choice, index) => {
-      choice.textContent = question.choices[index];
-    });
-    showView("question", focus);
-  }
+      allButtons.forEach((btn, idx) => {
+        btn.disabled = true;
+        if (idx + 1 === correctNum) {
+          btn.style.background = "#dcfce7";
+          btn.style.borderColor = "#16a34a";
+        }
+      });
 
-  hint.addEventListener("click", () => {
-    hintContent.hidden = !hintContent.hidden;
-    hint.setAttribute("aria-expanded", String(!hintContent.hidden));
-  });
+      const resultEl = document.getElementById("feedback-result");
+      if (selectedNum === correctNum) {
+        score++;
+        resultEl.textContent = "⭕ 正解！";
+        resultEl.style.color = "#16a34a";
+      } else {
+        clickedBtn.style.background = "#fee2e2";
+        clickedBtn.style.borderColor = "#dc2626";
+        resultEl.textContent = `❌ 不正解（正解は ${correctNum} 番）`;
+        resultEl.style.color = "#dc2626";
+      }
 
-  form.addEventListener("change", event => {
-    if (activeView !== "question" || event.target.name !== "answer") return;
-    const selected = Number(event.target.value);
-    const answer = spot.questions[questionIndex].choices[selected];
-    setValues(form, { "selected-summary": `選択中: ${letters[selected]} ${answer}` });
-    submit.disabled = false;
-  });
+      document.getElementById("explanation-text").textContent = q.explanation || "";
+      document.getElementById("next-btn").textContent = (currentIndex + 1 < quizzes.length) ? "次の問題へ" : "結果を見る";
+      document.getElementById("feedback-box").style.display = "block";
+    }
 
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    if (activeView !== "question") return;
-    const value = new FormData(form).get("answer");
-    if (value === null) return;
-
-    const question = spot.questions[questionIndex];
-    const selected = Number(value);
-    const correct = selected === question.correct;
-    if (correct) correctCount += 1;
-    const name = correct ? "correct" : "incorrect";
-    const view = views[name];
-    const total = spot.questions.length;
-    updateProgress(view, questionIndex + 1);
-    setValues(view, {
-      question: question.text,
-      "selected-letter": letters[selected],
-      "selected-answer": question.choices[selected],
-      "correct-letter": letters[question.correct],
-      "correct-answer": question.choices[question.correct],
-      explanation: question.explanation,
-      "advance-label": questionIndex + 1 < total ? `次の問題へ (${questionIndex + 2}/${total})` : "結果を見る",
-    });
-    showView(name);
-  });
-
-  for (const button of document.querySelectorAll('[data-action="advance"]')) {
-    button.addEventListener("click", () => {
-      if (activeView !== "correct" && activeView !== "incorrect") return;
-      questionIndex += 1;
-      if (questionIndex < spot.questions.length) showQuestion(true);
-      else showSummary();
-    });
-  }
-
-  function showSummary() {
-    const view = views.summary;
-    const total = spot.questions.length;
-    const accuracy = Math.round(correctCount / total * 100);
-    const cleared = correctCount === total;
-    view.removeAttribute("data-stamp-claimed");
-    claim.hidden = !cleared;
-    claim.disabled = false;
-    setValues(view, {
-      "completion-text": `${spot.name}のクイズにすべて回答しました。`,
-      score: correctCount,
-      "score-total": `/ ${total} 問正解！`,
-      accuracy: `正解率 ${accuracy}%`,
-      "score-summary": `${correctCount} / ${total} 問正解`,
-      "percentage-score": `${accuracy}%`,
-      "stamp-status": cleared ? "未獲得（受取可能）" : "未獲得",
-      "stamp-info": cleared
-        ? "スタンプの受け取りを試せます。"
-        : "全問正解すると、スタンプを受け取れます。",
-    });
-    claim.querySelector("#btn-label-text").textContent = "スタンプを受け取る";
-    view.querySelectorAll("[data-score-star]").forEach((star, index) => {
-      star.classList.toggle("score-star-earned", index < Math.round(accuracy / 20));
-    });
-    showView("summary");
-  }
-
-  claim.addEventListener("click", () => {
-    if (activeView !== "summary" || claim.disabled || claim.hidden) return;
-    views.summary.setAttribute("data-stamp-claimed", "");
-    setValues(views.summary, {
-      "stamp-status": "獲得済み（サンプル）",
-      "stamp-info": "この画面でスタンプの受け取りを確認できます。",
-    });
-    claim.querySelector("#btn-label-text").textContent = "受け取り済み";
-    claim.disabled = true;
-    retry.focus({ preventScroll: true });
-  });
-
-  function restartQuiz() {
-    questionIndex = 0;
-    correctCount = 0;
-    showQuestion(true);
-  }
-
-  retry.addEventListener("click", restartQuiz);
-  startOver.addEventListener("click", restartQuiz);
-})();
+    document.getElementById("next-btn").onclick = () => {
+      currentIndex++;
+      if (currentIndex < quizzes.length) {
+        showQuestion();
+      } else {
+        document.getElementById("quiz-body").style.display = "none";
+        document.getElementById("question-progress").textContent = "完了";
+        document.getElementById("result-body").style.display = "block";
+        document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
+      }
+    };
