@@ -84,3 +84,16 @@ INSERT INTO areas (name, completed, total) VALUES
 ('北野・三宮', 1, 2),
 ('六甲・有馬', 1, 2),
 ('灘・ベイエリア', 0, 2);
+
+CREATE TABLE IF NOT EXSITS quizzes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    spot_id INTERGER NOT NULL,
+    question TEXT NOT NULL,
+    choice_1 TEXT NOT NULL,
+    choice_2 TEXT NOT NULL,
+    choice_3 TEXT NOT NULL,
+    choice_4 TEXT NOT NULL,
+    answer INTEGER NOT NULL CHECK (answer BETWEEN 1 AND 4),
+    explanation TEXT,
+    FOREIGN KEY (spot_id) REFERENCES sports(id)
+);
