@@ -3,69 +3,242 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>神戸・兵庫 観光クイズアプリ - マイページ</title>
-  <link rel="stylesheet" href="css/mypage/style.css">
+  <title>マイページ - 神戸観光クイズ</title>
+    <link rel="stylesheet" href="css/mypage/style.css">
 </head>
 <body>
-  <div class="app-container">
-    <!-- ユーザープロフィール -->
-    <section class="profile-card">
+
+  <!-- 上部ヘッダー（2枚目のデザインを踏襲） -->
+  <header class="top-header">
+    <button class="back-btn" onclick="history.back()" aria-label="戻る">‹</button>
+    <h1 class="header-title">マイページ</h1>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="container">
+
+    <!-- ユーザー情報カード -->
+    <section class="card profile-card">
       <div class="profile-left">
         <div class="avatar-wrapper">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="#3b82f6">
+          <svg class="avatar-icon" viewBox="0 0 24 24">
             <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
           </svg>
-          <span class="google-badge" title="Googleアカウント連携中">
-            <svg width="12" height="12" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17z"/>
-              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24z"/>
-              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14z"/>
-              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96z"/>
-            </svg>
-          </span>
+          <span class="google-badge-icon">G</span>
         </div>
-        <div class="profile-info">
-          <h1 id="userName">山田 太郎</h1>
-          <div class="profile-email" id="userEmail">taro.yamada@gmail.com</div>
-          <span class="link-status">Googleアカウント連携中</span>
+        <div class="user-info">
+          <h2 class="user-name">山田 太郎</h2>
+          <p class="user-email">taro.yamada@gmail.com</p>
+          <span class="link-status-badge">Googleアカウント連携中</span>
         </div>
       </div>
-      <button class="switch-btn" id="switchAccountBtn" title="アカウント切替">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M7 10l5-5 5 5M17 14l-5 5-5-5"/>
-        </svg>
-      </button>
+      <button class="profile-menu-btn" aria-label="アカウント切り替え">⇅</button>
     </section>
 
-    <!-- エリア進捗一覧 -->
-    <section class="areas-card" id="areasContainer"></section>
-  </div>
+    <!-- エリア別達成状況リスト -->
+    <section class="card area-list-card">
 
-  <!-- 解説 / 再挑戦モーダル -->
-  <div class="modal-backdrop" id="modalBackdrop">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h2 id="modalTitle">クイズ詳細</h2>
-        <button class="close-btn" id="closeModalBtn">&times;</button>
+      <!-- 第1エリア -->
+      <div class="area-item">
+        <div class="area-row">
+          <div class="area-title-group">
+            <span class="pin-icon">📍</span>
+            <span class="area-num">第1エリア</span>
+            <span class="area-name">三宮・元町エリア</span>
+          </div>
+          <div class="area-actions">
+            <span class="rate-pill">🎯 100%</span>
+            <button class="toggle-btn" onclick="toggleArea(this)">解除</button>
+          </div>
+        </div>
+        <div class="area-details">
+          <div class="details-header">
+            <span>三宮・元町 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
+            <span>2024/04/15</span>
+          </div>
+          <div class="spot-grid">
+            <div class="spot-card">
+              <div class="spot-card-top">
+                <div class="spot-title">スポット1: 生田神社と神戸の歴史</div>
+                <span class="pass-badge">合格</span>
+              </div>
+              <div class="quiz-results-row">
+                <span class="q-badge">Q1 ◯ 正解</span>
+                <span class="q-badge">Q2 ◯ 正解</span>
+                <span class="q-summary">2問中2問正解（全2問）</span>
+              </div>
+              <div class="spot-card-footer">
+                <span>得点: <span class="score-highlight">100点</span> / 100</span>
+                <span>3回達成</span>
+                <span>3回受験</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
-      <div id="modalBody"></div>
-    </div>
-  </div>
 
-  <!-- 下部ナビゲーションバー -->
-  <nav class="bottom-nav">
+      <!-- 第2エリア -->
+      <div class="area-item">
+        <div class="area-row">
+          <div class="area-title-group">
+            <span class="pin-icon">📍</span>
+            <span class="area-num">第2エリア</span>
+            <span class="area-name">北野異人館街エリア</span>
+          </div>
+          <div class="area-actions">
+            <span class="rate-pill">🎯 100%</span>
+            <button class="toggle-btn" onclick="toggleArea(this)">解除</button>
+          </div>
+        </div>
+        <div class="area-details">
+          <div class="details-header">
+            <span>北野異人館街 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
+            <span>2024/04/16</span>
+          </div>
+          <div class="spot-grid">
+            <div class="spot-card">
+              <div class="spot-card-top">
+                <div class="spot-title">スポット1: 風見鶏の館と萌黄の館</div>
+                <span class="pass-badge">合格</span>
+              </div>
+              <div class="quiz-results-row">
+                <span class="q-badge">Q1 ◯ 正解</span>
+                <span class="q-badge">Q2 ◯ 正解</span>
+                <span class="q-summary">2問中2問正解（全2問）</span>
+              </div>
+              <div class="spot-card-footer">
+                <span>得点: <span class="score-highlight">100点</span> / 100</span>
+                <span>2回達成</span>
+                <span>2回受験</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第3エリア -->
+      <div class="area-item">
+        <div class="area-row">
+          <div class="area-title-group">
+            <span class="pin-icon">📍</span>
+            <span class="area-num">第3エリア</span>
+            <span class="area-name">メリケンパーク・ハーバーランド</span>
+          </div>
+          <div class="area-actions">
+            <span class="rate-pill">🎯 100%</span>
+            <button class="toggle-btn" onclick="toggleArea(this)">解除</button>
+          </div>
+        </div>
+        <div class="area-details">
+          <div class="details-header">
+            <span>メリケンパーク 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
+            <span>2024/04/17</span>
+          </div>
+          <div class="spot-grid">
+            <div class="spot-card">
+              <div class="spot-card-top">
+                <div class="spot-title">スポット1: 神戸ポートタワーの構造美</div>
+                <span class="pass-badge">合格</span>
+              </div>
+              <div class="quiz-results-row">
+                <span class="q-badge">Q1 ◯ 正解</span>
+                <span class="q-badge">Q2 ◯ 正解</span>
+                <span class="q-summary">2問中2問正解（全2問）</span>
+              </div>
+              <div class="spot-card-footer">
+                <span>得点: <span class="score-highlight">100点</span> / 100</span>
+                <span>4回達成</span>
+                <span>4回受験</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 第4エリア（初期状態で展開） -->
+      <div class="area-item is-open">
+        <div class="area-row">
+          <div class="area-title-group">
+            <span class="pin-icon">📍</span>
+            <span class="area-num">第4エリア</span>
+            <span class="area-name">有馬温泉エリア</span>
+          </div>
+          <div class="area-actions">
+            <span class="rate-pill">🎯 6/6問 (100%)</span>
+            <button class="toggle-btn" onclick="toggleArea(this)">閉じる</button>
+          </div>
+        </div>
+
+        <div class="area-details">
+          <div class="details-header">
+            <span>有馬温泉 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
+            <span>2024/04/18</span>
+          </div>
+
+          <div class="spot-grid">
+            <!-- スポット1 -->
+            <div class="spot-card">
+              <div class="spot-card-top">
+                <div class="spot-title">スポット1: 金の湯・銀の湯の泉質マスター</div>
+                <span class="pass-badge">合格</span>
+              </div>
+              <div class="quiz-results-row">
+                <span class="q-badge">Q1 ◯ 正解</span>
+                <span class="q-badge">Q2 ◯ 正解</span>
+                <span class="q-summary">2問中2問正解（全2問）</span>
+              </div>
+              <div class="spot-card-footer">
+                <span>得点: <span class="score-highlight">100点</span> / 100</span>
+                <span>7回達成</span>
+                <span>7回受験</span>
+              </div>
+            </div>
+
+            <!-- スポット2 -->
+            <div class="spot-card">
+              <div class="spot-card-top">
+                <div class="spot-title">スポット2: 太閤秀吉と有馬の歴史</div>
+                <span class="pass-badge">合格</span>
+              </div>
+              <div class="quiz-results-row">
+                <span class="q-badge">Q1 ◯ 正解</span>
+                <span class="q-badge">Q2 ◯ 正解</span>
+                <span class="q-summary">2問中2問正解（全2問）</span>
+              </div>
+              <div class="spot-card-footer">
+                <span>得点: <span class="score-highlight">100点</span> / 100</span>
+                <span>3回達成</span>
+                <span>3回受験</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 下部フローティングナビゲーション（2枚目と同じデザイン） -->
+  <nav class="floating-nav">
     <a href="map.html" class="nav-item">
-      <span class="nav-icon">⌖</span>
+      <svg class="nav-icon" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M12 2v4m0 12v4M2 12h4m12 0h4"></path>
+      </svg>
       <span>マップ</span>
     </a>
-
     <a href="badge.html" class="nav-item">
-      <span class="nav-icon">▤</span>
+      <svg class="nav-icon" viewBox="0 0 24 24">
+        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
+        <path d="M4 9h16M4 14h16"></path>
+      </svg>
       <span>スタンプ履歴</span>
     </a>
-
     <a href="mypage.html" class="nav-item active">
-      <span class="nav-icon">♙</span>
+      <svg class="nav-icon" viewBox="0 0 24 24">
+        <circle cx="12" cy="7" r="3"></circle>
+        <path d="M8 21h8l-1-9H9l-1 9z"></path>
+      </svg>
       <span>マイページ</span>
     </a>
   </nav>

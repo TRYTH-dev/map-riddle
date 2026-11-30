@@ -1,3 +1,10 @@
+ :root {
+  --ui-inset-x: 12px;
+  --ui-inset-y: 14px;
+  --ui-inset-bottom: 0px;
+  --ui-scale: 1;
+}
+
  * {
       box-sizing: border-box;
     }

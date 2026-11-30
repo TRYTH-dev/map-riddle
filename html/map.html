@@ -2,45 +2,60 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1.0">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>観光クイズマップ</title>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&amp;family=Plus+Jakarta+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
   <!-- Leaflet：地図表示 -->
-  <link
-    rel="stylesheet"
-    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-  />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
-      background-color: var(--bg-page);
-      color: var(--text-main);
-      line-height: 1.5;
-      /* 下部ナビゲーションバーの高さ分、余白（padding-bottom）を確保 */
-      padding: 6px 6px 84px;
-      display: flex;
-      justify-content: center;
+    :root {
+      --ui-inset-x: 12px;
+      --ui-inset-y: 14px;
+      --ui-scale: 1;
     }
 
-    .mobile-frame {
-      width: 100%;
-      max-width: 450px;
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Noto Sans JP", "Meiryo", sans-serif;
+      background: #e2e8f0;
       height: 100dvh;
-      max-height: 844px;
-      margin: auto;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    /* コンテナ（デフォルト：レスポンシブ全画面） */
+    .app-shell {
+      width: 100%;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       background: white;
       position: relative;
+      transition: all 0.25s ease;
+    }
+
+    /* PCで「スマホ枠プレビュー」を選んだ時のスタイル */
+    @media (min-width: 768px) {
+      .app-shell.mode-mobile-frame {
+        width: 410px;
+        height: 844px;
+        max-height: calc(100dvh - 32px);
+        border: 6px solid #1e293b;
+        border-radius: 36px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      }
     }
 
     #map {
@@ -51,16 +66,138 @@
       z-index: 1;
     }
 
-    /* 現在地取得ボタン（右下ズームコントロールの上に配置） */
+    /* 検索パネル（位置カスタマイズ対応） */
+    .search-panel {
+      position: absolute;
+      top: calc(var(--ui-inset-y) + env(safe-area-inset-top, 0px));
+      left: var(--ui-inset-x);
+      right: 60px; /* 右上の設定ボタンと被らないように余白確保 */
+      z-index: 500;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-radius: 16px;
+      padding: 10px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      transform: scale(var(--ui-scale));
+      transform-origin: top left;
+      transition: top 0.2s, bottom 0.2s, left 0.2s, right 0.2s, transform 0.2s;
+    }
+
+    /* PC広画面（全画面モード）時は検索パネルの横幅を制限して地図を見やすく */
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame) .search-panel {
+        right: auto;
+        width: 400px;
+      }
+    }
+
+    /* 検索パネルを下配置にした場合 */
+    .app-shell.search-bottom .search-panel {
+      top: auto;
+      bottom: calc(var(--ui-inset-y) + 12px);
+      right: 60px;
+      transform-origin: bottom left;
+    }
+
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame).search-bottom .search-panel {
+        right: auto;
+        width: 400px;
+      }
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    #keyword {
+      min-width: 0;
+      flex: 1;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    #keyword:focus {
+      border-color: #2563eb;
+    }
+
+    #search-button {
+      border: 0;
+      background: #1e293b;
+      color: white;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    #status {
+      font-size: 12px;
+      color: #475569;
+      margin-top: 6px;
+    }
+
+    /* 右上：画面位置調整トグルボタン */
+    #layout-toggle-btn {
+      position: absolute;
+      top: calc(var(--ui-inset-y) + env(safe-area-inset-top, 0px));
+      right: var(--ui-inset-x);
+      z-index: 600;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.96);
+      color: #1e293b;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 画面位置調整ドロワー（ポップオーバー） */
+    #layout-drawer {
+      position: absolute;
+      top: calc(var(--ui-inset-y) + 48px + env(safe-area-inset-top, 0px));
+      right: var(--ui-inset-x);
+      z-index: 650;
+      width: 260px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(10px);
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 12px;
+      color: #1e293b;
+    }
+
+    #layout-drawer.open {
+      display: flex;
+    }
+
+    /* 現在地取得ボタン */
+    /* 現在地取得ボタン */
     #locate-button {
       position: absolute;
-      right: 10px;
-      bottom: 86px;
+      right: var(--ui-inset-x);
+      bottom: 100px; /* ズームボタンの上に適切な余白を空けて配置 */
       z-index: 500;
-      width: 34px;
-      height: 34px;
+      width: 34px;   /* Leafletのズームボタンと同じ幅に統一 */
+      height: 34px;  /* Leafletのズームボタンと同じ高さに統一 */
       border: 2px solid rgba(0, 0, 0, 0.2);
-      border-radius: 6px;
+      border-radius: 4px; /* 角丸もLeafletと揃える */
       background: white;
       color: #2563eb;
       font-size: 18px;
@@ -68,7 +205,11 @@
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.25);
+      box-shadow: none; /* Leaflet標準の枠線スタイルと統一 */
+    }
+
+    #locate-button:hover {
+      background: #f4f4f4;
     }
 
     #locate-button:active {
@@ -80,15 +221,44 @@
       cursor: wait;
     }
 
+    /* Leafletズームコントロールの位置微調整 */
+    .leaflet-bottom.leaflet-right {
+      right: var(--ui-inset-x);
+      bottom: 12px;
+    }
+
+    /* Leaflet標準の右余白(10px)をリセットして現在地ボタンと左端・右端を揃える */
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+      margin-right: 0;
+      margin-bottom: 12px;
+    }
+    /* 下部ナビゲーション */
     .bottom-nav {
-      height: 76px;
+      height: calc(70px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
       flex-shrink: 0;
-      border-top: 1px solid #e5e7eb;
+      border-top: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
       justify-content: space-around;
       background: white;
       z-index: 500;
+    }
+
+    /* PC全画面時は下部ナビを画面下中央のフローティングドックに */
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame) .bottom-nav {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 360px;
+        height: 64px;
+        padding-bottom: 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 9999px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      }
     }
 
     .nav-item {
@@ -98,56 +268,99 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       color: #64748b;
       text-decoration: none;
-      font-size: 12px;
+      font-size: 11px;
     }
 
     .nav-item.active {
-      color: #334155;
-      font-weight: bold;
+      color: #1e293b;
+      font-weight: 700;
     }
 
     .nav-icon {
-      font-size: 21px;
+      font-size: 20px;
       line-height: 1;
     }
 
     .leaflet-popup-content {
-      line-height: 1.7;
-      min-width: 150px;
+      line-height: 1.6;
+      min-width: 180px;
     }
-
-    .place-name {
-      font-weight: bold;
-      font-size: 15px;
-    }
-
-    .place-address {
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .place-category {
-      display: inline-block;
-      margin-top: 5px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: #e2e8f0;
-      font-size: 11px;
-    }
-
   </style>
 </head>
 
 <body>
-  <main class="mobile-frame">
+  <main id="app-shell" class="app-shell">
 
     <!-- 地図検索エリア -->
     <section class="relative flex-1 flex flex-col min-h-0">
 
       <div id="map"></div>
+
+      <!-- 画面位置・表示設定ボタン -->
+      <button
+        id="layout-toggle-btn"
+        type="button"
+        title="画面位置・サイズを調整"
+        aria-label="画面位置・サイズを調整"
+      >
+        ⚙
+      </button>
+
+      <!-- 画面位置調整パネル -->
+      <div id="layout-drawer">
+        <div class="font-bold text-sm border-b pb-1 flex justify-between items-center">
+          <span>画面レイアウト調整</span>
+          <button id="layout-reset-btn" type="button" class="text-xs text-blue-600 hover:underline">リセット</button>
+        </div>
+
+        <!-- PC表示枠切り替え -->
+        <div class="hidden md:flex flex-col gap-1">
+          <span class="font-semibold text-slate-600">PC表示モード</span>
+          <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+            <button type="button" data-frame="full" class="frame-opt py-1 rounded-md bg-white shadow-sm font-semibold">全画面</button>
+            <button type="button" data-frame="mobile" class="frame-opt py-1 rounded-md text-slate-600">スマホ枠</button>
+          </div>
+        </div>
+
+        <!-- 検索バー上下位置 -->
+        <div class="flex flex-col gap-1">
+          <span class="font-semibold text-slate-600">検索バーの位置</span>
+          <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+            <button type="button" data-pos="top" class="pos-opt py-1 rounded-md bg-white shadow-sm font-semibold">上部</button>
+            <button type="button" data-pos="bottom" class="pos-opt py-1 rounded-md text-slate-600">下部（片手用）</button>
+          </div>
+        </div>
+
+        <!-- 端からの余白（上下位置微調整） -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600">上下の余白位置</span>
+            <span id="val-y">14px</span>
+          </div>
+          <input id="range-y" type="range" min="8" max="80" value="14" class="accent-blue-600">
+        </label>
+
+        <!-- 端からの余白（左右位置微調整） -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600">左右の余白位置</span>
+            <span id="val-x">12px</span>
+          </div>
+          <input id="range-x" type="range" min="8" max="60" value="12" class="accent-blue-600">
+        </label>
+
+        <!-- UIサイズ拡大縮小 -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600">検索バーの大きさ</span>
+            <span id="val-scale">100%</span>
+          </div>
+          <input id="range-scale" type="range" min="85" max="115" value="100" class="accent-blue-600">
+        </label>
+      </div>
 
       <!-- 現在地取得ボタン -->
       <button
@@ -159,6 +372,25 @@
         ⌖
       </button>
 
+      <!-- 検索フォーム -->
+      <div class="search-panel">
+        <form id="search-form" class="search-row">
+          <input
+            id="keyword"
+            type="text"
+            value="観光"
+            placeholder="観光地・公園・神社など"
+            aria-label="観光スポットを検索"
+          />
+          <button id="search-button" type="submit">
+            検索
+          </button>
+        </form>
+
+        <div id="status">
+          地図周辺の施設を読み込んでいます…
+        </div>
+      </div>
     </section>
 
     <!-- 下部メニュー -->
@@ -180,7 +412,106 @@
     </nav>
 
   </main>
+
   <script>
+    // =====================================
+    // 0. 画面レイアウト位置・サイズ調整機能
+    // =====================================
+    const appShell = document.getElementById("app-shell");
+    const layoutToggleBtn = document.getElementById("layout-toggle-btn");
+    const layoutDrawer = document.getElementById("layout-drawer");
+    const layoutResetBtn = document.getElementById("layout-reset-btn");
+
+    const rangeX = document.getElementById("range-x");
+    const rangeY = document.getElementById("range-y");
+    const rangeScale = document.getElementById("range-scale");
+    const valX = document.getElementById("val-x");
+    const valY = document.getElementById("val-y");
+    const valScale = document.getElementById("val-scale");
+
+    const defaultPrefs = {
+      frame: "full",
+      pos: "top",
+      x: 12,
+      y: 14,
+      scale: 100
+    };
+
+    let layoutPrefs = { ...defaultPrefs, ...JSON.parse(localStorage.getItem("mapLayoutPrefs") || "{}") };
+
+    function applyLayoutPrefs() {
+      document.documentElement.style.setProperty("--ui-inset-x", `${layoutPrefs.x}px`);
+      document.documentElement.style.setProperty("--ui-inset-y", `${layoutPrefs.y}px`);
+      document.documentElement.style.setProperty("--ui-scale", layoutPrefs.scale / 100);
+
+      rangeX.value = layoutPrefs.x;
+      rangeY.value = layoutPrefs.y;
+      rangeScale.value = layoutPrefs.scale;
+      valX.textContent = `${layoutPrefs.x}px`;
+      valY.textContent = `${layoutPrefs.y}px`;
+      valScale.textContent = `${layoutPrefs.scale}%`;
+
+      appShell.classList.toggle("mode-mobile-frame", layoutPrefs.frame === "mobile");
+      appShell.classList.toggle("search-bottom", layoutPrefs.pos === "bottom");
+
+      document.querySelectorAll(".frame-opt").forEach(btn => {
+        const active = btn.dataset.frame === layoutPrefs.frame;
+        btn.className = active
+          ? "frame-opt py-1 rounded-md bg-white shadow-sm font-semibold"
+          : "frame-opt py-1 rounded-md text-slate-600";
+      });
+
+      document.querySelectorAll(".pos-opt").forEach(btn => {
+        const active = btn.dataset.pos === layoutPrefs.pos;
+        btn.className = active
+          ? "pos-opt py-1 rounded-md bg-white shadow-sm font-semibold"
+          : "pos-opt py-1 rounded-md text-slate-600";
+      });
+
+      localStorage.setItem("mapLayoutPrefs", JSON.stringify(layoutPrefs));
+      if (typeof map !== "undefined") {
+        setTimeout(() => map.invalidateSize(), 260);
+      }
+    }
+
+    layoutToggleBtn.addEventListener("click", () => {
+      layoutDrawer.classList.toggle("open");
+    });
+
+    document.querySelectorAll(".frame-opt").forEach(btn => {
+      btn.addEventListener("click", () => {
+        layoutPrefs.frame = btn.dataset.frame;
+        applyLayoutPrefs();
+      });
+    });
+
+    document.querySelectorAll(".pos-opt").forEach(btn => {
+      btn.addEventListener("click", () => {
+        layoutPrefs.pos = btn.dataset.pos;
+        applyLayoutPrefs();
+      });
+    });
+
+    rangeX.addEventListener("input", (e) => {
+      layoutPrefs.x = Number(e.target.value);
+      applyLayoutPrefs();
+    });
+
+    rangeY.addEventListener("input", (e) => {
+      layoutPrefs.y = Number(e.target.value);
+      applyLayoutPrefs();
+    });
+
+    rangeScale.addEventListener("input", (e) => {
+      layoutPrefs.scale = Number(e.target.value);
+      applyLayoutPrefs();
+    });
+
+    layoutResetBtn.addEventListener("click", () => {
+      layoutPrefs = { ...defaultPrefs };
+      applyLayoutPrefs();
+    });
+
     // =====================================
     // 1. 地図を初期化（神戸周辺）
     // =====================================
@@ -188,80 +519,200 @@
       zoomControl: false
     }).setView([34.7025, 135.1955], 15);
 
+    applyLayoutPrefs();
+
     setTimeout(() => {
       map.invalidateSize();
     }, 300);
 
-    // OpenStreetMapの地図画像
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">' +
+        '© <a href="https://www.openstreetmap.org/copyright">' +
         'OpenStreetMap contributors</a>'
     }).addTo(map);
 
-    // 拡大縮小ボタン
     L.control.zoom({
       position: "bottomright"
     }).addTo(map);
- // =====================================
+
+    // =====================================
+    // 距離判定用の共通ヘルパー
+    // =====================================
+    // クイズ挑戦を許可する半径（メートル）
+    const DEFAULT_ALLOWED_RADIUS_M = 50;
+
+    function getDistanceMeters(lat1, lng1, lat2, lng2) {
+      return map.distance([lat1, lng1], [lat2, lng2]);
+    }
+
+    function buildSpotPopupElement({ spotId, name, lat, lng, allowedRadiusM = DEFAULT_ALLOWED_RADIUS_M, userPos }) {
+      const popupContent = document.createElement("div");
+      popupContent.className = "tourism-popup";
+
+      const title = document.createElement("div");
+      title.className = "tourism-title font-bold text-sm";
+      title.textContent = name;
+      popupContent.appendChild(title);
+
+      const distBadge = document.createElement("div");
+      distBadge.style.fontSize = "12px";
+      distBadge.style.margin = "4px 0 8px";
+
+      let distanceM = null;
+      let isWithinRange = false;
+
+      if (userPos && typeof userPos.lat === "number" && typeof userPos.lng === "number") {
+        distanceM = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
+        isWithinRange = distanceM <= allowedRadiusM;
+      }
+
+      if (distanceM === null) {
+        distBadge.style.color = "#64748b";
+        distBadge.textContent = "現在地を取得中…（圏内で挑戦可能）";
+      } else if (isWithinRange) {
+        distBadge.style.color = "#15803d";
+        distBadge.style.fontWeight = "bold";
+        distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
+      } else {
+        distBadge.style.color = "#b91c1c";
+        distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
+      }
+      popupContent.appendChild(distBadge);
+
+      const quizButton = document.createElement("button");
+      quizButton.type = "button";
+      quizButton.style.width = "100%";
+      quizButton.style.padding = "6px 10px";
+      quizButton.style.borderRadius = "6px";
+      quizButton.style.border = "none";
+      quizButton.style.fontWeight = "bold";
+
+      if (isWithinRange) {
+        quizButton.style.background = "#2563eb";
+        quizButton.style.color = "#ffffff";
+        quizButton.style.cursor = "pointer";
+        quizButton.textContent = "クイズへ進む";
+
+        quizButton.addEventListener("click", () => {
+          // 遷移直前にも再判定して不正遷移を防止
+          const latestDistance = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
+          if (latestDistance > allowedRadiusM) {
+            alert(`ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
+            return;
+          }
+
+          const qParams = new URLSearchParams({
+            spot_id: spotId,
+            name: name,
+            lat: userPos.lat,
+            lng: userPos.lng
+          });
+          location.href = `quiz.html?${qParams.toString()}`;
+        });
+      } else {
+        quizButton.style.background = "#cbd5e1";
+        quizButton.style.color = "#64748b";
+        quizButton.style.cursor = "not-allowed";
+        quizButton.textContent = `半径${allowedRadiusM}m以内で挑戦可能`;
+        quizButton.disabled = true;
+      }
+
+      popupContent.appendChild(quizButton);
+      return popupContent;
+    }
+
+    // =====================================
     // 1-2. 神戸の観光地にピンを表示
     // =====================================
     const kobeSpots = [
-      { id: "01",name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, url:"quiz.html?spot_id=1"},
-      { id: "02",name: "メリケンパーク", lat: 34.6820137, lng: 135.1884238, url:"quiz.html?spot_id=2"},
-      { id: "03",name: "神戸ハーバーランド umie", lat:34.6795, lng:135.1825, url:"quiz.html?spot_id=3"},
-      { id: "04",name: "南京町", lat: 34.6882, lng: 135.1890, url:"quiz.html?spot_id=4"},
-      { id: "05",name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url:"quiz.html?spot_id=5"},
-      { id: "06",name: "生田神社", lat: 34.6949, lng: 135.1907,url:"quiz.html?spot_id=6"},
-      { id: "07",name: "北野異人館街（風見鶏の館）", lat: 34.7014, lng: 135.1895, url:"quiz.html?spot_id=7"},
-      { id: "08",name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url:"quiz.html?spot_id=8"},
-      { id: "09",name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url:"quiz.html?spot_id=9"},
-      { id: "10",name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url:"quiz.html?spot_id=10"},
-      { id: "11",name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, url:"quiz.html?spot_id=11" },
-      { id: "12",name: "有馬温泉", lat: 34.7973, lng: 135.2478, url:"quiz.html?spot_id=12" },
-      { id: "13",name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, url:"quiz.html?spot_id=13" },
-      { id: "14",name: "王子動物園", lat: 34.71000, lng: 135.21444, url:"quiz.html?spot_id=14"},
-      { id: "15",name: "灘浜サイエンススクエア", lat: 34.701983, lng: 135.236542, url:"quiz.html?spot_id=15"},
-      { id: "16",name: "神戸海洋博物館", lat: 34.68278, lng: 135.18833, url:"quiz.html?spot_id=16" },
-      { id: "17",name: "萌黄の館", lat: 34.700908, lng: 135.189228,url:"quiz.html?spot_id=17" },
-      { id: "18",name: "ラインの館", lat: 34.701111, lng:  135.191183, url:"quiz.html?spot_id=18" },
-      { id: "19",name: "うろこの家・展望ギャラリー", lat: 34.702944, lng: 135.190635, url:"quiz.html?spot_id=19" },
-      { id: "20",name: "英国館", lat: 34.700727, lng: 135.191164, url:"quiz.html?spot_id=20"},
-      { id: "21",name: "ベンの家", lat: 34.700935, lng: 135.191532, url:"quiz.html?spot_id=21"},
-      { id: "22",name: "洋館長屋（仏蘭西館）", lat: 34.700850, lng: 135.191386,url:"quiz.html?spot_id=22" },
-      { id: "23",name: "山手八番館", lat: 34.703030, lng: 135.191023, url:"quiz.html?spot_id=23" },
-      { id: "24",name: "北野外国人倶楽部", lat: 34.703078, lng: 135.191351,url:"quiz.html?spot_id=24" },
-      { id: "25",name: "坂の上の異人館", lat: 34.703078, lng: 135.191351,url:"quiz.html?spot_id=25" },
-      { id: "26",name: "神戸トリックアート 不思議な領事館", lat: 34.700882, lng: 135.190862,url:"quiz.html?spot_id=26" },
-      { id: "27",name: "神戸北野美術館", lat: 34.701279, lng: 135.191461, url:"quiz.html?spot_id=27" },
-      { id: "28",name: "香りの家オランダ館", lat: 34.702143, lng: 135.190590, url:"quiz.html?spot_id=28" },
-      { id: "29",name: "デンマーク館", lat: 34.702298, lng: 135.190489, url:"quiz.html?spot_id=29" },
-      { id: "30",name: "ウィーン・オーストリアの家", lat: 34.702390, lng: 135.190761, url:"quiz.html?spot_id=30" },
-      { id: "31",name: "KOTO no HAKO KOBE", lat: 34.704376, lng: 135.195169, url:"quiz.html?spot_id=31"},
-      { id: "32",name: "アトア（átoa）", lat: 34.683174, lng:  135.193628, url:"quiz.html?spot_id=32"},
-      { id: "33",name: "市章山", lat: 34.703278, lng:135.180389, url:"quiz.html?spot_id=33"},
-      { id: "34",name: "錨山", lat: 34.701826, lng: 135.179722, url:"quiz.html?spot_id=34"},
-      { id: "35",name: "堂徳山", lat: 34.706198, lng: 135.182869, url:"quiz.html?spot_id=35"},
-      { id: "36",name: "バンドー神戸青少年科学館", lat: 34.666111, lng: 135.218611, url:"quiz.html?spot_id=36"},
-      { id: "37",name: "ハーバーランドmozaiku", lat: 34.678545, lng: 135.185016, url:"quiz.html?spot_id=37"},
-      { id: "38",name: "ハーバーセンター", lat: 34.67833, lng: 135.18028, url:"quiz.html?spot_id=38"},
-      { id: "39",name: "プロメナ神戸", lat: 34.679785, lng: 135.181007, url:"quiz.html?spot_id=39"},
+      { id: "01", name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, url: "quiz.html?spot_id=1" },
+      { id: "02", name: "メリケンパーク", lat: 34.6820137, lng: 135.1884238, url: "quiz.html?spot_id=2" },
+      { id: "03", name: "神戸ハーバーランド umie", lat: 34.6795, lng: 135.1825, url: "quiz.html?spot_id=3" },
+      { id: "04", name: "南京町", lat: 34.6882, lng: 135.1890, url: "quiz.html?spot_id=4" },
+      { id: "05", name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url: "quiz.html?spot_id=5" },
+      { id: "06", name: "生田神社", lat: 34.6949, lng: 135.1907, url: "quiz.html?spot_id=6" },
+      { id: "07", name: "北野異人館街（風見鶏の館）", lat: 34.7014, lng: 135.1895, url: "quiz.html?spot_id=7" },
+      { id: "08", name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url: "quiz.html?spot_id=8" },
+      { id: "09", name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url: "quiz.html?spot_id=9" },
+      { id: "10", name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url: "quiz.html?spot_id=10" },
+      { id: "11", name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, url: "quiz.html?spot_id=11" },
+      { id: "12", name: "有馬温泉", lat: 34.7973, lng: 135.2478, url: "quiz.html?spot_id=12" },
+      { id: "13", name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, url: "quiz.html?spot_id=13" },
+      { id: "14", name: "王子動物園", lat: 34.71000, lng: 135.21444, url: "quiz.html?spot_id=14" },
+      { id: "15", name: "灘浜サイエンススクエア", lat: 34.701983, lng: 135.236542, url: "quiz.html?spot_id=15" },
+      { id: "16", name: "神戸海洋博物館", lat: 34.68278, lng: 135.18833, url: "quiz.html?spot_id=16" },
+      { id: "17", name: "萌黄の館", lat: 34.700908, lng: 135.189228, url: "quiz.html?spot_id=17" },
+      { id: "18", name: "ラインの館", lat: 34.701111, lng: 135.191183, url: "quiz.html?spot_id=18" },
+      { id: "19", name: "うろこの家・展望ギャラリー", lat: 34.702944, lng: 135.190635, url: "quiz.html?spot_id=19" },
+      { id: "20", name: "英国館", lat: 34.700727, lng: 135.191164, url: "quiz.html?spot_id=20" },
+      { id: "21", name: "ベンの家", lat: 34.700935, lng: 135.191532, url: "quiz.html?spot_id=21" },
+      { id: "22", name: "洋館長屋（仏蘭西館）", lat: 34.700850, lng: 135.191386, url: "quiz.html?spot_id=22" },
+      { id: "23", name: "山手八番館", lat: 34.703030, lng: 135.191023, url: "quiz.html?spot_id=23" },
+      { id: "24", name: "北野外国人倶楽部", lat: 34.703078, lng: 135.191351, url: "quiz.html?spot_id=24" },
+      { id: "25", name: "坂の上の異人館", lat: 34.703078, lng: 135.191351, url: "quiz.html?spot_id=25" },
+      { id: "26", name: "神戸トリックアート 不思議な領事館", lat: 34.700882, lng: 135.190862, url: "quiz.html?spot_id=26" },
+      { id: "27", name: "神戸北野美術館", lat: 34.701279, lng: 135.191461, url: "quiz.html?spot_id=27" },
+      { id: "28", name: "香りの家オランダ館", lat: 34.702143, lng: 135.190590, url: "quiz.html?spot_id=28" },
+      { id: "29", name: "デンマーク館", lat: 34.702298, lng: 135.190489, url: "quiz.html?spot_id=29" },
+      { id: "30", name: "ウィーン・オーストリアの家", lat: 34.702390, lng: 135.190761, url: "quiz.html?spot_id=30" },
+      { id: "31", name: "KOTO no HAKO KOBE", lat: 34.704376, lng: 135.195169, url: "quiz.html?spot_id=31" },
+      { id: "32", name: "アトア（átoa）", lat: 34.683174, lng: 135.193628, url: "quiz.html?spot_id=32" },
+      { id: "33", name: "市章山", lat: 34.703278, lng: 135.180389, url: "quiz.html?spot_id=33" },
+      { id: "34", name: "錨山", lat: 34.701826, lng: 135.179722, url: "quiz.html?spot_id=34" },
+      { id: "35", name: "堂徳山", lat: 34.706198, lng: 135.182869, url: "quiz.html?spot_id=35" },
+      { id: "36", name: "バンドー神戸青少年科学館", lat: 34.666111, lng: 135.218611, url: "quiz.html?spot_id=36" },
+      { id: "37", name: "ハーバーランドmozaiku", lat: 34.678545, lng: 135.185016, url: "quiz.html?spot_id=37" },
+      { id: "38", name: "ハーバーセンター", lat: 34.67833, lng: 135.18028, url: "quiz.html?spot_id=38" },
+      { id: "39", name: "プロメナ神戸", lat: 34.679785, lng: 135.181007, url: "quiz.html?spot_id=39" },
     ];
-   const kobeMarkers = L.layerGroup().addTo(map);
-  kobeSpots.forEach((spot) => {
-  const quizUrl = `quiz.html?spot_id=${encodeURIComponent(spot.id)}`;
-  L.marker([spot.lat, spot.lng])
-    .bindPopup(`<strong>${spot.name}</strong><br><a href="${quizUrl}">クイズへ進む</a>`)
-    .addTo(kobeMarkers);
-}); 
+
+    const kobeMarkers = L.layerGroup().addTo(map);
+    const kobeMarkerEntries = [];
+
+    function refreshKobeSpotPopups(userPos = null) {
+      kobeMarkerEntries.forEach(({ spot, marker }) => {
+        const popupEl = buildSpotPopupElement({
+          spotId: spot.id,
+          name: spot.name,
+          lat: spot.lat,
+          lng: spot.lng,
+          allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
+          userPos
+        });
+        marker.setPopupContent(popupEl);
+      });
+    }
+
+    kobeSpots.forEach((spot) => {
+      const marker = L.marker([spot.lat, spot.lng]);
+      const popupEl = buildSpotPopupElement({
+        spotId: spot.id,
+        name: spot.name,
+        lat: spot.lat,
+        lng: spot.lng,
+        allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
+        userPos: null
+      });
+      marker.bindPopup(popupEl, {
+        maxWidth: 400,
+        closeButton: false,
+        autoPan: true
+      });
+      marker.addTo(kobeMarkers);
+      kobeMarkerEntries.push({ spot, marker });
+    });
+
     // =====================================
     // 2. PHP API設定 & 現在地（GPS）追跡
     // =====================================
-    const API_URL = "api/spots.php"; // ※実ファイル名に合わせて調整してください
+    const API_URL = "api/spots.php";
     const markers = L.layerGroup().addTo(map);
     let requestNumber = 0;
 
+    const status = document.getElementById("status");
+    const keyword = document.getElementById("keyword");
+    const searchButton = document.getElementById("search-button");
     const locateButton = document.getElementById("locate-button");
 
     let currentUserPos = null;
@@ -282,18 +733,20 @@
           fillOpacity: 0.9
         }).addTo(map).bindPopup("あなたの現在地");
 
-        // 半径2mの判定エリア円
         userRangeCircle = L.circle([lat, lng], {
-          radius: 2.0,
+          radius: DEFAULT_ALLOWED_RADIUS_M,
           color: "#2563eb",
           fillColor: "#3b82f6",
-          fillOpacity: 0.2,
+          fillOpacity: 0.15,
           weight: 1
         }).addTo(map);
       } else {
         userMarker.setLatLng([lat, lng]);
         userRangeCircle.setLatLng([lat, lng]);
+        userRangeCircle.setRadius(DEFAULT_ALLOWED_RADIUS_M);
       }
+
+      refreshKobeSpotPopups(currentUserPos);
 
       if (firstGpsFix || centerMap) {
         map.setView([lat, lng], 18);
@@ -302,7 +755,6 @@
       }
     }
 
-    // 自動追尾（watchPosition）
     if ("geolocation" in navigator) {
       navigator.geolocation.watchPosition(
         (pos) => {
@@ -319,36 +771,39 @@
       );
     }
 
-    // =====================================
-    // 現在地取得ボタンのクリック処理
-    // =====================================
     locateButton.addEventListener("click", () => {
       if (!("geolocation" in navigator)) {
+        status.textContent = "お使いのブラウザは位置情報に対応していません。";
         return;
       }
 
       locateButton.disabled = true;
+      status.textContent = "現在地を取得しています…";
 
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           locateButton.disabled = false;
-          // 現在地を更新し、地図を現在地中心に移動して再検索
           updateUserLocation(pos.coords.latitude, pos.coords.longitude, true);
         },
         (err) => {
           locateButton.disabled = false;
-          console.warn("現在地取得エラー:", err);
+          const messages = {
+            1: "位置情報の利用が許可されていません。",
+            2: "現在地を特定できませんでした。",
+            3: "現在地の取得がタイムアウトしました。"
+          };
+          status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
         },
         {
           enableHighAccuracy: true,
-          maximumAge: 0, // ボタン押下時はキャッシュを使わず最新座標を取得
+          maximumAge: 0,
           timeout: 10000
         }
       );
     });
 
     // =====================================
-    // 3. PHP APIから施設と2m範囲判定を取得
+    // 3. PHP APIから施設と距離範囲判定を取得
     // =====================================
     async function loadPlaces() {
       const thisRequest = ++requestNumber;
@@ -362,7 +817,7 @@
       ].join(",");
 
       const params = new URLSearchParams({
-        q: "観光",
+        q: keyword.value.trim() || "観光",
         bbox: bbox
       });
 
@@ -371,12 +826,12 @@
         params.append("user_lng", currentUserPos.lng);
       }
 
+      status.textContent = "施設を検索しています…";
+      searchButton.disabled = true;
+
       try {
         const response = await fetch(`${API_URL}?${params.toString()}`);
-
-        if (!response.ok) {
-          throw new Error(`APIエラー: ${response.status}`);
-        }
+        if (!response.ok) throw new Error(`APIエラー: ${response.status}`);
 
         const data = await response.json();
         if (thisRequest !== requestNumber) return;
@@ -387,49 +842,75 @@
         for (const spot of spots) {
           const marker = L.marker([spot.latitude, spot.longitude]);
 
+          // APIから返る距離・許容半径を優先しつつ、クライアント側でも現在地から計算
+          const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
+          let distanceM = spot.distance_m !== null && spot.distance_m !== undefined
+            ? Number(spot.distance_m)
+            : null;
+
+          if (currentUserPos) {
+            distanceM = getDistanceMeters(
+              currentUserPos.lat,
+              currentUserPos.lng,
+              spot.latitude,
+              spot.longitude
+            );
+          }
+
+          const isWithinRange = distanceM !== null && distanceM <= allowedRadiusM;
+
           const popupContent = document.createElement("div");
           popupContent.className = "tourism-popup";
 
-          // 観光地名
           const title = document.createElement("div");
-          title.className = "tourism-title";
+          title.className = "tourism-title font-bold text-sm";
           title.textContent = spot.name;
           popupContent.appendChild(title);
 
-          // 距離ステータス表示
           const distBadge = document.createElement("div");
           distBadge.style.fontSize = "12px";
           distBadge.style.margin = "4px 0 8px";
 
-          if (spot.distance_m === null) {
+          if (distanceM === null) {
             distBadge.style.color = "#64748b";
             distBadge.textContent = "現在地を取得中...";
-          } else if (spot.is_within_range) {
+          } else if (isWithinRange) {
             distBadge.style.color = "#15803d";
             distBadge.style.fontWeight = "bold";
-            distBadge.textContent = `圏内OK！（現在地から ${spot.distance_m}m）`;
+            distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
           } else {
             distBadge.style.color = "#b91c1c";
-            distBadge.textContent = `あと ${(spot.distance_m - spot.allowed_radius_m).toFixed(1)}m 近づこう（現在 ${spot.distance_m}m）`;
+            distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
           }
           popupContent.appendChild(distBadge);
 
-          // クイズへ進むボタン
           const quizButton = document.createElement("button");
-          quizButton.className = "tourism-quiz-button";
+          quizButton.type = "button";
           quizButton.style.width = "100%";
           quizButton.style.padding = "6px 10px";
           quizButton.style.borderRadius = "6px";
           quizButton.style.border = "none";
           quizButton.style.fontWeight = "bold";
 
-          if (spot.is_within_range) {
+          if (isWithinRange) {
             quizButton.style.background = "#2563eb";
             quizButton.style.color = "#ffffff";
             quizButton.style.cursor = "pointer";
             quizButton.textContent = "クイズへ進む";
 
             quizButton.addEventListener("click", () => {
+              if (!currentUserPos) return;
+              const latestDist = getDistanceMeters(
+                currentUserPos.lat,
+                currentUserPos.lng,
+                spot.latitude,
+                spot.longitude
+              );
+              if (latestDist > allowedRadiusM) {
+                alert(`ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
+                return;
+              }
+
               const qParams = new URLSearchParams({
                 spot_id: spot.spot_id,
                 name: spot.name,
@@ -442,13 +923,12 @@
             quizButton.style.background = "#cbd5e1";
             quizButton.style.color = "#64748b";
             quizButton.style.cursor = "not-allowed";
-            quizButton.textContent = `半径${spot.allowed_radius_m}m以内で挑戦可能`;
+            quizButton.textContent = `半径${allowedRadiusM}m以内で挑戦可能`;
             quizButton.disabled = true;
           }
           popupContent.appendChild(quizButton);
 
           marker.bindPopup(popupContent, {
-            className: "tourism-popup-container",
             maxWidth: 400,
             closeButton: false,
             autoPan: true
@@ -457,35 +937,38 @@
           marker.addTo(markers);
         }
 
+        status.textContent =
+          spots.length > 0
+            ? `${spots.length}件の施設を表示中`
+            : "施設が見つかりません。キーワードを変えるか、地図を移動してください。";
+
       } catch (error) {
         if (thisRequest !== requestNumber) return;
         console.error(error);
+        status.textContent = "施設を取得できませんでした。通信環境を確認してください。";
+      } finally {
+        if (thisRequest === requestNumber) {
+          searchButton.disabled = false;
+        }
       }
     }
 
-    // =====================================
-    // 5. 地図を移動したとき再検索
-    // =====================================
-    let moveTimer;
-    map.on("moveend", function () {
-      clearTimeout(moveTimer);
-      moveTimer = setTimeout(() => {
-        loadPlaces();
-      }, 350);
+    document.getElementById("search-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      loadPlaces();
     });
 
-    // =====================================
-    // 6. 初回の施設取得
-    // =====================================
+    let moveTimer;
+    map.on("moveend", () => {
+      clearTimeout(moveTimer);
+      moveTimer = setTimeout(loadPlaces, 350);
+    });
+
     loadPlaces();
   </script>
 
-  <!-- OpenPOI APIの出典 -->
   <footer style="display:none">
-    <a href="https://openpoiapi.com/attribution.html">
-      OpenPOI API
-    </a>
+    <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>
   </footer>
-
 </body>
 </html>
