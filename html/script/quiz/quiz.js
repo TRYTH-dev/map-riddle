@@ -1,145 +1,177 @@
-    const params = new URLSearchParams(window.location.search);
-    const spotId = Number(params.get("spot_id"));
+const params = new URLSearchParams(window.location.search);
+const spotId = Number(params.get("spot_id"));
 
-    let quizzes = [];
-    let currentIndex = 0;
-    let score = 0;
+let quizzes = [];
+let currentIndex = 0;
+let score = 0;
 
-    if (!spotId) {
-      alert("スポットが指定されていません");
-      window.location.href = "map.html";
-    } else {
-      fetch("seed_spots_quiz.sql")
-        .then(res => {
-          if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
-          return res.text();
-        })
-        .then(sqlText => {
-          const result = parseSeedSql(sqlText, spotId);
-          quizzes = result.quizzes;
-          document.getElementById("spot-title").textContent = result.spotName;
+if (!spotId) {
+  alert("スポットが指定されていません");
+  window.location.href = "map.html";
+} else {
+  fetch("seed_spots_quiz.sql")
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+      return res.text();
+    })
+    .then(sqlText => {
+      const result = parseSeedSql(sqlText, spotId);
+      quizzes = result.quizzes;
+      document.getElementById("spot-title").textContent = result.spotName;
 
-          if (quizzes.length === 0) {
-            document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
-            return;
-          }
-          showQuestion();
-        })
-        .catch(err => {
-          console.error("SQL読み込みエラー:", err);
-          document.getElementById("spot-title").textContent = "読み込みエラー";
-          document.getElementById("question-text").textContent = "seed_spots_quiz.sql を読み込めませんでした。";
-        });
-    }
-
-    function parseSeedSql(sql, targetSpotId) {
-      const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-      let spotName = `スポット ID: ${targetSpotId}`;
-      const matchedQuizzes = [];
-
-      const splitValues = (str) => {
-        return (str.match(/('(?:''|[^'])*'|[^,]+)/g) || []).map(v => {
-          v = v.trim();
-          if (v.startsWith("'") && v.endsWith("'")) {
-            return v.slice(1, -1).replace(/''/g, "'");
-          }
-          return v === "NULL" ? null : v;
-        });
-      };
-
-      const spotsRegex = /INSERT\s+INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-      let sMatch;
-      while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
-        const rowMatches = sMatch[1].match(/\((?:[^()']|'[^']*')*\)/g) || [];
-        for (const rowStr of rowMatches) {
-          const cols = splitValues(rowStr.slice(1, -1));
-          if (Number(cols[0]) === targetSpotId) {
-            spotName = cols[1] || spotName;
-          }
-        }
+      if (quizzes.length === 0) {
+        document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
+        return;
       }
+      showQuestion();
+    })
+    .catch(err => {
+      console.error("SQL読み込みエラー:", err);
+      document.getElementById("spot-title").textContent = "読み込みエラー";
+      document.getElementById("question-text").textContent = "seed_spots_quiz.sql を読み込めませんでした。";
+    });
+}
 
-      const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-      let qMatch;
-      while ((qMatch = quizRegex.exec(cleanSql)) !== null) {
-        const cols = splitValues(qMatch[1]);
-        if (Number(cols[0]) === targetSpotId) {
-          matchedQuizzes.push({
-            question_text: cols[1],
-            choice_1: cols[2],
-            choice_2: cols[3],
-            choice_3: cols[4],
-            choice_4: cols[5],
-            correct_choice: cols[6],
-            explanation: cols[7] || "",
-            question_order: Number(cols[8] || 0)
-          });
-        }
+function parseSeedSql(sql, targetSpotId) {
+  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  let spotName = `スポット ID: ${targetSpotId}`;
+  const matchedQuizzes = [];
+
+  const splitValues = (str) => {
+    return (str.match(/('(?:''|[^'])*'|[^,]+)/g) || []).map(v => {
+      v = v.trim();
+      if (v.startsWith("'") && v.endsWith("'")) {
+        return v.slice(1, -1).replace(/''/g, "'");
       }
+      return v === "NULL" ? null : v;
+    });
+  };
 
-      matchedQuizzes.sort((a, b) => a.question_order - b.question_order);
-
-      return { spotName, quizzes: matchedQuizzes };
+  const spotsRegex = /INSERT\s+INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+  let sMatch;
+  while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
+    const rowMatches = sMatch[1].match(/\((?:[^()']|'[^']*')*\)/g) || [];
+    for (const rowStr of rowMatches) {
+      const cols = splitValues(rowStr.slice(1, -1));
+      if (Number(cols[0]) === targetSpotId) {
+        spotName = cols[1] || spotName;
+      }
     }
+  }
 
-    function showQuestion() {
-      const q = quizzes[currentIndex];
-      document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
-      document.getElementById("question-text").textContent = q.question_text;
-      document.getElementById("feedback-box").style.display = "none";
-
-      const choicesBox = document.getElementById("choices-box");
-      choicesBox.innerHTML = "";
-
-      const choices = [q.choice_1, q.choice_2, q.choice_3, q.choice_4];
-      choices.forEach((choiceText, index) => {
-        const choiceNum = index + 1;
-        const btn = document.createElement("button");
-        btn.className = "choice-btn";
-        btn.textContent = `${choiceNum}. ${choiceText}`;
-        btn.onclick = () => checkAnswer(choiceNum, btn);
-        choicesBox.appendChild(btn);
+  const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+  let qMatch;
+  while ((qMatch = quizRegex.exec(cleanSql)) !== null) {
+    const cols = splitValues(qMatch[1]);
+    if (Number(cols[0]) === targetSpotId) {
+      matchedQuizzes.push({
+        question_text: cols[1],
+        choice_1: cols[2],
+        choice_2: cols[3],
+        choice_3: cols[4],
+        choice_4: cols[5],
+        correct_choice: cols[6],
+        explanation: cols[7] || "",
+        question_order: Number(cols[8] || 0)
       });
     }
+  }
 
-    function checkAnswer(selectedNum, clickedBtn) {
-      const q = quizzes[currentIndex];
-      const correctNum = Number(q.correct_choice);
-      const allButtons = document.getElementById("choices-box").querySelectorAll("button");
+  matchedQuizzes.sort((a, b) => a.question_order - b.question_order);
 
-      allButtons.forEach((btn, idx) => {
-        btn.disabled = true;
-        if (idx + 1 === correctNum) {
-          btn.style.background = "#dcfce7";
-          btn.style.borderColor = "#16a34a";
-        }
-      });
+  return { spotName, quizzes: matchedQuizzes };
+}
 
-      const resultEl = document.getElementById("feedback-result");
-      if (selectedNum === correctNum) {
-        score++;
-        resultEl.textContent = "⭕ 正解！";
-        resultEl.style.color = "#16a34a";
-      } else {
-        clickedBtn.style.background = "#fee2e2";
-        clickedBtn.style.borderColor = "#dc2626";
-        resultEl.textContent = `❌ 不正解（正解は ${correctNum} 番）`;
-        resultEl.style.color = "#dc2626";
-      }
+function showQuestion() {
+  const q = quizzes[currentIndex];
+  document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
+  document.getElementById("question-text").textContent = q.question_text;
+  document.getElementById("feedback-box").style.display = "none";
 
-      document.getElementById("explanation-text").textContent = q.explanation || "";
-      document.getElementById("next-btn").textContent = (currentIndex + 1 < quizzes.length) ? "次の問題へ" : "結果を見る";
-      document.getElementById("feedback-box").style.display = "block";
+  const choicesBox = document.getElementById("choices-box");
+  choicesBox.innerHTML = "";
+
+  const choices = [q.choice_1, q.choice_2, q.choice_3, q.choice_4];
+  choices.forEach((choiceText, index) => {
+    const choiceNum = index + 1;
+    const btn = document.createElement("button");
+    btn.className = "choice-btn";
+    btn.textContent = `${choiceNum}. ${choiceText}`;
+    btn.onclick = () => checkAnswer(choiceNum, btn);
+    choicesBox.appendChild(btn);
+  });
+}
+
+function checkAnswer(selectedNum, clickedBtn) {
+  const q = quizzes[currentIndex];
+  const correctNum = Number(q.correct_choice);
+  const allButtons = document.getElementById("choices-box").querySelectorAll("button");
+
+  allButtons.forEach((btn, idx) => {
+    btn.disabled = true;
+    if (idx + 1 === correctNum) {
+      btn.style.background = "#dcfce7";
+      btn.style.borderColor = "#16a34a";
+    }
+  });
+
+  const resultEl = document.getElementById("feedback-result");
+  if (selectedNum === correctNum) {
+    score++;
+    resultEl.textContent = "⭕ 正解！";
+    resultEl.style.color = "#16a34a";
+  } else {
+    clickedBtn.style.background = "#fee2e2";
+    clickedBtn.style.borderColor = "#dc2626";
+    resultEl.textContent = `❌ 不正解（正解は ${correctNum} 番）`;
+    resultEl.style.color = "#dc2626";
+  }
+
+  document.getElementById("explanation-text").textContent = q.explanation || "";
+  document.getElementById("next-btn").textContent = (currentIndex + 1 < quizzes.length) ? "次の問題へ" : "結果を見る";
+  document.getElementById("feedback-box").style.display = "block";
+}
+
+function saveBadgeEarned(targetSpotId, title) {
+  const key = "collectedStamps";
+  const saved = JSON.parse(localStorage.getItem(key) || "{}");
+  const now = new Date();
+  const dateStr = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  ].join(".");
+
+  saved[String(targetSpotId)] = {
+    isCollected: true,
+    date: dateStr,
+    name: title || ""
+  };
+
+  localStorage.setItem(key, JSON.stringify(saved));
+}
+
+document.getElementById("next-btn").onclick = () => {
+  currentIndex++;
+  if (currentIndex < quizzes.length) {
+    showQuestion();
+  } else {
+    document.getElementById("quiz-body").style.display = "none";
+    document.getElementById("question-progress").textContent = "完了";
+    document.getElementById("result-body").style.display = "block";
+    document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
+
+    const isCleared = quizzes.length > 0 && score === quizzes.length;
+    if (isCleared) {
+      const spotTitle = document.getElementById("spot-title")?.textContent || "";
+      saveBadgeEarned(spotId, spotTitle);
     }
 
-    document.getElementById("next-btn").onclick = () => {
-      currentIndex++;
-      if (currentIndex < quizzes.length) {
-        showQuestion();
-      } else {
-        document.getElementById("quiz-body").style.display = "none";
-        document.getElementById("question-progress").textContent = "完了";
-        document.getElementById("result-body").style.display = "block";
-        document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
-      }
-    };
+    const badgeMsgEl = document.getElementById("badge-result-msg");
+    if (badgeMsgEl) {
+      badgeMsgEl.textContent = isCleared
+        ? "🎉 バッジを獲得しました！スタンプ帳で確認できます。"
+        : "今回はバッジ未獲得です。もう一度挑戦してみよう！";
+    }
+  }
+};
