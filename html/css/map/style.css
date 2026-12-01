@@ -1,31 +1,47 @@
- :root {
-  --ui-inset-x: 12px;
-  --ui-inset-y: 14px;
-  --ui-inset-bottom: 0px;
-  --ui-scale: 1;
-}
+:root {
+      --ui-inset-x: 12px;
+      --ui-inset-y: 14px;
+      --ui-scale: 1;
+    }
 
- * {
+    * {
       box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      font-family: "Meiryo", sans-serif;
-      background: #f3f4f6;
+      font-family: "Noto Sans JP", "Meiryo", sans-serif;
+      background: #e2e8f0;
+      width:100%;
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
     }
 
-    .mobile-frame {
+    /* コンテナ（デフォルト：レスポンシブ全画面） */
+    .app-shell {
       width: 100%;
-      max-width: 390px;
       height: 100dvh;
-      max-height: 844px;
-      margin: auto;
       display: flex;
       flex-direction: column;
       overflow: hidden;
       background: white;
       position: relative;
+      transition: all 0.25s ease;
+    }
+
+    /* PCで「スマホ枠プレビュー」を選んだ時のスタイル */
+    @media (min-width: 768px) {
+      .app-shell.mode-mobile-frame {
+        width: 410px;
+        height: 844px;
+        max-height: calc(100dvh - 32px);
+        border: 6px solid #1e293b;
+        border-radius: 36px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      }
     }
 
     #map {
@@ -36,16 +52,44 @@
       z-index: 1;
     }
 
+    /* 検索パネル（位置カスタマイズ対応） */
     .search-panel {
       position: absolute;
-      top: 14px;
-      left: 12px;
-      right: 12px;
+      top: calc(var(--ui-inset-y) + env(safe-area-inset-top, 0px));
+      left: var(--ui-inset-x);
+      right: 60px; /* 右上の設定ボタンと被らないように余白確保 */
       z-index: 500;
-      background: white;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
       border-radius: 16px;
       padding: 10px;
-      box-shadow: 0 3px 14px #0002;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      transform: scale(var(--ui-scale));
+      transform-origin: top left;
+      transition: top 0.2s, bottom 0.2s, left 0.2s, right 0.2s, transform 0.2s;
+    }
+
+    /* PC広画面（全画面モード）時は検索パネルの横幅を制限して地図を見やすく */
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame) .search-panel {
+        right: auto;
+        width: 400px;
+      }
+    }
+
+    /* 検索パネルを下配置にした場合 */
+    .app-shell.search-bottom .search-panel {
+      top: auto;
+      bottom: calc(var(--ui-inset-y) + 12px);
+      right: 60px;
+      transform-origin: bottom left;
+    }
+
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame).search-bottom .search-panel {
+        right: auto;
+        width: 400px;
+      }
     }
 
     .search-row {
@@ -56,38 +100,149 @@
     #keyword {
       min-width: 0;
       flex: 1;
-      border: 1px solid #d1d5db;
+      border: 1px solid #cbd5e1;
       border-radius: 10px;
-      padding: 10px;
+      padding: 9px 12px;
       font-size: 14px;
       outline: none;
     }
 
+    #keyword:focus {
+      border-color: #2563eb;
+    }
+
     #search-button {
       border: 0;
-      background: #334155;
+      background: #1e293b;
       color: white;
       border-radius: 10px;
       padding: 0 14px;
       font-size: 14px;
+      font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     #status {
       font-size: 12px;
-      color: #64748b;
-      margin-top: 7px;
+      color: #475569;
+      margin-top: 6px;
     }
 
+    /* 右上：画面位置調整トグルボタン */
+    #layout-toggle-btn {
+      position: absolute;
+      top: calc(var(--ui-inset-y) + env(safe-area-inset-top, 0px));
+      right: var(--ui-inset-x);
+      z-index: 600;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      border: 1px solid #cbd5e1;
+      background: rgba(255, 255, 255, 0.96);
+      color: #1e293b;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+    }
+
+    /* 画面位置調整ドロワー（ポップオーバー） */
+    #layout-drawer {
+      position: absolute;
+      top: calc(var(--ui-inset-y) + 48px + env(safe-area-inset-top, 0px));
+      right: var(--ui-inset-x);
+      z-index: 650;
+      width: 260px;
+      background: rgba(255, 255, 255, 0.98);
+      backdrop-filter: blur(10px);
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      font-size: 12px;
+      color: #1e293b;
+    }
+
+    #layout-drawer.open {
+      display: flex;
+    }
+
+    #locate-button {
+      position: absolute;
+      right: var(--ui-inset-x);
+      bottom: 100px; /* ズームボタンの上に適切な余白を空けて配置 */
+      z-index: 500;
+      width: 34px;   /* Leafletのズームボタンと同じ幅に統一 */
+      height: 34px;  /* Leafletのズームボタンと同じ高さに統一 */
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 4px; /* 角丸もLeafletと揃える */
+      background: white;
+      color: #2563eb;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: none; /* Leaflet標準の枠線スタイルと統一 */
+    }
+
+    #locate-button:hover {
+      background: #f4f4f4;
+    }
+
+    #locate-button:active {
+      background: #eff6ff;
+    }
+
+    #locate-button:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    /* Leafletズームコントロールの位置微調整 */
+    .leaflet-bottom.leaflet-right {
+      right: var(--ui-inset-x);
+      bottom: 12px;
+    }
+
+    /* Leaflet標準の右余白(10px)をリセットして現在地ボタンと左端・右端を揃える */
+    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
+      margin-right: 0;
+      margin-bottom: 12px;
+    }
+    /* 下部ナビゲーション */
     .bottom-nav {
-      height: 76px;
+      height: calc(70px + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
       flex-shrink: 0;
-      border-top: 1px solid #e5e7eb;
+      border-top: 1px solid #e2e8f0;
       display: flex;
       align-items: center;
       justify-content: space-around;
       background: white;
       z-index: 500;
+    }
+
+    /* PC全画面時は下部ナビを画面下中央のフローティングドックに */
+    @media (min-width: 768px) {
+      .app-shell:not(.mode-mobile-frame) .bottom-nav {
+        position: absolute;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 360px;
+        height: 64px;
+        padding-bottom: 0;
+        border: 1px solid #cbd5e1;
+        border-radius: 9999px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      }
     }
 
     .nav-item {
@@ -97,51 +252,23 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
       color: #64748b;
       text-decoration: none;
-      font-size: 12px;
+      font-size: 11px;
     }
 
     .nav-item.active {
-      color: #334155;
-      font-weight: bold;
+      color: #1e293b;
+      font-weight: 700;
     }
 
     .nav-icon {
-      font-size: 21px;
+      font-size: 20px;
       line-height: 1;
     }
 
     .leaflet-popup-content {
-      line-height: 1.7;
-      min-width: 150px;
-    }
-
-    .place-name {
-      font-weight: bold;
-      font-size: 15px;
-    }
-
-    .place-address {
-      font-size: 12px;
-      color: #64748b;
-    }
-
-    .place-category {
-      display: inline-block;
-      margin-top: 5px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: #e2e8f0;
-      font-size: 11px;
-    }
-
-    @media (min-width: 500px) {
-      .mobile-frame {
-        height: 844px;
-        max-height: calc(100dvh - 32px);
-        border: 5px solid #111827;
-        border-radius: 32px;
-      }
+      line-height: 1.6;
+      min-width: 180px;
     }
