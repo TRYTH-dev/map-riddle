@@ -2,6 +2,7 @@ const params = new URLSearchParams(window.location.search);
 const spotId = Number(params.get("spot_id"));
 
 let quizzes = [];
+let badgeData = null; // badge.sql から取得したバッジ情報を保持
 let currentIndex = 0;
 let score = 0;
 
@@ -9,15 +10,28 @@ if (!spotId) {
   alert("スポットが指定されていません");
   window.location.href = "map.html";
 } else {
-  fetch("seed_spots_quiz.sql")
-    .then(res => {
-      if (!res.ok) throw new Error(`HTTPエラー: ${res.status}`);
+  // seed_spots_quiz.sql と badge.sql を同時に読み込む
+  Promise.all([
+    fetch("seed_spots_quiz.sql").then(res => {
+      if (!res.ok) throw new Error(`seed_spots_quiz.sql HTTPエラー: ${res.status}`);
       return res.text();
-    })
-    .then(sqlText => {
-      const result = parseSeedSql(sqlText, spotId);
+    }),
+    fetch("badge.sql")
+      .then(res => (res.ok ? res.text() : ""))
+      .catch(err => {
+        console.warn("badge.sql 読み込みスキップ:", err);
+        return "";
+      })
+  ])
+    .then(([quizSqlText, badgeSqlText]) => {
+      const result = parseSeedSql(quizSqlText, spotId);
       quizzes = result.quizzes;
       document.getElementById("spot-title").textContent = result.spotName;
+
+      // badge.sql から該当スポットのバッジ情報を取得
+      if (badgeSqlText) {
+        badgeData = parseBadgeSql(badgeSqlText, spotId);
+      }
 
       if (quizzes.length === 0) {
         document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
@@ -28,8 +42,20 @@ if (!spotId) {
     .catch(err => {
       console.error("SQL読み込みエラー:", err);
       document.getElementById("spot-title").textContent = "読み込みエラー";
-      document.getElementById("question-text").textContent = "seed_spots_quiz.sql を読み込めませんでした。";
+      document.getElementById("question-text").textContent = "クイズデータの読み込みに失敗しました。";
     });
+}
+
+// SQLのVALUESやSELECT句のカンマ区切り値を安全に分割する共通ヘルパー
+function splitSqlValues(str) {
+  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,]+/g) || []).map(v => {
+    v = v.trim();
+    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
+      const quote = v[0];
+      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
+    }
+    return v === "NULL" ? null : v;
+  });
 }
 
 function parseSeedSql(sql, targetSpotId) {
@@ -37,22 +63,12 @@ function parseSeedSql(sql, targetSpotId) {
   let spotName = `スポット ID: ${targetSpotId}`;
   const matchedQuizzes = [];
 
-  const splitValues = (str) => {
-    return (str.match(/('(?:''|[^'])*'|[^,]+)/g) || []).map(v => {
-      v = v.trim();
-      if (v.startsWith("'") && v.endsWith("'")) {
-        return v.slice(1, -1).replace(/''/g, "'");
-      }
-      return v === "NULL" ? null : v;
-    });
-  };
-
   const spotsRegex = /INSERT\s+INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let sMatch;
   while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
-    const rowMatches = sMatch[1].match(/\((?:[^()']|'[^']*')*\)/g) || [];
+    const rowMatches = sMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
     for (const rowStr of rowMatches) {
-      const cols = splitValues(rowStr.slice(1, -1));
+      const cols = splitSqlValues(rowStr.slice(1, -1));
       if (Number(cols[0]) === targetSpotId) {
         spotName = cols[1] || spotName;
       }
@@ -62,7 +78,7 @@ function parseSeedSql(sql, targetSpotId) {
   const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
   let qMatch;
   while ((qMatch = quizRegex.exec(cleanSql)) !== null) {
-    const cols = splitValues(qMatch[1]);
+    const cols = splitSqlValues(qMatch[1]);
     if (Number(cols[0]) === targetSpotId) {
       matchedQuizzes.push({
         question_text: cols[1],
@@ -80,6 +96,46 @@ function parseSeedSql(sql, targetSpotId) {
   matchedQuizzes.sort((a, b) => a.question_order - b.question_order);
 
   return { spotName, quizzes: matchedQuizzes };
+}
+
+// badge.sql から対象 spot_id のバッジ情報を抽出
+function parseBadgeSql(sql, targetSpotId) {
+  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  // パターン1: INSERT INTO badges ... VALUES (...), (...)
+  const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+  let vMatch;
+  while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
+    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    for (const rowStr of rowMatches) {
+      const cols = splitSqlValues(rowStr.slice(1, -1));
+      if (Number(cols[0]) === targetSpotId) {
+        return {
+          id: Number(cols[0]),
+          name: cols[1] || "",
+          description: cols[2] || "",
+          icon: cols[3] || "🏅"
+        };
+      }
+    }
+  }
+
+  // パターン2: INSERT INTO badges ... SELECT ... WHERE NOT EXISTS
+  const selectRegex = /INSERT\s+INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+  let sMatch;
+  while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
+    const cols = splitSqlValues(sMatch[1]);
+    if (Number(cols[0]) === targetSpotId) {
+      return {
+        id: Number(cols[0]),
+        name: cols[1] || "",
+        description: cols[2] || "",
+        icon: cols[3] || "🏅"
+      };
+    }
+  }
+
+  return null;
 }
 
 function showQuestion() {
@@ -132,7 +188,7 @@ function checkAnswer(selectedNum, clickedBtn) {
   document.getElementById("feedback-box").style.display = "block";
 }
 
-function saveBadgeEarned(targetSpotId, title) {
+function saveBadgeEarned(targetSpotId, fallbackTitle) {
   const key = "collectedStamps";
   const saved = JSON.parse(localStorage.getItem(key) || "{}");
   const now = new Date();
@@ -142,10 +198,13 @@ function saveBadgeEarned(targetSpotId, title) {
     String(now.getDate()).padStart(2, "0")
   ].join(".");
 
+  // badge.sql から取得できた情報があればそれを優先して保存
   saved[String(targetSpotId)] = {
     isCollected: true,
     date: dateStr,
-    name: title || ""
+    name: badgeData?.name || fallbackTitle || "",
+    description: badgeData?.description || "",
+    icon: badgeData?.icon || "🏅"
   };
 
   localStorage.setItem(key, JSON.stringify(saved));
@@ -162,16 +221,21 @@ document.getElementById("next-btn").onclick = () => {
     document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
 
     const isCleared = quizzes.length > 0 && score === quizzes.length;
+    const spotTitle = document.getElementById("spot-title")?.textContent || "";
+
     if (isCleared) {
-      const spotTitle = document.getElementById("spot-title")?.textContent || "";
       saveBadgeEarned(spotId, spotTitle);
     }
 
     const badgeMsgEl = document.getElementById("badge-result-msg");
     if (badgeMsgEl) {
-      badgeMsgEl.textContent = isCleared
-        ? "🎉 バッジを獲得しました！スタンプ帳で確認できます。"
-        : "今回はバッジ未獲得です。もう一度挑戦してみよう！";
+      if (isCleared) {
+        const icon = badgeData?.icon || "🎉";
+        const name = badgeData?.name || `${spotTitle} バッジ`;
+        badgeMsgEl.textContent = `${icon} 「${name}」を獲得しました！スタンプ帳で確認できます。`;
+      } else {
+        badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
+      }
     }
   }
 };
