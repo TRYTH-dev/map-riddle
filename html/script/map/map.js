@@ -216,7 +216,7 @@
       { id: "04", name: "南京町", lat: 34.6882, lng: 135.1890, url: "quiz.html?spot_id=4" },
       { id: "05", name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url: "quiz.html?spot_id=5" },
       { id: "06", name: "生田神社", lat: 34.6949, lng: 135.1907, url: "quiz.html?spot_id=6" },
-      { id: "07", name: "北野異人館街（風見鶏の館）", lat: 34.7014, lng: 135.1895, url: "quiz.html?spot_id=7" },
+      { id: "07", name: "風見鶏の館", lat: 34.7014, lng: 135.1895, url: "quiz.html?spot_id=7" },
       { id: "08", name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url: "quiz.html?spot_id=8" },
       { id: "09", name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url: "quiz.html?spot_id=9" },
       { id: "10", name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url: "quiz.html?spot_id=10" },

@@ -18,22 +18,48 @@
   <main class="container">
 
     <!-- ユーザー情報カード -->
-    <section class="card profile-card">
-      <div class="profile-left">
-        <div class="avatar-wrapper">
-          <svg class="avatar-icon" viewBox="0 0 24 24">
-            <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-          </svg>
-          <span class="google-badge-icon">G</span>
-        </div>
-        <div class="user-info">
-          <h2 class="user-name">山田 太郎</h2>
-          <p class="user-email">taro.yamada@gmail.com</p>
-          <span class="link-status-badge">Googleアカウント連携中</span>
-        </div>
-      </div>
-      <button class="profile-menu-btn" aria-label="アカウント切り替え">⇅</button>
-    </section>
+   <section class="card profile-card" id="profileCard">
+  <div class="profile-left">
+    <div class="avatar-wrapper">
+      <svg id="defaultAvatarSvg" class="avatar-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+      </svg>
+      <img
+        id="userAvatarImg"
+        src=""
+        alt="プロフィール画像"
+        style="display: none; width: 100%; height: 100%; border-radius: 50%; object-fit: cover;"
+      />
+      <span class="google-badge-icon">G</span>
+    </div>
+
+    <div class="user-info">
+      <div class="user-name" id="userName">ゲストユーザー</div>
+      <div class="user-email" id="userEmail">未連携</div>
+      <span class="link-status-badge" id="linkStatusBadge">未連携</span>
+    </div>
+  </div>
+
+  <!-- 右側の操作エリア（連携中はログアウト／切り替え、未連携時は連携） -->
+  <div id="accountActions" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+    <button
+      type="button"
+      id="switchGoogleAccountBtn"
+      title="Googleアカウントを連携・切り替え"
+      style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 15px; cursor: pointer; color: #0b1c30;"
+    >
+     アカウント切替
+    </button>
+
+    <button
+      type="button"
+      id="logoutGoogleBtn"
+      style="display: none; background: #ffffff; border: 1px solid #fca5a5; color: #dc2626; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+    >
+      ログアウト
+    </button>
+  </div>
+</section>
 
     <!-- エリア別達成状況リスト -->
     <section class="card area-list-card">
@@ -235,6 +261,7 @@
         <span>マイページ</span>
       </a>
     </nav>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="script/mypage/script.js"></script>
 </body>
 </html>
