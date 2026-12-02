@@ -4,10 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>マイページ - 神戸観光クイズ</title>
-  <link rel="stylesheet" href="css/mypage/style.css">
+    <link rel="stylesheet" href="css/mypage/style.css">
 </head>
 <body>
-
   <!-- 上部ヘッダー（2枚目のデザインを踏襲） -->
   <header class="top-header">
     <button class="back-btn" onclick="history.back()" aria-label="戻る">‹</button>
@@ -219,29 +218,22 @@
   </main>
 
   <!-- 下部フローティングナビゲーション（2枚目と同じデザイン） -->
-  <nav class="floating-nav">
-    <a href="map.html" class="nav-item">
-      <svg class="nav-icon" viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M12 2v4m0 12v4M2 12h4m12 0h4"></path>
-      </svg>
-      <span>マップ</span>
-    </a>
-    <a href="badge.html" class="nav-item">
-      <svg class="nav-icon" viewBox="0 0 24 24">
-        <rect x="4" y="4" width="16" height="16" rx="2"></rect>
-        <path d="M4 9h16M4 14h16"></path>
-      </svg>
-      <span>スタンプ履歴</span>
-    </a>
-    <a href="mypage.html" class="nav-item active">
-      <svg class="nav-icon" viewBox="0 0 24 24">
-        <circle cx="12" cy="7" r="3"></circle>
-        <path d="M8 21h8l-1-9H9l-1 9z"></path>
-      </svg>
-      <span>マイページ</span>
-    </a>
-  </nav>
+      <nav class="bottom-nav">
+      <a href="map.html" class="nav-item ">
+        <span class="nav-icon">⌖</span>
+        <span>マップ</span>
+      </a>
+
+      <a href="badge.html" class="nav-item">
+        <span class="nav-icon">▤</span>
+        <span>スタンプ履歴</span>
+      </a>
+
+      <a href="mypage.html" class="nav-item active">
+        <span class="nav-icon">♙</span>
+        <span>マイページ</span>
+      </a>
+    </nav>
 <script src="script/mypage/script.js"></script>
 </body>
 </html>

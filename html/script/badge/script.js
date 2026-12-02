@@ -6,15 +6,46 @@ function loadData() {
   const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
 
   const baseStamps = [
-    { id: 1, categoryId: 1, name: "神戸ポートタワー", shortArea: "WF", badgeImg: "images/badges/1.png", date: "", isCollected: false },
-    { id: 2, categoryId: 2, name: "風見鶏の館", shortArea: "北野", badgeImg: "images/badges/2.png", date: "", isCollected: false },
-    { id: 3, categoryId: 2, name: "生田神社", shortArea: "三宮", badgeImg: "images/badges/3.png", date: "", isCollected: false },
-    { id: 4, categoryId: 1, name: "南京町 中華街", shortArea: "元町", badgeImg: "images/badges/4.png", date: "", isCollected: false },
-    { id: 5, categoryId: 3, name: "六甲山 天覧台", shortArea: "六甲", badgeImg: "images/badges/5.png", date: "", isCollected: false },
-    { id: 6, categoryId: 3, name: "有馬温泉 湯けむり", shortArea: "有馬", badgeImg: "images/badges/6.png", date: "", isCollected: false },
-    { id: 7, categoryId: 1, name: "BE KOBE", shortArea: "WF", badgeImg: "images/badges/7.png", date: "", isCollected: false },
-    { id: 8, categoryId: 4, name: "布引ハーブ園", shortArea: "布引", badgeImg: "images/badges/8.png", date: "", isCollected: false }
-  ];
+{"id":1,"categoryId":1,"name":"神戸ポートタワー","shortArea":"港","icon":"🗼"},
+{"id":2,"categoryId":1,"name":"メリケンパーク","shortArea":"港","icon":"⚓"},
+{"id":3,"categoryId":1,"name":"神戸ハーバーランド umie","shortArea":"港","icon":"🛍️"},
+{"id":4,"categoryId":1,"name":"南京町","shortArea":"元町","icon":"🥟"},
+{"id":5,"categoryId":1,"name":"神戸旧居留地","shortArea":"元町","icon":"🏛️"},
+{"id":6,"categoryId":2,"name":"生田神社","shortArea":"三宮","icon":"⛩️"},
+{"id":7,"categoryId":2,"name":"風見鶏の館","shortArea":"北野","icon":"🐓"},
+{"id":8,"categoryId":2,"name":"神戸布引ハーブ園","shortArea":"新神戸","icon":"🌿"},
+{"id":9,"categoryId":4,"name":"神戸どうぶつ王国","shortArea":"ポートアイランド","icon":"🦜"},
+{"id":10,"categoryId":3,"name":"摩耶山 掬星台","shortArea":"摩耶","icon":"🌃"},
+{"id":11,"categoryId":3,"name":"六甲ガーデンテラス","shortArea":"六甲","icon":"🌄"},
+{"id":12,"categoryId":3,"name":"有馬温泉","shortArea":"有馬","icon":"♨️"},
+{"id":13,"categoryId":4,"name":"神戸須磨シーワールド","shortArea":"須磨","icon":"🐋"},
+{"id":14,"categoryId":4,"name":"王子動物園","shortArea":"灘","icon":"🐼"},
+{"id":15,"categoryId":4,"name":"灘浜サイエンススクエア","shortArea":"灘","icon":"🔬"},
+{"id":16,"categoryId":1,"name":"神戸海洋博物館","shortArea":"港","icon":"🚢"},
+{"id":17,"categoryId":2,"name":"萌黄の館","shortArea":"北野","icon":"🏡"},
+{"id":18,"categoryId":2,"name":"ラインの館","shortArea":"北野","icon":"🏠"},
+{"id":19,"categoryId":2,"name":"うろこの家・展望ギャラリー","shortArea":"北野","icon":"🏰"},
+{"id":20,"categoryId":2,"name":"英国館","shortArea":"北野","icon":"🇬🇧"},
+{"id":21,"categoryId":2,"name":"ベンの家","shortArea":"北野","icon":"🦌"},
+{"id":22,"categoryId":2,"name":"洋館長屋（仏蘭西館）","shortArea":"北野","icon":"🇫🇷"},
+{"id":23,"categoryId":2,"name":"山手八番館","shortArea":"北野","icon":"🪑"},
+{"id":24,"categoryId":2,"name":"北野外国人倶楽部","shortArea":"北野","icon":"🌍"},
+{"id":25,"categoryId":2,"name":"坂の上の異人館","shortArea":"北野","icon":"🏯"},
+{"id":26,"categoryId":2,"name":"神戸トリックアート 不思議な領事館","shortArea":"北野","icon":"🎨"},
+{"id":27,"categoryId":2,"name":"神戸北野美術館","shortArea":"北野","icon":"🖼️"},
+{"id":28,"categoryId":2,"name":"香りの家オランダ館","shortArea":"北野","icon":"🌷"},
+{"id":29,"categoryId":2,"name":"デンマーク館","shortArea":"北野","icon":"🇩🇰"},
+{"id":30,"categoryId":2,"name":"ウィーン・オーストリアの家","shortArea":"北野","icon":"🎻"},
+{"id":31,"categoryId":2,"name":"KOTO no HAKO KOBE","shortArea":"新神戸","icon":"🎭"},
+{"id":32,"categoryId":1,"name":"アトア（átoa）","shortArea":"港","icon":"🐠"},
+{"id":33,"categoryId":3,"name":"市章山","shortArea":"山麓","icon":"🏔️"},
+{"id":34,"categoryId":3,"name":"錨山","shortArea":"山麓","icon":"⚓"},
+{"id":35,"categoryId":3,"name":"堂徳山","shortArea":"山麓","icon":"🌲"},
+{"id":36,"categoryId":4,"name":"バンドー神戸青少年科学館","shortArea":"ポートアイランド","icon":"🪐"},
+{"id":37,"categoryId":1,"name":"ハーバーランドmozaiku","shortArea":"港","icon":"🎡"},
+{"id":38,"categoryId":1,"name":"ハーバーセンター","shortArea":"港","icon":"🛍️"},
+{"id":39,"categoryId":1,"name":"プロメナ神戸","shortArea":"港","icon":"🛍️"}
+];
 
   appData = {
     categories: [

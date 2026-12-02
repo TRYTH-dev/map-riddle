@@ -1,413 +1,635 @@
- :root {
-      --bg-page: #f5f7fa;
-      --bg-card: #ffffff;
-      --text-main: #1e293b;
-      --text-sub: #64748b;
-      --primary-blue: #1d63dc;
-      --primary-blue-hover: #1752b8;
-      --badge-blue-bg: #eef4ff;
-      --badge-blue-text: #1d63dc;
-      --pass-green-bg: #ecfdf5;
-      --pass-green-border: #6ee7b7;
-      --pass-green-text: #059669;
-      --border-light: #e2e8f0;
-    }
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+:root {
+  --surface: #f8f9ff;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #eff4ff;
+  --surface-container: #e5eeff;
+  --surface-container-high: #dce9ff;
+  --primary: #081534;
+  --primary-container: #1e2a4a;
+  --secondary: #0051d5;
+  --secondary-container: #316bf3;
+  --secondary-fixed: #dbe1ff;
+  --on-surface: #0b1c30;
+  --on-surface-variant: #45464e;
+  --outline: #76777f;
+  --outline-variant: #c6c6cf;
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
-      background-color: var(--bg-page);
-      color: var(--text-main);
-      padding-bottom: 110px; /* 下部フローティングバーの余白 */
-    }
+  /* スタンプ帳のグリーン系アクセント */
+  --stamp-green-start: #0f766e;
+  --stamp-green-end: #059669;
+  --stamp-green-pill: rgba(255, 255, 255, 0.18);
+  --stamp-green-gold: #fbbf24;
 
-    /* 上部ヘッダー（2枚目と同じスタイル） */
-    .top-header {
-      background-color: var(--bg-card);
-      border-bottom: 1px solid var(--border-light);
-      padding: 16px 32px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
+  /* 既存変数マッピング */
+  --bg-page: var(--surface);
+  --bg-card: var(--surface-container-lowest);
+  --text-main: var(--on-surface);
+  --text-sub: var(--on-surface-variant);
+  --primary-blue: var(--secondary);
+  --primary-blue-hover: var(--primary-container);
+  --badge-blue-bg: var(--surface-container-low);
+  --badge-blue-text: var(--secondary);
+  --pass-green-bg: #ecfdf5;
+  --pass-green-border: #6ee7b7;
+  --pass-green-text: #059669;
+  --border-light: rgba(226, 232, 240, 0.9);
+}
 
-    .back-btn {
-      background: none;
-      border: none;
-      font-size: 20px;
-      color: var(--text-main);
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 8px;
-      transition: background 0.2s;
-    }
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
 
-    .back-btn:hover {
-      background-color: #f1f5f9;
-    }
+/* PC・スマホともに縦スクロールを確実に有効化 */
+html {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
+}
 
-    .header-title {
-      font-size: 18px;
-      font-weight: 700;
-    }
+body {
+  width: 100%;
+  min-height: 100vh;
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
+  overflow-x: clip;
+  overflow-y: visible;
+  -webkit-font-smoothing: antialiased;
+}
 
-    /* メインコンテナ（PCワイド表示） */
-    .container {
-      max-width: 1140px;
-      margin: 28px auto;
-      padding: 0 24px;
-      display: flex;
-      flex-direction: column;
-      gap: 24px;
-    }
+::-webkit-scrollbar {
+  display: none;
+}
 
-    /* 共通カードスタイル */
-    .card {
-      background-color: var(--bg-card);
-      border-radius: 16px;
-      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-      border: 1px solid rgba(226, 232, 240, 0.8);
-    }
+/* =========================================
+   上部ヘッダー
+========================================= */
+.top-header {
+  background-color: var(--bg-card);
+  border-bottom: 1px solid var(--border-light);
+  padding: max(env(safe-area-inset-top, 14px), 14px) 20px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 10px rgba(8, 21, 52, 0.03);
+}
 
-    /* 1. ユーザープロフィールカード */
-    .profile-card {
-      padding: 24px 32px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
+.back-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  color: var(--text-main);
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s, transform 0.15s;
+}
 
-    .profile-left {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
+.back-btn:hover {
+  background-color: var(--surface-container-low);
+}
 
-    .avatar-wrapper {
-      position: relative;
-      width: 72px;
-      height: 72px;
-      border-radius: 50%;
-      background-color: #dbeafe;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
+.back-btn:active {
+  background-color: var(--surface-container);
+  transform: scale(0.95);
+}
 
-    .avatar-icon {
-      width: 40px;
-      height: 40px;
-      fill: #3b82f6;
-    }
+.header-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
 
-    .google-badge-icon {
-      position: absolute;
-      bottom: -2px;
-      right: -2px;
-      width: 26px;
-      height: 26px;
-      background: #ffffff;
-      border-radius: 50%;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 14px;
-      color: #4285F4;
-    }
+/* =========================================
+   メインコンテナ & 共通カード
+========================================= */
+.container {
+  width: 100%;
+  max-width: 1140px;
+  margin: 20px auto;
+  padding: 0 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
 
-    .user-info {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
+.card {
+  width: 100%;
+  background-color: var(--bg-card);
+  border-radius: 16px;
+  box-shadow: 0 10px 25px -5px rgba(8, 21, 52, 0.05), 0 4px 10px -2px rgba(8, 21, 52, 0.03);
+  border: 1px solid #f1f5f9;
+}
 
-    .user-name {
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
+/* =========================================
+   スタンプ帳ヒーローカード（神戸市観光スタンプ帳）
+========================================= */
+.stamp-hero-card {
+  background: linear-gradient(135deg, var(--stamp-green-start) 0%, var(--stamp-green-end) 100%);
+  color: #ffffff;
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow: 0 12px 24px -6px rgba(5, 150, 105, 0.25);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
-    .user-email {
-      font-size: 14px;
-      color: var(--text-sub);
-    }
+.stamp-hero-tag {
+  display: inline-block;
+  width: fit-content;
+  background-color: var(--stamp-green-pill);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
 
-    .link-status-badge {
-      display: inline-block;
-      margin-top: 4px;
-      background-color: #f1f5f9;
-      color: #475569;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 12px;
-      border-radius: 999px;
-      width: fit-content;
-    }
+.stamp-hero-title {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
 
-    .profile-menu-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: none;
-      background-color: #f8fafc;
-      color: var(--text-sub);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: background 0.2s;
-    }
+.stamp-progress-box {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
 
-    .profile-menu-btn:hover {
-      background-color: #e2e8f0;
-    }
+.stamp-count-main {
+  font-size: 24px;
+  font-weight: 700;
+}
 
-    /* 2. エリア別リストカード */
-    .area-list-card {
-      padding: 8px 32px 24px;
-    }
+.stamp-rate-value {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--stamp-green-gold);
+  text-align: right;
+}
 
-    .area-item {
-      border-bottom: 1px solid var(--border-light);
-      padding: 20px 0;
-    }
+.stamp-progress-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
 
-    .area-item:last-child {
-      border-bottom: none;
-    }
+.stamp-progress-fill {
+  height: 100%;
+  background-color: #ffffff;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
 
-    .area-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-    }
+.stamp-hero-sub {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.9);
+}
 
-    .area-title-group {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      font-size: 17px;
-    }
+/* =========================================
+   フィルタータブ（すべて / ウォーターフロント / 北野・三宮）
+========================================= */
+.filter-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
 
-    .pin-icon {
-      font-size: 18px;
-    }
+.filter-tab {
+  background-color: var(--bg-card);
+  color: var(--text-sub);
+  border: 1px solid #e2e8f0;
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
 
-    .area-num {
-      font-weight: 700;
-      color: var(--text-main);
-    }
+.filter-tab:hover {
+  background-color: var(--surface-container-low);
+  color: var(--text-main);
+}
 
-    .area-item.is-open .area-num,
-    .area-item.is-open .area-name {
-      color: var(--primary-blue);
-    }
+.filter-tab.active {
+  background-color: var(--stamp-green-end);
+  border-color: var(--stamp-green-end);
+  color: #ffffff;
+}
 
-    .area-name {
-      color: #475569;
-      font-weight: 500;
-    }
+/* =========================================
+   スタンプ3列グリッド（スマホ3列・PCでも見やすく配置）
+========================================= */
+.stamp-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
 
-    .area-actions {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
+@media (min-width: 769px) {
+  .stamp-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+  }
+}
 
-    .rate-pill {
-      background-color: var(--badge-blue-bg);
-      color: var(--badge-blue-text);
-      font-weight: 700;
-      font-size: 14px;
-      padding: 6px 16px;
-      border-radius: 999px;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+.stamp-slot-card {
+  position: relative;
+  background-color: var(--surface);
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 18px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  min-width: 0;
+}
 
-    .toggle-btn {
-      background-color: var(--primary-blue);
-      color: #ffffff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 20px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.2s;
-      min-width: 84px;
-    }
+.stamp-slot-card.is-unlocked {
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--pass-green-border);
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.08);
+}
 
-    .toggle-btn:hover {
-      background-color: var(--primary-blue-hover);
-    }
+.area-tag-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background-color: #e2e8f0;
+  color: #475569;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1.2;
+}
 
-    /* アコーディオン展開エリア */
-    .area-details {
-      display: none;
-      margin-top: 20px;
-      background-color: #f8fafc;
-      border: 1px solid var(--border-light);
-      border-radius: 14px;
-      padding: 20px 24px;
-    }
+.lock-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: #e2e8f0;
+  color: #94a3b8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 6px;
+  flex-shrink: 0;
+}
 
-    .area-item.is-open .area-details {
-      display: block;
-    }
+.stamp-slot-card.is-unlocked .lock-circle {
+  background-color: var(--pass-green-bg);
+  color: var(--stamp-green-end);
+}
 
-    .details-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 16px;
-      font-size: 14px;
-      color: var(--text-sub);
-    }
+.stamp-spot-name {
+  width: 100%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-    /* PC画面ではスポットカードを2列グリッドで並べる */
-    .spot-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 16px;
-    }
+.stamp-status-text {
+  font-size: 11px;
+  color: #94a3b8;
+  line-height: 1.35;
+}
 
-    @media (max-width: 768px) {
-      .spot-grid {
-        grid-template-columns: 1fr;
-      }
-      .area-row {
-        flex-wrap: wrap;
-      }
-    }
+/* =========================================
+   マイページ：プロフィール・エリアアコーディオン
+========================================= */
+.profile-card {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-    .spot-card {
-      background-color: #ffffff;
-      border: 1px solid var(--border-light);
-      border-radius: 12px;
-      padding: 18px 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+.profile-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  flex: 1;
+}
 
-    .spot-card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-    }
+.avatar-wrapper {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background-color: var(--surface-container-low);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
 
-    .spot-title {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--text-main);
-    }
+.avatar-icon {
+  width: 36px;
+  height: 36px;
+  fill: var(--primary);
+}
 
-    .pass-badge {
-      background-color: #dbeafe;
-      color: var(--primary-blue);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 4px 12px;
-      border-radius: 6px;
-      white-space: nowrap;
-    }
+.google-badge-icon {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 24px;
+  height: 24px;
+  background: #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(8, 21, 52, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 12px;
+  color: #4285F4;
+}
 
-    .quiz-results-row {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
+.user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
 
-    .q-badge {
-      background-color: var(--pass-green-bg);
-      border: 1px solid var(--pass-green-border);
-      color: var(--pass-green-text);
-      font-size: 13px;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
-    }
+.user-name {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-main);
+}
 
-    .q-summary {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--primary-blue);
-      margin-left: 4px;
-    }
+.user-email {
+  font-size: 13px;
+  color: var(--text-sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-    .spot-card-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding-top: 10px;
-      border-top: 1px dashed #e2e8f0;
-      font-size: 13px;
-      color: var(--text-sub);
-    }
+.link-status-badge {
+  display: inline-block;
+  margin-top: 2px;
+  background-color: var(--surface-container-low);
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  width: fit-content;
+}
 
-    .score-highlight {
-      color: var(--primary-blue);
-      font-weight: 700;
-      font-size: 15px;
-    }
+.area-list-card {
+  padding: 4px 20px 16px;
+}
 
-    /* 下部フローティングナビゲーション（2枚目と同じカプセル型） */
-    .floating-nav {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%);
-      background-color: #ffffff;
-      border-radius: 999px;
-      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.12);
-      border: 1px solid var(--border-light);
-      display: flex;
-      align-items: center;
-      padding: 10px 36px;
-      gap: 56px;
-      z-index: 200;
-    }
+.area-item {
+  border-bottom: 1px solid var(--border-light);
+  padding: 18px 0;
+}
 
-    .nav-item {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      text-decoration: none;
-      color: var(--text-sub);
-      font-size: 12px;
-      font-weight: 600;
-      transition: color 0.2s;
-    }
+.area-item:last-child {
+  border-bottom: none;
+}
 
-    .nav-item:hover {
-      color: var(--text-main);
-    }
+.area-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 
-    .nav-item.active {
-      color: var(--primary-blue);
-    }
+.area-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  min-width: 0;
+  flex: 1;
+}
 
-    .nav-icon {
-      width: 22px;
-      height: 22px;
-      stroke: currentColor;
-      fill: none;
-      stroke-width: 1.8;
-    }
+.area-num {
+  font-weight: 700;
+  color: var(--text-main);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.area-item.is-open .area-num,
+.area-item.is-open .area-name {
+  color: var(--primary-blue);
+}
+
+.area-name {
+  color: var(--text-sub);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.area-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.rate-pill {
+  background-color: var(--badge-blue-bg);
+  color: var(--badge-blue-text);
+  font-weight: 700;
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.toggle-btn {
+  background-color: var(--primary-blue);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 76px;
+  white-space: nowrap;
+  transition: background-color 0.2s, transform 0.15s;
+}
+
+.toggle-btn:hover {
+  background-color: var(--primary-blue-hover);
+}
+
+.toggle-btn:active {
+  transform: scale(0.97);
+}
+
+.area-details {
+  display: none;
+  margin-top: 16px;
+  background-color: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: 14px;
+  padding: 16px;
+}
+
+.area-item.is-open .area-details {
+  display: block;
+}
+
+.spot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 768px) {
+  .spot-grid {
+    grid-template-columns: 1fr;
+  }
+  .area-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .area-actions {
+    width: 100%;
+    padding-left: 24px;
+  }
+}
+
+.spot-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quiz-results-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.q-badge {
+  background-color: var(--pass-green-bg);
+  border: 1px solid var(--pass-green-border);
+  color: var(--pass-green-text);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+/* =========================================
+   下部ナビゲーション（スマホ＆モバイル枠モード）
+========================================= */
+.bottom-nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(70px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  flex-shrink: 0;
+  border-top: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  background: #ffffff;
+  z-index: 500;
+}
+
+.nav-item {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+  color: #64748b;
+  text-decoration: none;
+  font-size: 11px;
+}
+
+.nav-item.active {
+  color: #1e293b;
+  font-weight: 700;
+}
+
+.nav-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* PC全画面時は下部ナビを画面下中央のフローティングドックに */
+@media (min-width: 768px) {
+  .bottom-nav {
+    left: 50% !important;
+    right: auto !important;
+    bottom: 20px !important;
+    transform: translateX(-50%) !important;
+    width: fit-content !important;
+    min-width: 360px !important;
+    max-width: calc(100vw - 32px) !important;
+    height: 64px !important;
+    padding: 0 32px !important;
+    gap: 36px !important;
+    justify-content: center !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 9999px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14) !important;
+  }
+
+  .bottom-nav .nav-item {
+    flex: 0 1 auto !important;
+    height: auto !important;
+    min-width: 88px !important;
+    padding: 6px 10px !important;
+  }
+}
