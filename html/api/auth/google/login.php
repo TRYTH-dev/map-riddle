@@ -19,6 +19,16 @@ $params = [
     'state' => $state,
 ];
 
+// ここから追記：mypage の script.js からのアクセスの場合だけアカウント切替画面を表示
+$isFromMypageScript = (
+    ($_GET['from'] ?? '') === 'mypage'
+    && ($_GET['src'] ?? '') === 'script.js'
+);
+
+if ($isFromMypageScript) {
+    $params['prompt'] = 'select_account';
+}
+
 $authorizationUrl =
     $config['authorization_endpoint'] . '?' .
     http_build_query($params);
