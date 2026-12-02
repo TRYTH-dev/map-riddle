@@ -4,6 +4,14 @@
       button.textContent = isOpen ? '閉じる' : '解除';
     }
     async function updateCurrentUserUI() {
+
+  function toggleArea(button) {
+    const areaItem = button.closest('.area-item');
+    const isOpen = areaItem.classList.toggle('is-open');
+    button.textContent = isOpen ? '閉じる' : '解除';
+  }
+  async function updateCurrentUserUI() {
+
   const nameEl = document.getElementById("userName");
   const emailEl = document.getElementById("userEmail");
   const badgeEl = document.getElementById("linkStatusBadge");
