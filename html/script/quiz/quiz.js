@@ -1,5 +1,6 @@
 const params = new URLSearchParams(window.location.search);
-const spotId = Number(params.get("spot_id"));
+const rawId = params.get("spot_id") || params.get("id") || params.get("spot");
+const spotId = Number(rawId);
 
 let quizzes = [];
 let badgeData = null; // badge.sql から取得したバッジ情報を保持
