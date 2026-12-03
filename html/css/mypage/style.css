@@ -69,7 +69,7 @@ body {
 }
 
 /* =========================================
-   上部ヘッダー
+   上部ヘッダー & 言語切り替えメニュー
 ========================================= */
 .top-header {
   background-color: var(--bg-card);
@@ -113,6 +113,89 @@ body {
   font-weight: 700;
   color: var(--text-main);
   letter-spacing: -0.01em;
+}
+
+.top-header .lang-menu-wrapper {
+  margin-left: auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.top-header .lang-btn {
+  background: none;
+  border: none;
+  color: var(--text-main);
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.2s, transform 0.15s;
+}
+
+.top-header .lang-btn:hover {
+  background-color: var(--surface-container-low);
+}
+
+.top-header .lang-btn:active {
+  background-color: var(--surface-container);
+  transform: scale(0.95);
+}
+
+.top-header .lang-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 148px;
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 10px 25px -5px rgba(8, 21, 52, 0.12), 0 4px 10px -2px rgba(8, 21, 52, 0.06);
+  padding: 6px;
+  z-index: 1000;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.top-header .lang-dropdown.is-open {
+  display: flex;
+}
+
+.top-header .lang-option {
+  width: 100%;
+  background: none;
+  border: none;
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #0b1c30;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: background-color 0.15s;
+}
+
+.top-header .lang-option:hover {
+  background-color: #eff4ff;
+}
+
+.top-header .lang-option.active {
+  background-color: #eff4ff;
+  color: #0051d5;
+  font-weight: 700;
+}
+
+.top-header .lang-option.active::after {
+  content: "✓";
+  font-size: 13px;
+  font-weight: 700;
 }
 
 /* =========================================

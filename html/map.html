@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>観光クイズマップ</title>
+  <title data-i18n="page_title_map">観光クイズマップ</title>
+<link rel="icon" href="../ico/ico.png?v=1" />
+<link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -28,6 +30,8 @@
         type="button"
         title="画面位置・サイズを調整"
         aria-label="画面位置・サイズを調整"
+        data-i18n-title="map_layout_btn_title"
+        data-i18n-aria="map_layout_btn_title"
       >
         ⚙
       </button>
@@ -35,23 +39,23 @@
       <!-- 画面位置調整パネル -->
       <div id="layout-drawer">
         <div class="font-bold text-sm border-b pb-1 flex justify-between items-center">
-          <span>画面レイアウト調整</span>
-          <button id="layout-reset-btn" type="button" class="text-xs text-blue-600 hover:underline">リセット</button>
+          <span data-i18n="map_layout_title">画面レイアウト調整</span>
+          <button id="layout-reset-btn" type="button" class="text-xs text-blue-600 hover:underline" data-i18n="map_layout_reset">リセット</button>
         </div>
         
         <!-- 検索バー上下位置 -->
         <div class="flex flex-col gap-1">
-          <span class="font-semibold text-slate-600">検索バーの位置</span>
+          <span class="font-semibold text-slate-600" data-i18n="map_search_pos_label">検索バーの位置</span>
           <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
-            <button type="button" data-pos="top" class="pos-opt py-1 rounded-md bg-white shadow-sm font-semibold">上部</button>
-            <button type="button" data-pos="bottom" class="pos-opt py-1 rounded-md text-slate-600">下部（片手用）</button>
+            <button type="button" data-pos="top" class="pos-opt py-1 rounded-md bg-white shadow-sm font-semibold" data-i18n="map_pos_top">上部</button>
+            <button type="button" data-pos="bottom" class="pos-opt py-1 rounded-md text-slate-600" data-i18n="map_pos_bottom">下部（片手用）</button>
           </div>
         </div>
 
         <!-- 端からの余白（上下位置微調整） -->
         <label class="flex flex-col gap-1">
           <div class="flex justify-between">
-            <span class="font-semibold text-slate-600">上下の余白位置</span>
+            <span class="font-semibold text-slate-600" data-i18n="map_margin_y">上下の余白位置</span>
             <span id="val-y">14px</span>
           </div>
           <input id="range-y" type="range" min="8" max="80" value="14" class="accent-blue-600">
@@ -60,7 +64,7 @@
         <!-- 端からの余白（左右位置微調整） -->
         <label class="flex flex-col gap-1">
           <div class="flex justify-between">
-            <span class="font-semibold text-slate-600">左右の余白位置</span>
+            <span class="font-semibold text-slate-600" data-i18n="map_margin_x">左右の余白位置</span>
             <span id="val-x">12px</span>
           </div>
           <input id="range-x" type="range" min="8" max="60" value="12" class="accent-blue-600">
@@ -69,7 +73,7 @@
         <!-- UIサイズ拡大縮小 -->
         <label class="flex flex-col gap-1">
           <div class="flex justify-between">
-            <span class="font-semibold text-slate-600">検索バーの大きさ</span>
+            <span class="font-semibold text-slate-600" data-i18n="map_search_scale">検索バーの大きさ</span>
             <span id="val-scale">100%</span>
           </div>
           <input id="range-scale" type="range" min="85" max="115" value="100" class="accent-blue-600">
@@ -82,6 +86,8 @@
         type="button"
         title="現在地を取得して移動"
         aria-label="現在地を取得して移動"
+        data-i18n-title="map_locate_btn_title"
+        data-i18n-aria="map_locate_btn_title"
       >
         ⌖
       </button>
@@ -95,13 +101,15 @@
             value="観光"
             placeholder="観光地・公園・神社など"
             aria-label="観光スポットを検索"
+            data-i18n-placeholder="map_keyword_placeholder"
+            data-i18n-aria="map_keyword_aria"
           />
-          <button id="search-button" type="submit">
+          <button id="search-button" type="submit" data-i18n="map_search_btn">
             検索
           </button>
         </form>
 
-        <div id="status">
+        <div id="status" data-i18n="map_status_loading">
           地図周辺の施設を読み込んでいます…
         </div>
       </div>
@@ -111,23 +119,24 @@
     <nav class="bottom-nav">
       <a href="map.html" class="nav-item active">
         <span class="nav-icon">⌖</span>
-        <span>マップ</span>
+        <span data-i18n="nav_map">マップ</span>
       </a>
 
       <a href="badge.html" class="nav-item">
         <span class="nav-icon">▤</span>
-        <span>スタンプ履歴</span>
+        <span data-i18n="nav_stamp_history">スタンプ履歴</span>
       </a>
 
       <a href="mypage.html" class="nav-item">
         <span class="nav-icon">♙</span>
-        <span>マイページ</span>
+        <span data-i18n="nav_mypage">マイページ</span>
       </a>
     </nav>
 
   </main>
-
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="script/map/map.js"></script>
+<script src="script/common/lang.js?v=5"></script>
 
   <footer style="display:none">
     <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>
