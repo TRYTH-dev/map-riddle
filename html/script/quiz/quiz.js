@@ -6,6 +6,7 @@ let quizzes = [];
 let badgeData = null; // badge.sql から取得したバッジ情報を保持
 let currentIndex = 0;
 let score = 0;
+let answerRecords = []; // 各問題の解答履歴（DB保存用）
 
 if (!spotId) {
   alert("スポットが指定されていません");
@@ -172,8 +173,9 @@ function checkAnswer(selectedNum, clickedBtn) {
     }
   });
 
+  const isCorrect = selectedNum === correctNum;
   const resultEl = document.getElementById("feedback-result");
-  if (selectedNum === correctNum) {
+  if (isCorrect) {
     score++;
     resultEl.textContent = "⭕ 正解！";
     resultEl.style.color = "#16a34a";
@@ -183,6 +185,12 @@ function checkAnswer(selectedNum, clickedBtn) {
     resultEl.textContent = `❌ 不正解（正解は ${correctNum} 番）`;
     resultEl.style.color = "#dc2626";
   }
+
+  // DB保存用に各問題の解答履歴を記録
+  answerRecords.push({
+    question_order: q.question_order || (currentIndex + 1),
+    is_correct: isCorrect
+  });
 
   document.getElementById("explanation-text").textContent = q.explanation || "";
   document.getElementById("next-btn").textContent = (currentIndex + 1 < quizzes.length) ? "次の問題へ" : "結果を見る";
@@ -211,7 +219,27 @@ function saveBadgeEarned(targetSpotId, fallbackTitle) {
   localStorage.setItem(key, JSON.stringify(saved));
 }
 
-document.getElementById("next-btn").onclick = () => {
+// データベース（quiz_logs / user_badges）へ結果を送信
+async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
+  try {
+    const res = await fetch("/api/save_quiz_result.php", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({
+        spot_id: targetSpotId,
+        is_cleared: isCleared,
+        answers: answers
+      })
+    });
+    const data = await res.json();
+    console.log("DB保存結果:", data);
+  } catch (err) {
+    console.error("クイズ・バッジのDB保存エラー:", err);
+  }
+}
+
+document.getElementById("next-btn").onclick = async () => {
   currentIndex++;
   if (currentIndex < quizzes.length) {
     showQuestion();
@@ -227,6 +255,9 @@ document.getElementById("next-btn").onclick = () => {
     if (isCleared) {
       saveBadgeEarned(spotId, spotTitle);
     }
+
+    // ログイン中であればDBにも解答履歴とバッジを保存
+    await saveQuizResultToDb(spotId, isCleared, answerRecords);
 
     const badgeMsgEl = document.getElementById("badge-result-msg");
     if (badgeMsgEl) {
