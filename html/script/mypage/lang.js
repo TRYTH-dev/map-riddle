@@ -60,7 +60,9 @@
       stamp_hero_sub: "スポットを訪れて全問正解するとスタンプ（バッジ）が貯まります",
       stamp_locked: "未獲得",
       stamp_unlocked: "獲得済み",
-      badge_count_label: "獲得バッジ数"
+      badge_count_label: "獲得バッジ数",
+      terms_of_service: "利用規約",
+      privacy_policy: "プライバシーポリシー"
     },
     en: {
       // Common & Navigation
@@ -122,7 +124,9 @@
       stamp_hero_sub: "Answer all quiz questions correctly at each spot to earn stamps",
       stamp_locked: "Locked",
       stamp_unlocked: "Collected",
-      badge_count_label: "Badges Earned"
+      badge_count_label: "Badges Earned",
+      terms_of_service: "Terms of Service",
+      privacy_policy: "Privacy Policy"
     },
     zh: {
       // 通用与导航
@@ -185,7 +189,9 @@
       stamp_hero_sub: "在各景点全部答对问答即可获得印章（徽章）",
       stamp_locked: "未获得",
       stamp_unlocked: "已获得",
-      badge_count_label: "已获徽章数"
+      badge_count_label: "已获徽章数",
+      terms_of_service: "服务条款",
+      privacy_policy: "隐私政策"
     }
   };
 

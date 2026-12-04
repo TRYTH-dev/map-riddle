@@ -42,7 +42,7 @@
         <div class="user-info">
           <div class="user-name" id="userName">ゲストユーザー</div>
           <div class="user-email" id="userEmail">未連携</div>
-          <span class="link-status-badge" id="linkStatusBadge" >未連携</span>
+          <span class="link-status-badge" id="linkStatusBadge">未連携</span>
         </div>
       </div>
 
@@ -69,187 +69,19 @@
       </div>
     </section>
 
-    <!-- エリア別達成状況リスト -->
-    <section class="card area-list-card">
-
-      <!-- 第1エリア -->
-      <div class="area-item">
-        <div class="area-row">
-          <div class="area-title-group">
-            <span class="pin-icon">📍</span>
-            <span class="area-num" data-i18n="area1_num">第1エリア</span>
-            <span class="area-name" data-i18n="area1_name">三宮・元町エリア</span>
-          </div>
-          <div class="area-actions">
-            <span class="rate-pill">🎯 100%</span>
-            <button class="toggle-btn" onclick="toggleArea(this)" data-i18n="btn_open">解除</button>
-          </div>
-        </div>
-        <div class="area-details">
-          <div class="details-header">
-            <span data-i18n="area1_detail_header">三宮・元町 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
-            <span>2024/04/15</span>
-          </div>
-          <div class="spot-grid">
-            <div class="spot-card">
-              <div class="spot-card-top">
-                <div class="spot-title" data-i18n="area1_spot1_title">スポット1: 生田神社と神戸の歴史</div>
-                <span class="pass-badge" data-i18n="pass_badge">合格</span>
-              </div>
-              <div class="quiz-results-row">
-                <span class="q-badge" data-i18n="q1_correct">Q1 ◯ 正解</span>
-                <span class="q-badge" data-i18n="q2_correct">Q2 ◯ 正解</span>
-                <span class="q-summary" data-i18n="q_summary_2of2">2問中2問正解（全2問）</span>
-              </div>
-              <div class="spot-card-footer">
-                <span><span data-i18n="score_label">得点:</span> <span class="score-highlight" data-i18n="score_100">100点</span> / 100</span>
-                <span data-i18n="achieved_3">3回達成</span>
-                <span data-i18n="taken_3">3回受験</span>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- エリア別達成状況リスト（DBから取得した履歴をJSがここに描画） -->
+    <section class="card area-list-card" id="areaListCard">
+      <div class="loading-message" style="padding: 24px; text-align: center; color: #64748b;" data-i18n="loading">
+        読み込み中...
       </div>
-
-      <!-- 第2エリア -->
-      <div class="area-item">
-        <div class="area-row">
-          <div class="area-title-group">
-            <span class="pin-icon">📍</span>
-            <span class="area-num" data-i18n="area2_num">第2エリア</span>
-            <span class="area-name" data-i18n="area2_name">北野異人館街エリア</span>
-          </div>
-          <div class="area-actions">
-            <span class="rate-pill">🎯 100%</span>
-            <button class="toggle-btn" onclick="toggleArea(this)" data-i18n="btn_open">解除</button>
-          </div>
-        </div>
-        <div class="area-details">
-          <div class="details-header">
-            <span data-i18n="area2_detail_header">北野異人館街 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
-            <span>2024/04/16</span>
-          </div>
-          <div class="spot-grid">
-            <div class="spot-card">
-              <div class="spot-card-top">
-                <div class="spot-title" data-i18n="area2_spot1_title">スポット1: 風見鶏の館と萌黄の館</div>
-                <span class="pass-badge" data-i18n="pass_badge">合格</span>
-              </div>
-              <div class="quiz-results-row">
-                <span class="q-badge" data-i18n="q1_correct">Q1 ◯ 正解</span>
-                <span class="q-badge" data-i18n="q2_correct">Q2 ◯ 正解</span>
-                <span class="q-summary" data-i18n="q_summary_2of2">2問中2問正解（全2問）</span>
-              </div>
-              <div class="spot-card-footer">
-                <span><span data-i18n="score_label">得点:</span> <span class="score-highlight" data-i18n="score_100">100点</span> / 100</span>
-                <span data-i18n="achieved_2">2回達成</span>
-                <span data-i18n="taken_2">2回受験</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 第3エリア -->
-      <div class="area-item">
-        <div class="area-row">
-          <div class="area-title-group">
-            <span class="pin-icon">📍</span>
-            <span class="area-num" data-i18n="area3_num">第3エリア</span>
-            <span class="area-name" data-i18n="area3_name">メリケンパーク・ハーバーランド</span>
-          </div>
-          <div class="area-actions">
-            <span class="rate-pill">🎯 100%</span>
-            <button class="toggle-btn" onclick="toggleArea(this)" data-i18n="btn_open">解除</button>
-          </div>
-        </div>
-        <div class="area-details">
-          <div class="details-header">
-            <span data-i18n="area3_detail_header">メリケンパーク 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
-            <span>2024/04/17</span>
-          </div>
-          <div class="spot-grid">
-            <div class="spot-card">
-              <div class="spot-card-top">
-                <div class="spot-title" data-i18n="area3_spot1_title">スポット1: 神戸ポートタワーの構造美</div>
-                <span class="pass-badge" data-i18n="pass_badge">合格</span>
-              </div>
-              <div class="quiz-results-row">
-                <span class="q-badge" data-i18n="q1_correct">Q1 ◯ 正解</span>
-                <span class="q-badge" data-i18n="q2_correct">Q2 ◯ 正解</span>
-                <span class="q-summary" data-i18n="q_summary_2of2">2問中2問正解（全2問）</span>
-              </div>
-              <div class="spot-card-footer">
-                <span><span data-i18n="score_label">得点:</span> <span class="score-highlight" data-i18n="score_100">100点</span> / 100</span>
-                <span data-i18n="achieved_4">4回達成</span>
-                <span data-i18n="taken_4">4回受験</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 第4エリア（初期状態で展開） -->
-      <div class="area-item is-open">
-        <div class="area-row">
-          <div class="area-title-group">
-            <span class="pin-icon">📍</span>
-            <span class="area-num" data-i18n="area4_num">第4エリア</span>
-            <span class="area-name" data-i18n="area4_name">有馬温泉エリア</span>
-          </div>
-          <div class="area-actions">
-            <span class="rate-pill" data-i18n="area4_rate">🎯 6/6問 (100%)</span>
-            <button class="toggle-btn" onclick="toggleArea(this)" data-i18n="btn_close">閉じる</button>
-          </div>
-        </div>
-
-        <div class="area-details">
-          <div class="details-header">
-            <span data-i18n="area4_detail_header">有馬温泉 観光スポット初級クイズ（全2問構成 / 全2問解答済み）</span>
-            <span>2024/04/18</span>
-          </div>
-
-          <div class="spot-grid">
-            <!-- スポット1 -->
-            <div class="spot-card">
-              <div class="spot-card-top">
-                <div class="spot-title" data-i18n="area4_spot1_title">スポット1: 金の湯・銀の湯の泉質マスター</div>
-                <span class="pass-badge" data-i18n="pass_badge">合格</span>
-              </div>
-              <div class="quiz-results-row">
-                <span class="q-badge" data-i18n="q1_correct">Q1 ◯ 正解</span>
-                <span class="q-badge" data-i18n="q2_correct">Q2 ◯ 正解</span>
-                <span class="q-summary" data-i18n="q_summary_2of2">2問中2問正解（全2問）</span>
-              </div>
-              <div class="spot-card-footer">
-                <span><span data-i18n="score_label">得点:</span> <span class="score-highlight" data-i18n="score_100">100点</span> / 100</span>
-                <span data-i18n="achieved_7">7回達成</span>
-                <span data-i18n="taken_7">7回受験</span>
-              </div>
-            </div>
-
-            <!-- スポット2 -->
-            <div class="spot-card">
-              <div class="spot-card-top">
-                <div class="spot-title" data-i18n="area4_spot2_title">スポット2: 太閤秀吉と有馬の歴史</div>
-                <span class="pass-badge" data-i18n="pass_badge">合格</span>
-              </div>
-              <div class="quiz-results-row">
-                <span class="q-badge" data-i18n="q1_correct">Q1 ◯ 正解</span>
-                <span class="q-badge" data-i18n="q2_correct">Q2 ◯ 正解</span>
-                <span class="q-summary" data-i18n="q_summary_2of2">2問中2問正解（全2問）</span>
-              </div>
-              <div class="spot-card-footer">
-                <span><span data-i18n="score_label">得点:</span> <span class="score-highlight" data-i18n="score_100">100点</span> / 100</span>
-                <span data-i18n="achieved_3">3回達成</span>
-                <span data-i18n="taken_3">3回受験</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
     </section>
+
+    <footer style="display: flex; justify-content: center; align-items: center; gap: 14px; padding: 12px 0 8px; font-size: 13px;">
+      <a href="terms.html" data-i18n="terms_of_service" style="color: #0051d5; text-decoration: none; font-weight: 500;">利用規約</a>
+      <span style="width: 4px; height: 4px; border-radius: 9999px; background-color: #c6c6cf; display: inline-block;"></span>
+      <a href="privacy.html" data-i18n="privacy_policy" style="color: #0051d5; text-decoration: none; font-weight: 500;">プライバシーポリシー</a>
+    </footer>
+
   </main>
 
   <!-- 下部フローティングナビゲーション -->
@@ -271,7 +103,7 @@
   </nav>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="script/mypage/script.js"></script>
-  
+  <script src="script/mypage/script.js?v=6"></script>
+  <script src="script/mypage/lang.js?v=6"></script>
 </body>
 </html>
