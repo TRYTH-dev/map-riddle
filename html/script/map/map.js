@@ -184,10 +184,12 @@
       maxZoom: 19,
       attribution:
         '© <a href="https://www.openstreetmap.org/copyright">' +
-        'OpenStreetMap contributors</a>'
+        'OpenStreetMap 貢献者</a>'
     }).addTo(map);
 
     L.control.zoom({
+      zoomInTitle: "拡大",
+      zoomOutTitle: "縮小",
       position: "bottomright"
     }).addTo(map);
 
@@ -259,6 +261,7 @@
         quizButton.textContent = "クイズへ進む";
 
         quizButton.addEventListener("click", () => {
+
           // 50m判定ONのときのみ遷移直前にも再判定して不正遷移を防止
           if (isRadius50mEnabled) {
             const latestDistance = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
@@ -266,6 +269,13 @@
               alert(`ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
               return;
             }
+
+          // 遷移直前にも再判定して不正遷移を防止
+          const latestDistance = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
+          if (latestDistance > allowedRadiusM) {
+            alert(KobeLanguage.text(`ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`));
+            return;
+
           }
 
           const qParams = new URLSearchParams({
@@ -493,7 +503,7 @@
       ].join(",");
 
       const params = new URLSearchParams({
-        q: keyword.value.trim() || "観光",
+        q: KobeLanguage.searchTerm(keyword.value.trim()),
         bbox: bbox
       });
 
@@ -582,6 +592,7 @@
             quizButton.textContent = "クイズへ進む";
 
             quizButton.addEventListener("click", () => {
+
               if (isRadius50mEnabled) {
                 if (!currentUserPos) return;
                 const latestDist = getDistanceMeters(
@@ -594,6 +605,17 @@
                   alert(`ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
                   return;
                 }
+            if (!currentUserPos) return;
+              const latestDist = getDistanceMeters(
+                currentUserPos.lat,
+                currentUserPos.lng,
+                spot.latitude,
+                spot.longitude
+              );
+              if (latestDist > allowedRadiusM) {
+                alert(KobeLanguage.text(`ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`));
+                return;
+
               }
 
               const qParams = new URLSearchParams({

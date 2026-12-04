@@ -10,6 +10,9 @@
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script src="script/badge/tailwind-config.js"></script>
   <link rel="stylesheet" href="css/badge/style.css">
+<link rel="stylesheet" href="script/i18n/language.css">
+<script src="script/i18n/catalog.js"></script>
+<script src="script/i18n/language.js"></script>
 </head>
 <body class="text-slate-800 font-sans antialiased">
   <main id="app-shell" class="app-shell">
@@ -24,6 +27,7 @@
       </button>
       <h1 class="text-lg font-bold tracking-tight text-slate-900">神戸市観光スタンプ帳</h1>
     </div>
+<select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
   </div>
 </header>
 

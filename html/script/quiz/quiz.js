@@ -3,13 +3,14 @@ const rawId = params.get("spot_id") || params.get("id") || params.get("spot");
 const spotId = Number(rawId);
 
 let quizzes = [];
+let canonicalSpotName = "";
 let badgeData = null; // badge.sql から取得したバッジ情報を保持
 let currentIndex = 0;
 let score = 0;
 let answerRecords = []; // 各問題の解答履歴（DB保存用）
 
 if (!spotId) {
-  alert("スポットが指定されていません");
+  alert(KobeLanguage.text("スポットが指定されていません"));
   window.location.href = "map.html";
 } else {
   // seed_spots_quiz.sql と badge.sql を同時に読み込む
@@ -28,6 +29,7 @@ if (!spotId) {
     .then(([quizSqlText, badgeSqlText]) => {
       const result = parseSeedSql(quizSqlText, spotId);
       quizzes = result.quizzes;
+      canonicalSpotName = result.spotName;
       document.getElementById("spot-title").textContent = result.spotName;
 
       // badge.sql から該当スポットのバッジ情報を取得
@@ -50,7 +52,7 @@ if (!spotId) {
 
 // SQLのVALUESやSELECT句のカンマ区切り値を安全に分割する共通ヘルパー
 function splitSqlValues(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,]+/g) || []).map(v => {
+  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
     v = v.trim();
     if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
       const quote = v[0];
@@ -78,11 +80,25 @@ function parseSeedSql(sql, targetSpotId) {
     }
   }
 
+
   // 2-A. quizzes テーブル（INSERT INTO quizzes (...) SELECT ... WHERE NOT EXISTS 形式）
   const quizSelectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
   let qMatch;
   while ((qMatch = quizSelectRegex.exec(cleanSql)) !== null) {
     const cols = splitSqlValues(qMatch[1]);
+
+  const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+  const quizValues = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*VALUES\s*([\s\S]*?);/gi;
+  const quizRows = [];
+  for (const statement of cleanSql.matchAll(quizValues)) {
+    for (const row of statement[1].matchAll(/\(((?:[^()'"]|'(?:''|[^'])*'|"(?:""|[^"])*")*)\)/g)) {
+      quizRows.push(row[1]);
+    }
+  }
+  for (const row of cleanSql.matchAll(quizRegex)) quizRows.push(row[1]);
+  for (const row of quizRows) {
+    const cols = splitSqlValues(row);
+
     if (Number(cols[0]) === targetSpotId) {
       matchedQuizzes.push({
         question_text: cols[1],
@@ -288,7 +304,7 @@ document.getElementById("next-btn").onclick = async () => {
     document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
 
     const isCleared = quizzes.length > 0 && score === quizzes.length;
-    const spotTitle = document.getElementById("spot-title")?.textContent || "";
+    const spotTitle = canonicalSpotName;
 
     if (isCleared) {
       saveBadgeEarned(spotId, spotTitle);
