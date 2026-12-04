@@ -640,5 +640,4 @@ SELECT 39,
   'トアロード', 'フラワーロード', '鯉川筋', '神戸ガス燈通り', 4,
   'ケヤキ並木とレトロなガス灯が美しい「神戸ガス燈通り」に面しています。', 2
 WHERE NOT EXISTS (SELECT 1 FROM quizzes WHERE spot_id = 39 AND question_order = 2);
-
 COMMIT;
