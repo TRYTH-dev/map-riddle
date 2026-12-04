@@ -1,10 +1,3 @@
-    function toggleArea(button) {
-      const areaItem = button.closest('.area-item');
-      const isOpen = areaItem.classList.toggle('is-open');
-      button.textContent = isOpen ? '閉じる' : '解除';
-    }
-    async function updateCurrentUserUI() {
-
   function toggleArea(button) {
     const areaItem = button.closest('.area-item');
     const isOpen = areaItem.classList.toggle('is-open');
@@ -52,7 +45,7 @@
 }
 
 async function logoutAccount() {
-  if (!confirm("Googleアカウントの連携を解除してログアウトしますか？")) {
+  if (!confirm(KobeLanguage.text("Googleアカウントの連携を解除してログアウトしますか？"))) {
     return;
   }
 

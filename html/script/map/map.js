@@ -113,10 +113,12 @@
       maxZoom: 19,
       attribution:
         '© <a href="https://www.openstreetmap.org/copyright">' +
-        'OpenStreetMap contributors</a>'
+        'OpenStreetMap 貢献者</a>'
     }).addTo(map);
 
     L.control.zoom({
+      zoomInTitle: "拡大",
+      zoomOutTitle: "縮小",
       position: "bottomright"
     }).addTo(map);
 
@@ -182,7 +184,7 @@
           // 遷移直前にも再判定して不正遷移を防止
           const latestDistance = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
           if (latestDistance > allowedRadiusM) {
-            alert(`ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
+            alert(KobeLanguage.text(`ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`));
             return;
           }
 
@@ -401,7 +403,7 @@
       ].join(",");
 
       const params = new URLSearchParams({
-        q: keyword.value.trim() || "観光",
+        q: KobeLanguage.searchTerm(keyword.value.trim()),
         bbox: bbox
       });
 
@@ -491,7 +493,7 @@
                 spot.longitude
               );
               if (latestDist > allowedRadiusM) {
-                alert(`ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`);
+                alert(KobeLanguage.text(`ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`));
                 return;
               }
 

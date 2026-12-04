@@ -129,10 +129,14 @@
         display: none;
       }
     </style>
-  </head>
+  <link rel="stylesheet" href="script/i18n/language.css">
+<script src="script/i18n/catalog.js"></script>
+<script src="script/i18n/language.js"></script>
+</head>
   <body class="bg-slate-100 font-body-md text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
     <!-- Mobile Frame Container -->
     <main class="w-full max-w-md bg-surface min-h-screen flex flex-col justify-between items-center px-margin pt-safe pb-safe shadow-2xl relative overflow-x-hidden border-x border-slate-200/80">
+<select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
       
       <!-- Top Content Wrapper -->
       <div class="flex flex-col w-full items-center justify-center my-auto py-space-md">
