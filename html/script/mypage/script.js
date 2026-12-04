@@ -12,14 +12,7 @@ function toggleArea(button) {
     details.style.display = isOpen ? "" : "none";
   }
 
-  const lang = getCurrentLang();
-  const labels = {
-    ja: { open: "開く", close: "閉じる" },
-    en: { open: "Open", close: "Close" },
-    zh: { open: "展开", close: "关闭" },
-  };
-  const t = labels[lang] || labels.ja;
-  button.textContent = isOpen ? t.close : t.open;
+button.textContent = isOpen ? "閉じる" : "解除";
 }
 
 async function updateCurrentUserUI() {
@@ -71,7 +64,7 @@ async function updateCurrentUserUI() {
 }
 
 async function logoutAccount() {
-  if (!confirm("Googleアカウントの連携を解除してログアウトしますか？")) {
+  if (!confirm(KobeLanguage.text("Googleアカウントの連携を解除してログアウトしますか？"))) {
     return;
   }
 

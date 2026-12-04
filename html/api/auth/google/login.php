@@ -17,6 +17,7 @@ $params = [
     'response_type' => 'code',
     'scope' => implode(' ', $config['scopes']),
     'state' => $state,
+    'hl' => in_array($_COOKIE['kobe_language'] ?? '', ['ja', 'zh-CN', 'ko', 'en'], true) ? $_COOKIE['kobe_language'] : 'ja',
 ];
 
 // ここから追記：mypage の script.js からのアクセスの場合だけアカウント切替画面を表示

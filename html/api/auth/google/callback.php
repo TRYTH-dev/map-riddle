@@ -3,13 +3,22 @@ declare(strict_types=1);
 
 session_start();
 
+function showLoginError(string $message): void {
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ログイン</title><link rel="stylesheet" href="/script/i18n/language.css">
+<script src="/script/i18n/catalog.js"></script>
+<script src="/script/i18n/language.js"></script></head><body><main class="auth-message"><select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select><p>', htmlspecialchars($message, ENT_QUOTES, 'UTF-8'), '</p><a href="/index.html">ログイン画面に戻る</a></main></body></html>';
+    exit;
+}
+
+
 $config = require dirname(__DIR__, 2) .'/config/google.php';
 require_once dirname(__DIR__, 2) .'/config/db.php';
 
 // Google認証エラー
 if (isset($_GET['error'])) {
     http_response_code(400);
-    exit('Google authentication was cancelled or failed.');
+    showLoginError('Google 認証がキャンセルされたか、失敗しました。');
 }
 
 // 認証コードとstateを確認
@@ -24,7 +33,7 @@ if (
     !hash_equals($_SESSION['google_oauth_state'], $state)
 ) {
     http_response_code(400);
-    exit('Invalid OAuth state or authorization code.');
+    showLoginError('認証情報が無効です。もう一度ログインしてください。');
 }
 
 unset($_SESSION['google_oauth_state']);
@@ -54,14 +63,14 @@ curl_close($ch);
 
 if ($response === false || $statusCode !== 200) {
     http_response_code(502);
-    exit('Failed to obtain Google access token.');
+    showLoginError('Google の認証トークンを取得できませんでした。');
 }
 
 $tokenData = json_decode($response, true);
 
 if (!is_array($tokenData) || empty($tokenData['access_token'])) {
     http_response_code(502);
-    exit('Invalid token response.');
+    showLoginError('認証トークンの応答が無効です。');
 }
 
 // Googleユーザー情報を取得
@@ -81,7 +90,7 @@ curl_close($ch);
 
 if ($userResponse === false || $userStatus !== 200) {
     http_response_code(502);
-    exit('Failed to obtain Google user information.');
+    showLoginError('Google アカウント情報を取得できませんでした。');
 }
 
 $user = json_decode($userResponse, true);
@@ -94,7 +103,7 @@ if (
     ($user['email_verified'] ?? false) !== true
 ) {
     http_response_code(401);
-    exit('Google account verification failed.');
+    showLoginError('Google アカウントを確認できませんでした。');
 }
 
 try {
@@ -177,5 +186,5 @@ try {
     error_log('Google login DB Error: ' . $e->getMessage());
 
     http_response_code(500);
-    exit('Login processing failed.');
+    showLoginError('ログイン処理に失敗しました。');
 }

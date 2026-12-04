@@ -7,6 +7,9 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="stylesheet" href="css/mypage/style.css?v=3">
+<link rel="stylesheet" href="script/i18n/language.css">
+<script src="script/i18n/catalog.js"></script>
+<script src="script/i18n/language.js"></script>
 </head>
 <body>
 
@@ -14,21 +17,7 @@
     <button class="back-btn" onclick="history.back()" aria-label="戻る">‹</button>
     <h1 class="header-title" data-i18n="mypage_title">マイページ</h1>
 
-    <div class="lang-menu-wrapper">
-      <button class="lang-btn" id="lang-btn" type="button" aria-label="言語設定">
-        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"></circle>
-          <line x1="2" y1="12" x2="22" y2="12"></line>
-          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-        </svg>
-      </button>
-
-      <div class="lang-dropdown" id="lang-dropdown">
-        <button type="button" class="lang-option" data-lang="ja">日本語</button>
-        <button type="button" class="lang-option" data-lang="en">English</button>
-        <button type="button" class="lang-option" data-lang="zh">中文（简体）</button>
-      </div>
-    </div>
+    <select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
   </header>
 
   <!-- メインコンテンツ -->
