@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8" />
+  <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+  <title>利用規約 - 神戸観光クイズ</title>
+  <link rel="icon" type="image/png" href="ico/ico.png?v=1" />
+  <link rel="apple-touch-icon" href="ico/ico.png?v=1" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            "surface": "#f8f9ff",
+            "surface-container": "#e5eeff",
+            "surface-container-low": "#eff4ff",
+            "surface-container-lowest": "#ffffff",
+            "surface-container-high": "#dce9ff",
+            "primary": "#081534",
+            "primary-container": "#1e2a4a",
+            "secondary": "#0051d5",
+            "secondary-fixed": "#dbe1ff",
+            "on-surface": "#0b1c30",
+            "on-surface-variant": "#45464e",
+            "on-secondary-fixed": "#00174b",
+            "outline": "#76777f",
+            "outline-variant": "#c6c6cf"
+          },
+          fontFamily: {
+            sans: ["Plus Jakarta Sans", "Noto Sans JP", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @layer base {
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100vh;
+        margin: 0;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+        scroll-behavior: smooth;
+      }
+
+      body {
+        overscroll-behavior-y: none;
+      }
+
+      .pb-safe {
+        padding-bottom: max(env(safe-area-inset-bottom, 20px), 20px);
+      }
+
+      .pt-safe {
+        padding-top: max(env(safe-area-inset-top, 12px), 12px);
+      }
+    }
+
+    ::-webkit-scrollbar {
+      display: none;
+    }
+
+    section[id] {
+      scroll-margin-top: 120px;
+    }
+  </style>
+</head>
+
+<body
+  class="bg-slate-100 font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
+  <main class="w-full max-w-md bg-surface min-h-screen flex flex-col shadow-2xl relative border-x border-slate-200/80">
+
+    <!-- Sticky Top Header -->
+    <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-200/80 px-4 pt-safe pb-3">
+      <div class="flex items-center gap-2.5 mb-3">
+        <button type="button" id="back-btn" aria-label="前の画面に戻る"
+          class="w-9 h-9 rounded-xl bg-surface-container-lowest border border-slate-200/80 flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer shrink-0 shadow-xs">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m15 18-6-6 6-6" />
+          </svg>
+        </button>
+        <div class="min-w-0 flex-1">
+          <p class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Legal &amp; Terms</p>
+          <h1 class="text-lg font-bold text-on-surface leading-tight truncate">利用規約</h1>
+        </div>
+        <a href="index.html" aria-label="ログイン画面へ"
+          class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0">
+          ログインへ
+        </a>
+      </div>
+
+      <!-- Document Switcher Tabs -->
+      <nav aria-label="法的文書ナビゲーション"
+        class="grid grid-cols-2 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-slate-200/60">
+        <a href="terms.html" aria-current="page"
+          class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-surface-container-lowest text-secondary font-semibold text-xs shadow-xs">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="16" y1="13" x2="8" y2="13" />
+            <line x1="16" y1="17" x2="8" y2="17" />
+          </svg>
+          <span>利用規約</span>
+        </a>
+        <a href="privacy.html"
+          class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-medium text-xs transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+          <span>プライバシーポリシー</span>
+        </a>
+      </nav>
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex-1 px-4 py-5 space-y-4">
+
+      <!-- Intro Card -->
+      <div
+        class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-slate-200/70 relative overflow-hidden">
+        <div
+          class="absolute -top-12 -right-12 w-28 h-28 bg-surface-container-high rounded-full blur-2xl pointer-events-none opacity-60">
+        </div>
+        <div class="relative z-10">
+          <div
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-secondary text-[11px] font-semibold mb-3">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="12" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            <span>制定日：2026年12月4日</span>
+          </div>
+          <h2 class="text-base font-bold text-on-surface mb-2">神戸観光クイズ（map-riddle）利用規約</h2>
+          <p class="text-[13px] text-on-surface-variant leading-relaxed">
+            この利用規約（以下「本規約」といいます）は、神戸観光クイズ（map-riddle）運営事務局（以下「当運営」といいます）が提供する観光クイズ・スタンプラリーWebサービス「神戸観光クイズ」（以下「本サービス」といいます）の利用条件を定めるものです。ご利用にあたっては、本規約に同意いただく必要があります。
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Table of Contents -->
+      <details class="bg-surface-container-lowest rounded-2xl border border-slate-200/70 shadow-xs group">
+        <summary
+          class="flex items-center justify-between px-4 py-3 cursor-pointer select-none text-xs font-semibold text-on-surface">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="8" y1="6" x2="21" y2="6" />
+              <line x1="8" y1="12" x2="21" y2="12" />
+              <line x1="8" y1="18" x2="21" y2="18" />
+              <line x1="3" y1="6" x2="3.01" y2="6" />
+              <line x1="3" y1="12" x2="3.01" y2="12" />
+              <line x1="3" y1="18" x2="3.01" y2="18" />
+            </svg>
+            目次を開く
+          </span>
+          <svg class="w-4 h-4 text-outline transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24"
+            fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+            aria-hidden="true">
+            <path d="m6 9 6 6 6-6" />
+          </svg>
+        </summary>
+        <div class="px-4 pb-3 pt-1 border-t border-slate-100 grid grid-cols-1 gap-1.5 text-xs">
+          <a href="#art-1" class="text-secondary hover:underline py-0.5">第1条（適用）</a>
+          <a href="#art-2" class="text-secondary hover:underline py-0.5">第2条（アカウントおよびログイン）</a>
+          <a href="#art-3" class="text-secondary hover:underline py-0.5">第3条（位置情報の利用と安全上の注意）</a>
+          <a href="#art-4" class="text-secondary hover:underline py-0.5">第4条（禁止事項）</a>
+          <a href="#art-5" class="text-secondary hover:underline py-0.5">第5条（知的財産権および外部データ）</a>
+          <a href="#art-6" class="text-secondary hover:underline py-0.5">第6条（本サービスの変更・停止・終了）</a>
+          <a href="#art-7" class="text-secondary hover:underline py-0.5">第7条（免責事項）</a>
+          <a href="#art-8" class="text-secondary hover:underline py-0.5">第8条（利用規約の変更）</a>
+          <a href="#art-9" class="text-secondary hover:underline py-0.5">第9条（準拠法および裁判管轄）</a>
+        </div>
+      </details>
+
+      <!-- Articles Container -->
+      <div
+        class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-6 text-[13.5px] leading-relaxed text-on-surface-variant">
+
+        <section id="art-1">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第1条（適用）
+          </h3>
+          <p>
+            本規約は、本サービスの提供条件および本サービスの利用に関する当運営と利用者（以下「ユーザー」といいます）との間の権利義務関係を定めることを目的とし、ユーザーと当運営との間の本サービスの利用に関わる一切の関係に適用されます。
+          </p>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-2">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第2条（アカウントおよびログイン）
+          </h3>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li>ユーザーは、Google LLCが提供する認証システム（Googleアカウント）を利用して本サービスにログインすることができます。</li>
+            <li>ユーザーは、自己の責任においてGoogleアカウントおよびログイン状態を適切に管理するものとし、第三者による不正利用等により生じた損害について、当運営は一切の責任を負いません。</li>
+            <li>ユーザーは、マイページからいつでもGoogleアカウントとの連携解除（ログアウト）を行うことができます。</li>
+          </ol>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-3">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第3条（位置情報の利用と安全上の注意）
+          </h3>
+          <p class="mb-2">
+            本サービスは、観光スポット周辺でのチェックイン判定およびクイズ挑戦可否の判定のため、端末の位置情報（GPS等）を利用します。
+          </p>
+          <div
+            class="bg-surface-container-low/80 border border-blue-200/70 rounded-xl p-3.5 text-xs text-on-surface space-y-1.5">
+            <p class="font-bold text-secondary flex items-center gap-1.5">
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <path d="M12 9v4" />
+                <path d="M12 17h.01" />
+              </svg>
+              安全にご利用いただくために
+            </p>
+            <ul class="list-disc pl-4 space-y-1 text-on-surface-variant">
+              <li>歩行中や車両・自転車等の運転中に画面を注視・操作する行為（いわゆる「歩きスマホ」やながら運転）は大変危険ですので絶対におやめください。必ず安全な場所に立ち止まって操作してください。</li>
+              <li>各観光施設、神社仏閣、公園、私有地等のルールやマナー、開館時間、立ち入り禁止区域を必ず遵守してください。</li>
+            </ul>
+          </div>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-4">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第4条（禁止事項）
+          </h3>
+          <p class="mb-2">ユーザーは、本サービスの利用にあたり、以下の行為をしてはなりません。</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>法令または公序良俗に違反する行為</li>
+            <li>位置情報の偽装（GPSスプーフィング等）や自動化ツール等を用いた不正なチェックインまたはクイズ解答</li>
+            <li>本サービスのサーバーやネットワークに過度な負荷をかける行為、リバースエンジニアリング、スクレイピング、不正アクセス</li>
+            <li>他のユーザーまたは第三者の権利・利益・プライバシーを侵害する行為</li>
+            <li>本サービスを商業目的で無断利用・転載・再配布する行為</li>
+            <li>その他、当運営が不適切と判断する行為</li>
+          </ul>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-5">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第5条（知的財産権および外部データ）
+          </h3>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li>本サービスに含まれるクイズ問題、解説文、スタンプ・バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。</li>
+            <li>本サービスの地図表示には <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+                class="text-secondary underline">OpenStreetMap</a> の地図データを利用しており、地図データの著作権は OpenStreetMap contributors
+              に帰属します。</li>
+          </ol>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-6">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第6条（本サービスの変更・停止・終了）
+          </h3>
+          <p>
+            当運営は、システムの保守点検、天災・通信障害等の不可抗力、外部連携サービス（Google認証や地図タイル提供等）の仕様変更・障害、その他やむを得ない事由がある場合、ユーザーへ事前の通知なく本サービスの全部または一部を変更、停止または終了することができるものとします。
+          </p>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-7">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第7条（免責事項）
+          </h3>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li>当運営は、本サービスに掲載される観光スポットの位置・営業時間・施設状況およびクイズ内容の正確性、完全性、最新性について保証するものではありません。</li>
+            <li>GPS等の測位誤差や通信環境により、スポット圏内にいる場合でもクイズに挑戦できない場合や、地図表示が遅延する場合があります。</li>
+            <li>本サービスの利用（現地への移動を含む）に伴いユーザーまたは第三者に生じた事故、怪我、損害、トラブルおよび通信料金について、当運営に故意または重過失がある場合を除き、一切の責任を負いません。</li>
+          </ol>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-8">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第8条（利用規約の変更）
+          </h3>
+          <p>
+            当運営は、必要と判断した場合には、本規約をいつでも変更できるものとします。変更後の利用規約は、本サービス上に掲載した時点から効力を生じるものとし、変更後にユーザーが本サービスを利用した場合は、変更後の規約に同意したものとみなします。
+          </p>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="art-9">
+          <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            第9条（準拠法および裁判管轄）
+          </h3>
+          <p>
+            本規約の解釈にあたっては日本法を準拠法とし、本サービスに関して紛争が生じた場合には、当運営の所在地または神戸市を管轄する神戸地方裁判所を第一審の専属的合意管轄裁判所とします。
+          </p>
+        </section>
+
+      </div>
+
+      <!-- Contact Box -->
+      <div
+        class="bg-surface-container-low rounded-2xl p-4 border border-slate-200/70 text-xs text-on-surface-variant flex items-start gap-3">
+        <svg class="w-4 h-4 text-secondary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect width="20" height="16" x="2" y="4" rx="2" />
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+        </svg>
+        <div>
+          <p class="font-semibold text-on-surface mb-0.5">お問い合わせ窓口</p>
+          <p class="leading-relaxed">
+            本規約に関するお問い合わせは、神戸観光クイズ（map-riddle）運営事務局までご連絡ください。
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w-full flex flex-col items-center text-center gap-2 px-4 pt-2 pb-safe">
+      <div class="flex items-center justify-center gap-4 text-[13px] font-medium">
+        <a href="privacy.html" class="text-secondary hover:text-on-surface transition-colors">
+          プライバシーポリシー
+        </a>
+        <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+        <a href="index.html" class="text-secondary hover:text-on-surface transition-colors">
+          ログイン画面
+        </a>
+      </div>
+      <p class="text-[11px] font-semibold text-outline tracking-wider">
+        © 2026 All Rights Reserved.
+      </p>
+    </footer>
+  </main>
+
+  <script>
+    document.getElementById('back-btn').addEventListener('click', function () {
+      if (window.history.length > 1) {
+        window.history.back();
+      } else {
+        window.location.href = 'index.html';
+      }
+    });
+  </script>
+</body>
+
+</html>
