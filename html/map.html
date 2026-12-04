@@ -78,6 +78,18 @@
           </div>
           <input id="range-scale" type="range" min="85" max="115" value="100" class="accent-blue-600">
         </label>
+
+        <!-- 管理者（tryth.dev@gmail.com）専用：半径50m当たり判定 ON/OFF -->
+        <div id="admin-radius-control" style="display: none;" class="pt-2 border-t flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-semibold text-slate-700 text-xs">半径50m当たり判定</span>
+            <span id="radius-mode-status" class="text-[11px] text-blue-600 font-semibold">ON（50m以内のみ）</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="toggle-radius-50m" type="checkbox" checked class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
       </div>
 
       <!-- 現在地取得ボタン -->
