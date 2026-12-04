@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title data-i18n="page_title_map">観光クイズマップ</title>
+<link rel="icon" href="../ico/ico.png?v=1" />
+<link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
+  <!-- Leaflet：地図表示 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="css/map/style.css">
+<link rel="stylesheet" href="script/i18n/language.css">
+<script src="script/i18n/catalog.js"></script>
+<script src="script/i18n/language.js"></script>
+</head>
+
+<body>
+  <main id="app-shell" class="app-shell">
+
+    <!-- 地図検索エリア -->
+    <section class="relative flex-1 flex flex-col min-h-0">
+
+      <div class="map-language"><select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select></div>
+      <div id="map"></div>
+
+      <!-- 画面位置・表示設定ボタン -->
+      <button
+        id="layout-toggle-btn"
+        type="button"
+        title="画面位置・サイズを調整"
+        aria-label="画面位置・サイズを調整"
+        data-i18n-title="map_layout_btn_title"
+        data-i18n-aria="map_layout_btn_title"
+      >
+        ⚙
+      </button>
+
+      <!-- 画面位置調整パネル -->
+      <div id="layout-drawer">
+        <div class="font-bold text-sm border-b pb-1 flex justify-between items-center">
+          <span data-i18n="map_layout_title">画面レイアウト調整</span>
+          <button id="layout-reset-btn" type="button" class="text-xs text-blue-600 hover:underline" data-i18n="map_layout_reset">リセット</button>
+        </div>
+        
+        <!-- 検索バー上下位置 -->
+        <div class="flex flex-col gap-1">
+          <span class="font-semibold text-slate-600" data-i18n="map_search_pos_label">検索バーの位置</span>
+          <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-lg">
+            <button type="button" data-pos="top" class="pos-opt py-1 rounded-md bg-white shadow-sm font-semibold" data-i18n="map_pos_top">上部</button>
+            <button type="button" data-pos="bottom" class="pos-opt py-1 rounded-md text-slate-600" data-i18n="map_pos_bottom">下部（片手用）</button>
+          </div>
+        </div>
+
+        <!-- 端からの余白（上下位置微調整） -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600" data-i18n="map_margin_y">上下の余白位置</span>
+            <span id="val-y">14px</span>
+          </div>
+          <input id="range-y" type="range" min="8" max="80" value="14" class="accent-blue-600">
+        </label>
+
+        <!-- 端からの余白（左右位置微調整） -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600" data-i18n="map_margin_x">左右の余白位置</span>
+            <span id="val-x">12px</span>
+          </div>
+          <input id="range-x" type="range" min="8" max="60" value="12" class="accent-blue-600">
+        </label>
+
+        <!-- UIサイズ拡大縮小 -->
+        <label class="flex flex-col gap-1">
+          <div class="flex justify-between">
+            <span class="font-semibold text-slate-600" data-i18n="map_search_scale">検索バーの大きさ</span>
+            <span id="val-scale">100%</span>
+          </div>
+          <input id="range-scale" type="range" min="85" max="115" value="100" class="accent-blue-600">
+        </label>
+
+        <!-- 管理者（tryth.dev@gmail.com）専用：半径50m当たり判定 ON/OFF -->
+        <div id="admin-radius-control" style="display: none;" class="pt-2 border-t flex items-center justify-between">
+          <div class="flex flex-col">
+            <span class="font-semibold text-slate-700 text-xs">半径50m当たり判定</span>
+            <span id="radius-mode-status" class="text-[11px] text-blue-600 font-semibold">ON（50m以内のみ）</span>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer">
+            <input id="toggle-radius-50m" type="checkbox" checked class="sr-only peer">
+            <div class="w-9 h-5 bg-slate-300 rounded-full peer peer-checked:bg-blue-600 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+          </label>
+        </div>
+      </div>
+
+      <!-- 現在地取得ボタン -->
+      <button
+        id="locate-button"
+        type="button"
+        title="現在地を取得して移動"
+        aria-label="現在地を取得して移動"
+        data-i18n-title="map_locate_btn_title"
+        data-i18n-aria="map_locate_btn_title"
+      >
+        ⌖
+      </button>
+
+      <!-- 検索フォーム -->
+      <div class="search-panel">
+        <form id="search-form" class="search-row">
+          <input
+            id="keyword"
+            type="text"
+            value=""
+            placeholder="観光地・公園・神社など"
+            aria-label="観光スポットを検索"
+            data-i18n-placeholder="map_keyword_placeholder"
+            data-i18n-aria="map_keyword_aria"
+          />
+          <button id="search-button" type="submit" data-i18n="map_search_btn">
+            検索
+          </button>
+        </form>
+
+        <div id="status" data-i18n="map_status_loading">
+          地図周辺の施設を読み込んでいます…
+        </div>
+      </div>
+    </section>
+
+    <!-- 下部メニュー -->
+    <nav class="bottom-nav">
+      <a href="map.html" class="nav-item active">
+        <span class="nav-icon">⌖</span>
+        <span data-i18n="nav_map">マップ</span>
+      </a>
+
+      <a href="badge.html" class="nav-item">
+        <span class="nav-icon">▤</span>
+        <span data-i18n="nav_stamp_history">スタンプ履歴</span>
+      </a>
+
+      <a href="mypage.html" class="nav-item">
+        <span class="nav-icon">♙</span>
+        <span data-i18n="nav_mypage">マイページ</span>
+      </a>
+    </nav>
+
+  </main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="script/map/map.js"></script>
+
+
+  <footer style="display:none">
+    <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>
+  </footer>
+</body>
+</html>

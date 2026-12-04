@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title data-i18n="page_title">マイページ - 神戸観光クイズ</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png" />
+  <link rel="apple-touch-icon" href="../ico/ico.png" />
+  <link rel="stylesheet" href="css/mypage/style.css?v=3">
+<link rel="stylesheet" href="script/i18n/language.css">
+<script src="script/i18n/catalog.js"></script>
+<script src="script/i18n/language.js"></script>
+</head>
+<body>
+
+  <header class="top-header">
+    <button class="back-btn" onclick="history.back()" aria-label="戻る">‹</button>
+    <h1 class="header-title" data-i18n="mypage_title">マイページ</h1>
+
+    <select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
+  </header>
+
+  <!-- メインコンテンツ -->
+  <main class="container">
+
+    <!-- ユーザー情報カード -->
+    <section class="card profile-card" id="profileCard">
+      <div class="profile-left">
+        <div class="avatar-wrapper">
+          <svg id="defaultAvatarSvg" class="avatar-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
+          </svg>
+          <img
+            id="userAvatarImg"
+            src=""
+            alt="プロフィール画像"
+            style="display: none; width: 100%; height: 100%; border-radius: 50%; object-fit: cover;"
+          />
+          <span class="google-badge-icon">G</span>
+        </div>
+
+        <div class="user-info">
+          <div class="user-name" id="userName">ゲストユーザー</div>
+          <div class="user-email" id="userEmail">未連携</div>
+          <span class="link-status-badge" id="linkStatusBadge">未連携</span>
+        </div>
+      </div>
+
+      <!-- 右側の操作エリア（連携中はログアウト／切り替え、未連携時は連携） -->
+      <div id="accountActions" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+        <button
+          type="button"
+          id="switchGoogleAccountBtn"
+          title="Googleアカウントを連携・切り替え"
+          data-i18n="switch_account"
+          style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 15px; cursor: pointer; color: #0b1c30;"
+        >
+          アカウント切替
+        </button>
+
+        <button
+          type="button"
+          id="logoutGoogleBtn"
+          data-i18n="logout"
+          style="display: none; background: #ffffff; border: 1px solid #fca5a5; color: #dc2626; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+        >
+          ログアウト
+        </button>
+      </div>
+    </section>
+
+    <!-- エリア別達成状況リスト（DBから取得した履歴をJSがここに描画） -->
+    <section class="card area-list-card" id="areaListCard">
+      <div class="loading-message" style="padding: 24px; text-align: center; color: #64748b;" data-i18n="loading">
+        読み込み中...
+      </div>
+    </section>
+
+    <footer style="display: flex; justify-content: center; align-items: center; gap: 14px; padding: 12px 0 8px; font-size: 13px;">
+      <a href="terms.html" data-i18n="terms_of_service" style="color: #0051d5; text-decoration: none; font-weight: 500;">利用規約</a>
+      <span style="width: 4px; height: 4px; border-radius: 9999px; background-color: #c6c6cf; display: inline-block;"></span>
+      <a href="privacy.html" data-i18n="privacy_policy" style="color: #0051d5; text-decoration: none; font-weight: 500;">プライバシーポリシー</a>
+    </footer>
+
+  </main>
+
+  <!-- 下部フローティングナビゲーション -->
+  <nav class="bottom-nav">
+    <a href="map.html" class="nav-item">
+      <span class="nav-icon">⌖</span>
+      <span data-i18n="nav_map">マップ</span>
+    </a>
+
+    <a href="badge.html" class="nav-item">
+      <span class="nav-icon">▤</span>
+      <span data-i18n="nav_stamp_history">スタンプ履歴</span>
+    </a>
+
+    <a href="mypage.html" class="nav-item active">
+      <span class="nav-icon">♙</span>
+      <span data-i18n="nav_mypage">マイページ</span>
+    </a>
+  </nav>
+
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="script/mypage/script.js?v=6"></script>
+  <script src="script/mypage/lang.js?v=6"></script>
+</body>
+</html>
