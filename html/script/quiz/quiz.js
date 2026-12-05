@@ -10,7 +10,10 @@ let score = 0;
 let answerRecords = []; // 各問題の解答履歴（DB保存用）
 
 if (!spotId) {
-  alert(KobeLanguage.text("スポットが指定されていません"));
+  const alertMsg = typeof KobeLanguage !== "undefined"
+    ? KobeLanguage.text("スポットが指定されていません")
+    : "スポットが指定されていません";
+  alert(alertMsg);
   window.location.href = "map.html";
 } else {
   // seed_spots_quiz.sql と badge.sql を同時に読み込む
@@ -80,25 +83,11 @@ function parseSeedSql(sql, targetSpotId) {
     }
   }
 
-
   // 2-A. quizzes テーブル（INSERT INTO quizzes (...) SELECT ... WHERE NOT EXISTS 形式）
   const quizSelectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
   let qMatch;
   while ((qMatch = quizSelectRegex.exec(cleanSql)) !== null) {
     const cols = splitSqlValues(qMatch[1]);
-
-  const quizRegex = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-  const quizValues = /INSERT\s+INTO\s+[`"]?quizzes[`"]?\s*\([^)]+\)\s*VALUES\s*([\s\S]*?);/gi;
-  const quizRows = [];
-  for (const statement of cleanSql.matchAll(quizValues)) {
-    for (const row of statement[1].matchAll(/\(((?:[^()'"]|'(?:''|[^'])*'|"(?:""|[^"])*")*)\)/g)) {
-      quizRows.push(row[1]);
-    }
-  }
-  for (const row of cleanSql.matchAll(quizRegex)) quizRows.push(row[1]);
-  for (const row of quizRows) {
-    const cols = splitSqlValues(row);
-
     if (Number(cols[0]) === targetSpotId) {
       matchedQuizzes.push({
         question_text: cols[1],
@@ -276,7 +265,7 @@ function saveBadgeEarned(targetSpotId, fallbackTitle) {
 // データベース（quiz_logs / user_badges）へ結果を送信
 async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
   try {
-    const res = await fetch("/api/save_quiz_result.php", {
+    const res = await fetch("api/save_quiz_result.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
