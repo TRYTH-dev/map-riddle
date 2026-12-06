@@ -1,10 +1,11 @@
 // =====================================
-// 0. 画面レイアウト位置・サイズ調整機能
+// 0. 画面レイアウト位置・サイズ調整機能 & ヘッダー制御
 // =====================================
 const appShell = document.getElementById("app-shell");
 const layoutToggleBtn = document.getElementById("layout-toggle-btn");
 const layoutDrawer = document.getElementById("layout-drawer");
 const layoutResetBtn = document.getElementById("layout-reset-btn");
+const headerBackBtn = document.getElementById("header-back-btn");
 
 const rangeX = document.getElementById("range-x");
 const rangeY = document.getElementById("range-y");
@@ -12,6 +13,53 @@ const rangeScale = document.getElementById("range-scale");
 const valX = document.getElementById("val-x");
 const valY = document.getElementById("val-y");
 const valScale = document.getElementById("val-scale");
+
+// 戻るボタンのクリック処理
+if (headerBackBtn) {
+  headerBackBtn.addEventListener("click", () => {
+    if (window.history.length > 1 && document.referrer) {
+      window.history.back();
+    } else {
+      location.href = "index.html";
+    }
+  });
+}
+
+// language.js が .map-language を移動させても、上部ヘッダー右側（#top-header-controls）に回収して ⚙ と並べる
+function attachLayoutBtnToHeader() {
+  const headerControls = document.getElementById("top-header-controls");
+  const langBox = document.querySelector(".map-language");
+  if (!headerControls) return;
+
+  if (langBox && langBox.parentElement !== headerControls) {
+    const oldParent = langBox.parentElement;
+    langBox.style.cssText = "position: static !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important; transform: none !important; margin: 0 !important;";
+    headerControls.appendChild(langBox);
+
+    if (
+      oldParent &&
+      oldParent.children.length === 0 &&
+      oldParent.id !== "app-shell" &&
+      oldParent.tagName !== "SECTION"
+    ) {
+      oldParent.style.display = "none";
+    }
+  }
+
+  if (layoutToggleBtn && layoutToggleBtn.parentElement !== headerControls) {
+    layoutToggleBtn.style.cssText = "position: static !important; top: auto !important; right: auto !important; bottom: auto !important; left: auto !important; transform: none !important; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;";
+    headerControls.appendChild(layoutToggleBtn);
+  }
+
+  if (layoutDrawer) {
+    layoutDrawer.style.top = "10px";
+  }
+}
+
+attachLayoutBtnToHeader();
+window.addEventListener("DOMContentLoaded", attachLayoutBtnToHeader);
+window.addEventListener("load", attachLayoutBtnToHeader);
+setTimeout(attachLayoutBtnToHeader, 150);
 
 const defaultPrefs = {
   frame: "full",
@@ -97,7 +145,7 @@ layoutResetBtn.addEventListener("click", () => {
 });
 
 // =====================================
-// 0-2. 管理者（tryth.dev@gmail.com）専用：50m当たり判定 ON/OFF
+// 0-2. 管理者専用：50m当たり判定 ON/OFF
 // =====================================
 let isRadius50mEnabled = true;
 
@@ -152,7 +200,6 @@ async function initAdminRadiusToggle() {
         updateRadiusStatusLabel(enabled);
         syncRadiusCircleVisibility(enabled);
 
-        // ピンのポップアップとAPIスポットを即時再描画
         refreshKobeSpotPopups(currentUserPos);
         loadPlaces();
       });
@@ -194,7 +241,7 @@ L.control.zoom({
 }).addTo(map);
 
 // =====================================
-// 距離判定用の共通ヘルパー
+// 距離判定・ポップアップ生成の共通ヘルパー
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
 
@@ -202,7 +249,15 @@ function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
 
-function buildSpotPopupElement({ spotId, name, lat, lng, allowedRadiusM = DEFAULT_ALLOWED_RADIUS_M, userPos }) {
+function buildSpotPopupElement({
+  spotId,
+  name,
+  lat,
+  lng,
+  allowedRadiusM = DEFAULT_ALLOWED_RADIUS_M,
+  presetDistanceM = null,
+  userPos
+}) {
   const popupContent = document.createElement("div");
   popupContent.className = "tourism-popup";
 
@@ -215,15 +270,12 @@ function buildSpotPopupElement({ spotId, name, lat, lng, allowedRadiusM = DEFAUL
   distBadge.style.fontSize = "12px";
   distBadge.style.margin = "4px 0 8px";
 
-  let distanceM = null;
-  let isWithinRange = false;
-
+  let distanceM = presetDistanceM;
   if (userPos && typeof userPos.lat === "number" && typeof userPos.lng === "number") {
     distanceM = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
-    isWithinRange = distanceM <= allowedRadiusM;
   }
 
-  // 当たり判定OFFのときは距離に関係なく挑戦許可
+  const isWithinRange = distanceM !== null && distanceM <= allowedRadiusM;
   const canChallenge = !isRadius50mEnabled || isWithinRange;
 
   if (!isRadius50mEnabled) {
@@ -260,13 +312,13 @@ function buildSpotPopupElement({ spotId, name, lat, lng, allowedRadiusM = DEFAUL
     quizButton.textContent = "クイズへ進む";
 
     quizButton.addEventListener("click", () => {
-      // 50m判定ONのときのみ遷移直前にも再判定して不正遷移を防止
       if (isRadius50mEnabled) {
-        if (!userPos) {
+        const latestUserPos = currentUserPos || userPos;
+        if (!latestUserPos) {
           alert("現在地を取得できていません。位置情報を許可してください。");
           return;
         }
-        const latestDistance = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
+        const latestDistance = getDistanceMeters(latestUserPos.lat, latestUserPos.lng, lat, lng);
         if (latestDistance > allowedRadiusM) {
           const msg = `ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`;
           alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
@@ -274,13 +326,14 @@ function buildSpotPopupElement({ spotId, name, lat, lng, allowedRadiusM = DEFAUL
         }
       }
 
+      const activePos = currentUserPos || userPos;
       const qParams = new URLSearchParams({
         spot_id: spotId,
         name: name
       });
-      if (userPos) {
-        qParams.set("lat", userPos.lat);
-        qParams.set("lng", userPos.lng);
+      if (activePos) {
+        qParams.set("lat", activePos.lat);
+        qParams.set("lng", activePos.lng);
       }
       location.href = `quiz.html?${qParams.toString()}`;
     });
@@ -527,106 +580,20 @@ async function loadPlaces() {
 
     for (const spot of spots) {
       const marker = L.marker([spot.latitude, spot.longitude]);
-
       const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
-      let distanceM = spot.distance_m !== null && spot.distance_m !== undefined
+      const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
         ? Number(spot.distance_m)
         : null;
 
-      if (currentUserPos) {
-        distanceM = getDistanceMeters(
-          currentUserPos.lat,
-          currentUserPos.lng,
-          spot.latitude,
-          spot.longitude
-        );
-      }
-
-      const isWithinRange = distanceM !== null && distanceM <= allowedRadiusM;
-      const canChallenge = !isRadius50mEnabled || isWithinRange;
-
-      const popupContent = document.createElement("div");
-      popupContent.className = "tourism-popup";
-
-      const title = document.createElement("div");
-      title.className = "tourism-title font-bold text-sm";
-      title.textContent = spot.name;
-      popupContent.appendChild(title);
-
-      const distBadge = document.createElement("div");
-      distBadge.style.fontSize = "12px";
-      distBadge.style.margin = "4px 0 8px";
-
-      if (!isRadius50mEnabled) {
-        distBadge.style.color = "#d97706";
-        distBadge.style.fontWeight = "bold";
-        distBadge.textContent = distanceM !== null
-          ? `当たり判定OFF中（現在地から ${distanceM.toFixed(1)}m）`
-          : "当たり判定OFF中（どこからでも挑戦可能）";
-      } else if (distanceM === null) {
-        distBadge.style.color = "#64748b";
-        distBadge.textContent = "現在地を取得中...";
-      } else if (isWithinRange) {
-        distBadge.style.color = "#15803d";
-        distBadge.style.fontWeight = "bold";
-        distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
-      } else {
-        distBadge.style.color = "#b91c1c";
-        distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
-      }
-      popupContent.appendChild(distBadge);
-
-      const quizButton = document.createElement("button");
-      quizButton.type = "button";
-      quizButton.style.width = "100%";
-      quizButton.style.padding = "6px 10px";
-      quizButton.style.borderRadius = "6px";
-      quizButton.style.border = "none";
-      quizButton.style.fontWeight = "bold";
-
-      if (canChallenge) {
-        quizButton.style.background = "#2563eb";
-        quizButton.style.color = "#ffffff";
-        quizButton.style.cursor = "pointer";
-        quizButton.textContent = "クイズへ進む";
-
-        quizButton.addEventListener("click", () => {
-          if (isRadius50mEnabled) {
-            if (!currentUserPos) {
-              alert("現在地を取得できていません。位置情報を許可してください。");
-              return;
-            }
-            const latestDist = getDistanceMeters(
-              currentUserPos.lat,
-              currentUserPos.lng,
-              spot.latitude,
-              spot.longitude
-            );
-            if (latestDist > allowedRadiusM) {
-              const msg = `ピンから離れています（現在 ${latestDist.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`;
-              alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
-              return;
-            }
-          }
-
-          const qParams = new URLSearchParams({
-            spot_id: spot.spot_id,
-            name: spot.name
-          });
-          if (currentUserPos) {
-            qParams.set("lat", currentUserPos.lat);
-            qParams.set("lng", currentUserPos.lng);
-          }
-          location.href = `quiz.html?${qParams.toString()}`;
-        });
-      } else {
-        quizButton.style.background = "#cbd5e1";
-        quizButton.style.color = "#64748b";
-        quizButton.style.cursor = "not-allowed";
-        quizButton.textContent = `半径${allowedRadiusM}m以内で挑戦可能`;
-        quizButton.disabled = true;
-      }
-      popupContent.appendChild(quizButton);
+      const popupContent = buildSpotPopupElement({
+        spotId: spot.spot_id,
+        name: spot.name,
+        lat: spot.latitude,
+        lng: spot.longitude,
+        allowedRadiusM,
+        presetDistanceM,
+        userPos: currentUserPos
+      });
 
       marker.bindPopup(popupContent, {
         maxWidth: 400,
@@ -637,15 +604,16 @@ async function loadPlaces() {
       marker.addTo(markers);
     }
 
+    const totalVisible = spots.length + kobeSpots.length;
     status.textContent =
-      spots.length > 0
-        ? `${spots.length}件の施設を表示中`
+      totalVisible > 0
+        ? `${totalVisible}件の施設を表示中`
         : "施設が見つかりません。キーワードを変えるか、地図を移動してください。";
 
   } catch (error) {
     if (thisRequest !== requestNumber) return;
     console.error(error);
-    status.textContent = "施設を取得できませんでした。通信環境を確認してください。";
+    status.textContent = `${kobeSpots.length}件の観光スポットを表示中`;
   } finally {
     if (thisRequest === requestNumber) {
       searchButton.disabled = false;
