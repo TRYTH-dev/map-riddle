@@ -288,7 +288,7 @@
 
 <!-- ================= share overlay ================= -->
 <div class="share-overlay" id="share-overlay">
-  <header><b>画面共有</b><span style="font-size:13px;color:#9db2c8">共有の開始・終了は自動で切り替わります</span>
+  <header><b>画面共有<span id="share-title-name"></span></b><span style="font-size:13px;color:#9db2c8">共有の開始・終了は自動で切り替わります</span>
     <button type="button" id="share-close-btn">ダッシュボードに戻る</button></header>
   <iframe id="share-frame" title="画面共有" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </div>
@@ -298,7 +298,6 @@
 const $ = (id) => document.getElementById(id);
 const REPO = "TRYTH-dev/map-riddle";
 const SHARE_ID = "trythdash8k2m";
-const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&quality=0&bitrate=10000";
 const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput&volume=0&bitrate=10000";
 
 /* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
@@ -667,94 +666,55 @@ $("issue-go-btn").addEventListener("click", () => {
 });
 
 /* ---------- screen share (VDO.Ninja) ---------- */
-$("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
+$("share-start-btn").addEventListener("click", () => { window.open("./share.html", "_blank", "noopener"); });
 
-/* 共有の自動検知: 受信用iframeを常時読み込んでおき、getStatsの統計から
-   「映像が実際に流れているか」だけを根拠に判定する（接続イベントは受信ページ
-   自身の接続でも発火する誤検知源になるため使わない）。
-   映像の受信が確認できたら12秒間「共有中」とみなす。3秒ごとの判定で共有中なら
-   自動で開き、シグナルが途絶えたまま3回判定が回ったら自動で閉じる。
+/* 共有の自動切り替え: 判定は受信側では行わない。
+   共有する側のページ（share.html）が自分の共有状態をサーバーの
+   api/share_state.php に書き込み、ダッシュボードは3秒ごとにそれを読むだけ。
+   状態の遷移にだけ反応する：共有が始まったら自動で開き、終わったら
+   （自動で開いた場合のみ）自動で閉じる。手動で開いた画面は自動では閉じない。
    手動で閉じた場合は、その共有が終わるまで自動では開き直さない。 */
 const shareFrame = $("share-frame");
 const shareOverlay = $("share-overlay");
-let shareLive = false;          // 共有中と判定しているか
-let shareSignalUntil = 0;       // この時刻までシグナル有効
-let shareInactiveTicks = 0;     // 連続で「シグナルなし」を観測した判定回数
+let serverShareActive = false;  // サーバー上の共有状態
+let overlayOpen = false;
+let overlayAuto = false;        // 自動で開いた画面か
 let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない
 
 function openShare(auto) {
+  overlayOpen = true;
+  overlayAuto = !!auto;
   shareOverlay.classList.add("open");
   if (!auto) suppressAutoOpen = false;
 }
 function closeShare(manual) {
+  overlayOpen = false;
+  overlayAuto = false;
   shareOverlay.classList.remove("open");
-  if (manual && shareLive) suppressAutoOpen = true;
+  if (manual && serverShareActive) suppressAutoOpen = true;
 }
 $("share-view-btn").addEventListener("click", () => openShare(false));
 $("share-close-btn").addEventListener("click", () => closeShare(true));
 
-function noteShareSignal() { shareSignalUntil = Date.now() + 12000; }
-/* 映像が実際に流れているかは統計だけから厳密に判定する。
-   connected等のイベントは受信ページ自身の接続でも発火するため使わない。
-   判定: (a)映像エントリの受信バイト累計が前回より増えた (b)映像ビットレート>0
-   (c)framesDecoded>0 のいずれか。データチャネル等の数値は映像エントリの
-   特徴（framesDecoded / videoBytesReceived / inbound-rtp+video）がある場合だけ数える。 */
-let lastVideoBytes = -1;
-function statsShowVideo(stats) {
+async function pollShareState() {
   try {
-    if (!stats || typeof stats !== "object") return false;
-    let videoBytes = 0, sawVideoBytes = false, live = false;
-    (function scan(obj, depth) {
-      if (obj === null || typeof obj !== "object" || depth > 7) return;
-      const isVideoEntry =
-        obj.framesDecoded !== undefined ||
-        obj.videoBytesReceived !== undefined ||
-        ((obj.type === "inbound-rtp" || obj.kind === "video" || obj.mediaType === "video") &&
-         obj.bytesReceived !== undefined);
-      if (isVideoEntry) {
-        const b = Number(obj.videoBytesReceived || obj.bytesReceived || 0);
-        const f = Number(obj.framesDecoded || 0);
-        if (b > 0 || f > 0) { videoBytes += b + f; sawVideoBytes = true; }
-        if ((Number(obj.bitrate) || 0) > 0) live = true;
-      }
-      for (const k of Object.keys(obj)) scan(obj[k], depth + 1);
-    })(stats, 0);
-    if (sawVideoBytes) {
-      if (lastVideoBytes >= 0 && videoBytes > lastVideoBytes) live = true;
-      lastVideoBytes = videoBytes;
-    }
-    return live;
-  } catch (e) { return false; }
-}
-window.addEventListener("message", (ev) => {
-  if (ev.origin !== "https://vdo.ninja") return;
-  if (ev.source !== shareFrame.contentWindow) return;
-  const d = ev.data;
-  if (!d || typeof d !== "object") return;
-  if (d.stats && statsShowVideo(d.stats)) noteShareSignal();
-});
-shareFrame.src = SHARE_VIEW_URL;
-setInterval(() => {
-  try {
-    if (shareFrame.contentWindow) {
-      shareFrame.contentWindow.postMessage({ getStats: true }, "https://vdo.ninja");
-    }
-  } catch (e) { /* ignore */ }
-  if (Date.now() < shareSignalUntil) {
-    shareInactiveTicks = 0;
-    if (!shareLive) {
-      shareLive = true;
-      if (!suppressAutoOpen) openShare(true);
-    }
-  } else {
-    shareInactiveTicks++;
-    if (shareInactiveTicks >= 3) {
-      shareLive = false;
+    const res = await fetch("./api/share_state.php", { cache: "no-store" });
+    if (!res.ok) return;
+    const s = await res.json();
+    $("share-title-name").textContent = s.active && s.name ? "（" + s.name + "）" : "";
+    if (s.active && !serverShareActive) {
+      serverShareActive = true;
+      if (!overlayOpen && !suppressAutoOpen) openShare(true);
+    } else if (!s.active && serverShareActive) {
+      serverShareActive = false;
       suppressAutoOpen = false;
-      closeShare(false);
+      if (overlayOpen && overlayAuto) closeShare(false);
     }
-  }
-}, 3000);
+  } catch (e) { /* 次回ポーリングで再試行 */ }
+}
+shareFrame.src = SHARE_VIEW_URL;
+pollShareState();
+setInterval(pollShareState, 3000);
 </script>
 </body>
 </html>
