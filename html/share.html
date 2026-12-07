@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>画面共有 | TRYTHダッシュボード</title>
+<style>
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{font-family:"Optimistic AI VF", system-ui, sans-serif; background:#f2f6f3; color:#17301f; padding:22px;}
+  .wrap{max-width:1080px; margin:0 auto;}
+  h1{font-size:22px; margin-bottom:6px;}
+  .lead{color:#5a6b5f; font-size:14px; margin-bottom:16px; line-height:1.6;}
+  .bar{display:flex; flex-wrap:wrap; gap:12px; align-items:center; background:#fff; border:1px solid #dfe7df; border-radius:14px; padding:14px 16px; margin-bottom:16px;}
+  .bar label{font-size:13px; font-weight:700; color:#5a6b5f;}
+  .bar input{font:inherit; font-size:15px; padding:8px 12px; border:1px solid #cfdccf; border-radius:9px; width:220px;}
+  .status{display:flex; align-items:center; gap:10px; font-weight:800; font-size:16px; margin-left:auto;}
+  .dot{width:14px; height:14px; border-radius:50%; background:#b6c2b8; flex:none;}
+  .dot.live{background:#1d9e57; box-shadow:0 0 0 5px rgba(29,158,87,.18);}
+  .dot.wait{background:#e8a13a; box-shadow:0 0 0 5px rgba(232,161,58,.18);}
+  .frame-box{background:#10161f; border-radius:14px; overflow:hidden;}
+  iframe{display:block; width:100%; height:62vh; border:0;}
+  .note{font-size:13px; color:#5a6b5f; margin-top:14px; line-height:1.7;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>画面共有</h1>
+  <p class="lead">下の画面で共有する画面を選ぶと、教室モニターのダッシュボードが自動で共有画面に切り替わります。</p>
+
+  <div class="bar">
+    <label for="name-input">表示名（任意）</label>
+    <input id="name-input" type="text" placeholder="例：田中" maxlength="30">
+    <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">接続中…</span></div>
+  </div>
+
+  <div class="frame-box">
+    <iframe id="push-frame" title="VDO.Ninja 画面共有"
+      allow="autoplay; camera; microphone; display-capture; fullscreen" allowfullscreen></iframe>
+  </div>
+
+  <p class="note">
+    ・共有している間は、このタブを閉じないでください。<br>
+    ・共有をやめるときは、VDO.Ninjaの画面で共有を停止するか、このタブを閉じてください。ダッシュボードは自動で元の表示に戻ります。<br>
+    ・共有が始まると、このページがサーバーへ状態を送り、ダッシュボードがそれを見て切り替えます。
+  </p>
+</div>
+
+<script>
+"use strict";
+const PUSH_URL = "https://vdo.ninja/?push=trythdash8k2m&screenshare&quality=0&bitrate=10000";
+const STATE_API = "./api/share_state.php";
+const STATE_KEY = "tryth-share-8k2m";
+
+const frame = document.getElementById("push-frame");
+const dot = document.getElementById("status-dot");
+const statusText = document.getElementById("status-text");
+const nameInput = document.getElementById("name-input");
+nameInput.value = localStorage.getItem("share-name") || "";
+nameInput.addEventListener("change", () => {
+  localStorage.setItem("share-name", nameInput.value.trim());
+  if (isLive) postState(true);
+});
+
+let isLive = false;
+let lastOutTotal = -1;
+let missStreak = 0;
+
+function setStatus(mode, text) {
+  dot.className = "dot" + (mode ? " " + mode : "");
+  statusText.textContent = text;
+}
+let postFailed = false;
+async function postState(active) {
+  try {
+    const res = await fetch(STATE_API, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: STATE_KEY, active: active, name: nameInput.value.trim() }),
+      keepalive: true
+    });
+    if (!res.ok) throw new Error("post failed");
+    if (postFailed) { postFailed = false; if (isLive) setStatus("live", "共有中（モニターに表示されています）"); }
+  } catch (e) {
+    if (active && !postFailed) {
+      postFailed = true;
+      setStatus("wait", "共有中ですが、サーバーへの状態送信に失敗しています（モニターは切り替わりません）");
+    }
+  }
+}
+function postInactiveBeacon() {
+  if (!isLive) return;
+  try {
+    const body = new Blob([JSON.stringify({ key: STATE_KEY, active: false, name: nameInput.value.trim() })],
+      { type: "application/json" });
+    navigator.sendBeacon(STATE_API, body);
+  } catch (e) { /* ハートビート途絶でもサーバー側で自動的に終了扱いになる */ }
+}
+window.addEventListener("pagehide", postInactiveBeacon);
+
+/* 自分が送出中かどうかは、自分の送信統計（映像の送信バイト）で判定する。
+   送出側の統計は受信側と違って形が安定しており、映像を送っていれば必ず増える。 */
+function outboundVideoTotal(stats) {
+  let total = 0, seen = false;
+  (function scan(obj, depth) {
+    if (obj === null || typeof obj !== "object" || depth > 7) return;
+    const isVideoOut =
+      obj.framesEncoded !== undefined ||
+      ((obj.type === "outbound-rtp" || obj.kind === "video" || obj.mediaType === "video") &&
+       obj.bytesSent !== undefined);
+    if (isVideoOut) {
+      const v = Number(obj.bytesSent || 0) + Number(obj.framesEncoded || 0);
+      if (v > 0) { total += v; seen = true; }
+    }
+    for (const k of Object.keys(obj)) scan(obj[k], depth + 1);
+  })(stats, 0);
+  return seen ? total : -1;
+}
+window.addEventListener("message", (ev) => {
+  if (ev.origin !== "https://vdo.ninja") return;
+  if (ev.source !== frame.contentWindow) return;
+  const d = ev.data;
+  if (!d || typeof d !== "object" || !d.stats) return;
+  const total = outboundVideoTotal(d.stats);
+  if (total > 0 && (lastOutTotal < 0 || total >= lastOutTotal)) {
+    lastOutTotal = total;
+    missStreak = 0;
+    if (!isLive) {
+      isLive = true;
+      setStatus("live", "共有中（モニターに表示されています）");
+    }
+    postState(true);
+  } else {
+    if (isLive) {
+      missStreak++;
+      if (missStreak >= 2) {
+        isLive = false;
+        lastOutTotal = -1;
+        missStreak = 0;
+        setStatus("", "共有していません");
+        postState(false);
+      }
+    }
+  }
+});
+frame.src = PUSH_URL;
+setStatus("wait", "VDO.Ninjaに接続中…");
+setInterval(() => {
+  try {
+    if (frame.contentWindow) frame.contentWindow.postMessage({ getStats: true }, "https://vdo.ninja");
+  } catch (e) { /* ignore */ }
+  if (!isLive && statusText.textContent === "VDO.Ninjaに接続中…") {
+    setStatus("", "共有していません（下の画面で共有を開始してください）");
+  }
+}, 3000);
+</script>
+</body>
+</html>
