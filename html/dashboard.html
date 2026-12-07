@@ -132,6 +132,42 @@
   .share-overlay header b{font-size:18px;}
   .share-overlay header button{margin-left:auto; font-size:14px; font-weight:700; border:1px solid #3b4c61; background:#16222f; color:#e8eef5; border-radius:99px; padding:7px 16px; cursor:pointer;}
   .share-overlay iframe{flex:1; border:0; width:100%;}
+  /* ---------- issue modal ---------- */
+  .panel-head{display:flex; align-items:center; justify-content:space-between;}
+  .issue-new-btn{
+    font-size:12.5px; font-weight:800; color:#0d6e4f; background:var(--accent-soft);
+    border:1px solid #bfe6d6; border-radius:99px; padding:4px 12px; cursor:pointer;
+  }
+  .issue-new-btn:hover{background:#cdeede;}
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(18,30,45,.45); display:none; z-index:60;
+    align-items:center; justify-content:center;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{
+    background:#fff; border-radius:20px; width:620px; max-width:94vw; max-height:92vh; overflow-y:auto;
+    padding:22px 24px; box-shadow:0 24px 60px rgba(10,25,40,.35);
+  }
+  .modal h3{font-size:19px; margin-bottom:4px;}
+  .modal .hint{font-size:13px; color:var(--muted); margin-bottom:14px; line-height:1.5;}
+  .modal label{display:block; font-size:13.5px; font-weight:800; margin:12px 0 5px;}
+  .modal input[type="text"], .modal textarea, .modal select{
+    width:100%; font:inherit; font-size:14.5px; color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:8px 11px; background:#fbfcfe;
+  }
+  .modal textarea{resize:vertical; line-height:1.5;}
+  .modal .row{display:grid; grid-template-columns:1fr 160px; gap:12px;}
+  .modal .seg{display:flex; gap:8px;}
+  .modal .seg button{
+    flex:1; font:inherit; font-size:14px; font-weight:800; padding:8px; border-radius:10px;
+    border:1px solid var(--line); background:#fff; color:var(--muted); cursor:pointer;
+  }
+  .modal .seg button.active-bug{background:var(--danger-soft); border-color:#f3c2c2; color:#a02c2c;}
+  .modal .seg button.active-enh{background:var(--blue-soft); border-color:#c3d4f7; color:#1e40af;}
+  .modal .actions{display:flex; gap:10px; margin-top:18px;}
+  .modal .actions button{font:inherit; font-size:14.5px; font-weight:800; border-radius:99px; padding:9px 20px; cursor:pointer;}
+  .modal .go{background:var(--accent); border:1px solid var(--accent); color:#fff;}
+  .modal .cancel{background:#fff; border:1px solid var(--line); color:var(--muted);}
 </style>
 </head>
 <body>
@@ -171,7 +207,7 @@
         <div class="list"><table><tbody id="task-list"></tbody></table></div>
       </div>
       <div class="card panel">
-        <h2>改善点・問題点（GitHub Issue）</h2>
+        <div class="panel-head"><h2>改善点・問題点（GitHub Issue）</h2><button class="issue-new-btn" id="issue-open-btn" type="button">＋ Issueを立てる</button></div>
         <div class="issue-counts">
           <div class="ic todo"><small>未対応</small><b id="ic-todo">-</b></div>
           <div class="ic doing"><small>対応中</small><b id="ic-doing">-</b></div>
@@ -210,6 +246,45 @@
   </div>
 </div>
 
+<!-- ================= issue modal ================= -->
+<div class="modal-backdrop" id="issue-modal">
+  <div class="modal">
+    <h3>Issueを立てる</h3>
+    <p class="hint">入力して「GitHubで開く」を押すと、内容が入力済みのGitHub Issue作成画面が別タブで開きます。内容を確認して、GitHub側で「Submit new issue」を押せば起票完了です（このPCでGitHubにログインしている必要があります）。</p>
+    <label>種別</label>
+    <div class="seg">
+      <button type="button" id="seg-bug" class="active-bug">🐛 問題点（bug）</button>
+      <button type="button" id="seg-enh">✨ 改善点（enhancement）</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="issue-title">タイトル</label>
+        <input type="text" id="issue-title" placeholder="例: ログアウトボタンが反応しない" />
+      </div>
+      <div>
+        <label for="issue-severity">重要度</label>
+        <select id="issue-severity">
+          <option value="高">高</option>
+          <option value="中" selected>中</option>
+          <option value="低">低</option>
+        </select>
+      </div>
+    </div>
+    <label for="issue-body" id="issue-body-label">不具合の概要</label>
+    <textarea id="issue-body" rows="4" placeholder="発生している内容を簡潔に"></textarea>
+    <div id="issue-steps-wrap">
+      <label for="issue-steps">再現手順</label>
+      <textarea id="issue-steps" rows="3" placeholder="1. 〇〇画面を開く&#10;2. △△ボタンをクリックする&#10;3. エラーが発生する"></textarea>
+      <label for="issue-expected">期待される挙動</label>
+      <textarea id="issue-expected" rows="2" placeholder="本来どう動くべきか"></textarea>
+    </div>
+    <div class="actions">
+      <button type="button" class="go" id="issue-go-btn">GitHubで開く</button>
+      <button type="button" class="cancel" id="issue-cancel-btn">キャンセル</button>
+    </div>
+  </div>
+</div>
+
 <!-- ================= share overlay ================= -->
 <div class="share-overlay" id="share-overlay">
   <header><b>画面共有</b><span style="font-size:13px;color:#9db2c8">共有が終わったら「ダッシュボードに戻る」を押してください</span>
@@ -222,7 +297,7 @@
 const $ = (id) => document.getElementById(id);
 const REPO = "TRYTH-dev/map-riddle";
 const SHARE_ID = "trythdash8k2m";
-const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&webcam=0&label=TRYTH-share";
+const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&quality=1";
 const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput";
 
 /* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
@@ -437,6 +512,71 @@ checkDeployBaseline(); setInterval(checkDeploy, 5 * 60000);
     localStorage.removeItem("dash-phone-col");
   });
 })();
+
+/* ---------- issue creation (GitHub prefilled form) ---------- */
+let issueKind = "bug";
+function setIssueKind(kind) {
+  issueKind = kind;
+  $("seg-bug").className = kind === "bug" ? "active-bug" : "";
+  $("seg-enh").className = kind === "enhancement" ? "active-enh" : "";
+  $("issue-steps-wrap").style.display = kind === "bug" ? "block" : "none";
+  $("issue-body-label").textContent = kind === "bug" ? "不具合の概要" : "概要・目的";
+}
+$("seg-bug").addEventListener("click", () => setIssueKind("bug"));
+$("seg-enh").addEventListener("click", () => setIssueKind("enhancement"));
+$("issue-open-btn").addEventListener("click", () => $("issue-modal").classList.add("open"));
+$("issue-cancel-btn").addEventListener("click", () => $("issue-modal").classList.remove("open"));
+$("issue-modal").addEventListener("click", (ev) => {
+  if (ev.target === $("issue-modal")) $("issue-modal").classList.remove("open");
+});
+$("issue-go-btn").addEventListener("click", () => {
+  const title = $("issue-title").value.trim();
+  if (!title) { alert("タイトルを入力してください"); $("issue-title").focus(); return; }
+  const bodyText = $("issue-body").value.trim() || "（未記入）";
+  const severity = $("issue-severity").value;
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const stamp = now.getFullYear() + "/" + p(now.getMonth() + 1) + "/" + p(now.getDate()) + " " + p(now.getHours()) + ":" + p(now.getMinutes());
+  let fullTitle, body;
+  if (issueKind === "bug") {
+    fullTitle = "[Bug] " + title;
+    body = [
+      "## 1. 不具合の概要", bodyText, "",
+      "## 2. 再現手順", $("issue-steps").value.trim() || "（未記入）", "",
+      "## 3. 期待される挙動", $("issue-expected").value.trim() || "（未記入）", "",
+      "## 4. 修正作業内容",
+      "- [ ] 原因の特定", "- [ ] コードの修正", "- [ ] ローカルでの再現・解消確認", "",
+      "## 5. 完了条件",
+      "- [ ] 不具合が解消され、意図通りの挙動になっていること",
+      "- [ ] テスト環境（Staging）で再発しないことが確認できていること", "",
+      "## 備考",
+      "- 重要度: " + severity,
+      "- 起票元: 教室ダッシュボード（" + stamp + "）",
+      "- 確認環境: https://stage-map-riddle.zyuuuukak1n.dev/"
+    ].join("\n");
+  } else {
+    fullTitle = "[Feature] " + title;
+    body = [
+      "## 1. 概要・目的", bodyText, "",
+      "## 2. 具体的な作業内容",
+      "- [ ] 画面レイアウト・UIの作成", "- [ ] ロジック・コンポーネントの実装", "- [ ] ローカル環境での動作確認", "",
+      "## 3. 完了条件 (Definition of Done)",
+      "- [ ] ローカル環境でエラーなく意図通りに動作すること",
+      "- [ ] テスト環境（Staging）で実機確認が完了していること",
+      "- [ ] コンソールに不要なエラーログが出ていないこと", "",
+      "## 4. 備考・参考情報",
+      "- 重要度: " + severity,
+      "- 起票元: 教室ダッシュボード（" + stamp + "）"
+    ].join("\n");
+  }
+  const url = "https://github.com/" + REPO + "/issues/new" +
+    "?template=" + (issueKind === "bug" ? "bug_report.md" : "feature_request.md") +
+    "&title=" + encodeURIComponent(fullTitle) +
+    "&body=" + encodeURIComponent(body) +
+    "&labels=" + encodeURIComponent(issueKind === "bug" ? "bug" : "enhancement");
+  window.open(url, "_blank", "noopener");
+  $("issue-modal").classList.remove("open");
+});
 
 /* ---------- screen share (VDO.Ninja) ---------- */
 $("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
