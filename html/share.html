@@ -97,29 +97,36 @@ function postInactiveBeacon() {
 }
 window.addEventListener("pagehide", postInactiveBeacon);
 
-/* 自分が送出中かどうかは、自分の送信統計（映像の送信バイト）で判定する。
-   送出側の統計は受信側と違って形が安定しており、映像を送っていれば必ず増える。 */
+/* 自分が送出中かどうかは、自分の送信統計で判定する。
+   VDO.Ninjaの集計済み統計は生のRTC統計と項目名が違い、種別フィールドが
+   付かないことがあるため、「bytesSent（送信バイト）を持つ数値がどこかに
+   存在するか」だけを見る。bytesSentは送信側の統計にしか現れない。
+   開始の判定はこの送信バイトを必須とし、接続系イベントは継続の延長にだけ使う。 */
 function outboundVideoTotal(stats) {
   let total = 0, seen = false;
   (function scan(obj, depth) {
-    if (obj === null || typeof obj !== "object" || depth > 7) return;
-    const isVideoOut =
-      obj.framesEncoded !== undefined ||
-      ((obj.type === "outbound-rtp" || obj.kind === "video" || obj.mediaType === "video") &&
-       obj.bytesSent !== undefined);
-    if (isVideoOut) {
-      const v = Number(obj.bytesSent || 0) + Number(obj.framesEncoded || 0);
-      if (v > 0) { total += v; seen = true; }
+    if (obj === null || typeof obj !== "object" || depth > 8) return;
+    for (const k of Object.keys(obj)) {
+      const v = obj[k];
+      if ((k === "bytesSent" || k === "framesEncoded") && typeof v === "number" && v > 0) {
+        total += v; seen = true;
+      } else if (typeof v === "object") {
+        scan(v, depth + 1);
+      }
     }
-    for (const k of Object.keys(obj)) scan(obj[k], depth + 1);
   })(stats, 0);
   return seen ? total : -1;
 }
 window.addEventListener("message", (ev) => {
   if (ev.origin !== "https://vdo.ninja") return;
-  if (ev.source !== frame.contentWindow) return;
   const d = ev.data;
-  if (!d || typeof d !== "object" || !d.stats) return;
+  if (!d || typeof d !== "object") return;
+  /* 接続系イベントは「継続中」の延長にだけ使う（開始の根拠にはしない） */
+  if (isLive && typeof d.action === "string" &&
+      (d.action.indexOf("connection") !== -1 || d.action.indexOf("connected") !== -1)) {
+    postState(true);
+  }
+  if (!d.stats) return;
   const total = outboundVideoTotal(d.stats);
   if (total > 0 && (lastOutTotal < 0 || total >= lastOutTotal)) {
     lastOutTotal = total;
