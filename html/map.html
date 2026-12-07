@@ -163,7 +163,17 @@
         <div id="status" data-i18n="map_status_loading">
           地図周辺の施設を読み込んでいます…
         </div>
-      </div>
+      
+      <div id="nearby-list-container" class="mt-2 pt-2 border-t border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500 mb-1 flex justify-between items-center">
+            <span>📍 近くの観光地</span>
+            <span id="nearby-list-note" class="font-normal text-[10px]">タップでピンへ移動</span>
+          </div>
+          <ul id="nearby-list" class="max-h-36 overflow-y-auto divide-y divide-slate-100 text-xs">
+            <!-- JSでここにリストが自動挿入されます -->
+          </ul>
+        </div>
+        </div>
     </section>
 
     <!-- 下部メニュー -->

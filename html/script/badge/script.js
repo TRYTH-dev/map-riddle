@@ -1,51 +1,165 @@
 let appData = null;
 let activeCategoryId = "all";
 
-// 1. データ取得（初期はすべて未獲得・バッジなし。クイズ成功で保存された分だけ .png バッジを表示）
-function loadData() {
+// ★【追加】SQLのVALUESやSELECT句のカンマ区切り値を安全に分割するヘルパー（クイズ画面と共通仕様）
+function splitSqlValues(str) {
+  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
+    v = v.trim();
+    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
+      const quote = v[0];
+      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
+    }
+    return v === "NULL" ? null : v;
+  });
+}
+
+// ★【追加】badge.sql から全スポットのバッジ情報（画像パス・バッジ名）を抽出してマップ化
+function parseAllBadgesSql(sql) {
+  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const badgeMap = {};
+
+  const registerRow = (cols) => {
+    const id = Number(cols[0]);
+    if (!id || id < 1 || id > 39) return;
+
+    const col3 = cols[3] || "";
+    const isImagePath = /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/");
+
+    if (isImagePath) {
+      badgeMap[String(id)] = {
+        id,
+        name: cols[1] || "",
+        fileName: cols[2] || "",
+        imagePath: col3, // 例: "badgepng/01_神戸ポートタワー.png"
+        icon: "🏅"
+      };
+    } else {
+      badgeMap[String(id)] = {
+        id,
+        name: cols[1] || "",
+        fileName: "",
+        imagePath: "",
+        description: cols[2] || "",
+        icon: col3 || "🏅"
+      };
+    }
+  };
+
+  // パターン1: INSERT INTO badges ... VALUES (...), (...)
+  const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+  let vMatch;
+  while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
+    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    for (const rowStr of rowMatches) {
+      registerRow(splitSqlValues(rowStr.slice(1, -1)));
+    }
+  }
+
+  // パターン2: INSERT INTO badges ... SELECT ... WHERE NOT EXISTS
+  const selectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+  let sMatch;
+  while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
+    registerRow(splitSqlValues(sMatch[1]));
+  }
+
+  return badgeMap;
+}
+
+// ★【追加】DBの user_badges とも連動させる同期関数（ログイン中のみ反映）
+async function syncUserBadgesFromDb(badgeSqlMap) {
+  try {
+    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
+    if (!res.ok) return;
+    const data = await res.json();
+
+    if (data.status === "ok" && Array.isArray(data.badges)) {
+      const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
+      let isUpdated = false;
+
+      data.badges.forEach(row => {
+        const idStr = String(row.spot_id);
+        const sqlBadge = badgeSqlMap[idStr];
+        if (!saved[idStr] || !saved[idStr].isCollected) {
+          saved[idStr] = {
+            isCollected: true,
+            date: row.earned_date || "獲得済み",
+            name: sqlBadge?.name || "",
+            imagePath: sqlBadge?.imagePath || "",
+            icon: sqlBadge?.icon || "🏅"
+          };
+          isUpdated = true;
+        }
+      });
+
+      if (isUpdated) {
+        localStorage.setItem("collectedStamps", JSON.stringify(saved));
+      }
+    }
+  } catch (err) {
+    console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
+  }
+}
+
+// 1. データ取得（badge.sql と連動し、クイズ成功で保存された分だけ .png バッジを表示）
+async function loadData() {
+  // ★【追加】badge.sql を読み込んで解析
+  let badgeSqlMap = {};
+  try {
+    const res = await fetch("badge.sql");
+    if (res.ok) {
+      const badgeSqlText = await res.text();
+      badgeSqlMap = parseAllBadgesSql(badgeSqlText);
+    }
+  } catch (err) {
+    console.warn("badge.sql 読み込みスキップ:", err);
+  }
+
+  // ★【追加】ログインユーザーであればDBの獲得情報もローカルに統合
+  await syncUserBadgesFromDb(badgeSqlMap);
+
   const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
 
   const baseStamps = [
-{"id":1,"categoryId":1,"name":"神戸ポートタワー","shortArea":"港","icon":"🗼"},
-{"id":2,"categoryId":1,"name":"メリケンパーク","shortArea":"港","icon":"⚓"},
-{"id":3,"categoryId":1,"name":"神戸ハーバーランド umie","shortArea":"港","icon":"🛍️"},
-{"id":4,"categoryId":1,"name":"南京町","shortArea":"元町","icon":"🥟"},
-{"id":5,"categoryId":1,"name":"神戸旧居留地","shortArea":"元町","icon":"🏛️"},
-{"id":6,"categoryId":2,"name":"生田神社","shortArea":"三宮","icon":"⛩️"},
-{"id":7,"categoryId":2,"name":"風見鶏の館","shortArea":"北野","icon":"🐓"},
-{"id":8,"categoryId":2,"name":"神戸布引ハーブ園","shortArea":"新神戸","icon":"🌿"},
-{"id":9,"categoryId":4,"name":"神戸どうぶつ王国","shortArea":"ポートアイランド","icon":"🦜"},
-{"id":10,"categoryId":3,"name":"摩耶山 掬星台","shortArea":"摩耶","icon":"🌃"},
-{"id":11,"categoryId":3,"name":"六甲ガーデンテラス","shortArea":"六甲","icon":"🌄"},
-{"id":12,"categoryId":3,"name":"有馬温泉","shortArea":"有馬","icon":"♨️"},
-{"id":13,"categoryId":4,"name":"神戸須磨シーワールド","shortArea":"須磨","icon":"🐋"},
-{"id":14,"categoryId":4,"name":"王子動物園","shortArea":"灘","icon":"🐼"},
-{"id":15,"categoryId":4,"name":"灘浜サイエンススクエア","shortArea":"灘","icon":"🔬"},
-{"id":16,"categoryId":1,"name":"神戸海洋博物館","shortArea":"港","icon":"🚢"},
-{"id":17,"categoryId":2,"name":"萌黄の館","shortArea":"北野","icon":"🏡"},
-{"id":18,"categoryId":2,"name":"ラインの館","shortArea":"北野","icon":"🏠"},
-{"id":19,"categoryId":2,"name":"うろこの家・展望ギャラリー","shortArea":"北野","icon":"🏰"},
-{"id":20,"categoryId":2,"name":"英国館","shortArea":"北野","icon":"🇬🇧"},
-{"id":21,"categoryId":2,"name":"ベンの家","shortArea":"北野","icon":"🦌"},
-{"id":22,"categoryId":2,"name":"洋館長屋（仏蘭西館）","shortArea":"北野","icon":"🇫🇷"},
-{"id":23,"categoryId":2,"name":"山手八番館","shortArea":"北野","icon":"🪑"},
-{"id":24,"categoryId":2,"name":"北野外国人倶楽部","shortArea":"北野","icon":"🌍"},
-{"id":25,"categoryId":2,"name":"坂の上の異人館","shortArea":"北野","icon":"🏯"},
-{"id":26,"categoryId":2,"name":"神戸トリックアート 不思議な領事館","shortArea":"北野","icon":"🎨"},
-{"id":27,"categoryId":2,"name":"神戸北野美術館","shortArea":"北野","icon":"🖼️"},
-{"id":28,"categoryId":2,"name":"香りの家オランダ館","shortArea":"北野","icon":"🌷"},
-{"id":29,"categoryId":2,"name":"デンマーク館","shortArea":"北野","icon":"🇩🇰"},
-{"id":30,"categoryId":2,"name":"ウィーン・オーストリアの家","shortArea":"北野","icon":"🎻"},
-{"id":31,"categoryId":2,"name":"KOTO no HAKO KOBE","shortArea":"新神戸","icon":"🎭"},
-{"id":32,"categoryId":1,"name":"アトア（átoa）","shortArea":"港","icon":"🐠"},
-{"id":33,"categoryId":3,"name":"市章山","shortArea":"山麓","icon":"🏔️"},
-{"id":34,"categoryId":3,"name":"錨山","shortArea":"山麓","icon":"⚓"},
-{"id":35,"categoryId":3,"name":"堂徳山","shortArea":"山麓","icon":"🌲"},
-{"id":36,"categoryId":4,"name":"バンドー神戸青少年科学館","shortArea":"ポートアイランド","icon":"🪐"},
-{"id":37,"categoryId":1,"name":"ハーバーランドmozaiku","shortArea":"港","icon":"🎡"},
-{"id":38,"categoryId":1,"name":"ハーバーセンター","shortArea":"港","icon":"🛍️"},
-{"id":39,"categoryId":1,"name":"プロメナ神戸","shortArea":"港","icon":"🛍️"}
-];
+    {"id":1,"categoryId":1,"name":"神戸ポートタワー","shortArea":"港","icon":"🗼"},
+    {"id":2,"categoryId":1,"name":"メリケンパーク","shortArea":"港","icon":"⚓"},
+    {"id":3,"categoryId":1,"name":"神戸ハーバーランド umie","shortArea":"港","icon":"🛍️"},
+    {"id":4,"categoryId":1,"name":"南京町","shortArea":"元町","icon":"🥟"},
+    {"id":5,"categoryId":1,"name":"神戸旧居留地","shortArea":"元町","icon":"🏛️"},
+    {"id":6,"categoryId":2,"name":"生田神社","shortArea":"三宮","icon":"⛩️"},
+    {"id":7,"categoryId":2,"name":"風見鶏の館","shortArea":"北野","icon":"🐓"},
+    {"id":8,"categoryId":2,"name":"神戸布引ハーブ園","shortArea":"新神戸","icon":"🌿"},
+    {"id":9,"categoryId":4,"name":"神戸どうぶつ王国","shortArea":"ポートアイランド","icon":"🦜"},
+    {"id":10,"categoryId":3,"name":"摩耶山 掬星台","shortArea":"摩耶","icon":"🌃"},
+    {"id":11,"categoryId":3,"name":"六甲ガーデンテラス","shortArea":"六甲","icon":"🌄"},
+    {"id":12,"categoryId":3,"name":"有馬温泉","shortArea":"有馬","icon":"♨️"},
+    {"id":13,"categoryId":4,"name":"神戸須磨シーワールド","shortArea":"須磨","icon":"🐋"},
+    {"id":14,"categoryId":4,"name":"王子動物園","shortArea":"灘","icon":"🐼"},
+    {"id":15,"categoryId":4,"name":"灘浜サイエンススクエア","shortArea":"灘","icon":"🔬"},
+    {"id":16,"categoryId":1,"name":"神戸海洋博物館","shortArea":"港","icon":"🚢"},
+    {"id":17,"categoryId":2,"name":"萌黄の館","shortArea":"北野","icon":"🏡"},
+    {"id":18,"categoryId":2,"name":"ラインの館","shortArea":"北野","icon":"🏠"},
+    {"id":19,"categoryId":2,"name":"うろこの家・展望ギャラリー","shortArea":"北野","icon":"🏰"},
+    {"id":20,"categoryId":2,"name":"英国館","shortArea":"北野","icon":"🇬🇧"},
+    {"id":21,"categoryId":2,"name":"ベンの家","shortArea":"北野","icon":"🦌"},
+    {"id":22,"categoryId":2,"name":"洋館長屋（仏蘭西館）","shortArea":"北野","icon":"🇫🇷"},
+    {"id":23,"categoryId":2,"name":"山手八番館","shortArea":"北野","icon":"🪑"},
+    {"id":24,"categoryId":2,"name":"北野外国人倶楽部","shortArea":"北野","icon":"🌍"},
+    {"id":25,"categoryId":2,"name":"坂の上の異人館","shortArea":"北野","icon":"🏯"},
+    {"id":26,"categoryId":2,"name":"神戸トリックアート 不思議な領事館","shortArea":"北野","icon":"🎨"},
+    {"id":27,"categoryId":2,"name":"神戸北野美術館","shortArea":"北野","icon":"🖼️"},
+    {"id":28,"categoryId":2,"name":"香りの家オランダ館","shortArea":"北野","icon":"🌷"},
+    {"id":29,"categoryId":2,"name":"デンマーク館","shortArea":"北野","icon":"🇩🇰"},
+    {"id":30,"categoryId":2,"name":"ウィーン・オーストリアの家","shortArea":"北野","icon":"🎻"},
+    {"id":31,"categoryId":2,"name":"KOTO no HAKO KOBE","shortArea":"新神戸","icon":"🎭"},
+    {"id":32,"categoryId":1,"name":"アトア（átoa）","shortArea":"港","icon":"🐠"},
+    {"id":33,"categoryId":3,"name":"市章山","shortArea":"山麓","icon":"🏔️"},
+    {"id":34,"categoryId":3,"name":"錨山","shortArea":"山麓","icon":"⚓"},
+    {"id":35,"categoryId":3,"name":"堂徳山","shortArea":"山麓","icon":"🌲"},
+    {"id":36,"categoryId":4,"name":"バンドー神戸青少年科学館","shortArea":"ポートアイランド","icon":"🪐"},
+    {"id":37,"categoryId":1,"name":"ハーバーランドmozaiku","shortArea":"港","icon":"🎡"},
+    {"id":38,"categoryId":1,"name":"ハーバーセンター","shortArea":"港","icon":"🛍️"},
+    {"id":39,"categoryId":1,"name":"プロメナ神戸","shortArea":"港","icon":"🛍️"}
+  ];
 
   appData = {
     categories: [
@@ -55,15 +169,31 @@ function loadData() {
       { id: 4, name: "灘・ベイエリア" }
     ],
     stamps: baseStamps.map(stamp => {
-      const hit = saved[String(stamp.id)];
+      const idStr = String(stamp.id);
+      const hit = saved[idStr];
+      // ★【追加】badge.sql から該当IDの情報を取得
+      const sqlBadge = badgeSqlMap[idStr];
+
       if (hit && hit.isCollected) {
+        // ★【修正】badge.sql の imagePath を最優先し、なければ保存済みパス → 命名規則パスの順で解決
+        const paddedId = String(stamp.id).padStart(2, "0");
+        const badgeImgPath =
+          sqlBadge?.imagePath ||
+          hit.imagePath ||
+          `badgepng/${paddedId}_${stamp.name}.png`;
+
         return {
           ...stamp,
+          name: sqlBadge?.name || stamp.name, // badge.sql側に名前があれば反映
           isCollected: true,
-          date: hit.date || "獲得済み"
+          date: hit.date || "獲得済み",
+          badgeImg: badgeImgPath // ★【追加】renderStamps() で .png を表示するために必須
         };
       }
-      return stamp;
+      return {
+        ...stamp,
+        name: sqlBadge?.name || stamp.name
+      };
     })
   };
 
@@ -127,11 +257,15 @@ function renderStamps() {
 
   displayStamps.forEach(stamp => {
     if (stamp.isCollected && stamp.badgeImg) {
+      // ★【修正】万が一 .png が見つからない場合でも絵文字アイコン（stamp.icon）を表示するフォールバックを追加
       html += `
         <div class="bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
           <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
-            <img src="${stamp.badgeImg}" alt="${stamp.name} バッジ" class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
+            <img src="${stamp.badgeImg}" alt="${stamp.name} バッジ"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+                 class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
+            <span style="display:none;" class="text-xl">${stamp.icon || "🏅"}</span>
             <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
           </div>
           <div class="mt-1.5 w-full">

@@ -90,6 +90,7 @@ function parseSeedSql(sql, targetSpotId) {
     const cols = splitSqlValues(qMatch[1]);
     if (Number(cols[0]) === targetSpotId) {
       matchedQuizzes.push({
+        id: null,
         question_text: cols[1],
         choice_1: cols[2],
         choice_2: cols[3],
@@ -110,6 +111,7 @@ function parseSeedSql(sql, targetSpotId) {
       ? vMatch[1].split(",").map(c => c.replace(/[`"\s]/g, "").toLowerCase())
       : ["id", "spot_id", "question_text", "choice_1", "choice_2", "choice_3", "choice_4", "correct_choice", "explanation", "question_order"];
 
+    const idIdx = colNames.indexOf("id");
     const spotIdx = colNames.indexOf("spot_id");
     const qTextIdx = colNames.indexOf("question_text");
     const c1Idx = colNames.indexOf("choice_1");
@@ -125,6 +127,7 @@ function parseSeedSql(sql, targetSpotId) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (spotIdx !== -1 && Number(cols[spotIdx]) === targetSpotId) {
         matchedQuizzes.push({
+          id: idIdx !== -1 && cols[idIdx] !== null ? Number(cols[idIdx]) : null,
           question_text: cols[qTextIdx] || "",
           choice_1: cols[c1Idx] || "",
           choice_2: cols[c2Idx] || "",
@@ -143,9 +146,38 @@ function parseSeedSql(sql, targetSpotId) {
   return { spotName, quizzes: matchedQuizzes };
 }
 
-// badge.sql から対象 spot_id のバッジ情報を抽出
+// badge.sql から対象 spot_id のバッジ情報（画像パス含む）を抽出
 function parseBadgeSql(sql, targetSpotId) {
   const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+
+  const parseRow = (cols) => {
+    if (Number(cols[0]) !== targetSpotId) return null;
+
+    // 4列目に .png や / が含まれる場合は画像パス形式: (id, spot_name, file_name, image_path)
+    const col3 = cols[3] || "";
+    const isImagePath = /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/");
+
+    if (isImagePath) {
+      return {
+        id: Number(cols[0]),
+        name: cols[1] || "",
+        fileName: cols[2] || "",
+        imagePath: col3, // 例: "badgepng/01_神戸ポートタワー.png"
+        description: "",
+        icon: "🏅"
+      };
+    } else {
+      // 従来形式: (id, name, description, icon)
+      return {
+        id: Number(cols[0]),
+        name: cols[1] || "",
+        fileName: "",
+        imagePath: "",
+        description: cols[2] || "",
+        icon: col3 || "🏅"
+      };
+    }
+  };
 
   // パターン1: INSERT INTO badges ... VALUES (...), (...)
   const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
@@ -153,15 +185,8 @@ function parseBadgeSql(sql, targetSpotId) {
   while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
     const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
     for (const rowStr of rowMatches) {
-      const cols = splitSqlValues(rowStr.slice(1, -1));
-      if (Number(cols[0]) === targetSpotId) {
-        return {
-          id: Number(cols[0]),
-          name: cols[1] || "",
-          description: cols[2] || "",
-          icon: cols[3] || "🏅"
-        };
-      }
+      const parsed = parseRow(splitSqlValues(rowStr.slice(1, -1)));
+      if (parsed) return parsed;
     }
   }
 
@@ -169,15 +194,8 @@ function parseBadgeSql(sql, targetSpotId) {
   const selectRegex = /INSERT\s+INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
   let sMatch;
   while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
-    const cols = splitSqlValues(sMatch[1]);
-    if (Number(cols[0]) === targetSpotId) {
-      return {
-        id: Number(cols[0]),
-        name: cols[1] || "",
-        description: cols[2] || "",
-        icon: cols[3] || "🏅"
-      };
-    }
+    const parsed = parseRow(splitSqlValues(sMatch[1]));
+    if (parsed) return parsed;
   }
 
   return null;
@@ -229,9 +247,12 @@ function checkAnswer(selectedNum, clickedBtn) {
     resultEl.style.color = "#dc2626";
   }
 
-  // DB保存用に各問題の解答履歴を記録
+  // DB保存用に各問題の解答履歴（選択番号・正解番号・正誤）を記録
   answerRecords.push({
+    quiz_id: q.id,
     question_order: q.question_order || (currentIndex + 1),
+    selected_choice: selectedNum,
+    correct_choice: correctNum,
     is_correct: isCorrect
   });
 
@@ -250,16 +271,56 @@ function saveBadgeEarned(targetSpotId, fallbackTitle) {
     String(now.getDate()).padStart(2, "0")
   ].join(".");
 
-  // badge.sql から取得できた情報があればそれを優先して保存
+  // badge.sql から取得できた情報（imagePath含む）を優先して保存
   saved[String(targetSpotId)] = {
     isCollected: true,
     date: dateStr,
     name: badgeData?.name || fallbackTitle || "",
     description: badgeData?.description || "",
+    imagePath: badgeData?.imagePath || "",
     icon: badgeData?.icon || "🏅"
   };
 
   localStorage.setItem(key, JSON.stringify(saved));
+}
+
+// 獲得したバッジ画像をアニメーション付きで表示する関数
+function renderBadgeAnimation(targetEl, badge, spotTitle) {
+  const name = badge?.name || `${spotTitle} バッジ`;
+  const imgSrc = badge?.imagePath || "";
+
+  targetEl.innerHTML = "";
+
+  const wrapper = document.createElement("div");
+  wrapper.className = "badge-get-container";
+
+  if (imgSrc) {
+    const imgWrap = document.createElement("div");
+    imgWrap.className = "badge-img-wrapper";
+
+    const img = document.createElement("img");
+    img.src = imgSrc;
+    img.alt = name;
+    img.className = "badge-pop-img";
+    img.onerror = () => {
+      imgWrap.innerHTML = `<span class="badge-fallback-icon">${badge?.icon || "🏅"}</span>`;
+    };
+
+    imgWrap.appendChild(img);
+    wrapper.appendChild(imgWrap);
+  } else {
+    const fallback = document.createElement("div");
+    fallback.className = "badge-fallback-icon";
+    fallback.textContent = badge?.icon || "🎉";
+    wrapper.appendChild(fallback);
+  }
+
+  const textEl = document.createElement("p");
+  textEl.className = "badge-get-text";
+  textEl.textContent = `「${name}」を獲得しました！スタンプ帳で確認できます。`;
+  wrapper.appendChild(textEl);
+
+  targetEl.appendChild(wrapper);
 }
 
 // データベース（quiz_logs / user_badges）へ結果を送信
@@ -272,6 +333,8 @@ async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
       body: JSON.stringify({
         spot_id: targetSpotId,
         is_cleared: isCleared,
+        score: score,
+        total_questions: quizzes.length,
         answers: answers
       })
     });
@@ -299,15 +362,13 @@ document.getElementById("next-btn").onclick = async () => {
       saveBadgeEarned(spotId, spotTitle);
     }
 
-    // ログイン中であればDBにも解答履歴とバッジを保存
+    // ログイン中であればDBにも解答履歴（正解情報）とバッジを保存
     await saveQuizResultToDb(spotId, isCleared, answerRecords);
 
     const badgeMsgEl = document.getElementById("badge-result-msg");
     if (badgeMsgEl) {
       if (isCleared) {
-        const icon = badgeData?.icon || "🎉";
-        const name = badgeData?.name || `${spotTitle} バッジ`;
-        badgeMsgEl.textContent = `${icon} 「${name}」を獲得しました！スタンプ帳で確認できます。`;
+        renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
       } else {
         badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
       }

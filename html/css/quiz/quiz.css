@@ -1,90 +1,187 @@
 body {
-      margin: 0;
-      padding: 0;
-      background-color: #e8f8ed;
-      font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
-      color: #222;
-    }
-    header {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      position: relative;
-      height: 64px;
-      border-bottom: 1px solid #cce8d4;
-      background-color: #e8f8ed;
-    }
-    header h1 {
-      font-size: 1.2rem;
-      margin: 0;
-      font-weight: bold;
-    }
-    #quiz-container {
-      max-width: 600px;
-      margin: 30px auto;
-      padding: 24px;
-      background: #ffffff;
-      border-radius: 12px;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-    }
-    .spot-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 2px solid #0b6647;
-      padding-bottom: 10px;
-      margin-bottom: 18px;
-    }
-    .spot-title {
-      margin: 0;
-      color: #0b6647;
-      font-size: 1.25rem;
-    }
-    .question-text {
-      font-size: 1.1rem;
-      font-weight: bold;
-      line-height: 1.6;
-      margin-bottom: 16px;
-    }
-    .choices-box {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .choice-btn {
-      padding: 13px 16px;
-      text-align: left;
-      font-size: 1rem;
-      background: #f9fbf9;
-      border: 2px solid #cbd5e1;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: 0.2s;
-    }
-    .choice-btn:hover:not(:disabled) {
-      background: #e0f2fe;
-      border-color: #0284c7;
-    }
-    .choice-btn:disabled {
-      cursor: default;
-    }
-    .feedback-box {
-      display: none;
-      margin-top: 20px;
-      padding: 16px;
-      background: #f1f5f9;
-      border-radius: 8px;
-    }
-    .action-btn {
-      display: inline-block;
-      margin-top: 12px;
-      padding: 10px 24px;
-      background: #0b6647;
-      color: #fff;
-      border: none;
-      border-radius: 6px;
-      font-size: 1rem;
-      font-weight: bold;
-      cursor: pointer;
-      text-decoration: none;
-    }
+  margin: 0;
+  padding: 0;
+  background-color: #e8f8ed;
+  font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  color: #222;
+}
+header {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  height: 64px;
+  border-bottom: 1px solid #cce8d4;
+  background-color: #e8f8ed;
+}
+header h1 {
+  font-size: 1.2rem;
+  margin: 0;
+  font-weight: bold;
+}
+#quiz-container {
+  max-width: 600px;
+  margin: 30px auto;
+  padding: 24px;
+  background: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.spot-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #0b6647;
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+}
+.spot-title {
+  margin: 0;
+  color: #0b6647;
+  font-size: 1.25rem;
+}
+.question-text {
+  font-size: 1.1rem;
+  font-weight: bold;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.choices-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.choice-btn {
+  padding: 13px 16px;
+  text-align: left;
+  font-size: 1rem;
+  background: #f9fbf9;
+  border: 2px solid #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.choice-btn:hover:not(:disabled) {
+  background: #e0f2fe;
+  border-color: #0284c7;
+}
+.choice-btn:disabled {
+  cursor: default;
+}
+.feedback-box {
+  display: none;
+  margin-top: 20px;
+  padding: 16px;
+  background: #f1f5f9;
+  border-radius: 8px;
+}
+.action-btn {
+  display: inline-block;
+  margin-top: 12px;
+  padding: 10px 24px;
+  background: #0b6647;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: bold;
+  cursor: pointer;
+  text-decoration: none;
+}
+.action-btn:hover {
+  background: #084d35;
+}
+
+/* --- バッジ獲得アニメーション --- */
+.badge-get-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 16px;
+  padding: 20px 16px;
+  background: #f4fbf7;
+  border: 2px solid #cce8d4;
+  border-radius: 12px;
+}
+
+.badge-img-wrapper {
+  position: relative;
+  width: 156px;
+  height: 156px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 14px;
+}
+
+.badge-img-wrapper::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(250, 204, 21, 0.55) 0%, rgba(11, 102, 71, 0.12) 45%, rgba(250, 204, 21, 0) 70%);
+  animation: badgeGlow 2s ease-in-out infinite alternate;
+  z-index: 0;
+}
+
+.badge-pop-img {
+  position: relative;
+  z-index: 1;
+  width: 144px;
+  height: 144px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.22));
+  animation: stampPopIn 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+.badge-fallback-icon {
+  font-size: 64px;
+  animation: stampPopIn 0.85s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+}
+
+.badge-get-text {
+  margin: 0;
+  font-weight: bold;
+  font-size: 1.05rem;
+  color: #0b6647;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(8px);
+  animation: textFadeUp 0.5s ease-out 0.45s forwards;
+}
+
+@keyframes stampPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.12) rotate(6deg);
+  }
+  80% {
+    transform: scale(0.95) rotate(-3deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes badgeGlow {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes textFadeUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
