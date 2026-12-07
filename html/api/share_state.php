@@ -5,7 +5,10 @@ declare(strict_types=1);
  * 教室ダッシュボード用「画面共有の状態」API。
  * 共有する側のページ（share.html）が共有の開始・継続（ハートビート）・終了を POST し、
  * ダッシュボード（dashboard.html）が GET で読み取って表示を自動切り替えする。
- * 状態はこのファイルと同じディレクトリの share_state.json に保持する。
+ * 状態はコンテナ内の一時ディレクトリのファイルに保持する。
+ * （Webルートはbindマウントされたリポジトリで、Webサーバーユーザーから
+ * 　書き込めないため。状態は短時間で失効する性質のものなので、
+ * 　コンテナ再作成で消えても問題ない。）
  * ハートビートが SHARE_STATE_TTL 秒途絶えたら、共有は終了したものとして扱う。
  */
 
@@ -15,7 +18,7 @@ header('Cache-Control: no-store');
 const SHARE_STATE_KEY = 'tryth-share-8k2m';
 const SHARE_STATE_TTL = 12;
 
-$stateFile = __DIR__ . '/share_state.json';
+$stateFile = sys_get_temp_dir() . '/tryth_share_state.json';
 
 function loadShareState(string $file): array
 {
@@ -48,7 +51,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'name' => $name,
         'updated_at' => time(),
     ];
-    file_put_contents($stateFile, json_encode($state, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    $written = file_put_contents($stateFile, json_encode($state, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    if ($written === false) {
+        // 書き込み失敗を成功と偽らない（権限エラーで無言失敗した前例があるため）
+        http_response_code(500);
+        echo json_encode(['status' => 'error', 'message' => 'state write failed'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     echo json_encode(['status' => 'ok', 'active' => $state['active']], JSON_UNESCAPED_UNICODE);
     exit;
 }
