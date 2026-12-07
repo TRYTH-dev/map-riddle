@@ -560,11 +560,16 @@ async function checkDeployBaseline() {
     if (lm) deployBaseline = lm;
   } catch (e) { /* ignore */ }
 }
+const PAGE_STARTED_AT = Date.now();
 async function checkDeploy() {
   try {
     const res = await fetch("./map.html", { method: "HEAD", cache: "no-store" });
     const lm = res.headers.get("Last-Modified");
     if (lm && deployBaseline && lm !== deployBaseline) $("deploy-badge").style.display = "block";
+    /* ダッシュボード自身が新しい版に差し替わっていたら、開いたままの古い画面を自動で読み直す */
+    const self = await fetch("./dashboard.html", { method: "HEAD", cache: "no-store" });
+    const slm = self.headers.get("Last-Modified");
+    if (slm && new Date(slm).getTime() > PAGE_STARTED_AT - 2000) location.reload();
   } catch (e) { /* ignore */ }
 }
 checkDeployBaseline(); setInterval(checkDeploy, 5 * 60000);
