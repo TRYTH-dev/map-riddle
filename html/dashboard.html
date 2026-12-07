@@ -287,7 +287,7 @@
 
 <!-- ================= share overlay ================= -->
 <div class="share-overlay" id="share-overlay">
-  <header><b>画面共有</b><span style="font-size:13px;color:#9db2c8">共有が終わったら「ダッシュボードに戻る」を押してください</span>
+  <header><b>画面共有</b><span style="font-size:13px;color:#9db2c8">共有の開始・終了は自動で切り替わります</span>
     <button type="button" id="share-close-btn">ダッシュボードに戻る</button></header>
   <iframe id="share-frame" title="画面共有" allow="autoplay; fullscreen" allowfullscreen></iframe>
 </div>
@@ -298,7 +298,7 @@ const $ = (id) => document.getElementById(id);
 const REPO = "TRYTH-dev/map-riddle";
 const SHARE_ID = "trythdash8k2m";
 const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&quality=1";
-const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput";
+const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput&volume=0";
 
 /* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
    通常は dashboard-data.json の内容で上書きされる。 */
@@ -580,14 +580,73 @@ $("issue-go-btn").addEventListener("click", () => {
 
 /* ---------- screen share (VDO.Ninja) ---------- */
 $("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
-$("share-view-btn").addEventListener("click", () => {
-  $("share-frame").src = SHARE_VIEW_URL;
-  $("share-overlay").classList.add("open");
+
+/* 共有の自動検知: 受信用iframeを常時読み込んでおき、VDO.Ninjaのiframe APIで
+   接続状態をポーリングする。映像が流れ始めたら自動で共有画面に切り替え、
+   終わったら自動でダッシュボードに戻る。手動で閉じた場合は、その共有が
+   終わるまで自動では開き直さない。 */
+const shareFrame = $("share-frame");
+const shareOverlay = $("share-overlay");
+let shareLive = false;          // 共有中と判定しているか
+let livePolls = 0;              // 連続で「映像あり」を観測した回数
+let deadPolls = 0;              // 連続で「映像なし」を観測した回数
+let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない
+
+function openShare(auto) {
+  shareOverlay.classList.add("open");
+  if (!auto) suppressAutoOpen = false;
+}
+function closeShare(manual) {
+  shareOverlay.classList.remove("open");
+  if (manual && shareLive) suppressAutoOpen = true;
+}
+$("share-view-btn").addEventListener("click", () => openShare(false));
+$("share-close-btn").addEventListener("click", () => closeShare(true));
+
+function statsShowVideo(stats) {
+  try {
+    if (!stats) return false;
+    const inbound = stats.inbound || stats;
+    if (!inbound || typeof inbound !== "object") return false;
+    return Object.values(inbound).some((s) => {
+      if (!s || typeof s !== "object") return false;
+      return (Number(s.bitrate) || 0) > 0 ||
+        (Number(s.bytesReceived) || 0) > 0 ||
+        (Number(s.videoBytesReceived) || 0) > 0 ||
+        (Number(s.framesDecoded) || 0) > 0;
+    });
+  } catch (e) { return false; }
+}
+window.addEventListener("message", (ev) => {
+  if (ev.origin !== "https://vdo.ninja") return;
+  if (ev.source !== shareFrame.contentWindow) return;
+  const d = ev.data;
+  if (!d || typeof d !== "object") return;
+  if (d.stats) {
+    if (statsShowVideo(d.stats)) {
+      livePolls++; deadPolls = 0;
+    } else {
+      deadPolls++; livePolls = 0;
+    }
+    if (!shareLive && livePolls >= 2) {
+      shareLive = true;
+      if (!suppressAutoOpen) openShare(true);
+    }
+    if (shareLive && deadPolls >= 3) {
+      shareLive = false;
+      suppressAutoOpen = false;
+      closeShare(false);
+    }
+  }
 });
-$("share-close-btn").addEventListener("click", () => {
-  $("share-overlay").classList.remove("open");
-  $("share-frame").src = "about:blank";
-});
+shareFrame.src = SHARE_VIEW_URL;
+setInterval(() => {
+  try {
+    if (shareFrame.contentWindow) {
+      shareFrame.contentWindow.postMessage({ getStats: true }, "https://vdo.ninja");
+    }
+  } catch (e) { /* ignore */ }
+}, 4000);
 </script>
 </body>
 </html>
