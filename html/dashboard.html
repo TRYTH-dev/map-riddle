@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TRYTH ダッシュボード | map-riddle ステージング</title>
+<style>
+  :root{
+    --bg:#eef3f9; --card:#ffffff; --line:#dbe4ef; --text:#16283c; --muted:#5b6b7f;
+    --accent:#1d9e75; --accent-soft:#e2f4ec; --warn:#d97706; --warn-soft:#fdf0dd;
+    --danger:#d64545; --danger-soft:#fdecec; --blue:#2563eb; --blue-soft:#e3ecfd;
+    --radius:18px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--text); overflow:hidden;
+  }
+  .layout{
+    display:grid; grid-template-columns:1fr 408px; gap:14px;
+    height:100vh; padding:14px;
+  }
+  /* ---------- left ---------- */
+  .left{display:grid; grid-template-rows:auto auto auto 1fr auto; gap:12px; min-width:0;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 18px;}
+  .topbar{display:flex; align-items:center; gap:26px;}
+  .clock{font-variant-numeric:tabular-nums; line-height:1;}
+  .clock .time{font-size:64px; font-weight:800; letter-spacing:1px;}
+  .clock .date{font-size:19px; color:var(--muted); margin-top:6px; font-weight:600;}
+  .milestones{display:flex; gap:10px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
+  .ms{background:var(--accent-soft); border:1px solid #bfe6d6; border-radius:14px; padding:8px 14px; text-align:center; min-width:150px;}
+  .ms .ms-name{font-size:14px; font-weight:700; color:#0d6e4f;}
+  .ms .ms-count{font-size:27px; font-weight:800; font-variant-numeric:tabular-nums;}
+  .ms .ms-date{font-size:12.5px; color:var(--muted);}
+  .ms.urgent{background:var(--danger-soft); border-color:#f3c2c2;}
+  .ms.urgent .ms-name{color:#a02c2c;}
+  .mid{display:grid; grid-template-columns:300px 1fr; gap:12px;}
+  .progress-wrap{display:flex; align-items:center; gap:16px;}
+  .ring{position:relative; width:148px; height:148px; flex:none;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .ring-num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .ring .ring-num b{font-size:33px; font-variant-numeric:tabular-nums;}
+  .ring .ring-num span{font-size:12px; color:var(--muted); font-weight:700;}
+  .counts{font-size:15.5px; line-height:1.65; font-weight:600;}
+  .counts .num{font-variant-numeric:tabular-nums; font-weight:800;}
+  .counts .sub{color:var(--muted); font-size:13.5px; font-weight:600;}
+  .members{display:flex; flex-direction:column; justify-content:center; gap:7px;}
+  .member{display:grid; grid-template-columns:86px 1fr 52px; align-items:center; gap:10px; font-size:14.5px;}
+  .member .m-name{font-weight:700; white-space:nowrap;}
+  .member .m-role{color:var(--muted); font-size:11.5px; font-weight:600;}
+  .bar{height:11px; background:#e7edf4; border-radius:99px; overflow:hidden;}
+  .bar > i{display:block; height:100%; background:var(--accent); border-radius:99px;}
+  .bar.low > i{background:var(--danger);}
+  .bar.mid > i{background:var(--warn);}
+  .member .m-pct{text-align:right; font-weight:800; font-variant-numeric:tabular-nums;}
+  .blockers h2, .panel h2{font-size:16.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px;}
+  .blocker{display:flex; gap:10px; align-items:flex-start; background:var(--danger-soft); border:1px solid #f3c2c2; border-radius:12px; padding:8px 12px; font-size:15.5px; font-weight:600; line-height:1.45;}
+  .blocker + .blocker{margin-top:7px;}
+  .blocker.mid{background:var(--warn-soft); border-color:#f0d9ae;}
+  .chip{flex:none; font-size:12px; font-weight:800; color:#fff; background:var(--danger); border-radius:99px; padding:2px 9px; margin-top:2px;}
+  .blocker.mid .chip{background:var(--warn);}
+  .bottom{display:grid; grid-template-columns:1.25fr 1fr; gap:12px; min-height:0;}
+  .panel{display:flex; flex-direction:column; min-height:0;}
+  .panel .list{overflow:hidden; font-size:13.5px;}
+  table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;}
+  td,th{padding:3.5px 6px; border-bottom:1px solid #eef2f7; vertical-align:top;}
+  .t-id{font-weight:800; white-space:nowrap; color:#0d6e4f;}
+  .t-name{line-height:1.35;}
+  .t-owner{white-space:nowrap; color:var(--muted); font-weight:600;}
+  .t-due{white-space:nowrap; color:var(--muted);}
+  .t-due.over{color:var(--danger); font-weight:800;}
+  .t-pct{white-space:nowrap; font-weight:800; text-align:right;}
+  .issue-counts{display:flex; gap:8px; margin-bottom:8px;}
+  .ic{flex:1; text-align:center; border-radius:12px; padding:6px 4px; font-weight:800;}
+  .ic small{display:block; font-size:12px; font-weight:700;}
+  .ic b{font-size:23px; font-variant-numeric:tabular-nums;}
+  .ic.todo{background:var(--danger-soft); color:#a02c2c;}
+  .ic.doing{background:var(--warn-soft); color:#92580a;}
+  .ic.done{background:var(--accent-soft); color:#0d6e4f;}
+  .issue{display:flex; gap:8px; align-items:flex-start; padding:4.5px 2px; border-bottom:1px solid #eef2f7; line-height:1.35;}
+  .issue .i-num{font-weight:800; color:var(--blue); white-space:nowrap;}
+  .issue .i-title{flex:1;}
+  .tag{flex:none; font-size:11px; font-weight:800; border-radius:99px; padding:1.5px 8px; margin-top:1px;}
+  .tag.bug{background:#fdecec; color:#a02c2c; border:1px solid #f3c2c2;}
+  .tag.enh{background:#e3ecfd; color:#1e40af; border:1px solid #c3d4f7;}
+  .tag.state{background:#eef2f7; color:var(--muted); border:1px solid var(--line);}
+  .tag.state.doing{background:var(--warn-soft); color:#92580a; border-color:#f0d9ae;}
+  .footer{display:flex; align-items:center; gap:18px; font-size:13.5px; color:var(--muted); font-weight:600;}
+  .dot{display:inline-block; width:11px; height:11px; border-radius:50%; background:var(--accent); margin-right:6px; vertical-align:-1px;}
+  .dot.ng{background:var(--danger);}
+  .footer .spacer{flex:1;}
+  .share-btn{
+    font-size:12px; color:#8a99ad; background:none; border:1px solid #dde5ee;
+    border-radius:99px; padding:4px 12px; cursor:pointer; font-weight:600;
+  }
+  .share-btn:hover{color:var(--text); border-color:#b9c8da;}
+  /* ---------- right / phone ---------- */
+  .right{display:flex; flex-direction:column; align-items:center; gap:10px; min-height:0;}
+  .phone-controls{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center;}
+  .phone-controls button{
+    font-size:13px; font-weight:700; color:var(--text); background:#fff; border:1px solid var(--line);
+    border-radius:99px; padding:6px 13px; cursor:pointer;
+  }
+  .phone-controls button:hover{border-color:var(--accent); color:#0d6e4f;}
+  .deploy-badge{display:none; background:var(--warn-soft); border:1px solid #f0d9ae; color:#92580a; font-size:12.5px; font-weight:800; border-radius:99px; padding:5px 12px;}
+  .phone{
+    flex:1; width:372px; max-height:100%; aspect-ratio:390/844;
+    background:#111; border-radius:46px; padding:11px;
+    box-shadow:0 14px 34px rgba(22,40,60,.22);
+  }
+  .phone iframe{width:100%; height:100%; border:0; border-radius:36px; background:#fff;}
+  .phone-caption{font-size:12.5px; color:var(--muted); font-weight:600; text-align:center;}
+  /* ---------- share overlay ---------- */
+  .share-overlay{
+    position:fixed; inset:0; background:#0c141d; display:none; z-index:50;
+    flex-direction:column;
+  }
+  .share-overlay.open{display:flex;}
+  .share-overlay header{display:flex; align-items:center; gap:14px; padding:12px 18px; color:#e8eef5;}
+  .share-overlay header b{font-size:18px;}
+  .share-overlay header button{margin-left:auto; font-size:14px; font-weight:700; border:1px solid #3b4c61; background:#16222f; color:#e8eef5; border-radius:99px; padding:7px 16px; cursor:pointer;}
+  .share-overlay iframe{flex:1; border:0; width:100%;}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ================= left ================= -->
+  <div class="left">
+    <div class="card topbar">
+      <div class="clock">
+        <div class="time" id="clock-time">--:--:--</div>
+        <div class="date" id="clock-date">----</div>
+      </div>
+      <div class="milestones" id="milestones"></div>
+    </div>
+
+    <div style="display:contents">
+      <div class="mid" style="display:grid">
+        <div class="card progress-wrap">
+          <div class="ring">
+            <svg width="148" height="148" viewBox="0 0 148 148">
+              <circle cx="74" cy="74" r="64" fill="none" stroke="#e7edf4" stroke-width="13"/>
+              <circle id="ring-arc" cx="74" cy="74" r="64" fill="none" stroke="#1d9e75" stroke-width="13"
+                      stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="402.1"/>
+            </svg>
+            <div class="ring-num"><b id="overall-pct">--%</b><span>全体進捗</span></div>
+          </div>
+          <div class="counts" id="counts"></div>
+        </div>
+        <div class="card members" id="members"></div>
+      </div>
+    </div>
+
+    <div class="card blockers" id="blockers" style="align-self:start"></div>
+
+    <div class="bottom">
+      <div class="card panel">
+        <h2>進行中タスク（<span id="task-count">-</span>件）</h2>
+        <div class="list"><table><tbody id="task-list"></tbody></table></div>
+      </div>
+      <div class="card panel">
+        <h2>改善点・問題点（GitHub Issue）</h2>
+        <div class="issue-counts">
+          <div class="ic todo"><small>未対応</small><b id="ic-todo">-</b></div>
+          <div class="ic doing"><small>対応中</small><b id="ic-doing">-</b></div>
+          <div class="ic done"><small>完了</small><b id="ic-done">-</b></div>
+        </div>
+        <div class="list" id="issue-list"></div>
+      </div>
+    </div>
+
+    <div class="card footer">
+      <span><span class="dot" id="health-dot"></span><span id="health-text">ステージング確認中…</span></span>
+      <span id="latest-activity"></span>
+      <span class="spacer"></span>
+      <span id="data-updated"></span>
+      <button class="share-btn" id="share-view-btn" type="button">共有画面を表示</button>
+      <button class="share-btn" id="share-start-btn" type="button">画面共有</button>
+    </div>
+  </div>
+
+  <!-- ================= right ================= -->
+  <div class="right">
+    <div class="phone-controls">
+      <button type="button" data-nav="./index.html">トップ</button>
+      <button type="button" data-nav="./map.html">マップ</button>
+      <button type="button" data-nav="./badge.html">スタンプ帳</button>
+      <button type="button" data-nav="./mypage.html">マイページ</button>
+      <button type="button" data-nav="./quiz.html">クイズ</button>
+      <button type="button" id="phone-reload">↻ 再読み込み</button>
+    </div>
+    <div class="deploy-badge" id="deploy-badge">新しいデプロイがあります。確認したら再読み込みしてください</div>
+    <div class="phone"><iframe id="phone-frame" src="./index.html" title="ステージング（スマホ表示）" allow="geolocation"></iframe></div>
+    <div class="phone-caption">ステージングをスマホ枠で表示中。そのまま操作してテストできます</div>
+  </div>
+</div>
+
+<!-- ================= share overlay ================= -->
+<div class="share-overlay" id="share-overlay">
+  <header><b>画面共有</b><span style="font-size:13px;color:#9db2c8">共有が終わったら「ダッシュボードに戻る」を押してください</span>
+    <button type="button" id="share-close-btn">ダッシュボードに戻る</button></header>
+  <iframe id="share-frame" title="画面共有" allow="autoplay; fullscreen" allowfullscreen></iframe>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const REPO = "TRYTH-dev/map-riddle";
+const SHARE_ID = "trythdash8k2m";
+const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&webcam=0&label=TRYTH-share";
+const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput";
+
+/* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
+   通常は dashboard-data.json の内容で上書きされる。 */
+const FALLBACK = {
+  "updated_label": "2026/12/07 0:00時点",
+  "overall_progress": 69.53,
+  "task_counts": {"total": 43, "done": 19, "in_progress": 16, "not_started": 8},
+  "effort": {"total": 137.0, "consumed": 100.0, "remaining": 37.0},
+  "members": [
+    {"name": "矢野 倖也", "role": "PM / インフラ", "progress": 80.0},
+    {"name": "田中 宏樹", "role": "フロントリーダー", "progress": 66.7},
+    {"name": "李 朝暘", "role": "フロント / UI", "progress": 78.0},
+    {"name": "田中 一樹", "role": "バックエンドリーダー", "progress": 35.0},
+    {"name": "橋本 奏音", "role": "バックエンド / データ", "progress": 54.0}
+  ],
+  "milestones": [
+    {"name": "MVP完成目標", "date": "2026-12-08"},
+    {"name": "第1版完成目標", "date": "2026-12-15"},
+    {"name": "最終完成目標", "date": "2026-12-25"}
+  ],
+  "blockers": [
+    {"level": "高", "text": "Googleログインが成立しない（12/6レビューで回帰を確認・継続中）"},
+    {"level": "高", "text": "クイズ結果が保存されず、バッジが付与されない（5.7 解答判定・バッジ付与API）"},
+    {"level": "中", "text": "本番デプロイ失敗（12/4 18:30）の原因・復旧報告なし。MVP判定（12/5）の結果も未確認"}
+  ],
+  "tasks_in_progress": [],
+  "latest_activity": "GitHub: PR #70「マップ画面修正」マージ（12/6 15:07）"
+};
+
+/* ---------- clock (1s) ---------- */
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+function tickClock() {
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  $("clock-time").textContent = p(now.getHours()) + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds());
+  $("clock-date").textContent = now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEK[now.getDay()] + "）";
+}
+setInterval(tickClock, 1000); tickClock();
+
+/* ---------- dashboard data (60s) ---------- */
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const target = new Date(dateStr + "T00:00:00");
+  return Math.round((target - today) / 86400000);
+}
+function renderData(d) {
+  const pct = Number(d.overall_progress) || 0;
+  $("overall-pct").textContent = (Math.round(pct * 10) / 10) + "%";
+  const C = 402.1;
+  $("ring-arc").style.strokeDashoffset = String(C * (1 - pct / 100));
+  const c = d.task_counts || {}, e = d.effort || {};
+  $("counts").innerHTML =
+    "完了 <span class='num'>" + c.done + "</span> ／ 進行中 <span class='num'>" + c.in_progress +
+    "</span> ／ 未着手 <span class='num'>" + c.not_started + "</span><br>" +
+    "<span class='sub'>全" + c.total + "タスク</span><br>" +
+    "残工数 <span class='num'>" + e.remaining + "</span> 人日<br>" +
+    "<span class='sub'>消化 " + e.consumed + " ／ 総 " + e.total + " 人日</span>";
+  $("members").innerHTML = (d.members || []).map((m) => {
+    const cls = m.progress < 40 ? "low" : (m.progress < 65 ? "mid" : "");
+    return "<div class='member'><div><div class='m-name'>" + m.name + "</div><div class='m-role'>" + (m.role || "") +
+      "</div></div><div class='bar " + cls + "'><i style='width:" + m.progress + "%'></i></div>" +
+      "<div class='m-pct'>" + (Math.round(m.progress * 10) / 10) + "%</div></div>";
+  }).join("");
+  $("milestones").innerHTML = (d.milestones || []).map((ms) => {
+    const days = daysUntil(ms.date);
+    const label = days > 0 ? "あと" + days + "日" : (days === 0 ? "今日" : Math.abs(days) + "日超過");
+    const urgent = days <= 1 ? " urgent" : "";
+    return "<div class='ms" + urgent + "'><div class='ms-name'>" + ms.name + "</div>" +
+      "<div class='ms-count'>" + label + "</div><div class='ms-date'>" + ms.date.replaceAll("-", "/") + "</div></div>";
+  }).join("");
+  $("blockers").innerHTML = "<h2>⚠ ブロッカー</h2>" + (d.blockers || []).map((b) =>
+    "<div class='blocker" + (b.level === "中" ? " mid" : "") + "'><span class='chip'>" + b.level + "</span><div>" + b.text + "</div></div>"
+  ).join("");
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const tasks = d.tasks_in_progress || [];
+  $("task-count").textContent = tasks.length;
+  $("task-list").innerHTML = tasks.map((t) => {
+    const over = new Date(t.due + "T00:00:00") < today;
+    return "<tr><td class='t-id'>" + t.id + "</td><td class='t-name'>" + t.name + "</td>" +
+      "<td class='t-owner'>" + t.owner + "</td>" +
+      "<td class='t-due" + (over ? " over" : "") + "'>" + t.due.slice(5).replace("-", "/") + (over ? " 超過" : "") + "</td>" +
+      "<td class='t-pct'>" + t.progress + "%</td></tr>";
+  }).join("");
+  $("latest-activity").textContent = d.latest_activity || "";
+  $("data-updated").textContent = "進捗データ: " + (d.updated_label || "");
+}
+let lastData = FALLBACK;
+async function fetchData() {
+  try {
+    const res = await fetch("./dashboard-data.json", { cache: "no-store" });
+    if (res.ok) { lastData = await res.json(); renderData(lastData); }
+  } catch (e) { /* フォールバック表示のまま */ }
+}
+renderData(FALLBACK);
+fetchData(); setInterval(fetchData, 60000);
+/* 日付境界でカウントダウンを更新するため5分ごとに再描画 */
+setInterval(() => renderData(lastData), 5 * 60000);
+
+/* ---------- staging health (60s) ---------- */
+async function fetchHealth() {
+  try {
+    const res = await fetch("./api/health.php", { cache: "no-store" });
+    const j = await res.json();
+    if (j && j.status === "ok") {
+      $("health-dot").className = "dot";
+      $("health-text").textContent = "ステージング稼働中（スポット " + j.spot_count + "件）";
+    } else { throw new Error("not ok"); }
+  } catch (e) {
+    $("health-dot").className = "dot ng";
+    $("health-text").textContent = "ステージング応答なし（health確認失敗）";
+  }
+}
+fetchHealth(); setInterval(fetchHealth, 60000);
+
+/* ---------- GitHub issues (60s, ETag) ---------- */
+let issueEtag = null, issueData = null;
+function renderIssues(items) {
+  const issues = items.filter((i) => !i.pull_request);
+  let todo = 0, doing = 0, done = 0;
+  for (const i of issues) {
+    if (i.state === "closed") done++;
+    else if ((i.assignees || []).length > 0) doing++;
+    else todo++;
+  }
+  $("ic-todo").textContent = todo; $("ic-doing").textContent = doing; $("ic-done").textContent = done;
+  const open = issues.filter((i) => i.state === "open")
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 10);
+  $("issue-list").innerHTML = open.map((i) => {
+    const labels = (i.labels || []).map((l) => typeof l === "string" ? l : l.name);
+    const kind = labels.includes("bug") ? "<span class='tag bug'>問題点</span>"
+      : labels.includes("enhancement") ? "<span class='tag enh'>改善点</span>" : "";
+    const doingNow = (i.assignees || []).length > 0;
+    const state = doingNow ? "<span class='tag state doing'>対応中: " + i.assignees[0].login + "</span>"
+      : "<span class='tag state'>未対応</span>";
+    return "<div class='issue'><span class='i-num'>#" + i.number + "</span>" + kind +
+      "<span class='i-title'>" + i.title + "</span>" + state + "</div>";
+  }).join("") || "<div style='color:var(--muted);padding:6px 2px'>OpenなIssueはありません</div>";
+}
+async function fetchIssues() {
+  try {
+    const headers = { "Accept": "application/vnd.github+json" };
+    if (issueEtag) headers["If-None-Match"] = issueEtag;
+    const res = await fetch("https://api.github.com/repos/" + REPO + "/issues?state=all&per_page=100&sort=updated&direction=desc", { headers });
+    if (res.status === 200) {
+      issueEtag = res.headers.get("ETag");
+      issueData = await res.json();
+      renderIssues(issueData);
+    } else if (res.status === 304 && issueData) {
+      renderIssues(issueData);
+    }
+  } catch (e) { /* 前回表示のまま */ }
+}
+fetchIssues(); setInterval(fetchIssues, 60000);
+
+/* ---------- phone frame ---------- */
+const frame = $("phone-frame");
+let currentAppUrl = "./index.html";
+document.querySelectorAll("[data-nav]").forEach((btn) => {
+  btn.addEventListener("click", () => { currentAppUrl = btn.getAttribute("data-nav"); frame.src = currentAppUrl; });
+});
+$("phone-reload").addEventListener("click", () => {
+  frame.src = currentAppUrl;
+  $("deploy-badge").style.display = "none";
+  checkDeployBaseline();
+});
+let deployBaseline = null;
+async function checkDeployBaseline() {
+  try {
+    const res = await fetch("./map.html", { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("Last-Modified");
+    if (lm) deployBaseline = lm;
+  } catch (e) { /* ignore */ }
+}
+async function checkDeploy() {
+  try {
+    const res = await fetch("./map.html", { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("Last-Modified");
+    if (lm && deployBaseline && lm !== deployBaseline) $("deploy-badge").style.display = "block";
+  } catch (e) { /* ignore */ }
+}
+checkDeployBaseline(); setInterval(checkDeploy, 5 * 60000);
+
+/* ---------- screen share (VDO.Ninja) ---------- */
+$("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
+$("share-view-btn").addEventListener("click", () => {
+  $("share-frame").src = SHARE_VIEW_URL;
+  $("share-overlay").classList.add("open");
+});
+$("share-close-btn").addEventListener("click", () => {
+  $("share-overlay").classList.remove("open");
+  $("share-frame").src = "about:blank";
+});
+</script>
+</body>
+</html>
