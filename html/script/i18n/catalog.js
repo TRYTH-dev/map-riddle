@@ -239,11 +239,11 @@ window.KobeMessages = {
   "아리마 온천 일대",
   "Arima Onsen area"
  ],
- "解除": [
+ "開く": [
   "展开",
   "펼치기",
   "Show details"
- ],
+],
  "閉じる": [
   "收起",
   "접기",
