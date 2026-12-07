@@ -669,10 +669,10 @@ $("issue-go-btn").addEventListener("click", () => {
 /* ---------- screen share (VDO.Ninja) ---------- */
 $("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
 
-/* 共有の自動検知: 受信用iframeを常時読み込んでおき、複数のシグナルで判定する。
-   シグナル: (1)接続イベント connected:true (2)接続系actionイベント
-   (3)getStats応答で映像の受信が確認できること（inboundの形は実行時に変わるため深く走査）。
-   いずれかのシグナルが来たら12秒間「共有中」とみなす。3秒ごとの判定で共有中なら
+/* 共有の自動検知: 受信用iframeを常時読み込んでおき、getStatsの統計から
+   「映像が実際に流れているか」だけを根拠に判定する（接続イベントは受信ページ
+   自身の接続でも発火する誤検知源になるため使わない）。
+   映像の受信が確認できたら12秒間「共有中」とみなす。3秒ごとの判定で共有中なら
    自動で開き、シグナルが途絶えたまま3回判定が回ったら自動で閉じる。
    手動で閉じた場合は、その共有が終わるまで自動では開き直さない。 */
 const shareFrame = $("share-frame");
@@ -694,24 +694,36 @@ $("share-view-btn").addEventListener("click", () => openShare(false));
 $("share-close-btn").addEventListener("click", () => closeShare(true));
 
 function noteShareSignal() { shareSignalUntil = Date.now() + 12000; }
+/* 映像が実際に流れているかは統計だけから厳密に判定する。
+   connected等のイベントは受信ページ自身の接続でも発火するため使わない。
+   判定: (a)映像エントリの受信バイト累計が前回より増えた (b)映像ビットレート>0
+   (c)framesDecoded>0 のいずれか。データチャネル等の数値は映像エントリの
+   特徴（framesDecoded / videoBytesReceived / inbound-rtp+video）がある場合だけ数える。 */
+let lastVideoBytes = -1;
 function statsShowVideo(stats) {
   try {
     if (!stats || typeof stats !== "object") return false;
-    if (stats.inbound && typeof stats.inbound === "object" &&
-        Object.keys(stats.inbound).length > 0) return true;
-    let found = false;
+    let videoBytes = 0, sawVideoBytes = false, live = false;
     (function scan(obj, depth) {
-      if (found || obj === null || typeof obj !== "object" || depth > 6) return;
-      for (const k of Object.keys(obj)) {
-        const v = obj[k];
-        if (typeof v === "number" && v > 0 &&
-            /bitrate|bytesReceived|videoBytesReceived|framesDecoded|packetsReceived/i.test(k)) {
-          found = true; return;
-        }
-        if (typeof v === "object") scan(v, depth + 1);
+      if (obj === null || typeof obj !== "object" || depth > 7) return;
+      const isVideoEntry =
+        obj.framesDecoded !== undefined ||
+        obj.videoBytesReceived !== undefined ||
+        ((obj.type === "inbound-rtp" || obj.kind === "video" || obj.mediaType === "video") &&
+         obj.bytesReceived !== undefined);
+      if (isVideoEntry) {
+        const b = Number(obj.videoBytesReceived || obj.bytesReceived || 0);
+        const f = Number(obj.framesDecoded || 0);
+        if (b > 0 || f > 0) { videoBytes += b + f; sawVideoBytes = true; }
+        if ((Number(obj.bitrate) || 0) > 0) live = true;
       }
+      for (const k of Object.keys(obj)) scan(obj[k], depth + 1);
     })(stats, 0);
-    return found;
+    if (sawVideoBytes) {
+      if (lastVideoBytes >= 0 && videoBytes > lastVideoBytes) live = true;
+      lastVideoBytes = videoBytes;
+    }
+    return live;
   } catch (e) { return false; }
 }
 window.addEventListener("message", (ev) => {
@@ -719,15 +731,7 @@ window.addEventListener("message", (ev) => {
   if (ev.source !== shareFrame.contentWindow) return;
   const d = ev.data;
   if (!d || typeof d !== "object") return;
-  if (d.connected === true) noteShareSignal();
-  if (typeof d.action === "string" && d.action.indexOf("connection") !== -1) {
-    const v = JSON.stringify(d.value || d.state || "").toLowerCase();
-    if (v.indexOf("disconnect") === -1 && v.indexOf("closed") === -1 && v.indexOf("failed") === -1) {
-      noteShareSignal();
-    }
-  }
-  const stats = d.stats || d.data;
-  if (stats && statsShowVideo(stats)) noteShareSignal();
+  if (d.stats && statsShowVideo(d.stats)) noteShareSignal();
 });
 shareFrame.src = SHARE_VIEW_URL;
 setInterval(() => {
