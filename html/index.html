@@ -2,15 +2,16 @@
 <html lang="ja">
   <head>
     <meta charset="utf-8" />
-    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport" />
     <meta content="mobile_blank" name="shell-type" />
     <title>ログイン</title>
     <link rel="icon" type="image/png" href="../ico/ico.png?v=1" />
     <link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
+
     <script id="tailwind-config">
       tailwind.config = {
         darkMode: "class",
@@ -129,15 +130,20 @@
         display: none;
       }
     </style>
-  <link rel="stylesheet" href="script/i18n/language.css">
-<script src="script/i18n/catalog.js"></script>
-<script src="script/i18n/language.js"></script>
-</head>
+    <link rel="stylesheet" href="script/i18n/language.css" />
+    <script src="script/i18n/catalog.js"></script>
+    <script src="script/i18n/language.js"></script>
+  </head>
   <body class="bg-slate-100 font-body-md text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
     <!-- Mobile Frame Container -->
     <main class="w-full max-w-md bg-surface min-h-screen flex flex-col justify-between items-center px-margin pt-safe pb-safe shadow-2xl relative overflow-x-hidden border-x border-slate-200/80">
-<select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
-      
+      <select class="kobe-language" aria-label="言語" data-language>
+        <option lang="ja" value="ja">日本語</option>
+        <option lang="zh-CN" value="zh-CN">简体中文</option>
+        <option lang="ko" value="ko">한국어</option>
+        <option lang="en" value="en">English</option>
+      </select>
+
       <!-- Top Content Wrapper -->
       <div class="flex flex-col w-full items-center justify-center my-auto py-space-md">
         <!-- Interactive / Ambient Card Container -->
@@ -146,15 +152,14 @@
           <div class="absolute -top-16 -right-16 w-36 h-36 bg-surface-container-high rounded-full blur-2xl pointer-events-none opacity-60"></div>
           <div class="absolute -bottom-16 -left-16 w-36 h-36 bg-surface-container rounded-full blur-2xl pointer-events-none opacity-60"></div>
 
-<!-- Brand Symbol Badge -->
-<!-- Brand Symbol Badge -->
-<div class="relative z-10 w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center shadow-sm mb-space-lg transition-transform active:scale-95 duration-200 overflow-hidden">
-  <img 
-    src="../ico/ico.png" 
-    alt="アイコン" 
-    class="w-full h-full object-cover"
-  />
-</div>         
+          <!-- Brand Symbol Badge -->
+          <div class="relative z-10 w-16 h-16 rounded-full bg-surface-container-low flex items-center justify-center shadow-sm mb-space-lg transition-transform active:scale-95 duration-200 overflow-hidden">
+            <img
+              src="../ico/ico.png"
+              alt="アイコン"
+              class="w-full h-full object-cover"
+            />
+          </div>
 
           <!-- Headings -->
           <div class="relative z-10 flex flex-col items-center text-center mb-space-xl">
@@ -189,7 +194,6 @@
             </button>
           </div>
 
-
           <!-- Reassurance Feature Chips -->
           <div class="relative z-10 grid grid-cols-2 gap-space-xs w-full pt-space-xs">
           </div>
@@ -213,29 +217,26 @@
       </footer>
 
       <script>
-        (function() {
-    const btn = document.getElementById('google-signin-btn');
-    const spinner = document.getElementById('loading-spinner');
+        (function () {
+          const btn = document.getElementById('google-signin-btn');
+          const spinner = document.getElementById('loading-spinner');
 
-    if (btn) {
-        btn.addEventListener('click', function() {
-
-            if (spinner) {
+          if (btn) {
+            btn.addEventListener('click', function () {
+              if (spinner) {
                 spinner.classList.remove('hidden');
-            }
+              }
 
-            btn.classList.add(
+              btn.classList.add(
                 'opacity-90',
                 'pointer-events-none'
-            );
+              );
 
-            // Google OAuth認証を開始
-            window.location.href =
-                '/api/auth/google/login.php';
-
-        });
-    }
-})();
+              // Google OAuth認証を開始
+              window.location.href = '/api/auth/google/login.php';
+            });
+          }
+        })();
       </script>
     </main>
   </body>
