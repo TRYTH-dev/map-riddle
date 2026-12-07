@@ -4,15 +4,28 @@ function getCurrentLang() {
     || "ja";
 }
 
+function getToggleButtonLabels(lang) {
+  const map = {
+    ja: { open: "開く", close: "閉じる" },
+    en: { open: "Open", close: "Close" },
+    zh: { open: "展开", close: "关闭" },
+  };
+  return map[lang] || map.ja;
+}
+
 function toggleArea(button) {
   const areaItem = button.closest(".area-item");
+  if (!areaItem) return;
+
   const details = areaItem.querySelector(".area-details");
   const isOpen = areaItem.classList.toggle("is-open");
+
   if (details) {
     details.style.display = isOpen ? "" : "none";
   }
 
-button.textContent = isOpen ? "閉じる" : "解除";
+  const btnLabels = getToggleButtonLabels(getCurrentLang());
+  button.textContent = isOpen ? btnLabels.close : btnLabels.open;
 }
 
 async function updateCurrentUserUI() {
@@ -30,12 +43,14 @@ async function updateCurrentUserUI() {
     const data = await res.json();
 
     if (data.isLinked && data.user) {
-      nameEl.textContent = data.user.name || "名前未設定";
-      emailEl.textContent = data.user.email || "";
-      badgeEl.textContent = "Googleアカウント連携中";
-      badgeEl.style.backgroundColor = "#ecfdf5";
-      badgeEl.style.color = "#059669";
-      if (logoutBtn) logoutBtn.style.display = "inline-block";
+      if (nameEl) nameEl.textContent = data.user.name || "名前未設定";
+      if (emailEl) emailEl.textContent = data.user.email || "";
+      if (badgeEl) {
+        badgeEl.textContent = "Googleアカウント連携中";
+        badgeEl.style.backgroundColor = "#ecfdf5";
+        badgeEl.style.color = "#059669";
+      }
+      if (logoutBtn) logoutBtn.style.display = "inline-flex";
 
       const photoUrl = data.user.picture || data.user.avatar || data.user.photoURL;
       if (photoUrl && avatarImg && defaultSvg) {
@@ -45,11 +60,13 @@ async function updateCurrentUserUI() {
       }
       return data.user;
     } else {
-      nameEl.textContent = "ゲストユーザー";
-      emailEl.textContent = "未連携";
-      badgeEl.textContent = "未連携";
-      badgeEl.style.backgroundColor = "var(--surface-container-low)";
-      badgeEl.style.color = "var(--text-sub)";
+      if (nameEl) nameEl.textContent = "ゲストユーザー";
+      if (emailEl) emailEl.textContent = "未連携";
+      if (badgeEl) {
+        badgeEl.textContent = "未連携";
+        badgeEl.style.backgroundColor = "var(--surface-container-low, #eff4ff)";
+        badgeEl.style.color = "var(--text-sub, #45464e)";
+      }
       if (logoutBtn) logoutBtn.style.display = "none";
       if (avatarImg && defaultSvg) {
         avatarImg.style.display = "none";
@@ -64,7 +81,11 @@ async function updateCurrentUserUI() {
 }
 
 async function logoutAccount() {
-  if (!confirm(KobeLanguage.text("Googleアカウントの連携を解除してログアウトしますか？"))) {
+  const confirmMsg = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text("Googleアカウントの連携を解除してログアウトしますか？")
+    : "Googleアカウントの連携を解除してログアウトしますか？";
+
+  if (!confirm(confirmMsg)) {
     return;
   }
 
