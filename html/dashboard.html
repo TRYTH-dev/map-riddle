@@ -18,35 +18,35 @@
     background:var(--bg); color:var(--text); overflow:hidden;
   }
   .layout{
-    display:grid; grid-template-columns:1fr 408px; gap:14px;
-    height:100vh; padding:14px;
+    display:grid; grid-template-columns:1fr 408px; gap:12px;
+    height:100vh; padding:12px;
   }
   /* ---------- left ---------- */
-  .left{display:grid; grid-template-rows:auto auto auto 1fr auto; gap:12px; min-width:0;}
-  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px 18px;}
+  .left{display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; gap:10px; min-width:0; min-height:0;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px 16px;}
   .topbar{display:flex; align-items:center; gap:26px;}
   .clock{font-variant-numeric:tabular-nums; line-height:1;}
-  .clock .time{font-size:64px; font-weight:800; letter-spacing:1px;}
-  .clock .date{font-size:19px; color:var(--muted); margin-top:6px; font-weight:600;}
+  .clock .time{font-size:54px; font-weight:800; letter-spacing:1px;}
+  .clock .date{font-size:17px; color:var(--muted); margin-top:5px; font-weight:600;}
   .milestones{display:flex; gap:10px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
   .ms{background:var(--accent-soft); border:1px solid #bfe6d6; border-radius:14px; padding:8px 14px; text-align:center; min-width:150px;}
   .ms .ms-name{font-size:14px; font-weight:700; color:#0d6e4f;}
-  .ms .ms-count{font-size:27px; font-weight:800; font-variant-numeric:tabular-nums;}
+  .ms .ms-count{font-size:24px; font-weight:800; font-variant-numeric:tabular-nums;}
   .ms .ms-date{font-size:12.5px; color:var(--muted);}
   .ms.urgent{background:var(--danger-soft); border-color:#f3c2c2;}
   .ms.urgent .ms-name{color:#a02c2c;}
-  .mid{display:grid; grid-template-columns:300px 1fr; gap:12px;}
-  .progress-wrap{display:flex; align-items:center; gap:16px;}
-  .ring{position:relative; width:148px; height:148px; flex:none;}
+  .mid{display:grid; grid-template-columns:348px 1fr; gap:10px;}
+  .progress-wrap{display:flex; align-items:center; gap:14px;}
+  .ring{position:relative; width:132px; height:132px; flex:none;}
   .ring svg{transform:rotate(-90deg);}
   .ring .ring-num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
-  .ring .ring-num b{font-size:33px; font-variant-numeric:tabular-nums;}
-  .ring .ring-num span{font-size:12px; color:var(--muted); font-weight:700;}
-  .counts{font-size:15.5px; line-height:1.65; font-weight:600;}
+  .ring .ring-num b{font-size:29px; font-variant-numeric:tabular-nums;}
+  .ring .ring-num span{font-size:11.5px; color:var(--muted); font-weight:700;}
+  .counts{font-size:14.5px; line-height:1.6; font-weight:600; white-space:nowrap;}
   .counts .num{font-variant-numeric:tabular-nums; font-weight:800;}
   .counts .sub{color:var(--muted); font-size:13.5px; font-weight:600;}
-  .members{display:flex; flex-direction:column; justify-content:center; gap:7px;}
-  .member{display:grid; grid-template-columns:86px 1fr 52px; align-items:center; gap:10px; font-size:14.5px;}
+  .members{display:flex; flex-direction:column; justify-content:center; gap:6px;}
+  .member{display:grid; grid-template-columns:112px 1fr 52px; align-items:center; gap:10px; font-size:14px;}
   .member .m-name{font-weight:700; white-space:nowrap;}
   .member .m-role{color:var(--muted); font-size:11.5px; font-weight:600;}
   .bar{height:11px; background:#e7edf4; border-radius:99px; overflow:hidden;}
@@ -55,16 +55,16 @@
   .bar.mid > i{background:var(--warn);}
   .member .m-pct{text-align:right; font-weight:800; font-variant-numeric:tabular-nums;}
   .blockers h2, .panel h2{font-size:16.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px;}
-  .blocker{display:flex; gap:10px; align-items:flex-start; background:var(--danger-soft); border:1px solid #f3c2c2; border-radius:12px; padding:8px 12px; font-size:15.5px; font-weight:600; line-height:1.45;}
-  .blocker + .blocker{margin-top:7px;}
+  .blocker{display:flex; gap:10px; align-items:flex-start; background:var(--danger-soft); border:1px solid #f3c2c2; border-radius:12px; padding:7px 12px; font-size:14.5px; font-weight:600; line-height:1.4;}
+  .blocker + .blocker{margin-top:6px;}
   .blocker.mid{background:var(--warn-soft); border-color:#f0d9ae;}
   .chip{flex:none; font-size:12px; font-weight:800; color:#fff; background:var(--danger); border-radius:99px; padding:2px 9px; margin-top:2px;}
   .blocker.mid .chip{background:var(--warn);}
-  .bottom{display:grid; grid-template-columns:1.25fr 1fr; gap:12px; min-height:0;}
+  .bottom{display:grid; grid-template-columns:1.25fr 1fr; gap:10px; min-height:0;}
   .panel{display:flex; flex-direction:column; min-height:0;}
-  .panel .list{overflow:hidden; font-size:13.5px;}
+  .panel .list{overflow-y:auto; min-height:0; font-size:13px;}
   table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;}
-  td,th{padding:3.5px 6px; border-bottom:1px solid #eef2f7; vertical-align:top;}
+  td,th{padding:2.6px 6px; border-bottom:1px solid #eef2f7; vertical-align:top;}
   .t-id{font-weight:800; white-space:nowrap; color:#0d6e4f;}
   .t-name{line-height:1.35;}
   .t-owner{white-space:nowrap; color:var(--muted); font-weight:600;}
@@ -78,7 +78,7 @@
   .ic.todo{background:var(--danger-soft); color:#a02c2c;}
   .ic.doing{background:var(--warn-soft); color:#92580a;}
   .ic.done{background:var(--accent-soft); color:#0d6e4f;}
-  .issue{display:flex; gap:8px; align-items:flex-start; padding:4.5px 2px; border-bottom:1px solid #eef2f7; line-height:1.35;}
+  .issue{display:flex; gap:8px; align-items:flex-start; padding:3.8px 2px; border-bottom:1px solid #eef2f7; line-height:1.32;}
   .issue .i-num{font-weight:800; color:var(--blue); white-space:nowrap;}
   .issue .i-title{flex:1;}
   .tag{flex:none; font-size:11px; font-weight:800; border-radius:99px; padding:1.5px 8px; margin-top:1px;}
@@ -96,16 +96,18 @@
   }
   .share-btn:hover{color:var(--text); border-color:#b9c8da;}
   /* ---------- right / phone ---------- */
-  .right{display:flex; flex-direction:column; align-items:center; gap:10px; min-height:0;}
+  .right{display:flex; flex-direction:column; align-items:center; gap:8px; min-height:0;}
   .phone-controls{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center;}
   .phone-controls button{
     font-size:13px; font-weight:700; color:var(--text); background:#fff; border:1px solid var(--line);
     border-radius:99px; padding:6px 13px; cursor:pointer;
   }
   .phone-controls button:hover{border-color:var(--accent); color:#0d6e4f;}
+  .phone-controls button.login-btn{background:var(--accent-soft); border-color:#bfe6d6; color:#0d6e4f;}
   .deploy-badge{display:none; background:var(--warn-soft); border:1px solid #f0d9ae; color:#92580a; font-size:12.5px; font-weight:800; border-radius:99px; padding:5px 12px;}
+  .phone-wrap{flex:1; min-height:0; display:flex; justify-content:center; width:100%;}
   .phone{
-    flex:1; width:372px; max-height:100%; aspect-ratio:390/844;
+    height:100%; aspect-ratio:390/844; max-width:100%;
     background:#111; border-radius:46px; padding:11px;
     box-shadow:0 14px 34px rgba(22,40,60,.22);
   }
@@ -139,7 +141,7 @@
       <div class="mid" style="display:grid">
         <div class="card progress-wrap">
           <div class="ring">
-            <svg width="148" height="148" viewBox="0 0 148 148">
+            <svg width="132" height="132" viewBox="0 0 148 148">
               <circle cx="74" cy="74" r="64" fill="none" stroke="#e7edf4" stroke-width="13"/>
               <circle id="ring-arc" cx="74" cy="74" r="64" fill="none" stroke="#1d9e75" stroke-width="13"
                       stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="402.1"/>
@@ -189,10 +191,11 @@
       <button type="button" data-nav="./mypage.html">マイページ</button>
       <button type="button" data-nav="./quiz.html">クイズ</button>
       <button type="button" id="phone-reload">↻ 再読み込み</button>
+      <button type="button" class="login-btn" id="phone-login">ログイン（別タブ）</button>
     </div>
     <div class="deploy-badge" id="deploy-badge">新しいデプロイがあります。確認したら再読み込みしてください</div>
-    <div class="phone"><iframe id="phone-frame" src="./index.html" title="ステージング（スマホ表示）" allow="geolocation"></iframe></div>
-    <div class="phone-caption">ステージングをスマホ枠で表示中。そのまま操作してテストできます</div>
+    <div class="phone-wrap"><div class="phone"><iframe id="phone-frame" src="./index.html" title="ステージング（スマホ表示）" allow="geolocation"></iframe></div></div>
+    <div class="phone-caption">Googleログインは枠の中では開けません（Googleの仕様）。「ログイン（別タブ）」でログインしてから、この画面に戻って再読み込みしてください</div>
   </div>
 </div>
 
@@ -265,8 +268,8 @@ function renderData(d) {
     "完了 <span class='num'>" + c.done + "</span> ／ 進行中 <span class='num'>" + c.in_progress +
     "</span> ／ 未着手 <span class='num'>" + c.not_started + "</span><br>" +
     "<span class='sub'>全" + c.total + "タスク</span><br>" +
-    "残工数 <span class='num'>" + e.remaining + "</span> 人日<br>" +
-    "<span class='sub'>消化 " + e.consumed + " ／ 総 " + e.total + " 人日</span>";
+    "残工数 <span class='num'>" + e.remaining + "</span> 人日" +
+    "<span class='sub'>（消化 " + e.consumed + " ／ 総 " + e.total + "）</span>";
   $("members").innerHTML = (d.members || []).map((m) => {
     const cls = m.progress < 40 ? "low" : (m.progress < 65 ? "mid" : "");
     return "<div class='member'><div><div class='m-name'>" + m.name + "</div><div class='m-role'>" + (m.role || "") +
@@ -375,6 +378,7 @@ $("phone-reload").addEventListener("click", () => {
   $("deploy-badge").style.display = "none";
   checkDeployBaseline();
 });
+$("phone-login").addEventListener("click", () => { window.open("./index.html", "_blank", "noopener"); });
 let deployBaseline = null;
 async function checkDeployBaseline() {
   try {
