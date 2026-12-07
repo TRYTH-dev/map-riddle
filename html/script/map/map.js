@@ -807,3 +807,78 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     listEl.appendChild(li);
   });
 }
+// =====================================
+// 検索ボックスだけ表示する 表示/非表示 切り替え
+// =====================================
+(function initSearchCardToggle() {
+  const formEl = document.getElementById("search-form");
+  if (!formEl) return;
+
+  // #search-form を囲んでいるカード要素を取得
+  const cardEl =
+    formEl.closest(".search-card, .search-panel, [data-search-card]") ||
+    formEl.parentElement;
+  if (!cardEl) return;
+
+  if (getComputedStyle(cardEl).position === "static") {
+    cardEl.style.position = "relative";
+  }
+
+  // 検索フォーム以外の要素（ステータス・近くの観光地など）を切り替え対象にする
+  const collapsibleTargets = Array.from(cardEl.children).filter(
+    (el) => el !== formEl && !el.classList.contains("card-collapse-toggle-btn")
+  );
+
+  const toggleBtn = document.createElement("button");
+  toggleBtn.type = "button";
+  toggleBtn.className = "card-collapse-toggle-btn";
+  toggleBtn.style.cssText = [
+    "margin-top: 8px",
+    "padding: 4px 10px",
+    "font-size: 11px",
+    "font-weight: 700",
+    "border-radius: 9999px",
+    "border: 1px solid #cbd5e1",
+    "background: #f8fafc",
+    "color: #334155",
+    "cursor: pointer",
+    "display: inline-flex",
+    "align-items: center",
+    "gap: 4px"
+  ].join(";");
+
+  const STORAGE_KEY = "kobeMapSearchOnlyMode";
+  // 初期状態：true なら検索ボックスだけ表示
+  let isSearchOnly = localStorage.getItem(STORAGE_KEY) === "true";
+
+  function applySearchOnlyState() {
+    // 検索ボックスは常に表示
+    formEl.style.display = "";
+
+    collapsibleTargets.forEach((el) => {
+      if (isSearchOnly) {
+        if (el.dataset.prevDisplay === undefined) {
+          el.dataset.prevDisplay = el.style.display || "";
+        }
+        el.style.display = "none";
+      } else {
+        el.style.display = el.dataset.prevDisplay ?? "";
+      }
+    });
+
+    toggleBtn.textContent = isSearchOnly ? "一覧を表示" : "一覧を非表示";
+    localStorage.setItem(STORAGE_KEY, String(isSearchOnly));
+
+    if (typeof map !== "undefined") {
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+  }
+
+  toggleBtn.addEventListener("click", () => {
+    isSearchOnly = !isSearchOnly;
+    applySearchOnlyState();
+  });
+
+  cardEl.appendChild(toggleBtn);
+  applySearchOnlyState();
+})();
