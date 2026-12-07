@@ -214,6 +214,7 @@
           <div class="ic done"><small>完了</small><b id="ic-done">-</b></div>
         </div>
         <div class="list" id="issue-list"></div>
+        <div id="issue-note" style="display:none;font-size:12px;color:var(--warn);font-weight:700;padding-top:5px"></div>
       </div>
     </div>
 
@@ -338,7 +339,58 @@ function tickClock() {
 }
 setInterval(tickClock, 1000); tickClock();
 
-/* ---------- dashboard data (60s) ---------- */
+/* ---------- dashboard data (60s) ----------
+   正本はWBSシート「ダッシュボード用」タブの公開CSV。
+   ドキュメント更新ジョブ（0:00/12:00）がこのタブを更新する。
+   取得に失敗した場合は ./dashboard-data.json → 埋め込み初期値の順にフォールバック。 */
+const DATA_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQHZenxx3hMk4GkHoeeOycNhvD5r5QqU6YAq9kT_xjN3mSDq2ZC25yG3TqevC5Euljb7npO56vXQWUK/pub?gid=906978002&single=true&output=csv";
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field); field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function dataFromCSV(text) {
+  const d = { members: [], milestones: [], blockers: [], tasks_in_progress: [] };
+  for (const r of parseCSV(text)) {
+    const kind = r[0];
+    if (kind === "meta") {
+      if (r[1] === "updated_label") d.updated_label = r[2];
+      else if (r[1] === "overall_progress") d.overall_progress = Number(r[2]);
+      else if (r[1] === "counts") d.task_counts = { total: Number(r[2]), done: Number(r[3]), in_progress: Number(r[4]), not_started: Number(r[5]) };
+      else if (r[1] === "effort") d.effort = { total: Number(r[2]), consumed: Number(r[3]), remaining: Number(r[4]) };
+      else if (r[1] === "latest_activity") d.latest_activity = r[2];
+    } else if (kind === "member") {
+      d.members.push({ name: r[1], role: r[2], progress: Number(r[3]) });
+    } else if (kind === "milestone") {
+      d.milestones.push({ name: r[1], date: String(r[2]).replaceAll("/", "-") });
+    } else if (kind === "blocker") {
+      d.blockers.push({ level: r[1], text: r[2] });
+    } else if (kind === "task") {
+      d.tasks_in_progress.push({ id: r[1], name: r[2], owner: r[3], due: String(r[4]).replaceAll("/", "-"), progress: Number(r[5]) });
+    }
+  }
+  if (!d.task_counts || !d.members.length) throw new Error("CSV format unexpected");
+  return d;
+}
 function daysUntil(dateStr) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const target = new Date(dateStr + "T00:00:00");
@@ -376,10 +428,11 @@ function renderData(d) {
   const tasks = d.tasks_in_progress || [];
   $("task-count").textContent = tasks.length;
   $("task-list").innerHTML = tasks.map((t) => {
-    const over = new Date(t.due + "T00:00:00") < today;
+    const dueNorm = String(t.due).replaceAll("/", "-");
+    const over = new Date(dueNorm + "T00:00:00") < today;
     return "<tr><td class='t-id'>" + t.id + "</td><td class='t-name'>" + t.name + "</td>" +
       "<td class='t-owner'>" + t.owner + "</td>" +
-      "<td class='t-due" + (over ? " over" : "") + "'>" + t.due.slice(5).replace("-", "/") + (over ? " 超過" : "") + "</td>" +
+      "<td class='t-due" + (over ? " over" : "") + "'>" + dueNorm.slice(5).replace("-", "/") + (over ? " 超過" : "") + "</td>" +
       "<td class='t-pct'>" + t.progress + "%</td></tr>";
   }).join("");
   $("latest-activity").textContent = d.latest_activity || "";
@@ -388,9 +441,15 @@ function renderData(d) {
 let lastData = FALLBACK;
 async function fetchData() {
   try {
-    const res = await fetch("./dashboard-data.json", { cache: "no-store" });
-    if (res.ok) { lastData = await res.json(); renderData(lastData); }
-  } catch (e) { /* フォールバック表示のまま */ }
+    const res = await fetch(DATA_CSV_URL, { cache: "no-store" });
+    if (res.ok) { lastData = dataFromCSV(await res.text()); renderData(lastData); return; }
+    throw new Error("csv fetch failed");
+  } catch (e) {
+    try {
+      const res2 = await fetch("./dashboard-data.json", { cache: "no-store" });
+      if (res2.ok) { lastData = await res2.json(); renderData(lastData); }
+    } catch (e2) { /* フォールバック表示のまま */ }
+  }
 }
 renderData(FALLBACK);
 fetchData(); setInterval(fetchData, 60000);
@@ -413,8 +472,29 @@ async function fetchHealth() {
 }
 fetchHealth(); setInterval(fetchHealth, 60000);
 
-/* ---------- GitHub issues (60s, ETag) ---------- */
-let issueEtag = null, issueData = null;
+/* ---------- GitHub issues (60s, ETag + localStorageキャッシュ) ----------
+   未認証APIは同一IPから60回/時まで。学内NAT配下では枯渇しやすいため、
+   キャッシュをlocalStorageに残して再読み込みでも即表示し、
+   403/429のときは10分間リトライを止めて注記を出す。 */
+let issueEtag = null, issueData = null, issueRetryAfter = 0;
+try {
+  const cache = JSON.parse(localStorage.getItem("dash-issues-cache") || "null");
+  if (cache && Array.isArray(cache.data)) {
+    issueData = cache.data; issueEtag = cache.etag || null;
+  }
+} catch (e) { /* ignore */ }
+function saveIssueCache() {
+  try {
+    localStorage.setItem("dash-issues-cache", JSON.stringify({
+      etag: issueEtag, data: issueData, savedAt: new Date().toISOString()
+    }));
+  } catch (e) { /* ignore */ }
+}
+function setIssueNote(text) {
+  const el = $("issue-note");
+  if (text) { el.textContent = text; el.style.display = "block"; }
+  else { el.style.display = "none"; }
+}
 function renderIssues(items) {
   const issues = items.filter((i) => !i.pull_request);
   let todo = 0, doing = 0, done = 0;
@@ -438,6 +518,7 @@ function renderIssues(items) {
   }).join("") || "<div style='color:var(--muted);padding:6px 2px'>OpenなIssueはありません</div>";
 }
 async function fetchIssues() {
+  if (Date.now() < issueRetryAfter) return;
   try {
     const headers = { "Accept": "application/vnd.github+json" };
     if (issueEtag) headers["If-None-Match"] = issueEtag;
@@ -445,12 +526,19 @@ async function fetchIssues() {
     if (res.status === 200) {
       issueEtag = res.headers.get("ETag");
       issueData = await res.json();
+      saveIssueCache();
+      setIssueNote("");
       renderIssues(issueData);
     } else if (res.status === 304 && issueData) {
+      setIssueNote("");
       renderIssues(issueData);
+    } else if (res.status === 403 || res.status === 429) {
+      issueRetryAfter = Date.now() + 10 * 60000;
+      setIssueNote("GitHub APIの利用制限中のため、前回取得したデータを表示しています（10分後に再試行）");
     }
   } catch (e) { /* 前回表示のまま */ }
 }
+if (issueData) renderIssues(issueData);
 fetchIssues(); setInterval(fetchIssues, 60000);
 
 /* ---------- phone frame ---------- */
