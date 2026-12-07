@@ -14,7 +14,6 @@ const valX = document.getElementById("val-x");
 const valY = document.getElementById("val-y");
 const valScale = document.getElementById("val-scale");
 
-// 戻るボタンのクリック処理
 if (headerBackBtn) {
   headerBackBtn.addEventListener("click", () => {
     if (window.history.length > 1 && document.referrer) {
@@ -25,7 +24,6 @@ if (headerBackBtn) {
   });
 }
 
-// language.js が .map-language を移動させても、上部ヘッダー右側（#top-header-controls）に回収して ⚙ と並べる
 function attachLayoutBtnToHeader() {
   const headerControls = document.getElementById("top-header-controls");
   const langBox = document.querySelector(".map-language");
@@ -76,15 +74,17 @@ function applyLayoutPrefs() {
   document.documentElement.style.setProperty("--ui-inset-y", `${layoutPrefs.y}px`);
   document.documentElement.style.setProperty("--ui-scale", layoutPrefs.scale / 100);
 
-  rangeX.value = layoutPrefs.x;
-  rangeY.value = layoutPrefs.y;
-  rangeScale.value = layoutPrefs.scale;
-  valX.textContent = `${layoutPrefs.x}px`;
-  valY.textContent = `${layoutPrefs.y}px`;
-  valScale.textContent = `${layoutPrefs.scale}%`;
+  if (rangeX) rangeX.value = layoutPrefs.x;
+  if (rangeY) rangeY.value = layoutPrefs.y;
+  if (rangeScale) rangeScale.value = layoutPrefs.scale;
+  if (valX) valX.textContent = `${layoutPrefs.x}px`;
+  if (valY) valY.textContent = `${layoutPrefs.y}px`;
+  if (valScale) valScale.textContent = `${layoutPrefs.scale}%`;
 
-  appShell.classList.toggle("mode-mobile-frame", layoutPrefs.frame === "mobile");
-  appShell.classList.toggle("search-bottom", layoutPrefs.pos === "bottom");
+  if (appShell) {
+    appShell.classList.toggle("mode-mobile-frame", layoutPrefs.frame === "mobile");
+    appShell.classList.toggle("search-bottom", layoutPrefs.pos === "bottom");
+  }
 
   document.querySelectorAll(".frame-opt").forEach(btn => {
     const active = btn.dataset.frame === layoutPrefs.frame;
@@ -106,9 +106,11 @@ function applyLayoutPrefs() {
   }
 }
 
-layoutToggleBtn.addEventListener("click", () => {
-  layoutDrawer.classList.toggle("open");
-});
+if (layoutToggleBtn && layoutDrawer) {
+  layoutToggleBtn.addEventListener("click", () => {
+    layoutDrawer.classList.toggle("open");
+  });
+}
 
 document.querySelectorAll(".frame-opt").forEach(btn => {
   btn.addEventListener("click", () => {
@@ -124,25 +126,33 @@ document.querySelectorAll(".pos-opt").forEach(btn => {
   });
 });
 
-rangeX.addEventListener("input", (e) => {
-  layoutPrefs.x = Number(e.target.value);
-  applyLayoutPrefs();
-});
+if (rangeX) {
+  rangeX.addEventListener("input", (e) => {
+    layoutPrefs.x = Number(e.target.value);
+    applyLayoutPrefs();
+  });
+}
 
-rangeY.addEventListener("input", (e) => {
-  layoutPrefs.y = Number(e.target.value);
-  applyLayoutPrefs();
-});
+if (rangeY) {
+  rangeY.addEventListener("input", (e) => {
+    layoutPrefs.y = Number(e.target.value);
+    applyLayoutPrefs();
+  });
+}
 
-rangeScale.addEventListener("input", (e) => {
-  layoutPrefs.scale = Number(e.target.value);
-  applyLayoutPrefs();
-});
+if (rangeScale) {
+  rangeScale.addEventListener("input", (e) => {
+    layoutPrefs.scale = Number(e.target.value);
+    applyLayoutPrefs();
+  });
+}
 
-layoutResetBtn.addEventListener("click", () => {
-  layoutPrefs = { ...defaultPrefs };
-  applyLayoutPrefs();
-});
+if (layoutResetBtn) {
+  layoutResetBtn.addEventListener("click", () => {
+    layoutPrefs = { ...defaultPrefs };
+    applyLayoutPrefs();
+  });
+}
 
 // =====================================
 // 0-2. 管理者専用：50m当たり判定 ON/OFF
@@ -191,7 +201,7 @@ async function initAdminRadiusToggle() {
       updateRadiusStatusLabel(initialEnabled);
       syncRadiusCircleVisibility(initialEnabled);
       refreshKobeSpotPopups(currentUserPos);
-      loadPlaces();
+      loadPlaces(false);
 
       checkbox.addEventListener("change", () => {
         const enabled = checkbox.checked;
@@ -201,7 +211,7 @@ async function initAdminRadiusToggle() {
         syncRadiusCircleVisibility(enabled);
 
         refreshKobeSpotPopups(currentUserPos);
-        loadPlaces();
+        loadPlaces(false);
       });
     } else {
       controlBox.style.display = "none";
@@ -353,49 +363,65 @@ function buildSpotPopupElement({
 // 1-2. 神戸の観光地にピンを表示
 // =====================================
 const kobeSpots = [
-  { id: "01", name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, url: "quiz.html?spot_id=1" },
-  { id: "02", name: "メリケンパーク", lat: 34.6820137, lng: 135.1884238, url: "quiz.html?spot_id=2" },
-  { id: "03", name: "神戸ハーバーランド umie", lat: 34.6795, lng: 135.1825, url: "quiz.html?spot_id=3" },
-  { id: "04", name: "南京町", lat: 34.6882, lng: 135.1890, url: "quiz.html?spot_id=4" },
-  { id: "05", name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, url: "quiz.html?spot_id=5" },
-  { id: "06", name: "生田神社", lat: 34.6949, lng: 135.1907, url: "quiz.html?spot_id=6" },
-  { id: "07", name: "風見鶏の館", lat: 34.7014, lng: 135.1895, url: "quiz.html?spot_id=7" },
-  { id: "08", name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, url: "quiz.html?spot_id=8" },
-  { id: "09", name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, url: "quiz.html?spot_id=9" },
-  { id: "10", name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, url: "quiz.html?spot_id=10" },
-  { id: "11", name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, url: "quiz.html?spot_id=11" },
-  { id: "12", name: "有馬温泉", lat: 34.7973, lng: 135.2478, url: "quiz.html?spot_id=12" },
-  { id: "13", name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, url: "quiz.html?spot_id=13" },
-  { id: "14", name: "王子動物園", lat: 34.71000, lng: 135.21444, url: "quiz.html?spot_id=14" },
-  { id: "15", name: "灘浜サイエンススクエア", lat: 34.701983, lng: 135.236542, url: "quiz.html?spot_id=15" },
-  { id: "16", name: "神戸海洋博物館", lat: 34.68278, lng: 135.18833, url: "quiz.html?spot_id=16" },
-  { id: "17", name: "萌黄の館", lat: 34.700908, lng: 135.189228, url: "quiz.html?spot_id=17" },
-  { id: "18", name: "ラインの館", lat: 34.701111, lng: 135.191183, url: "quiz.html?spot_id=18" },
-  { id: "19", name: "うろこの家・展望ギャラリー", lat: 34.702944, lng: 135.190635, url: "quiz.html?spot_id=19" },
-  { id: "20", name: "英国館", lat: 34.700727, lng: 135.191164, url: "quiz.html?spot_id=20" },
-  { id: "21", name: "ベンの家", lat: 34.700935, lng: 135.191532, url: "quiz.html?spot_id=21" },
-  { id: "22", name: "洋館長屋（仏蘭西館）", lat: 34.700850, lng: 135.191386, url: "quiz.html?spot_id=22" },
-  { id: "23", name: "山手八番館", lat: 34.703030, lng: 135.191023, url: "quiz.html?spot_id=23" },
-  { id: "24", name: "北野外国人倶楽部", lat: 34.703078, lng: 135.191351, url: "quiz.html?spot_id=24" },
-  { id: "25", name: "坂の上の異人館", lat: 34.703078, lng: 135.191351, url: "quiz.html?spot_id=25" },
-  { id: "26", name: "神戸トリックアート 不思議な領事館", lat: 34.700882, lng: 135.190862, url: "quiz.html?spot_id=26" },
-  { id: "27", name: "神戸北野美術館", lat: 34.701279, lng: 135.191461, url: "quiz.html?spot_id=27" },
-  { id: "28", name: "香りの家オランダ館", lat: 34.702143, lng: 135.190590, url: "quiz.html?spot_id=28" },
-  { id: "29", name: "デンマーク館", lat: 34.702298, lng: 135.190489, url: "quiz.html?spot_id=29" },
-  { id: "30", name: "ウィーン・オーストリアの家", lat: 34.702390, lng: 135.190761, url: "quiz.html?spot_id=30" },
-  { id: "31", name: "KOTO no HAKO KOBE", lat: 34.704376, lng: 135.195169, url: "quiz.html?spot_id=31" },
-  { id: "32", name: "アトア（átoa）", lat: 34.683174, lng: 135.193628, url: "quiz.html?spot_id=32" },
-  { id: "33", name: "市章山", lat: 34.703278, lng: 135.180389, url: "quiz.html?spot_id=33" },
-  { id: "34", name: "錨山", lat: 34.701826, lng: 135.179722, url: "quiz.html?spot_id=34" },
-  { id: "35", name: "堂徳山", lat: 34.706198, lng: 135.182869, url: "quiz.html?spot_id=35" },
-  { id: "36", name: "バンドー神戸青少年科学館", lat: 34.666111, lng: 135.218611, url: "quiz.html?spot_id=36" },
-  { id: "37", name: "ハーバーランドmozaiku", lat: 34.678545, lng: 135.185016, url: "quiz.html?spot_id=37" },
-  { id: "38", name: "ハーバーセンター", lat: 34.67833, lng: 135.18028, url: "quiz.html?spot_id=38" },
-  { id: "39", name: "プロメナ神戸", lat: 34.679785, lng: 135.181007, url: "quiz.html?spot_id=39" },
+  { id: "01", name: "神戸ポートタワー", lat: 34.6826, lng: 135.1867, tags: "ハーバーランド メリケンパーク ポートタワー" },
+  { id: "02", name: "メリケンパーク", lat: 34.6820137, lng: 135.1884238, tags: "ハーバーランド 海" },
+  { id: "03", name: "神戸ハーバーランド umie", lat: 34.6795, lng: 135.1825, tags: "ハーバーランド ショッピング" },
+  { id: "04", name: "南京町", lat: 34.6882, lng: 135.1890, tags: "中華街 元町" },
+  { id: "05", name: "神戸旧居留地", lat: 34.6872, lng: 135.1920, tags: "元町 三宮" },
+  { id: "06", name: "生田神社", lat: 34.6949, lng: 135.1907, tags: "三宮 神社" },
+  { id: "07", name: "風見鶏の館", lat: 34.7014, lng: 135.1895, tags: "北野異人館 異人館 北野" },
+  { id: "08", name: "神戸布引ハーブ園", lat: 34.71740, lng: 135.1912, tags: "新神戸 ロープウェイ" },
+  { id: "09", name: "神戸どうぶつ王国", lat: 34.6545, lng: 135.2223, tags: "ポートアイランド 動物園" },
+  { id: "10", name: "摩耶山 掬星台", lat: 34.7339, lng: 135.2067, tags: "夜景 六甲 摩耶" },
+  { id: "11", name: "六甲ガーデンテラス", lat: 34.7634, lng: 135.2464, tags: "六甲山 夜景" },
+  { id: "12", name: "有馬温泉", lat: 34.7973, lng: 135.2478, tags: "温泉" },
+  { id: "13", name: "神戸須磨シーワールド", lat: 34.6439, lng: 135.1282, tags: "須磨 水族館" },
+  { id: "14", name: "王子動物園", lat: 34.71000, lng: 135.21444, tags: "王子公園 動物園" },
+  { id: "15", name: "灘浜サイエンススクエア", lat: 34.701983, lng: 135.236542, tags: "灘 科学館" },
+  { id: "16", name: "神戸海洋博物館", lat: 34.68278, lng: 135.18833, tags: "メリケンパーク カワサキワールド" },
+  { id: "17", name: "萌黄の館", lat: 34.700908, lng: 135.189228, tags: "北野異人館 異人館 北野" },
+  { id: "18", name: "ラインの館", lat: 34.701111, lng: 135.191183, tags: "北野異人館 異人館 北野" },
+  { id: "19", name: "うろこの家・展望ギャラリー", lat: 34.702944, lng: 135.190635, tags: "北野異人館 異人館 北野" },
+  { id: "20", name: "英国館", lat: 34.700727, lng: 135.191164, tags: "北野異人館 異人館 北野" },
+  { id: "21", name: "ベンの家", lat: 34.700935, lng: 135.191532, tags: "北野異人館 異人館 北野" },
+  { id: "22", name: "洋館長屋（仏蘭西館）", lat: 34.700850, lng: 135.191386, tags: "北野異人館 異人館 北野" },
+  { id: "23", name: "山手八番館", lat: 34.703030, lng: 135.191023, tags: "北野異人館 異人館 北野" },
+  { id: "24", name: "北野外国人倶楽部", lat: 34.703078, lng: 135.191351, tags: "北野異人館 異人館 北野" },
+  { id: "25", name: "坂の上の異人館", lat: 34.703078, lng: 135.191351, tags: "北野異人館 異人館 北野" },
+  { id: "26", name: "神戸トリックアート 不思議な領事館", lat: 34.700882, lng: 135.190862, tags: "北野異人館 異人館 北野" },
+  { id: "27", name: "神戸北野美術館", lat: 34.701279, lng: 135.191461, tags: "北野異人館 異人館 北野 美術館" },
+  { id: "28", name: "香りの家オランダ館", lat: 34.702143, lng: 135.190590, tags: "北野異人館 異人館 北野" },
+  { id: "29", name: "デンマーク館", lat: 34.702298, lng: 135.190489, tags: "北野異人館 異人館 北野" },
+  { id: "30", name: "ウィーン・オーストリアの家", lat: 34.702390, lng: 135.190761, tags: "北野異人館 異人館 北野" },
+  { id: "31", name: "KOTO no HAKO KOBE", lat: 34.704376, lng: 135.195169, tags: "新神戸" },
+  { id: "32", name: "アトア（átoa）", lat: 34.683174, lng: 135.193628, tags: "新港突堤 水族館" },
+  { id: "33", name: "市章山", lat: 34.703278, lng: 135.180389, tags: "山 夜景" },
+  { id: "34", name: "錨山", lat: 34.701826, lng: 135.179722, tags: "山 夜景" },
+  { id: "35", name: "堂徳山", lat: 34.706198, lng: 135.182869, tags: "山" },
+  { id: "36", name: "バンドー神戸青少年科学館", lat: 34.666111, lng: 135.218611, tags: "ポートアイランド 科学館" },
+  { id: "37", name: "ハーバーランドmozaiku", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
+  { id: "38", name: "ハーバーセンター", lat: 34.67833, lng: 135.18028, tags: "ハーバーランド" },
+  { id: "39", name: "プロメナ神戸", lat: 34.679785, lng: 135.181007, tags: "ハーバーランド" },
 ];
 
 const kobeMarkers = L.layerGroup().addTo(map);
 const kobeMarkerEntries = [];
+
+// 検索ヒット時に使う赤いピンアイコン
+const searchPinIcon = L.divIcon({
+  className: "custom-search-pin",
+  html: `<div style="
+    width: 28px; height: 28px;
+    background: #ef4444; border: 3px solid #ffffff;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
 
 function refreshKobeSpotPopups(userPos = null) {
   kobeMarkerEntries.forEach(({ spot, marker }) => {
@@ -411,24 +437,51 @@ function refreshKobeSpotPopups(userPos = null) {
   });
 }
 
-kobeSpots.forEach((spot) => {
-  const marker = L.marker([spot.lat, spot.lng]);
-  const popupEl = buildSpotPopupElement({
-    spotId: spot.id,
-    name: spot.name,
-    lat: spot.lat,
-    lng: spot.lng,
-    allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
-    userPos: null
+function renderKobeSpots(filterKeyword = "") {
+  kobeMarkers.clearLayers();
+  kobeMarkerEntries.length = 0;
+
+  const words = filterKeyword
+    .toLowerCase()
+    .split(/[\s ]+/)
+    .filter(Boolean);
+
+  const isSearching = words.length > 0;
+  const matchedEntries = [];
+
+  // 周囲のピンも青のまま残すため全件描画し、一致したものだけ赤ピンにする
+  kobeSpots.forEach((spot) => {
+    const targetText = `${spot.name} ${spot.tags || ""}`.toLowerCase();
+    const isMatched = isSearching && words.every((w) => targetText.includes(w));
+
+    const markerOptions = isMatched ? { icon: searchPinIcon } : {};
+    const marker = L.marker([spot.lat, spot.lng], markerOptions);
+
+    const popupEl = buildSpotPopupElement({
+      spotId: spot.id,
+      name: spot.name,
+      lat: spot.lat,
+      lng: spot.lng,
+      allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
+      userPos: currentUserPos
+    });
+    marker.bindPopup(popupEl, {
+      maxWidth: 400,
+      closeButton: false,
+      autoPan: true
+    });
+    marker.addTo(kobeMarkers);
+
+    const entry = { spot, marker };
+    kobeMarkerEntries.push(entry);
+
+    if (isMatched) {
+      matchedEntries.push(entry);
+    }
   });
-  marker.bindPopup(popupEl, {
-    maxWidth: 400,
-    closeButton: false,
-    autoPan: true
-  });
-  marker.addTo(kobeMarkers);
-  kobeMarkerEntries.push({ spot, marker });
-});
+
+  return isSearching ? matchedEntries : kobeMarkerEntries;
+}
 
 // =====================================
 // 2. PHP API設定 & 現在地（GPS）追跡
@@ -446,6 +499,9 @@ let currentUserPos = null;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
+
+// 初期ピン描画
+renderKobeSpots();
 
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
@@ -486,7 +542,7 @@ function updateUserLocation(lat, lng, centerMap = false) {
   if (firstGpsFix || centerMap) {
     map.setView([lat, lng], 18);
     firstGpsFix = false;
-    loadPlaces();
+    loadPlaces(false);
   }
 }
 
@@ -506,44 +562,53 @@ if ("geolocation" in navigator) {
   );
 }
 
-locateButton.addEventListener("click", () => {
-  if (!("geolocation" in navigator)) {
-    status.textContent = "お使いのブラウザは位置情報に対応していません。";
-    return;
-  }
-
-  locateButton.disabled = true;
-  status.textContent = "現在地を取得しています…";
-
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      locateButton.disabled = false;
-      updateUserLocation(pos.coords.latitude, pos.coords.longitude, true);
-    },
-    (err) => {
-      locateButton.disabled = false;
-      const messages = {
-        1: "位置情報の利用が許可されていません。",
-        2: "現在地を特定できませんでした。",
-        3: "現在地の取得がタイムアウトしました。"
-      };
-      status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
-    },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 0,
-      timeout: 10000
+if (locateButton) {
+  locateButton.addEventListener("click", () => {
+    if (!("geolocation" in navigator)) {
+      status.textContent = "お使いのブラウザは位置情報に対応していません。";
+      return;
     }
-  );
-});
+
+    locateButton.disabled = true;
+    status.textContent = "現在地を取得しています…";
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        locateButton.disabled = false;
+        updateUserLocation(pos.coords.latitude, pos.coords.longitude, true);
+      },
+      (err) => {
+        locateButton.disabled = false;
+        const messages = {
+          1: "位置情報の利用が許可されていません。",
+          2: "現在地を特定できませんでした。",
+          3: "現在地の取得がタイムアウトしました。"
+        };
+        status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 10000
+      }
+    );
+  });
+}
 
 // =====================================
-// 3. PHP APIから施設と距離範囲判定を取得
+// 3. 施設検索（登録済みの観光スポットのみ検索）
 // =====================================
-async function loadPlaces() {
+async function loadPlaces(isSearchSubmit = false) {
   const thisRequest = ++requestNumber;
-  const bounds = map.getBounds();
+  const rawKeyword = keyword ? keyword.value.trim() : "";
 
+  const searchQ = typeof KobeLanguage !== "undefined"
+    ? KobeLanguage.searchTerm(rawKeyword)
+    : rawKeyword;
+
+  const matchedKobeEntries = renderKobeSpots(rawKeyword);
+
+  const bounds = map.getBounds();
   const bbox = [
     bounds.getWest(),
     bounds.getSouth(),
@@ -551,86 +616,194 @@ async function loadPlaces() {
     bounds.getNorth()
   ].join(",");
 
-  const searchQ = typeof KobeLanguage !== "undefined"
-    ? KobeLanguage.searchTerm(keyword.value.trim())
-    : keyword.value.trim();
-
   const params = new URLSearchParams({
-    q: searchQ,
-    bbox: bbox
+    q: "" // 周囲の青ピンも残すため全件取得
   });
+
+  if (!rawKeyword) {
+    params.append("bbox", bbox);
+  }
 
   if (currentUserPos) {
     params.append("user_lat", currentUserPos.lat);
     params.append("user_lng", currentUserPos.lng);
   }
 
-  status.textContent = "施設を検索しています…";
-  searchButton.disabled = true;
+  if (status) {
+    status.textContent = rawKeyword
+      ? `「${rawKeyword}」を検索しています…`
+      : "施設を検索しています…";
+  }
+  if (searchButton) searchButton.disabled = true;
+
+  let apiMarkers = [];
+  const searchWords = searchQ.toLowerCase().split(/[\s ]+/).filter(Boolean);
 
   try {
     const response = await fetch(`${API_URL}?${params.toString()}`);
-    if (!response.ok) throw new Error(`APIエラー: ${response.status}`);
+    if (response.ok) {
+      const data = await response.json();
+      if (thisRequest !== requestNumber) return;
 
-    const data = await response.json();
-    if (thisRequest !== requestNumber) return;
+      markers.clearLayers();
+      const spots = data.spots || [];
 
-    markers.clearLayers();
-    const spots = data.spots || [];
+      for (const spot of spots) {
+        const isMatched = searchWords.length > 0 &&
+          searchWords.every((w) => (spot.name || "").toLowerCase().includes(w));
 
-    for (const spot of spots) {
-      const marker = L.marker([spot.latitude, spot.longitude]);
-      const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
-      const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
-        ? Number(spot.distance_m)
-        : null;
+        const markerOptions = isMatched ? { icon: searchPinIcon } : {};
+        const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
-      const popupContent = buildSpotPopupElement({
-        spotId: spot.spot_id,
-        name: spot.name,
-        lat: spot.latitude,
-        lng: spot.longitude,
-        allowedRadiusM,
-        presetDistanceM,
-        userPos: currentUserPos
-      });
+        const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
+        const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
+          ? Number(spot.distance_m)
+          : null;
 
-      marker.bindPopup(popupContent, {
-        maxWidth: 400,
-        closeButton: false,
-        autoPan: true
-      });
+        const popupContent = buildSpotPopupElement({
+          spotId: spot.spot_id,
+          name: spot.name,
+          lat: spot.latitude,
+          lng: spot.longitude,
+          allowedRadiusM,
+          presetDistanceM,
+          userPos: currentUserPos
+        });
 
-      marker.addTo(markers);
+        marker.bindPopup(popupContent, {
+          maxWidth: 400,
+          closeButton: false,
+          autoPan: true
+        });
+
+        marker.addTo(markers);
+
+        if (searchWords.length === 0 || isMatched) {
+          apiMarkers.push(marker);
+        }
+      }
     }
-
-    const totalVisible = spots.length + kobeSpots.length;
-    status.textContent =
-      totalVisible > 0
-        ? `${totalVisible}件の施設を表示中`
-        : "施設が見つかりません。キーワードを変えるか、地図を移動してください。";
-
   } catch (error) {
     if (thisRequest !== requestNumber) return;
-    console.error(error);
-    status.textContent = `${kobeSpots.length}件の観光スポットを表示中`;
-  } finally {
-    if (thisRequest === requestNumber) {
-      searchButton.disabled = false;
+    console.error("API取得エラー:", error);
+  }
+
+  const allMatchedMarkers = [
+    ...matchedKobeEntries.map((e) => e.marker),
+    ...apiMarkers
+  ];
+
+  // 検索ボタン送信時：ヒットした観光スポットへ移動＆ポップアップを開く（外部検索は行わない）
+  if (isSearchSubmit && rawKeyword && allMatchedMarkers.length > 0) {
+    if (allMatchedMarkers.length === 1) {
+      const targetMarker = allMatchedMarkers[0];
+      map.setView(targetMarker.getLatLng(), 16);
+      targetMarker.openPopup();
+    } else {
+      const group = L.featureGroup(allMatchedMarkers);
+      map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
+      allMatchedMarkers[0].openPopup();
     }
+  }
+
+  const totalVisible = allMatchedMarkers.length;
+  if (status) {
+    if (rawKeyword) {
+      status.textContent =
+        totalVisible > 0
+          ? `「${rawKeyword}」に${totalVisible}件ヒットしました`
+          : "該当する観光スポットが見つかりません。";
+    } else {
+      status.textContent =
+        totalVisible > 0
+          ? `${totalVisible}件の施設を表示中`
+          : "施設が見つかりません。";
+    }
+  }
+
+  updateNearbySpotsList(matchedKobeEntries, apiMarkers);
+
+  if (thisRequest === requestNumber && searchButton) {
+    searchButton.disabled = false;
   }
 }
 
-document.getElementById("search-form").addEventListener("submit", (event) => {
-  event.preventDefault();
-  loadPlaces();
-});
+const searchFormEl = document.getElementById("search-form");
+if (searchFormEl) {
+  searchFormEl.addEventListener("submit", (event) => {
+    event.preventDefault();
+    loadPlaces(true);
+  });
+}
 
 let moveTimer;
 map.on("moveend", () => {
   clearTimeout(moveTimer);
-  moveTimer = setTimeout(loadPlaces, 350);
+  moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
-loadPlaces();
+loadPlaces(false);
 initAdminRadiusToggle();
+
+function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
+  const listEl = document.getElementById("nearby-list");
+  if (!listEl) return;
+
+  const baseLatLng = currentUserPos
+    ? L.latLng(currentUserPos.lat, currentUserPos.lng)
+    : map.getCenter();
+
+  const items = [];
+
+  kobeEntries.forEach(({ spot, marker }) => {
+    const dist = baseLatLng.distanceTo([spot.lat, spot.lng]);
+    items.push({
+      name: spot.name,
+      distance: dist,
+      marker: marker
+    });
+  });
+
+  apiMarkers.forEach((marker) => {
+    const latLng = marker.getLatLng();
+    const dist = baseLatLng.distanceTo(latLng);
+    const popupEl = marker.getPopup()?.getContent();
+    const titleText = popupEl?.querySelector?.(".tourism-title")?.textContent || "観光スポット";
+    items.push({
+      name: titleText,
+      distance: dist,
+      marker: marker
+    });
+  });
+
+  items.sort((a, b) => a.distance - b.distance);
+  const topItems = items.slice(0, 10);
+
+  listEl.innerHTML = "";
+
+  if (topItems.length === 0) {
+    listEl.innerHTML = `<li class="py-2 text-slate-400 text-center">該当する観光地がありません</li>`;
+    return;
+  }
+
+  topItems.forEach((item) => {
+    const li = document.createElement("li");
+    li.className = "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
+
+    const distText = item.distance >= 1000
+      ? `${(item.distance / 1000).toFixed(1)}km`
+      : `${Math.round(item.distance)}m`;
+
+    li.innerHTML = `
+      <span class="font-medium text-slate-800 truncate pr-2">${item.name}</span>
+      <span class="text-[11px] font-semibold text-blue-600 shrink-0">${distText}</span>
+    `;
+
+    li.addEventListener("click", () => {
+      map.setView(item.marker.getLatLng(), 17);
+      item.marker.openPopup();
+    });
+
+    listEl.appendChild(li);
+  });
+}
