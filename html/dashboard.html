@@ -298,8 +298,8 @@
 const $ = (id) => document.getElementById(id);
 const REPO = "TRYTH-dev/map-riddle";
 const SHARE_ID = "trythdash8k2m";
-const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&quality=1";
-const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput&volume=0";
+const SHARE_PUSH_URL = "https://vdo.ninja/?push=" + SHARE_ID + "&screenshare&quality=0&bitrate=10000";
+const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput&volume=0&bitrate=10000";
 
 /* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
    通常は dashboard-data.json の内容で上書きされる。 */
@@ -669,15 +669,17 @@ $("issue-go-btn").addEventListener("click", () => {
 /* ---------- screen share (VDO.Ninja) ---------- */
 $("share-start-btn").addEventListener("click", () => { window.open(SHARE_PUSH_URL, "_blank", "noopener"); });
 
-/* 共有の自動検知: 受信用iframeを常時読み込んでおき、VDO.Ninjaのiframe APIで
-   接続状態をポーリングする。映像が流れ始めたら自動で共有画面に切り替え、
-   終わったら自動でダッシュボードに戻る。手動で閉じた場合は、その共有が
-   終わるまで自動では開き直さない。 */
+/* 共有の自動検知: 受信用iframeを常時読み込んでおき、複数のシグナルで判定する。
+   シグナル: (1)接続イベント connected:true (2)接続系actionイベント
+   (3)getStats応答で映像の受信が確認できること（inboundの形は実行時に変わるため深く走査）。
+   いずれかのシグナルが来たら12秒間「共有中」とみなす。3秒ごとの判定で共有中なら
+   自動で開き、シグナルが途絶えたまま3回判定が回ったら自動で閉じる。
+   手動で閉じた場合は、その共有が終わるまで自動では開き直さない。 */
 const shareFrame = $("share-frame");
 const shareOverlay = $("share-overlay");
 let shareLive = false;          // 共有中と判定しているか
-let livePolls = 0;              // 連続で「映像あり」を観測した回数
-let deadPolls = 0;              // 連続で「映像なし」を観測した回数
+let shareSignalUntil = 0;       // この時刻までシグナル有効
+let shareInactiveTicks = 0;     // 連続で「シグナルなし」を観測した判定回数
 let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない
 
 function openShare(auto) {
@@ -691,18 +693,25 @@ function closeShare(manual) {
 $("share-view-btn").addEventListener("click", () => openShare(false));
 $("share-close-btn").addEventListener("click", () => closeShare(true));
 
+function noteShareSignal() { shareSignalUntil = Date.now() + 12000; }
 function statsShowVideo(stats) {
   try {
-    if (!stats) return false;
-    const inbound = stats.inbound || stats;
-    if (!inbound || typeof inbound !== "object") return false;
-    return Object.values(inbound).some((s) => {
-      if (!s || typeof s !== "object") return false;
-      return (Number(s.bitrate) || 0) > 0 ||
-        (Number(s.bytesReceived) || 0) > 0 ||
-        (Number(s.videoBytesReceived) || 0) > 0 ||
-        (Number(s.framesDecoded) || 0) > 0;
-    });
+    if (!stats || typeof stats !== "object") return false;
+    if (stats.inbound && typeof stats.inbound === "object" &&
+        Object.keys(stats.inbound).length > 0) return true;
+    let found = false;
+    (function scan(obj, depth) {
+      if (found || obj === null || typeof obj !== "object" || depth > 6) return;
+      for (const k of Object.keys(obj)) {
+        const v = obj[k];
+        if (typeof v === "number" && v > 0 &&
+            /bitrate|bytesReceived|videoBytesReceived|framesDecoded|packetsReceived/i.test(k)) {
+          found = true; return;
+        }
+        if (typeof v === "object") scan(v, depth + 1);
+      }
+    })(stats, 0);
+    return found;
   } catch (e) { return false; }
 }
 window.addEventListener("message", (ev) => {
@@ -710,22 +719,15 @@ window.addEventListener("message", (ev) => {
   if (ev.source !== shareFrame.contentWindow) return;
   const d = ev.data;
   if (!d || typeof d !== "object") return;
-  if (d.stats) {
-    if (statsShowVideo(d.stats)) {
-      livePolls++; deadPolls = 0;
-    } else {
-      deadPolls++; livePolls = 0;
-    }
-    if (!shareLive && livePolls >= 2) {
-      shareLive = true;
-      if (!suppressAutoOpen) openShare(true);
-    }
-    if (shareLive && deadPolls >= 3) {
-      shareLive = false;
-      suppressAutoOpen = false;
-      closeShare(false);
+  if (d.connected === true) noteShareSignal();
+  if (typeof d.action === "string" && d.action.indexOf("connection") !== -1) {
+    const v = JSON.stringify(d.value || d.state || "").toLowerCase();
+    if (v.indexOf("disconnect") === -1 && v.indexOf("closed") === -1 && v.indexOf("failed") === -1) {
+      noteShareSignal();
     }
   }
+  const stats = d.stats || d.data;
+  if (stats && statsShowVideo(stats)) noteShareSignal();
 });
 shareFrame.src = SHARE_VIEW_URL;
 setInterval(() => {
@@ -734,7 +736,21 @@ setInterval(() => {
       shareFrame.contentWindow.postMessage({ getStats: true }, "https://vdo.ninja");
     }
   } catch (e) { /* ignore */ }
-}, 4000);
+  if (Date.now() < shareSignalUntil) {
+    shareInactiveTicks = 0;
+    if (!shareLive) {
+      shareLive = true;
+      if (!suppressAutoOpen) openShare(true);
+    }
+  } else {
+    shareInactiveTicks++;
+    if (shareInactiveTicks >= 3) {
+      shareLive = false;
+      suppressAutoOpen = false;
+      closeShare(false);
+    }
+  }
+}, 3000);
 </script>
 </body>
 </html>
