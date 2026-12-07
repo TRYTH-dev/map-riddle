@@ -21,11 +21,15 @@ function toggleArea(button) {
   const isOpen = areaItem.classList.toggle("is-open");
 
   if (details) {
-    details.style.display = isOpen ? "" : "none";
+   details.style.display = isOpen ? "block" : "none";
   }
+
 
   const btnLabels = getToggleButtonLabels(getCurrentLang());
   button.textContent = isOpen ? btnLabels.close : btnLabels.open;
+
+  button.textContent = isOpen ? "閉じる" : "開く";
+
 }
 
 async function updateCurrentUserUI() {
@@ -89,18 +93,29 @@ async function logoutAccount() {
     return;
   }
 
+  const logoutBtn = document.getElementById("logoutGoogleBtn");
+  if (logoutBtn) logoutBtn.disabled = true;
+
   try {
-    await fetch("/api/auth/logout.php", {
+    const res = await fetch("/api/auth/logout.php", {
       method: "POST",
       credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+      },
     });
+    if (!res.ok) {
+      throw new Error(`HTTP ${res.status}`);
+    }
   } catch (err) {
     console.error("ログアウト処理に失敗しました:", err);
-  }
+  } finally {
+    localStorage.removeItem("linkedGoogleAccount");
+    sessionStorage.clear();
 
-  localStorage.removeItem("linkedGoogleAccount");
-  const user = await updateCurrentUserUI();
-  await loadMypageAreas(user);
+    // 最初の index に戻る（ファイル名が index.html なら "/index.html" に変える）
+    window.location.href = "/";
+  }
 }
 
 async function loadMypageAreas(currentUser = null) {

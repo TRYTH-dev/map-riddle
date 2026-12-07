@@ -7,7 +7,7 @@
       nav_stamp_history: "スタンプ履歴",
       nav_mypage: "マイページ",
       btn_back: "戻る",
-      btn_open: "解除",
+      btn_open: "開く",
       btn_close: "閉じる",
 
       // マイページ・アカウント関連
