@@ -80,6 +80,14 @@ async function updateCurrentUserUI() {
     }
   } catch (err) {
     console.error("ログイン状態の取得に失敗しました:", err);
+    if (nameEl) nameEl.textContent = "ゲストユーザー";
+    if (emailEl) emailEl.textContent = "未連携";
+    if (badgeEl) {
+      badgeEl.textContent = "未連携";
+      badgeEl.style.backgroundColor = "var(--surface-container-low, #eff4ff)";
+      badgeEl.style.color = "var(--text-sub, #45464e)";
+    }
+    if (logoutBtn) logoutBtn.style.display = "none";
     return null;
   }
 }
