@@ -14,32 +14,47 @@ $allowed_pages = [
     '/quiz.html'
 ];
 
+// ルート（/）にアクセスされた場合は /index.html として扱う
+if ($path === '/') {
+    $path = '/index.html';
+}
+
+// セッションに現在地がなければ /index.html を初期値にする
 if (!isset($_SESSION['current_page'])) {
     $_SESSION['current_page'] = '/index.html';
 }
 
 $referer = $_SERVER['HTTP_REFERER'] ?? '';
-$is_internal_link = (strpos($referer, 'http://localhost:8000') === 0);
+// 自サイトからの遷移か判定（ポート番号が変わっても動くようにホスト名で判定）
+$host = $_SERVER['HTTP_HOST'] ?? 'localhost:8000';
+$is_internal_link = (strpos($referer, 'http://' . $host) === 0) 
+                 || (strpos($referer, 'https://' . $host) === 0);
 
-// Googleログインからの戻り（RefererがGoogle、またはURLに code= や state= が付いている場合）を判定
-$is_google_auth = (strpos($referer, 'https://google.com') === 0)
+// Googleログインからの戻りを判定（accounts.google.com 等も含める）
+$is_google_auth = (strpos($referer, 'https://accounts.google.com') === 0)
+               || (strpos($referer, 'https://google.com') === 0)
                || (strpos($query, 'code=') !== false)
                || (strpos($query, 'state=') !== false);
 
-// サイト内リンク、またはGoogleログインからの戻りの場合は「現在地」を更新する
-if (($is_internal_link || $is_google_auth) && in_array($path, $allowed_pages, true)) {
-    $_SESSION['current_page'] = $path;
+// 1. 許可されたページリストに含まれていないURLの場合 -> 現在地へ強制リダイレクト
+if (!in_array($path, $allowed_pages, true)) {
+    header('Location: ' . $_SESSION['current_page']);
+    exit;
 }
 
-// 初回アクセス時の処理
-if (empty($referer) && $_SESSION['current_page'] === '/index.html' && in_array($path, $allowed_pages, true)) {
+// 2. サイト内リンク、Googleログイン戻り、または「現在表示中のページの再読み込み（F5）」の場合
+if ($is_internal_link || $is_google_auth || $path === $_SESSION['current_page']) {
+    // 現在地を更新
     $_SESSION['current_page'] = $path;
+    
+    // 画面を表示
+    $target_file = __DIR__ . $path;
+    if (file_exists($target_file)) {
+        readfile($target_file);
+        exit;
+    }
 }
 
-// 記憶している画面を表示する
-$target_file = __DIR__ . $_SESSION['current_page'];
-if (file_exists($target_file)) {
-    readfile($target_file);
-} else {
-    readfile(__DIR__ . '/index.html');
-}
+// 3. 上記以外（URLの直接入力や外部からの直接リンク）の場合 -> 記憶している現在地へ強制リダイレクト
+header('Location: ' . $_SESSION['current_page']);
+exit;
