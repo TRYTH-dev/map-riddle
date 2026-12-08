@@ -228,6 +228,9 @@ async function loadMypageAreas(currentUser = null) {
 
     container.innerHTML = areas.map((area, idx) => {
       const isOpen = idx === 0;
+      const localizedAreaName = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+        ? KobeLanguage.text(area.area_name)
+        : area.area_name;
       const spotsHtml = area.spots.map((spot) => {
         const badgeText = spot.passed ? t.pass : (spot.answered_count > 0 ? t.retry : t.unattempted);
         const badgeStyle = spot.passed
@@ -273,7 +276,7 @@ async function loadMypageAreas(currentUser = null) {
             <div class="area-title-group">
               <span class="pin-icon">📍</span>
               <span class="area-num">${t.areaPrefix(area.area_num)}</span>
-              <span class="area-name">${escapeHtml(area.area_name)}</span>
+              <span class="area-name">${escapeHtml(localizedAreaName)}</span>
             </div>
             <div class="area-actions">
               <span class="rate-pill">${t.ratePill(area.correct_quizzes, area.total_quizzes, area.rate)}</span>
@@ -282,7 +285,7 @@ async function loadMypageAreas(currentUser = null) {
           </div>
           <div class="area-details" style="${isOpen ? "" : "display: none;"}">
             <div class="details-header">
-              <span>${t.headerInfo(escapeHtml(area.area_name), area.total_quizzes, area.correct_quizzes)}</span>
+              <span>${t.headerInfo(escapeHtml(localizedAreaName), area.total_quizzes, area.correct_quizzes)}</span>
               ${area.last_date ? `<span>${area.last_date}</span>` : ""}
             </div>
             <div class="spot-grid">

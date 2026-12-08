@@ -3358,5 +3358,75 @@ window.KobeMessages = {
   "OpenStreetMap 贡献者",
   "OpenStreetMap 기여자",
   "OpenStreetMap contributors"
+ ],
+ "ベイエリア": [
+  "湾区",
+  "베이 지역",
+  "Bay Area"
+ ],
+ "グルメ・街並み": [
+  "美食・街景",
+  "미식·거리",
+  "Gourmet & Streetscape"
+ ],
+ "歴史・街並み": [
+  "历史・街景",
+  "역사·거리",
+  "History & Streetscape"
+ ],
+ "神社仏閣": [
+  "神社寺庙",
+  "신사·사찰",
+  "Shrines & Temples"
+ ],
+ "歴史・建築": [
+  "历史・建筑",
+  "역사·건축",
+  "History & Architecture"
+ ],
+ "庭園・自然": [
+  "庭园・自然",
+  "정원·자연",
+  "Gardens & Nature"
+ ],
+ "展望・自然": [
+  "展望・自然",
+  "전망·자연",
+  "Views & Nature"
+ ],
+ "科学館・学習": [
+  "科学馆・学习",
+  "과학관·학습",
+  "Science & Learning"
+ ],
+ "博物館・展示": [
+  "博物馆・展览",
+  "박물관·전시",
+  "Museums & Exhibitions"
+ ],
+ "ミュージアム": [
+  "博物馆",
+  "뮤지엄",
+  "Museum"
+ ],
+ "ショッピング": [
+  "购物",
+  "쇼핑",
+  "Shopping"
+ ],
+ "神戸観光エリア": [
+  "神户观光区域",
+  "고베 관광 지역",
+  "Kobe Sightseeing Area"
+ ],
+ "観光地コレクション": [
+  "观光景点收藏",
+  "관광지 컬렉션",
+  "Kobe Spot Collection"
+ ],
+ "読み込み中…": [
+  "加载中…",
+  "불러오는 중…",
+  "Loading…"
  ]
 };
