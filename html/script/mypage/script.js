@@ -148,7 +148,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得点：<span class="score-highlight">${s}点</span> / 100点`,
       achieved: (n) => `${n}回達成`,
       taken: (n) => `${n}回受験`,
-      headerInfo: (name, t, c) => `${name} 観光スポットクイズ（全${t}問構成 / ${c}問達成）`,
+      headerInfo: (name, t, c) => `${name}観光スポットクイズ（全${t}問 / ${c}問達成）`,
       empty: "スポット・クイズデータが登録されていません。",
     },
     en: {
@@ -166,7 +166,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `Score: <span class="score-highlight">${s}</span> / 100`,
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
-      headerInfo: (name, t, c) => `${name} Spot Quiz (${t} questions / ${c} completed)`,
+      headerInfo: (name, t, c) => `${name} Sightseeing Quiz (${t} questions / ${c} completed)`,
       empty: "No spots or quizzes found.",
     },
     zh: {
@@ -184,7 +184,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得分：<span class="score-highlight">${s}分</span> / 100分`,
       achieved: (n) => `达成${n}次`,
       taken: (n) => `答题${n}次`,
-      headerInfo: (name, t, c) => `${name} 观光景点问答（共${t}题 / 已完成${c}题）`,
+      headerInfo: (name, t, c) => `${name}观光景点问答（共${t}题 / ${c}题达成）`,
       empty: "暂无景点或问答数据。",
     },
     ko: {
@@ -286,7 +286,6 @@ async function loadMypageAreas(currentUser = null) {
           <div class="area-details" style="${isOpen ? "" : "display: none;"}">
             <div class="details-header">
               <span>${t.headerInfo(escapeHtml(localizedAreaName), area.total_quizzes, area.correct_quizzes)}</span>
-              ${area.last_date ? `<span>${area.last_date}</span>` : ""}
             </div>
             <div class="spot-grid">
               ${spotsHtml}
