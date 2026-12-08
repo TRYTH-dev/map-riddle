@@ -1,12 +1,12 @@
 CREATE TABLE IF NOT EXISTS badge(
     id INT PRIMARY KEY,
-    spot_name VARCHER(100)NOT NULL,
-    file_name VARCHER(255)NOT NULL,
-    image_path VARCHER(255)NOT NULL
+    spot_name VARCHAR(100)NOT NULL,
+    file_name VARCHAR(255)NOT NULL,
+    image_path VARCHAR(255)NOT NULL
 );
 
 INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
-)(1, '神戸ポートタワー', '01_神戸ポートタワー.png', 'badgepng/01_神戸ポートタワー.png'),
+  (1, '神戸ポートタワー', '01_神戸ポートタワー.png', 'badgepng/01_神戸ポートタワー.png'),
   (2, 'メリケンパーク', '02_メリケンパーク.png', 'badgepng/02_メリケンパーク.png'),
   (3, 'ハーバーランド umie', '03_ハーバーランド_umie.png', 'badgepng/03_ハーバーランド_umie.png'),
   (4, '南京町', '04_南京町.png', 'badgepng/04_南京町.png'),
