@@ -423,6 +423,44 @@ const searchPinIcon = L.divIcon({
   popupAnchor: [0, -28]
 });
 
+// 獲得済みスポットに使うグレーのピンアイコン
+const acquiredPinIcon = L.divIcon({
+  className: "custom-acquired-pin",
+  html: `<div style="
+    width: 28px; height: 28px;
+    background: #94a3b8; border: 3px solid #ffffff;
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-45deg);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
+    display: flex; align-items: center; justify-content: center;
+  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
+
+const acquiredSpotIds = new Set();
+
+async function loadAcquiredSpotIds() {
+  try {
+    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.status === "ok" && Array.isArray(data.badges)) {
+      acquiredSpotIds.clear();
+      data.badges.forEach((b) => {
+        const id = Number(b.spot_id);
+        if (id > 0) acquiredSpotIds.add(id);
+      });
+      if (acquiredSpotIds.size > 0) {
+        loadPlaces(false);
+      }
+    }
+  } catch (err) {
+    console.warn("獲得済みバッジ取得スキップ:", err);
+  }
+}
+
 function refreshKobeSpotPopups(userPos = null) {
   kobeMarkerEntries.forEach(({ spot, marker }) => {
     const popupEl = buildSpotPopupElement({
@@ -466,8 +504,11 @@ function renderKobeSpots(filterKeyword = "") {
   kobeSpots.forEach((spot) => {
     const targetText = `${spot.name} ${spot.tags || ""}`.toLowerCase();
     const isMatched = isSearching && words.every((w) => targetText.includes(w));
+    const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
-    const markerOptions = isMatched ? { icon: searchPinIcon } : {};
+    const markerOptions = isMatched
+      ? { icon: searchPinIcon }
+      : (isAcquired ? { icon: acquiredPinIcon } : {});
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
 
     const popupEl = buildSpotPopupElement({
@@ -654,7 +695,7 @@ async function loadPlaces(isSearchSubmit = false) {
   const searchWords = searchQ.toLowerCase().split(/[\s ]+/).filter(Boolean);
 
   try {
-    const response = await fetch(`${API_URL}?${params.toString()}`);
+    const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include" });
     if (response.ok) {
       const data = await response.json();
       if (thisRequest !== requestNumber) return;
@@ -666,8 +707,11 @@ async function loadPlaces(isSearchSubmit = false) {
       for (const spot of spots) {
         const isMatched = searchWords.length > 0 &&
           searchWords.every((w) => (spot.name || "").toLowerCase().includes(w));
+        const isAcquired = spot.is_acquired === true || acquiredSpotIds.has(Number(spot.spot_id));
 
-        const markerOptions = isMatched ? { icon: searchPinIcon } : {};
+        const markerOptions = isMatched
+          ? { icon: searchPinIcon }
+          : (isAcquired ? { icon: acquiredPinIcon } : {});
         const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
         const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
@@ -759,6 +803,7 @@ map.on("moveend", () => {
 });
 
 loadPlaces(false);
+loadAcquiredSpotIds();
 initAdminRadiusToggle();
 
 function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
