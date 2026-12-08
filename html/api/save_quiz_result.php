@@ -39,9 +39,57 @@ $answers = $data['answers'];
 
 // 3. DB接続（正規設定）
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/lib/geo.php';
 
 try {
     $pdo = getDbConnection();
+
+    // 3-2. サーバー側GPS位置検証（管理者メールアドレス tryth.dev@gmail.com の場合はスキップ）
+    $sessionEmail = strtolower(trim((string)($_SESSION['user']['email'] ?? '')));
+    if ($sessionEmail !== 'tryth.dev@gmail.com') {
+        if (!isset($data['lat'], $data['lng']) || !is_numeric($data['lat']) || !is_numeric($data['lng'])) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'location required']);
+            exit;
+        }
+        $userLat = (float)$data['lat'];
+        $userLng = (float)$data['lng'];
+        if (
+            !is_finite($userLat) || !is_finite($userLng) ||
+            $userLat < -90.0 || $userLat > 90.0 ||
+            $userLng < -180.0 || $userLng > 180.0
+        ) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'location required']);
+            exit;
+        }
+
+        $stmtSpot = $pdo->prepare("
+            SELECT latitude, longitude
+            FROM spots
+            WHERE id = :spot_id
+            LIMIT 1
+        ");
+        $stmtSpot->execute([':spot_id' => $spotId]);
+        $spotRow = $stmtSpot->fetch();
+        if (!$spotRow) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'spot not found']);
+            exit;
+        }
+
+        $distanceMeters = calculateDistanceMeters(
+            $userLat,
+            $userLng,
+            (float)$spotRow['latitude'],
+            (float)$spotRow['longitude']
+        );
+        if ($distanceMeters > 50.0) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'out of range']);
+            exit;
+        }
+    }
 
     $pdo->beginTransaction();
 
