@@ -259,7 +259,7 @@ function renderStamps() {
     if (stamp.isCollected && stamp.badgeImg) {
       // ★【修正】万が一 .png が見つからない場合でも絵文字アイコン（stamp.icon）を表示するフォールバックを追加
       html += `
-        <div class="bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
+        <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
           <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
             <img src="${stamp.badgeImg}" alt="${stamp.name} バッジ"
@@ -275,7 +275,7 @@ function renderStamps() {
         </div>`;
     } else {
       html += `
-        <div class="bg-slate-100/70 border-2 border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between text-center min-h-[110px] relative animate-fade-in">
+        <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-slate-100/70 border-2 border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between text-center min-h-[110px] relative hover:border-slate-400 transition animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-medium px-1 py-0.5 rounded bg-slate-200/60 text-slate-500">${stamp.shortArea}</span>
           <div class="w-11 h-11 rounded-full bg-slate-200/70 flex items-center justify-center text-slate-400 mt-1">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -299,6 +299,90 @@ function changeFilter(categoryId) {
   renderFilters();
   renderStamps();
 }
+
+// 7. バッジ詳細モーダル制御
+function openBadgeModal(stampId) {
+  if (!appData || !Array.isArray(appData.stamps)) return;
+  const stamp = appData.stamps.find(s => s.id === Number(stampId));
+  if (!stamp) return;
+
+  const modal = document.getElementById("badge-detail-modal");
+  const areaEl = document.getElementById("modal-area-badge");
+  const visualEl = document.getElementById("modal-badge-visual");
+  const nameEl = document.getElementById("modal-spot-name");
+  const statusEl = document.getElementById("modal-acquire-status");
+  const descEl = document.getElementById("modal-spot-desc");
+  if (!modal || !visualEl || !nameEl || !statusEl) return;
+
+  if (areaEl) {
+    areaEl.textContent = stamp.shortArea || "";
+  }
+  nameEl.textContent = stamp.name || "";
+
+  visualEl.innerHTML = "";
+  if (stamp.isCollected && stamp.badgeImg) {
+    visualEl.className = "w-24 h-24 rounded-full bg-emerald-50/70 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner mb-3 overflow-hidden p-2";
+    const img = document.createElement("img");
+    img.src = stamp.badgeImg;
+    img.alt = `${stamp.name} バッジ`;
+    img.className = "w-full h-full object-contain";
+    img.onerror = () => {
+      visualEl.innerHTML = `<span class="text-4xl">${stamp.icon || "🏅"}</span>`;
+    };
+    visualEl.appendChild(img);
+
+    statusEl.textContent = stamp.date && stamp.date !== "獲得済み"
+      ? `獲得済み（${stamp.date}）`
+      : "獲得済み";
+    statusEl.className = "text-xs font-semibold px-3 py-1 rounded-full mb-2 bg-emerald-50 text-emerald-700 border border-emerald-200";
+  } else {
+    visualEl.className = "w-24 h-24 rounded-full bg-slate-200/80 flex items-center justify-center text-slate-400 mb-3";
+    visualEl.innerHTML = `<svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect height="10" rx="2" width="14" x="5" y="11"></rect><circle cx="12" cy="16" r="1.5"></circle><path d="M8 11V7a4 4 0 018 0v4"></path></svg>`;
+
+    statusEl.textContent = "未獲得";
+    statusEl.className = "text-xs font-semibold px-3 py-1 rounded-full mb-2 bg-slate-100 text-slate-500 border border-slate-200";
+  }
+
+  if (descEl) {
+    if (stamp.description) {
+      descEl.textContent = stamp.description;
+      descEl.classList.remove("hidden");
+    } else {
+      descEl.textContent = "";
+      descEl.classList.add("hidden");
+    }
+  }
+
+  modal.classList.remove("hidden");
+  modal.classList.add("flex");
+}
+
+function closeBadgeModal() {
+  const modal = document.getElementById("badge-detail-modal");
+  if (!modal) return;
+  modal.classList.add("hidden");
+  modal.classList.remove("flex");
+}
+
+(function initBadgeModalEvents() {
+  const modal = document.getElementById("badge-detail-modal");
+  const closeBtn = document.getElementById("badge-modal-close");
+  if (closeBtn) {
+    closeBtn.addEventListener("click", closeBadgeModal);
+  }
+  if (modal) {
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) {
+        closeBadgeModal();
+      }
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeBadgeModal();
+    }
+  });
+})();
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
 loadData();
