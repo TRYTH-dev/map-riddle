@@ -119,3 +119,13 @@
       font-size: 20px;
       line-height: 1;
     }
+
+    /* スタンプカード内の長いスポット名を省略せず改行して全文表示 */
+    #stamp-grid .truncate {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.3;
+    }
