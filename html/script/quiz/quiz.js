@@ -8,6 +8,71 @@ let badgeData = null; // badge.sql から取得したバッジ情報を保持
 let currentIndex = 0;
 let score = 0;
 let answerRecords = []; // 各問題の解答履歴（DB保存用）
+let verifiedUserCoords = null; // GPSゲート通過時の座標
+let isAdminGateSkipped = false; // 管理者例外でGPSゲートをスキップしたか
+
+const QUIZ_ALLOWED_RADIUS_M = 50;
+
+function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
+  const earthRadiusM = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return earthRadiusM * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function showGateBlocked(message) {
+  document.getElementById("question-progress").textContent = "";
+  document.getElementById("question-text").textContent = message;
+  document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
+}
+
+async function runGpsGate(spotLat, spotLng) {
+  document.getElementById("question-text").textContent = "現在地を確認中…";
+  document.getElementById("choices-box").innerHTML = "";
+
+  // 管理者例外の判定（tryth.dev@gmail.com かつ 50m当たり判定OFF）
+  try {
+    const res = await fetch("api/retarn.php", { credentials: "include" });
+    if (res.ok) {
+      const data = await res.json();
+      const email = (data?.user?.email || "").trim().toLowerCase();
+      if (data?.isLinked && email === "tryth.dev@gmail.com" && localStorage.getItem("admin_radius_50m") === "false") {
+        isAdminGateSkipped = true;
+        showQuestion();
+        return;
+      }
+    }
+  } catch (err) {
+    console.warn("管理者例外確認スキップ:", err);
+  }
+
+  if (!Number.isFinite(spotLat) || !Number.isFinite(spotLng) || !("geolocation" in navigator)) {
+    showGateBlocked("位置情報が取得できないためクイズを開始できません。位置情報を許可して再読み込みしてください。");
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const userLat = pos.coords.latitude;
+      const userLng = pos.coords.longitude;
+      const dist = calculateDistanceMeters(userLat, userLng, spotLat, spotLng);
+      if (dist <= QUIZ_ALLOWED_RADIUS_M) {
+        verifiedUserCoords = { lat: userLat, lng: userLng };
+        showQuestion();
+      } else {
+        showGateBlocked(`スポットから離れています。スポットの近く（半径50m以内）で挑戦してください。（現在地から約 ${Math.round(dist)}m）`);
+      }
+    },
+    () => {
+      showGateBlocked("位置情報が取得できないためクイズを開始できません。位置情報を許可して再読み込みしてください。");
+    },
+    { timeout: 10000, enableHighAccuracy: true }
+  );
+}
 
 if (!spotId) {
   const alertMsg = typeof KobeLanguage !== "undefined"
@@ -45,7 +110,7 @@ if (!spotId) {
         document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
         return;
       }
-      showQuestion();
+      runGpsGate(result.lat, result.lng);
     })
     .catch(err => {
       console.error("SQL読み込みエラー:", err);
@@ -70,9 +135,11 @@ function splitSqlValues(str) {
 function parseSeedSql(sql, targetSpotId) {
   const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
   let spotName = `スポット ID: ${targetSpotId}`;
+  let spotLat = NaN;
+  let spotLng = NaN;
   const matchedQuizzes = [];
 
-  // 1. spots テーブルからスポット名を取得
+  // 1. spots テーブルからスポット名・座標を取得
   const spotsRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let sMatch;
   while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
@@ -81,6 +148,8 @@ function parseSeedSql(sql, targetSpotId) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (Number(cols[0]) === targetSpotId) {
         spotName = cols[1] || spotName;
+        spotLat = Number(cols[4]);
+        spotLng = Number(cols[5]);
       }
     }
   }
@@ -145,7 +214,7 @@ function parseSeedSql(sql, targetSpotId) {
 
   matchedQuizzes.sort((a, b) => a.question_order - b.question_order);
 
-  return { spotName, quizzes: matchedQuizzes };
+  return { spotName, lat: spotLat, lng: spotLng, quizzes: matchedQuizzes };
 }
 
 // badge.sql から対象 spot_id のバッジ情報（画像パス含む）を抽出
@@ -327,23 +396,35 @@ function renderBadgeAnimation(targetEl, badge, spotTitle) {
 
 // データベース（quiz_logs / user_badges）へ結果を送信
 async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
+  const payload = {
+    spot_id: targetSpotId,
+    is_cleared: isCleared,
+    score: score,
+    total_questions: quizzes.length,
+    answers: answers
+  };
+  if (!isAdminGateSkipped && verifiedUserCoords) {
+    payload.lat = verifiedUserCoords.lat;
+    payload.lng = verifiedUserCoords.lng;
+  }
+
   try {
     const res = await fetch("api/save_quiz_result.php", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        spot_id: targetSpotId,
-        is_cleared: isCleared,
-        score: score,
-        total_questions: quizzes.length,
-        answers: answers
-      })
+      body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    console.log("DB保存結果:", data);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      console.error("クイズ・バッジのDB保存エラー:", res.status, data);
+    } else {
+      console.log("DB保存結果:", data);
+    }
+    return { ok: res.ok, status: res.status, data };
   } catch (err) {
     console.error("クイズ・バッジのDB保存エラー:", err);
+    return { ok: false, status: 0, data: null };
   }
 }
 
@@ -360,14 +441,23 @@ document.getElementById("next-btn").onclick = async () => {
     const isCleared = quizzes.length > 0 && score === quizzes.length;
     const spotTitle = canonicalSpotName;
 
+    // ログイン中であればDBにも解答履歴（正解情報）とバッジを保存
+    const saveResult = await saveQuizResultToDb(spotId, isCleared, answerRecords);
+
+    const badgeMsgEl = document.getElementById("badge-result-msg");
+    if (!saveResult.ok) {
+      if (badgeMsgEl) {
+        badgeMsgEl.textContent = saveResult.status === 403
+          ? "スポットから離れているため結果を保存できませんでした"
+          : "結果を保存できませんでした。";
+      }
+      return;
+    }
+
     if (isCleared) {
       saveBadgeEarned(spotId, spotTitle);
     }
 
-    // ログイン中であればDBにも解答履歴（正解情報）とバッジを保存
-    await saveQuizResultToDb(spotId, isCleared, answerRecords);
-
-    const badgeMsgEl = document.getElementById("badge-result-msg");
     if (badgeMsgEl) {
       if (isCleared) {
         renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);

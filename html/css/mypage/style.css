@@ -474,6 +474,14 @@ body {
   flex: 1;
 }
 
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .user-name {
   font-size: 20px;
   font-weight: 700;
@@ -481,6 +489,115 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.edit-name-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.edit-name-btn:hover {
+  background-color: var(--surface-container-low);
+  border-color: #94a3b8;
+}
+
+.edit-name-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.edit-name-input {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 260px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-main);
+  background: #ffffff;
+}
+
+.edit-name-input:focus {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+  border-color: var(--secondary);
+}
+
+.save-name-btn,
+.cancel-name-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.save-name-btn {
+  padding: 0 12px;
+  border: none;
+  background: var(--primary-blue);
+  color: #ffffff;
+}
+
+.save-name-btn:hover {
+  background: var(--primary-blue-hover);
+}
+
+.save-name-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancel-name-btn {
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-sub);
+}
+
+.cancel-name-btn:hover {
+  background-color: var(--surface-container-low);
+}
+
+.edit-name-feedback {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.edit-name-feedback.is-success {
+  color: #059669;
+}
+
+.edit-name-feedback.is-error {
+  color: #dc2626;
 }
 
 .user-email {

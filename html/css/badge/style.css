@@ -31,17 +31,17 @@
       position: relative;
     }
 
-    /* スクロール領域（PC時は下部フローティングナビと被らないよう下余白を確保） */
+    /* スクロール領域（下部ナビと最下行カードが重ならないよう十分な下余白を確保） */
     .badge-scroll {
       flex: 1;
       min-height: 0;
       overflow-y: auto;
-      padding-bottom: 96px;
+      padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
     }
 
     @media (min-width: 768px) {
       .badge-scroll {
-        padding-bottom: 104px;
+        padding-bottom: 128px;
       }
     }
 
@@ -118,4 +118,14 @@
     .nav-icon {
       font-size: 20px;
       line-height: 1;
+    }
+
+    /* スタンプカード内の長いスポット名を省略せず改行して全文表示 */
+    #stamp-grid .truncate {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      line-height: 1.3;
     }

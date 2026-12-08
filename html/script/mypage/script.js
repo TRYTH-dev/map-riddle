@@ -32,11 +32,82 @@ function toggleArea(button) {
   button.textContent = isOpen ? btnLabels.close : btnLabels.open;
 }
 
+function getProfileEditLabels(lang) {
+  const map = {
+    ja: {
+      editBtn: "表示名を変更",
+      saveBtn: "保存",
+      savingBtn: "保存中…",
+      cancelBtn: "キャンセル",
+      placeholder: "新しい表示名（50文字以内）",
+      updated: "変更しました",
+      emptyErr: "表示名を入力してください",
+      tooLongErr: "50文字以内で入力してください",
+      invalidErr: "使用できない文字が含まれています",
+      failErr: "表示名の変更に失敗しました",
+    },
+    en: {
+      editBtn: "Edit Name",
+      saveBtn: "Save",
+      savingBtn: "Saving...",
+      cancelBtn: "Cancel",
+      placeholder: "New display name (max 50 chars)",
+      updated: "Updated",
+      emptyErr: "Please enter a display name",
+      tooLongErr: "Must be 50 characters or fewer",
+      invalidErr: "Contains invalid characters",
+      failErr: "Failed to update display name",
+    },
+    zh: {
+      editBtn: "修改显示名称",
+      saveBtn: "保存",
+      savingBtn: "保存中…",
+      cancelBtn: "取消",
+      placeholder: "新显示名称（50字以内）",
+      updated: "已修改",
+      emptyErr: "请输入显示名称",
+      tooLongErr: "请输入50字以内",
+      invalidErr: "包含无效字符",
+      failErr: "修改显示名称失败",
+    },
+    ko: {
+      editBtn: "표시 이름 변경",
+      saveBtn: "저장",
+      savingBtn: "저장 중…",
+      cancelBtn: "취소",
+      placeholder: "새 표시 이름 (50자 이내)",
+      updated: "변경되었습니다",
+      emptyErr: "표시 이름을 입력하세요",
+      tooLongErr: "50자 이내로 입력하세요",
+      invalidErr: "사용할 수 없는 문자가 포함되어 있습니다",
+      failErr: "표시 이름 변경에 실패했습니다",
+    },
+  };
+  return map[lang] || map.ja;
+}
+
+function applyProfileEditLanguage() {
+  const l = getProfileEditLabels(getMypageLang());
+  const editBtn = document.getElementById("editNameBtn");
+  const saveBtn = document.getElementById("saveNameBtn");
+  const cancelBtn = document.getElementById("cancelNameBtn");
+  const input = document.getElementById("editNameInput");
+
+  if (editBtn && editBtn.textContent !== l.editBtn) editBtn.textContent = l.editBtn;
+  if (saveBtn && !saveBtn.disabled && saveBtn.textContent !== l.saveBtn) saveBtn.textContent = l.saveBtn;
+  if (cancelBtn && cancelBtn.textContent !== l.cancelBtn) cancelBtn.textContent = l.cancelBtn;
+  if (input && input.getAttribute("placeholder") !== l.placeholder) {
+    input.setAttribute("placeholder", l.placeholder);
+  }
+}
+
 async function updateCurrentUserUI() {
   const nameEl = document.getElementById("userName");
   const emailEl = document.getElementById("userEmail");
   const badgeEl = document.getElementById("linkStatusBadge");
   const logoutBtn = document.getElementById("logoutGoogleBtn");
+  const editNameBtn = document.getElementById("editNameBtn");
+  const editNameForm = document.getElementById("editNameForm");
   const avatarImg = document.getElementById("userAvatarImg");
   const defaultSvg = document.getElementById("defaultAvatarSvg");
 
@@ -55,6 +126,7 @@ async function updateCurrentUserUI() {
         badgeEl.style.color = "#059669";
       }
       if (logoutBtn) logoutBtn.style.display = "inline-flex";
+      if (editNameBtn) editNameBtn.style.display = "inline-flex";
 
       const photoUrl = data.user.picture || data.user.avatar || data.user.photoURL;
       if (photoUrl && avatarImg && defaultSvg) {
@@ -72,6 +144,8 @@ async function updateCurrentUserUI() {
         badgeEl.style.color = "var(--text-sub, #45464e)";
       }
       if (logoutBtn) logoutBtn.style.display = "none";
+      if (editNameBtn) editNameBtn.style.display = "none";
+      if (editNameForm) editNameForm.style.display = "none";
       if (avatarImg && defaultSvg) {
         avatarImg.style.display = "none";
         defaultSvg.style.display = "block";
@@ -88,6 +162,8 @@ async function updateCurrentUserUI() {
       badgeEl.style.color = "var(--text-sub, #45464e)";
     }
     if (logoutBtn) logoutBtn.style.display = "none";
+    if (editNameBtn) editNameBtn.style.display = "none";
+    if (editNameForm) editNameForm.style.display = "none";
     return null;
   }
 }
@@ -148,7 +224,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得点：<span class="score-highlight">${s}点</span> / 100点`,
       achieved: (n) => `${n}回達成`,
       taken: (n) => `${n}回受験`,
-      headerInfo: (name, t, c) => `${name} 観光スポットクイズ（全${t}問構成 / ${c}問達成）`,
+      headerInfo: (name, t, c) => `${name}観光スポットクイズ（全${t}問 / ${c}問達成）`,
       empty: "スポット・クイズデータが登録されていません。",
     },
     en: {
@@ -166,7 +242,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `Score: <span class="score-highlight">${s}</span> / 100`,
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
-      headerInfo: (name, t, c) => `${name} Spot Quiz (${t} questions / ${c} completed)`,
+      headerInfo: (name, t, c) => `${name} Sightseeing Quiz (${t} questions / ${c} completed)`,
       empty: "No spots or quizzes found.",
     },
     zh: {
@@ -184,7 +260,7 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得分：<span class="score-highlight">${s}分</span> / 100分`,
       achieved: (n) => `达成${n}次`,
       taken: (n) => `答题${n}次`,
-      headerInfo: (name, t, c) => `${name} 观光景点问答（共${t}题 / 已完成${c}题）`,
+      headerInfo: (name, t, c) => `${name}观光景点问答（共${t}题 / ${c}题达成）`,
       empty: "暂无景点或问答数据。",
     },
     ko: {
@@ -286,7 +362,6 @@ async function loadMypageAreas(currentUser = null) {
           <div class="area-details" style="${isOpen ? "" : "display: none;"}">
             <div class="details-header">
               <span>${t.headerInfo(escapeHtml(localizedAreaName), area.total_quizzes, area.correct_quizzes)}</span>
-              ${area.last_date ? `<span>${area.last_date}</span>` : ""}
             </div>
             <div class="spot-grid">
               ${spotsHtml}
@@ -310,14 +385,127 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function initProfileNameEditor(currentUser) {
+  const editBtn = document.getElementById("editNameBtn");
+  const form = document.getElementById("editNameForm");
+  const input = document.getElementById("editNameInput");
+  const saveBtn = document.getElementById("saveNameBtn");
+  const cancelBtn = document.getElementById("cancelNameBtn");
+  const feedbackEl = document.getElementById("editNameFeedback");
+  const nameEl = document.getElementById("userName");
+  if (!editBtn || !form || !input || !saveBtn || !cancelBtn || !feedbackEl || !nameEl) return;
+
+  let hideFeedbackTimer = null;
+  const showFeedback = (msg, isError) => {
+    if (hideFeedbackTimer) {
+      clearTimeout(hideFeedbackTimer);
+      hideFeedbackTimer = null;
+    }
+    feedbackEl.textContent = msg;
+    feedbackEl.classList.remove("is-success", "is-error");
+    feedbackEl.classList.add(isError ? "is-error" : "is-success");
+    feedbackEl.style.display = "block";
+    if (!isError) {
+      hideFeedbackTimer = setTimeout(() => {
+        feedbackEl.style.display = "none";
+      }, 3000);
+    }
+  };
+
+  const hideFeedback = () => {
+    if (hideFeedbackTimer) {
+      clearTimeout(hideFeedbackTimer);
+      hideFeedbackTimer = null;
+    }
+    feedbackEl.style.display = "none";
+  };
+
+  editBtn.addEventListener("click", () => {
+    input.value = (nameEl.textContent || (currentUser && currentUser.name) || "").trim();
+    hideFeedback();
+    form.style.display = "flex";
+    input.focus();
+  });
+
+  cancelBtn.addEventListener("click", () => {
+    form.style.display = "none";
+    hideFeedback();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const l = getProfileEditLabels(getMypageLang());
+    const rawValue = input.value;
+
+    if (/[\x00-\x1F\x7F]/.test(rawValue)) {
+      showFeedback(l.invalidErr, true);
+      return;
+    }
+
+    const trimmed = rawValue.replace(/^[\s\u3000]+|[\s\u3000]+$/g, "");
+    if (!trimmed) {
+      showFeedback(l.emptyErr, true);
+      return;
+    }
+
+    if (Array.from(trimmed).length > 50) {
+      showFeedback(l.tooLongErr, true);
+      return;
+    }
+
+    saveBtn.disabled = true;
+    saveBtn.textContent = l.savingBtn;
+    hideFeedback();
+
+    try {
+      const res = await fetch("/api/update_profile.php", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: rawValue }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status !== "ok") {
+        const msg = res.status === 400 && typeof data.message === "string" && data.message.includes("50")
+          ? l.tooLongErr
+          : l.failErr;
+        showFeedback(msg, true);
+        return;
+      }
+
+      nameEl.textContent = data.name;
+      if (currentUser) currentUser.name = data.name;
+      form.style.display = "none";
+      showFeedback(l.updated, false);
+    } catch (err) {
+      console.error("表示名更新エラー:", err);
+      showFeedback(l.failErr, true);
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = getProfileEditLabels(getMypageLang()).saveBtn;
+    }
+  });
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
+  applyProfileEditLanguage();
+  initProfileNameEditor(user);
   await loadMypageAreas(user);
 
   document.addEventListener("change", (event) => {
     if (event.target && event.target.matches("[data-language]")) {
-      setTimeout(() => loadMypageAreas(user), 0);
+      setTimeout(() => {
+        applyProfileEditLanguage();
+        loadMypageAreas(user);
+      }, 0);
     }
+  });
+
+  window.addEventListener("languageChanged", () => {
+    applyProfileEditLanguage();
   });
 
   const switchBtn = document.getElementById("switchGoogleAccountBtn");
