@@ -435,6 +435,19 @@ function refreshKobeSpotPopups(userPos = null) {
     });
     marker.setPopupContent(popupEl);
   });
+
+  apiMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
+    const popupEl = buildSpotPopupElement({
+      spotId: spot.spot_id,
+      name: spot.name,
+      lat: spot.latitude,
+      lng: spot.longitude,
+      allowedRadiusM,
+      presetDistanceM,
+      userPos
+    });
+    marker.setPopupContent(popupEl);
+  });
 }
 
 function renderKobeSpots(filterKeyword = "") {
@@ -467,7 +480,7 @@ function renderKobeSpots(filterKeyword = "") {
     });
     marker.bindPopup(popupEl, {
       maxWidth: 400,
-      closeButton: false,
+      closeButton: true,
       autoPan: true
     });
     marker.addTo(kobeMarkers);
@@ -488,6 +501,7 @@ function renderKobeSpots(filterKeyword = "") {
 // =====================================
 const API_URL = "api/spots.php";
 const markers = L.layerGroup().addTo(map);
+const apiMarkerEntries = [];
 let requestNumber = 0;
 
 const status = document.getElementById("status");
@@ -646,6 +660,7 @@ async function loadPlaces(isSearchSubmit = false) {
       if (thisRequest !== requestNumber) return;
 
       markers.clearLayers();
+      apiMarkerEntries.length = 0;
       const spots = data.spots || [];
 
       for (const spot of spots) {
@@ -672,11 +687,12 @@ async function loadPlaces(isSearchSubmit = false) {
 
         marker.bindPopup(popupContent, {
           maxWidth: 400,
-          closeButton: false,
+          closeButton: true,
           autoPan: true
         });
 
         marker.addTo(markers);
+        apiMarkerEntries.push({ spot, allowedRadiusM, presetDistanceM, marker });
 
         if (searchWords.length === 0 || isMatched) {
           apiMarkers.push(marker);
