@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+session_start();
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/db.php';
@@ -51,8 +52,22 @@ try {
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
 
+    // ログインユーザーの獲得済みバッジ（spot_id）を取得
+    $acquiredSpotIds = [];
+    $rawUserId = $_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? $_SESSION['id'] ?? null;
+    if ($rawUserId !== null) {
+        $stmtAcquired = $pdo->prepare(
+            'SELECT spot_id FROM user_badges WHERE user_id = :user_id'
+        );
+        $stmtAcquired->execute([':user_id' => (int)$rawUserId]);
+        foreach ($stmtAcquired->fetchAll(PDO::FETCH_COLUMN) as $acquiredId) {
+            $acquiredSpotIds[(int)$acquiredId] = true;
+        }
+    }
+
     $spots = [];
     foreach ($rows as $row) {
+        $spotId = (int)$row['id'];
         $lat = (float)$row['latitude'];
         $lng = (float)$row['longitude'];
         $distanceM = $hasUserPos
@@ -60,12 +75,13 @@ try {
             : null;
 
         $spots[] = [
-            'spot_id' => (int)$row['id'],
+            'spot_id' => $spotId,
             'name' => $row['name'],
             'latitude' => $lat,
             'longitude' => $lng,
             'allowed_radius_m' => (int)($row['checkin_radius_m'] ?? 50),
             'distance_m' => $distanceM,
+            'is_acquired' => isset($acquiredSpotIds[$spotId]),
         ];
     }
 
