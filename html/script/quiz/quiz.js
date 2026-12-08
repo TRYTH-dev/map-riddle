@@ -42,6 +42,7 @@ if (!spotId) {
 
       if (quizzes.length === 0) {
         document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
+        document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
         return;
       }
       showQuestion();
@@ -50,6 +51,7 @@ if (!spotId) {
       console.error("SQL読み込みエラー:", err);
       document.getElementById("spot-title").textContent = "読み込みエラー";
       document.getElementById("question-text").textContent = "クイズデータの読み込みに失敗しました。";
+      document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     });
 }
 

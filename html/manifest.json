@@ -1,0 +1,13 @@
+{
+  "name": "map-riddle",
+  "short_name": "map-riddle",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "icons": [
+    {
+      "src": "/ico/ico.png",
+      "sizes": "832x832",
+      "type": "image/png"
+    }
+  ]
+}

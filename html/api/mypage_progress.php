@@ -26,7 +26,8 @@ try {
 
 try {
     // 1. ユーザーIDの特定（セッションまたはGETパラメータから取得）
-    $userId = $_SESSION['user_id'] ?? null;
+    $rawUserId = $_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? $_SESSION['id'] ?? null;
+    $userId = $rawUserId !== null ? (int)$rawUserId : null;
     if (!$userId && !empty($_GET['user_id'])) {
         $userId = (int)$_GET['user_id'];
     }

@@ -35,51 +35,117 @@ if (!$data || !isset($data['spot_id'], $data['answers']) || !is_array($data['ans
 }
 
 $spotId = (int)$data['spot_id'];
-$isCleared = !empty($data['is_cleared']);
 $answers = $data['answers'];
 
-// 3. DB接続設定（ご自身の環境に合わせて変更してください）
-$dsn = 'mysql:host=localhost;dbname=kobe_app;charset=utf8mb4';
-$dbUser = 'root';
-$dbPass = '';
+// 3. DB接続（正規設定）
+require_once __DIR__ . '/config/db.php';
 
 try {
-    $pdo = new PDO($dsn, $dbUser, $dbPass, [
-        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-    ]);
+    $pdo = getDbConnection();
 
     $pdo->beginTransaction();
 
-    // 4. 解答履歴・正解情報を quiz_logs に登録
-    $stmtLog = $pdo->prepare("
-        INSERT INTO quiz_logs 
-            (user_id, spot_id, quiz_id, question_order, selected_choice, correct_choice, is_correct)
-        VALUES 
-            (:user_id, :spot_id, :quiz_id, :question_order, :selected_choice, :correct_choice, :is_correct)
+    // quiz_id から正解番号を取得するステートメント（spot_id 一致も確認）
+    $stmtGetQuiz = $pdo->prepare("
+        SELECT id, correct_choice
+        FROM quizzes
+        WHERE id = :quiz_id AND spot_id = :spot_id
+        LIMIT 1
     ");
 
+    // quiz_id 補完用ステートメント（spot_id と question_order から検索）
+    $stmtFindQuiz = $pdo->prepare("
+        SELECT id, correct_choice
+        FROM quizzes
+        WHERE spot_id = :spot_id AND question_order = :question_order
+        LIMIT 1
+    ");
+
+    // スポットのクイズ総数を取得
+    $stmtTotal = $pdo->prepare("
+        SELECT COUNT(*) AS total
+        FROM quizzes
+        WHERE spot_id = :spot_id
+    ");
+    $stmtTotal->execute([':spot_id' => $spotId]);
+    $totalSpotQuizzes = (int)($stmtTotal->fetch()['total'] ?? 0);
+
+    // 4. 解答履歴を quiz_logs に登録（正誤はサーバー側で再計算）
+    $stmtLog = $pdo->prepare("
+        INSERT INTO quiz_logs
+            (user_id, quiz_id, selected_choice, is_correct)
+        VALUES
+            (:user_id, :quiz_id, :selected_choice, :is_correct)
+    ");
+
+    $savedCount = 0;
+    $allCorrect = true;
+    $correctQuizIds = [];
+
     foreach ($answers as $ans) {
+        $quizId = isset($ans['quiz_id']) && (int)$ans['quiz_id'] > 0 ? (int)$ans['quiz_id'] : null;
+        $questionOrder = (int)($ans['question_order'] ?? 0);
+        $quizRow = null;
+
+        if ($quizId !== null) {
+            $stmtGetQuiz->execute([
+                ':quiz_id' => $quizId,
+                ':spot_id' => $spotId,
+            ]);
+            $quizRow = $stmtGetQuiz->fetch() ?: null;
+        } elseif ($questionOrder > 0) {
+            // quiz_id が未送信または null の場合は spot_id と question_order で DB から補完
+            $stmtFindQuiz->execute([
+                ':spot_id' => $spotId,
+                ':question_order' => $questionOrder,
+            ]);
+            $quizRow = $stmtFindQuiz->fetch() ?: null;
+        }
+
+        // 検索しても見つからない解答は保存対象から除外し、ログに記録する
+        if (!$quizRow || !isset($quizRow['id'], $quizRow['correct_choice'])) {
+            error_log(sprintf(
+                'save_quiz_result: quiz not found (spot_id=%d, quiz_id=%s, question_order=%d)',
+                $spotId,
+                $quizId !== null ? (string)$quizId : 'null',
+                $questionOrder
+            ));
+            $allCorrect = false;
+            continue;
+        }
+
+        $resolvedQuizId = (int)$quizRow['id'];
+        $dbCorrectChoice = (int)$quizRow['correct_choice'];
+        $selectedChoice = (int)($ans['selected_choice'] ?? 0);
+        $isCorrect = ($selectedChoice === $dbCorrectChoice) ? 1 : 0;
+
+        if ($isCorrect === 1) {
+            $correctQuizIds[$resolvedQuizId] = true;
+        } else {
+            $allCorrect = false;
+        }
+
         $stmtLog->execute([
             ':user_id'         => $userId,
-            ':spot_id'         => $spotId,
-            ':quiz_id'         => isset($ans['quiz_id']) ? (int)$ans['quiz_id'] : null,
-            ':question_order'  => (int)($ans['question_order'] ?? 0),
-            ':selected_choice' => (int)($ans['selected_choice'] ?? 0),
-            ':correct_choice'  => (int)($ans['correct_choice'] ?? 0),
-            ':is_correct'      => !empty($ans['is_correct']) ? 1 : 0,
+            ':quiz_id'         => $resolvedQuizId,
+            ':selected_choice' => $selectedChoice,
+            ':is_correct'      => $isCorrect,
         ]);
+        $savedCount++;
     }
+
+    // サーバー側再計算：全解答が正解かつスポット内の全クイズに解答している場合のみクリア
+    $isCleared = ($totalSpotQuizzes > 0 && $savedCount > 0 && $allCorrect && count($correctQuizIds) === $totalSpotQuizzes);
 
     // 5. 全問正解（クリア）なら user_badges にバッジを登録（重複時はスキップ）
     if ($isCleared) {
         $stmtBadge = $pdo->prepare("
-            INSERT IGNORE INTO user_badges (user_id, badge_id)
-            VALUES (:user_id, :badge_id)
+            INSERT IGNORE INTO user_badges (user_id, spot_id)
+            VALUES (:user_id, :spot_id)
         ");
         $stmtBadge->execute([
-            ':user_id'  => $userId,
-            ':badge_id' => $spotId,
+            ':user_id' => $userId,
+            ':spot_id' => $spotId,
         ]);
     }
 
@@ -88,7 +154,7 @@ try {
     echo json_encode([
         'status' => 'success',
         'user_id' => $userId,
-        'saved_count' => count($answers),
+        'saved_count' => $savedCount,
         'is_cleared' => $isCleared
     ]);
 
