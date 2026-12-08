@@ -1,7 +1,10 @@
-function getCurrentLang() {
-  return new URLSearchParams(window.location.search).get("lang")
+function getMypageLang() {
+  const raw = new URLSearchParams(window.location.search).get("lang")
+    || localStorage.getItem("kobe_language")
     || localStorage.getItem("app_lang")
     || "ja";
+  if (raw === "zh-CN") return "zh";
+  return raw;
 }
 
 function getToggleButtonLabels(lang) {
@@ -9,6 +12,7 @@ function getToggleButtonLabels(lang) {
     ja: { open: "開く", close: "閉じる" },
     en: { open: "Open", close: "Close" },
     zh: { open: "展开", close: "关闭" },
+    ko: { open: "펼치기", close: "접기" },
   };
   return map[lang] || map.ja;
 }
@@ -24,12 +28,8 @@ function toggleArea(button) {
    details.style.display = isOpen ? "block" : "none";
   }
 
-
-  const btnLabels = getToggleButtonLabels(getCurrentLang());
+  const btnLabels = getToggleButtonLabels(getMypageLang());
   button.textContent = isOpen ? btnLabels.close : btnLabels.open;
-
-  button.textContent = isOpen ? "閉じる" : "開く";
-
 }
 
 async function updateCurrentUserUI() {
@@ -130,7 +130,7 @@ async function loadMypageAreas(currentUser = null) {
   const container = document.getElementById("areaListCard");
   if (!container) return;
 
-  const lang = getCurrentLang();
+  const lang = getMypageLang();
 
   const labels = {
     ja: {
@@ -144,8 +144,8 @@ async function loadMypageAreas(currentUser = null) {
       wrong: "✕ 不正解",
       unanswered: "未解答",
       summary: (c, t) => `${t}問中${c}問正解（全${t}問）`,
-      scoreLabel: "得点:",
-      scoreUnit: "点",
+      ratePill: (c, t, r) => `🎯 ${c}/${t}問 (${r}%)`,
+      scoreDisplay: (s) => `得点：<span class="score-highlight">${s}点</span> / 100点`,
       achieved: (n) => `${n}回達成`,
       taken: (n) => `${n}回受験`,
       headerInfo: (name, t, c) => `${name} 観光スポットクイズ（全${t}問構成 / ${c}問達成）`,
@@ -161,9 +161,9 @@ async function loadMypageAreas(currentUser = null) {
       correct: "◯ Correct",
       wrong: "✕ Wrong",
       unanswered: "Unanswered",
-      summary: (c, t) => `${c}/${t} Correct (${t} total)`,
-      scoreLabel: "Score:",
-      scoreUnit: "pts",
+      summary: (c, t) => `${c}/${t} questions correct (${t} questions)`,
+      ratePill: (c, t, r) => `🎯 ${c}/${t} questions (${r}%)`,
+      scoreDisplay: (s) => `Score: <span class="score-highlight">${s}</span> / 100`,
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
       headerInfo: (name, t, c) => `${name} Spot Quiz (${t} questions / ${c} completed)`,
@@ -180,12 +180,30 @@ async function loadMypageAreas(currentUser = null) {
       wrong: "✕ 错误",
       unanswered: "未作答",
       summary: (c, t) => `答对${c}题 / 共${t}题`,
-      scoreLabel: "得分:",
-      scoreUnit: "分",
+      ratePill: (c, t, r) => `🎯 ${c}/${t}题 (${r}%)`,
+      scoreDisplay: (s) => `得分：<span class="score-highlight">${s}分</span> / 100分`,
       achieved: (n) => `达成${n}次`,
       taken: (n) => `答题${n}次`,
       headerInfo: (name, t, c) => `${name} 观光景点问答（共${t}题 / 已完成${c}题）`,
       empty: "暂无景点或问答数据。",
+    },
+    ko: {
+      areaPrefix: (n) => `제${n}구역`,
+      open: "펼치기",
+      close: "접기",
+      pass: "통과",
+      retry: "재도전",
+      unattempted: "미도전",
+      correct: "◯ 정답",
+      wrong: "✕ 오답",
+      unanswered: "미답변",
+      summary: (c, t) => `${t}문제 중 ${c}문제 정답 (총 ${t}문제)`,
+      ratePill: (c, t, r) => `🎯 ${c}/${t}문제 (${r}%)`,
+      scoreDisplay: (s) => `점수: <span class="score-highlight">${s}점</span> / 100점`,
+      achieved: (n) => `${n}회 달성`,
+      taken: (n) => `${n}회 응시`,
+      headerInfo: (name, t, c) => `${name} 관광지 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
+      empty: "등록된 관광지・퀴즈 데이터가 없습니다.",
     },
   };
 
@@ -239,7 +257,7 @@ async function loadMypageAreas(currentUser = null) {
               <span class="q-summary">${t.summary(spot.correct_count, spot.total_count)}</span>
             </div>
             <div class="spot-card-footer">
-              <span>${t.scoreLabel} <span class="score-highlight">${spot.score}${t.scoreUnit}</span> / 100</span>
+              <span>${t.scoreDisplay(spot.score)}</span>
               <span>・</span>
               <span>${t.achieved(spot.achieved_count)}</span>
               <span>・</span>
@@ -258,7 +276,7 @@ async function loadMypageAreas(currentUser = null) {
               <span class="area-name">${escapeHtml(area.area_name)}</span>
             </div>
             <div class="area-actions">
-              <span class="rate-pill">🎯 ${area.correct_quizzes}/${area.total_quizzes} (${area.rate}%)</span>
+              <span class="rate-pill">${t.ratePill(area.correct_quizzes, area.total_quizzes, area.rate)}</span>
               <button class="toggle-btn" onclick="toggleArea(this)">${isOpen ? t.close : t.open}</button>
             </div>
           </div>
@@ -292,6 +310,12 @@ function escapeHtml(str) {
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   await loadMypageAreas(user);
+
+  document.addEventListener("change", (event) => {
+    if (event.target && event.target.matches("[data-language]")) {
+      setTimeout(() => loadMypageAreas(user), 0);
+    }
+  });
 
   const switchBtn = document.getElementById("switchGoogleAccountBtn");
   if (switchBtn) {
