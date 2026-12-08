@@ -218,6 +218,41 @@
 
       <script>
         (function () {
+          // ログイン済みの場合はマップ画面へ自動遷移
+          fetch('/api/retarn.php', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: {
+              'Accept': 'application/json'
+            }
+          })
+            .then(function (res) {
+              if (!res.ok) return null;
+              return res.json();
+            })
+            .then(function (data) {
+              if (!data) return;
+              const hasFlag =
+                data.isLinked === true ||
+                data.isLinked === 1 ||
+                data.isLinked === '1' ||
+                data.loggedIn === true ||
+                data.status === 'ok' ||
+                data.status === 'success';
+              const hasUser = Boolean(
+                (data.user && (data.user.id || data.user.email || data.user.sub || Object.keys(data.user).length > 0)) ||
+                data.email ||
+                data.user_id
+              );
+              if (hasFlag && hasUser) {
+                window.location.replace('/map.html');
+              }
+            })
+            .catch(function () {
+              // 未ログインまたはエラー時は通常のログイン画面を表示
+            });
+
           const btn = document.getElementById('google-signin-btn');
           const spinner = document.getElementById('loading-spinner');
 

@@ -178,8 +178,8 @@ try {
         'picture'   => $user['picture'] ?? '',
     ];
 
-    // そのままトップページ等へリダイレクト
-    header('Location: /');
+    // マップページへリダイレクト
+    header('Location: /map.html');
     exit;
 
 } catch (Throwable $e) {
