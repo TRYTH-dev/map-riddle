@@ -11,6 +11,8 @@ $allowed_pages = [
     '/dashboard.html',
     '/mypage.html',
     '/privacy.html',
+    '/terms.html',
+    '/share.html',
     '/quiz.html'
 ];
 
@@ -42,19 +44,14 @@ if (!in_array($path, $allowed_pages, true)) {
     exit;
 }
 
-// 2. サイト内リンク、Googleログイン戻り、または「現在表示中のページの再読み込み（F5）」の場合
-if ($is_internal_link || $is_google_auth || $path === $_SESSION['current_page']) {
-    // 現在地を更新
+// 2. 許可リストに含まれるページはRefererの有無を問わずそのまま表示し、現在地を更新
+$target_file = __DIR__ . $path;
+if (file_exists($target_file)) {
     $_SESSION['current_page'] = $path;
-    
-    // 画面を表示
-    $target_file = __DIR__ . $path;
-    if (file_exists($target_file)) {
-        readfile($target_file);
-        exit;
-    }
+    readfile($target_file);
+    exit;
 }
 
-// 3. 上記以外（URLの直接入力や外部からの直接リンク）の場合 -> 記憶している現在地へ強制リダイレクト
+// 3. ファイルが存在しない場合 -> 記憶している現在地へ強制リダイレクト
 header('Location: ' . $_SESSION['current_page']);
 exit;
