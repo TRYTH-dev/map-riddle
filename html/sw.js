@@ -1,0 +1,92 @@
+const CACHE_NAME = 'map-riddle-v1';
+const PRECACHE_URLS = [
+  '/',
+  '/index.html',
+  '/map.html',
+  '/badge.html',
+  '/mypage.html',
+  '/quiz.html',
+  '/manifest.json',
+  '/ico/ico.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(async (cache) => {
+      for (const url of PRECACHE_URLS) {
+        try {
+          const response = await fetch(url, { cache: 'reload' });
+          if (response && response.ok) {
+            await cache.put(url, response);
+          }
+        } catch (err) {
+          // 個別のキャッシュ失敗で install 全体を止めない
+        }
+      }
+    }).then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.startsWith('map-riddle-') && key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') {
+    return;
+  }
+
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // /api/ へのリクエストはキャッシュを使わず常にネットワーク
+  if (url.pathname.startsWith('/api/')) {
+    event.respondWith(fetch(req));
+    return;
+  }
+
+  // ページ遷移（navigate）は network-first
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match(url.pathname));
+          if (cached) return cached;
+          throw new Error('Network unavailable and page not cached');
+        })
+    );
+    return;
+  }
+
+  // それ以外の同一オリジン GET（CSS・JS・画像・SQL等）は cache-first
+  event.respondWith(
+    caches.match(req).then((cached) => {
+      if (cached) return cached;
+      return fetch(req).then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      });
+    })
+  );
+});

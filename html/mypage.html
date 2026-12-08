@@ -113,5 +113,18 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/mypage/script.js?v=7"></script>
   <script src="script/mypage/lang.js?v=6"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
 </body>
 </html>

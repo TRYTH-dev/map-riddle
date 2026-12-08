@@ -203,5 +203,18 @@
   <footer style="display:none">
     <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>
   </footer>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
 </body>
 </html>
