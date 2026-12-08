@@ -35,7 +35,6 @@ if (!$data || !isset($data['spot_id'], $data['answers']) || !is_array($data['ans
 }
 
 $spotId = (int)$data['spot_id'];
-$isCleared = !empty($data['is_cleared']);
 $answers = $data['answers'];
 
 // 3. DB接続（正規設定）
@@ -46,15 +45,32 @@ try {
 
     $pdo->beginTransaction();
 
+    // quiz_id から正解番号を取得するステートメント（spot_id 一致も確認）
+    $stmtGetQuiz = $pdo->prepare("
+        SELECT id, correct_choice
+        FROM quizzes
+        WHERE id = :quiz_id AND spot_id = :spot_id
+        LIMIT 1
+    ");
+
     // quiz_id 補完用ステートメント（spot_id と question_order から検索）
     $stmtFindQuiz = $pdo->prepare("
-        SELECT id
+        SELECT id, correct_choice
         FROM quizzes
         WHERE spot_id = :spot_id AND question_order = :question_order
         LIMIT 1
     ");
 
-    // 4. 解答履歴を quiz_logs に登録
+    // スポットのクイズ総数を取得
+    $stmtTotal = $pdo->prepare("
+        SELECT COUNT(*) AS total
+        FROM quizzes
+        WHERE spot_id = :spot_id
+    ");
+    $stmtTotal->execute([':spot_id' => $spotId]);
+    $totalSpotQuizzes = (int)($stmtTotal->fetch()['total'] ?? 0);
+
+    // 4. 解答履歴を quiz_logs に登録（正誤はサーバー側で再計算）
     $stmtLog = $pdo->prepare("
         INSERT INTO quiz_logs
             (user_id, quiz_id, selected_choice, is_correct)
@@ -63,40 +79,63 @@ try {
     ");
 
     $savedCount = 0;
+    $allCorrect = true;
+    $correctQuizIds = [];
+
     foreach ($answers as $ans) {
         $quizId = isset($ans['quiz_id']) && (int)$ans['quiz_id'] > 0 ? (int)$ans['quiz_id'] : null;
         $questionOrder = (int)($ans['question_order'] ?? 0);
+        $quizRow = null;
 
-        // quiz_id が未送信または null の場合は spot_id と question_order で DB から補完
-        if ($quizId === null && $questionOrder > 0) {
+        if ($quizId !== null) {
+            $stmtGetQuiz->execute([
+                ':quiz_id' => $quizId,
+                ':spot_id' => $spotId,
+            ]);
+            $quizRow = $stmtGetQuiz->fetch() ?: null;
+        } elseif ($questionOrder > 0) {
+            // quiz_id が未送信または null の場合は spot_id と question_order で DB から補完
             $stmtFindQuiz->execute([
                 ':spot_id' => $spotId,
                 ':question_order' => $questionOrder,
             ]);
-            $foundQuiz = $stmtFindQuiz->fetch();
-            if ($foundQuiz && isset($foundQuiz['id'])) {
-                $quizId = (int)$foundQuiz['id'];
-            }
+            $quizRow = $stmtFindQuiz->fetch() ?: null;
         }
 
         // 検索しても見つからない解答は保存対象から除外し、ログに記録する
-        if ($quizId === null) {
+        if (!$quizRow || !isset($quizRow['id'], $quizRow['correct_choice'])) {
             error_log(sprintf(
-                'save_quiz_result: quiz_id not found (spot_id=%d, question_order=%d)',
+                'save_quiz_result: quiz not found (spot_id=%d, quiz_id=%s, question_order=%d)',
                 $spotId,
+                $quizId !== null ? (string)$quizId : 'null',
                 $questionOrder
             ));
+            $allCorrect = false;
             continue;
+        }
+
+        $resolvedQuizId = (int)$quizRow['id'];
+        $dbCorrectChoice = (int)$quizRow['correct_choice'];
+        $selectedChoice = (int)($ans['selected_choice'] ?? 0);
+        $isCorrect = ($selectedChoice === $dbCorrectChoice) ? 1 : 0;
+
+        if ($isCorrect === 1) {
+            $correctQuizIds[$resolvedQuizId] = true;
+        } else {
+            $allCorrect = false;
         }
 
         $stmtLog->execute([
             ':user_id'         => $userId,
-            ':quiz_id'         => $quizId,
-            ':selected_choice' => (int)($ans['selected_choice'] ?? 0),
-            ':is_correct'      => !empty($ans['is_correct']) ? 1 : 0,
+            ':quiz_id'         => $resolvedQuizId,
+            ':selected_choice' => $selectedChoice,
+            ':is_correct'      => $isCorrect,
         ]);
         $savedCount++;
     }
+
+    // サーバー側再計算：全解答が正解かつスポット内の全クイズに解答している場合のみクリア
+    $isCleared = ($totalSpotQuizzes > 0 && $savedCount > 0 && $allCorrect && count($correctQuizIds) === $totalSpotQuizzes);
 
     // 5. 全問正解（クリア）なら user_badges にバッジを登録（重複時はスキップ）
     if ($isCleared) {
