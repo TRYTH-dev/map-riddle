@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=5">
+  <link rel="stylesheet" href="css/mypage/style.css?v=6">
   <link rel="stylesheet" href="script/i18n/language.css">
   <script src="script/i18n/catalog.js"></script>
   <script src="script/i18n/language.js"></script>
@@ -47,7 +47,16 @@
         </div>
 
         <div class="user-info">
-          <div class="user-name" id="userName">読み込み中…</div>
+          <div class="user-name-row">
+            <div class="user-name" id="userName">読み込み中…</div>
+            <button type="button" id="editNameBtn" class="edit-name-btn" style="display: none;">表示名を変更</button>
+          </div>
+          <form id="editNameForm" class="edit-name-form" style="display: none;" novalidate>
+            <input type="text" id="editNameInput" class="edit-name-input" maxlength="50" autocomplete="nickname" />
+            <button type="submit" id="saveNameBtn" class="save-name-btn">保存</button>
+            <button type="button" id="cancelNameBtn" class="cancel-name-btn">キャンセル</button>
+          </form>
+          <div id="editNameFeedback" class="edit-name-feedback" role="status" aria-live="polite" style="display: none;"></div>
           <div class="user-email" id="userEmail"></div>
           <span class="link-status-badge" id="linkStatusBadge">読み込み中…</span>
         </div>
@@ -111,7 +120,7 @@
   </nav>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="script/mypage/script.js?v=7"></script>
+  <script src="script/mypage/script.js?v=8"></script>
   <script src="script/mypage/lang.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {
