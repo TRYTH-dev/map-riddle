@@ -72,30 +72,24 @@ function parseAllBadgesSql(sql) {
   return badgeMap;
 }
 
-// ★【追加】DBの user_badges とも連動させる同期関数（並列取得済みレスポンスから統合）
+// ★【追加】DBの user_badges とも連動させる同期関数（DB取得成功時はDBを正として同期）
 function mergeUserBadgesToLocalStorage(data, badgeSqlMap) {
   if (data && data.status === "ok" && Array.isArray(data.badges)) {
-    const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
-    let isUpdated = false;
+    const synced = {};
 
     data.badges.forEach(row => {
       const idStr = String(row.spot_id);
       const sqlBadge = badgeSqlMap[idStr];
-      if (!saved[idStr] || !saved[idStr].isCollected) {
-        saved[idStr] = {
-          isCollected: true,
-          date: row.earned_date || "獲得済み",
-          name: sqlBadge?.name || "",
-          imagePath: sqlBadge?.imagePath || "",
-          icon: sqlBadge?.icon || "🏅"
-        };
-        isUpdated = true;
-      }
+      synced[idStr] = {
+        isCollected: true,
+        date: row.earned_date || "獲得済み",
+        name: sqlBadge?.name || "",
+        imagePath: sqlBadge?.imagePath || "",
+        icon: sqlBadge?.icon || "🏅"
+      };
     });
 
-    if (isUpdated) {
-      localStorage.setItem("collectedStamps", JSON.stringify(saved));
-    }
+    localStorage.setItem("collectedStamps", JSON.stringify(synced));
   }
 }
 
@@ -157,7 +151,15 @@ async function loadData() {
     return;
   }
 
-  const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
+  let saved = {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      saved = parsed;
+    }
+  } catch (_) {
+    saved = {};
+  }
 
   const baseStamps = [
     {"id":1,"categoryId":1,"name":"神戸ポートタワー","shortArea":"港","icon":"🗼"},

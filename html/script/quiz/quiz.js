@@ -376,7 +376,15 @@ function checkAnswer(selectedNum, clickedBtn) {
 
 function saveBadgeEarned(targetSpotId, fallbackTitle) {
   const key = "collectedStamps";
-  const saved = JSON.parse(localStorage.getItem(key) || "{}");
+  let saved = {};
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      saved = parsed;
+    }
+  } catch (_) {
+    saved = {};
+  }
   const now = new Date();
   const dateStr = [
     now.getFullYear(),
@@ -496,12 +504,14 @@ document.getElementById("next-btn").onclick = async () => {
       return;
     }
 
-    if (isCleared) {
+    const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
+
+    if (serverCleared) {
       saveBadgeEarned(spotId, spotTitle);
     }
 
     if (badgeMsgEl) {
-      if (isCleared) {
+      if (serverCleared) {
         renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
       } else {
         badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";

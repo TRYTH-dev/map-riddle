@@ -6,36 +6,6 @@ header('Content-Type: application/json; charset=utf-8');
 
 
 // 1. JSONデータの受け取りと検証
-
-// 1. セッションからユーザーIDを取得（getSessionUserId() と同じ優先順・正の整数のみ採用）
-$userId = 0;
-foreach ([
-    $_SESSION['user']['id'] ?? null,
-    $_SESSION['user_id'] ?? null,
-    $_SESSION['id'] ?? null,
-] as $candidateUserId) {
-    if ($candidateUserId !== null && $candidateUserId !== '' && is_numeric($candidateUserId) && (int)$candidateUserId > 0) {
-        $userId = (int)$candidateUserId;
-        break;
-    }
-}
-
-/* 
-// 【パターンB】ログイン必須にする場合は上の1行を消し、以下のコメントを解除してください
-if ($rawUserId === null) {
-    http_response_code(401);
-    echo json_encode([
-        'status' => 'error',
-        'message' => '未ログインのため保存しませんでした',
-        'session_keys' => array_keys($_SESSION)
-    ]);
-    exit;
-}
-$userId = (int)$rawUserId;
-*/
-
-// 2. JSONデータの受け取りと検証
-
 $data = json_decode(file_get_contents('php://input'), true);
 
 if (!$data || !isset($data['spot_id'], $data['answers']) || !is_array($data['answers'])) {
@@ -69,25 +39,25 @@ try {
     }
 
     if ($userId === null) {
-        $rawUserId = $_SESSION['user_id'] ?? $_SESSION['id'] ?? $_SESSION['user']['id'] ?? null;
-        if ($rawUserId !== null && ctype_digit((string)$rawUserId) && (int)$rawUserId > 0 && (int)$rawUserId < 2147483647) {
-            $userId = (int)$rawUserId;
+        foreach ([
+            $_SESSION['user']['id'] ?? null,
+            $_SESSION['user_id'] ?? null,
+            $_SESSION['id'] ?? null,
+        ] as $candidateUserId) {
+            if (
+                $candidateUserId !== null &&
+                $candidateUserId !== '' &&
+                ctype_digit((string)$candidateUserId) &&
+                (int)$candidateUserId > 0 &&
+                (int)$candidateUserId < 2147483647
+            ) {
+                $userId = (int)$candidateUserId;
+                break;
+            }
         }
     }
 
-    // アカウント未連携（未ログイン）の場合はDBへ保存しない
-    if ($userId === null) {
-        echo json_encode([
-            'status'      => 'guest',
-            'logged_in'   => false,
-            'message'     => 'アカウント未連携のためDBには保存されませんでした',
-            'saved_count' => 0,
-            'is_cleared'  => false
-        ], JSON_UNESCAPED_UNICODE);
-        exit;
-    }
-
-    // 3-2. サーバー側GPS位置検証（管理者メールアドレス tryth.dev@gmail.com の場合はスキップ）
+    // 3-2. サーバー側GPS位置検証（未ログインでも400/403を先に判定。管理者 tryth.dev@gmail.com のみスキップ）
     $sessionEmail = strtolower(trim((string)$email));
     if ($sessionEmail !== 'tryth.dev@gmail.com') {
         if (!isset($data['lat'], $data['lng']) || !is_numeric($data['lat']) || !is_numeric($data['lng'])) {
@@ -134,7 +104,9 @@ try {
         }
     }
 
-    $pdo->beginTransaction();
+    if ($userId !== null) {
+        $pdo->beginTransaction();
+    }
 
     // quiz_id から正解番号を取得するステートメント（spot_id 一致も確認）
     $stmtGetQuiz = $pdo->prepare("
@@ -160,16 +132,18 @@ try {
     ");
     $stmtTotal->execute([':spot_id' => $spotId]);
     $totalSpotQuizzes = (int)($stmtTotal->fetch()['total'] ?? 0);
+    $scorePerCorrect = $totalSpotQuizzes > 0 ? (int)round(100 / $totalSpotQuizzes) : 0;
 
-    // 4. 解答履歴を quiz_logs に登録（正誤はサーバー側で再計算）
+    // 4. 解答履歴を quiz_logs に登録（正誤・score_earnedはサーバー側で再計算）
     $stmtLog = $pdo->prepare("
         INSERT INTO quiz_logs
-            (user_id, quiz_id, selected_choice, is_correct)
+            (user_id, quiz_id, selected_choice, is_correct, score_earned)
         VALUES
-            (:user_id, :quiz_id, :selected_choice, :is_correct)
+            (:user_id, :quiz_id, :selected_choice, :is_correct, :score_earned)
     ");
 
     $savedCount = 0;
+    $evaluatedCount = 0;
     $allCorrect = true;
     $correctQuizIds = [];
 
@@ -184,7 +158,8 @@ try {
                 ':spot_id' => $spotId,
             ]);
             $quizRow = $stmtGetQuiz->fetch() ?: null;
-        } elseif ($questionOrder > 0) {
+        }
+        if (!$quizRow && $questionOrder > 0) {
             $stmtFindQuiz->execute([
                 ':spot_id' => $spotId,
                 ':question_order' => $questionOrder,
@@ -207,6 +182,8 @@ try {
         $dbCorrectChoice = (int)$quizRow['correct_choice'];
         $selectedChoice = (int)($ans['selected_choice'] ?? 0);
         $isCorrect = ($selectedChoice === $dbCorrectChoice) ? 1 : 0;
+        $scoreEarned = ($isCorrect === 1) ? $scorePerCorrect : 0;
+        $evaluatedCount++;
 
         if ($isCorrect === 1) {
             $correctQuizIds[$resolvedQuizId] = true;
@@ -214,17 +191,32 @@ try {
             $allCorrect = false;
         }
 
-        $stmtLog->execute([
-            ':user_id'         => $userId,
-            ':quiz_id'         => $resolvedQuizId,
-            ':selected_choice' => $selectedChoice,
-            ':is_correct'      => $isCorrect,
-        ]);
-        $savedCount++;
+        if ($userId !== null) {
+            $stmtLog->execute([
+                ':user_id'         => $userId,
+                ':quiz_id'         => $resolvedQuizId,
+                ':selected_choice' => $selectedChoice,
+                ':is_correct'      => $isCorrect,
+                ':score_earned'    => $scoreEarned,
+            ]);
+            $savedCount++;
+        }
     }
 
     // サーバー側再計算：全解答が正解かつスポット内の全クイズに解答している場合のみクリア
-    $isCleared = ($totalSpotQuizzes > 0 && $savedCount > 0 && $allCorrect && count($correctQuizIds) === $totalSpotQuizzes);
+    $isCleared = ($totalSpotQuizzes > 0 && $evaluatedCount > 0 && $allCorrect && count($correctQuizIds) === $totalSpotQuizzes);
+
+    // アカウント未連携（未ログイン）の場合はDBへ保存しない
+    if ($userId === null) {
+        echo json_encode([
+            'status'      => 'guest',
+            'logged_in'   => false,
+            'message'     => 'アカウント未連携のためDBには保存されませんでした',
+            'saved_count' => 0,
+            'is_cleared'  => $isCleared
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 
     // 5. 全問正解（クリア）なら user_badges にバッジを登録（重複時はスキップ）
     if ($isCleared) {
