@@ -78,6 +78,35 @@
 
       <div id="map"></div>
 
+      <!-- 初回登録時の案内バナー（welcome=1 のときのみ表示） -->
+      <div
+        id="welcome-guide-banner"
+        style="display: none; z-index: 620;"
+        class="absolute left-3 right-3 bottom-4 md:left-auto md:right-4 md:bottom-24 md:w-96 bg-white/95 backdrop-blur-md border border-blue-200 rounded-2xl p-4 shadow-xl text-slate-800"
+        role="region"
+        aria-label="はじめての方へのご案内"
+      >
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <p class="text-[11px] font-bold tracking-wider uppercase text-blue-600">Welcome</p>
+            <h2 class="text-sm font-bold text-slate-900">map-riddleへようこそ！</h2>
+          </div>
+          <button
+            id="welcome-close-btn"
+            type="button"
+            aria-label="閉じる"
+            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+          >
+            閉じる
+          </button>
+        </div>
+        <ol class="text-xs text-slate-600 space-y-1 list-decimal pl-4 leading-relaxed">
+          <li>気になる観光スポットに近づく（半径50m以内）</li>
+          <li>ピンをタップしてクイズに挑戦する</li>
+          <li>全問正解でスタンプ帳にバッジを獲得！</li>
+        </ol>
+      </div>
+
       <!-- 画面位置調整パネル -->
       <div id="layout-drawer" style="top: 10px;">
         <div class="font-bold text-sm border-b pb-1 flex justify-between items-center">
@@ -200,7 +229,7 @@
   </main>
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/map/map.js?v=6"></script>
+  <script src="script/map/map.js?v=7"></script>
 
   <footer style="display:none">
     <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>

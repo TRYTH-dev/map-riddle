@@ -960,3 +960,28 @@ document.addEventListener("change", (event) => {
     }, 0);
   }
 });
+
+// 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
+(function initWelcomeGuideBanner() {
+  const banner = document.getElementById("welcome-guide-banner");
+  const closeBtn = document.getElementById("welcome-close-btn");
+  if (!banner) return;
+
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("welcome") === "1") {
+    banner.style.display = "block";
+    url.searchParams.delete("welcome");
+    const nextUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "") + url.hash;
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch (_) {
+      // ignore replaceState error
+    }
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      banner.style.display = "none";
+    });
+  }
+})();
