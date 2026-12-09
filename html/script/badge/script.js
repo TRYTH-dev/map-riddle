@@ -18,55 +18,17 @@ function localizeBadgeText(primaryText, fallbackText = "") {
   return translated || primaryText || fallbackText || "";
 }
 
-// SQLパース共通ヘルパー（splitSqlValues / stripSqlComments / extractSqlValueRows）は script/common/sql-utils.js を利用
+// SQLパース共通ヘルパー（splitSqlValues / stripSqlComments / extractSqlValueRows / extractSqlInsertRows / parseBadgeSqlRow）は script/common/sql-utils.js を利用
 
 // ★【追加】badge.sql から全スポットのバッジ情報（画像パス・バッジ名）を抽出してマップ化
 function parseAllBadgesSql(sql) {
-  const cleanSql = stripSqlComments(sql);
   const badgeMap = {};
+  const rows = extractSqlInsertRows(sql);
 
-  const registerRow = (cols) => {
+  for (const cols of rows) {
     const id = Number(cols[0]);
-    if (!id || id < 1 || id > 39) return;
-
-    const col3 = cols[3] || "";
-    const isImagePath = /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/");
-
-    if (isImagePath) {
-      badgeMap[String(id)] = {
-        id,
-        name: cols[1] || "",
-        fileName: cols[2] || "",
-        imagePath: col3, // 例: "badgepng/01_神戸ポートタワー.png"
-        icon: "🏅"
-      };
-    } else {
-      badgeMap[String(id)] = {
-        id,
-        name: cols[1] || "",
-        fileName: "",
-        imagePath: "",
-        description: cols[2] || "",
-        icon: col3 || "🏅"
-      };
-    }
-  };
-
-  // パターン1: INSERT INTO badges ... VALUES (...), (...)
-  const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-  let vMatch;
-  while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = extractSqlValueRows(vMatch[1]);
-    for (const rowStr of rowMatches) {
-      registerRow(splitSqlValues(rowStr.slice(1, -1)));
-    }
-  }
-
-  // パターン2: INSERT INTO badges ... SELECT ... WHERE NOT EXISTS
-  const selectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-  let sMatch;
-  while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
-    registerRow(splitSqlValues(sMatch[1]));
+    if (!id || id < 1 || id > 39) continue;
+    badgeMap[String(id)] = parseBadgeSqlRow(cols);
   }
 
   return badgeMap;

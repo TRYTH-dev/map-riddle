@@ -252,56 +252,12 @@ function parseSeedSql(sql, targetSpotId) {
 
 // badge.sql から対象 spot_id のバッジ情報（画像パス含む）を抽出
 function parseBadgeSql(sql, targetSpotId) {
-  const cleanSql = stripSqlComments(sql);
-
-  const parseRow = (cols) => {
-    if (Number(cols[0]) !== targetSpotId) return null;
-
-    // 4列目に .png や / が含まれる場合は画像パス形式: (id, spot_name, file_name, image_path)
-    const col3 = cols[3] || "";
-    const isImagePath = /\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/");
-
-    if (isImagePath) {
-      return {
-        id: Number(cols[0]),
-        name: cols[1] || "",
-        fileName: cols[2] || "",
-        imagePath: col3, // 例: "badgepng/01_神戸ポートタワー.png"
-        description: "",
-        icon: "🏅"
-      };
-    } else {
-      // 従来形式: (id, name, description, icon)
-      return {
-        id: Number(cols[0]),
-        name: cols[1] || "",
-        fileName: "",
-        imagePath: "",
-        description: cols[2] || "",
-        icon: col3 || "🏅"
-      };
-    }
-  };
-
-  // パターン1: INSERT INTO badges ... VALUES (...), (...)
-  const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-  let vMatch;
-  while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = extractSqlValueRows(vMatch[1]);
-    for (const rowStr of rowMatches) {
-      const parsed = parseRow(splitSqlValues(rowStr.slice(1, -1)));
-      if (parsed) return parsed;
+  const rows = extractSqlInsertRows(sql);
+  for (const cols of rows) {
+    if (Number(cols[0]) === targetSpotId) {
+      return parseBadgeSqlRow(cols);
     }
   }
-
-  // パターン2: INSERT INTO badges ... SELECT ... WHERE NOT EXISTS
-  const selectRegex = /INSERT\s+INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-  let sMatch;
-  while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
-    const parsed = parseRow(splitSqlValues(sMatch[1]));
-    if (parsed) return parsed;
-  }
-
   return null;
 }
 
