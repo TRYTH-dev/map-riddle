@@ -375,7 +375,7 @@ async function loadMypageAreas(currentUser = null) {
     }).join("");
   } catch (err) {
     console.error("マイページ達成状況の取得エラー:", err);
-    container.innerHTML = `<div style="padding:20px;text-align:center;color:#dc2626;">データの読み込みに失敗しました</div>`;
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:#dc2626;display:flex;flex-direction:column;align-items:center;gap:10px;"><span>データの読み込みに失敗しました</span><button type="button" class="toggle-btn" onclick="window.location.reload()">再読み込み</button></div>`;
   }
 }
 

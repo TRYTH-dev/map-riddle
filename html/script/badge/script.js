@@ -82,57 +82,90 @@ function parseAllBadgesSql(sql) {
   return badgeMap;
 }
 
-// ★【追加】DBの user_badges とも連動させる同期関数（ログイン中のみ反映）
-async function syncUserBadgesFromDb(badgeSqlMap) {
-  try {
-    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
-    if (!res.ok) return;
-    const data = await res.json();
+// ★【追加】DBの user_badges とも連動させる同期関数（並列取得済みレスポンスから統合）
+function mergeUserBadgesToLocalStorage(data, badgeSqlMap) {
+  if (data && data.status === "ok" && Array.isArray(data.badges)) {
+    const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
+    let isUpdated = false;
 
-    if (data.status === "ok" && Array.isArray(data.badges)) {
-      const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
-      let isUpdated = false;
-
-      data.badges.forEach(row => {
-        const idStr = String(row.spot_id);
-        const sqlBadge = badgeSqlMap[idStr];
-        if (!saved[idStr] || !saved[idStr].isCollected) {
-          saved[idStr] = {
-            isCollected: true,
-            date: row.earned_date || "獲得済み",
-            name: sqlBadge?.name || "",
-            imagePath: sqlBadge?.imagePath || "",
-            icon: sqlBadge?.icon || "🏅"
-          };
-          isUpdated = true;
-        }
-      });
-
-      if (isUpdated) {
-        localStorage.setItem("collectedStamps", JSON.stringify(saved));
+    data.badges.forEach(row => {
+      const idStr = String(row.spot_id);
+      const sqlBadge = badgeSqlMap[idStr];
+      if (!saved[idStr] || !saved[idStr].isCollected) {
+        saved[idStr] = {
+          isCollected: true,
+          date: row.earned_date || "獲得済み",
+          name: sqlBadge?.name || "",
+          imagePath: sqlBadge?.imagePath || "",
+          icon: sqlBadge?.icon || "🏅"
+        };
+        isUpdated = true;
       }
+    });
+
+    if (isUpdated) {
+      localStorage.setItem("collectedStamps", JSON.stringify(saved));
     }
-  } catch (err) {
-    console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
   }
 }
 
-// 1. データ取得（badge.sql と連動し、クイズ成功で保存された分だけ .png バッジを表示）
+function renderBadgeLoadError(message, showRetry = true) {
+  const grid = document.getElementById("stamp-grid");
+  if (!grid) return;
+  const retryHtml = showRetry
+    ? `<button type="button" onclick="window.location.reload()" class="mt-3 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">再読み込み</button>`
+    : "";
+  grid.innerHTML = `<div class="col-span-full py-10 px-4 text-center bg-white rounded-xl border border-red-200 text-red-600 text-sm font-medium">${message}${retryHtml ? `<div>${retryHtml}</div>` : ""}</div>`;
+}
+
+// 1. データ取得（badge.sql と DB API を並列取得し、クイズ成功で保存された分だけ .png バッジを表示）
 async function loadData() {
-  // ★【追加】badge.sql を読み込んで解析
   let badgeSqlMap = {};
+  let badgeSqlFailed = false;
+  let dbApiError = null;
+  let dbBadgeData = null;
+
   try {
-    const res = await fetch("badge.sql");
-    if (res.ok) {
-      const badgeSqlText = await res.text();
-      badgeSqlMap = parseAllBadgesSql(badgeSqlText);
+    const [badgeSqlResult, dbBadgesResult] = await Promise.all([
+      fetch("badge.sql")
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
+        })
+        .catch(err => {
+          badgeSqlFailed = true;
+          console.warn("badge.sql 読み込みスキップ:", err);
+          return "";
+        }),
+      fetch("api/get_user_badges.php", { credentials: "include" })
+        .then(async res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .catch(err => {
+          dbApiError = err;
+          console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
+          return null;
+        })
+    ]);
+
+    if (badgeSqlResult) {
+      badgeSqlMap = parseAllBadgesSql(badgeSqlResult);
+    }
+    dbBadgeData = dbBadgesResult;
+    if (dbBadgeData) {
+      mergeUserBadgesToLocalStorage(dbBadgeData, badgeSqlMap);
     }
   } catch (err) {
-    console.warn("badge.sql 読み込みスキップ:", err);
+    console.error("スタンプ帳データ取得エラー:", err);
+    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
+    return;
   }
 
-  // ★【追加】ログインユーザーであればDBの獲得情報もローカルに統合
-  await syncUserBadgesFromDb(badgeSqlMap);
+  if (badgeSqlFailed && dbApiError) {
+    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
+    return;
+  }
 
   const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
 
@@ -217,6 +250,15 @@ async function loadData() {
   };
 
   renderApp();
+  if (dbApiError) {
+    const grid = document.getElementById("stamp-grid");
+    if (grid) {
+      grid.insertAdjacentHTML(
+        "afterbegin",
+        `<div id="badge-sync-error" class="col-span-full px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2"><span>サーバーから獲得情報を取得できませんでした。</span><button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded-md bg-amber-600 text-white font-semibold shrink-0 cursor-pointer">再読み込み</button></div>`
+      );
+    }
+  }
 }
 
 // 2. 画面全体の描画更新

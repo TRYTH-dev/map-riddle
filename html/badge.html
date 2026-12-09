@@ -73,7 +73,7 @@
 
         <!-- スタンプ一覧グリッド -->
         <div id="stamp-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-          <!-- JSでスタンプが生成されます -->
+          <div class="col-span-full py-10 text-center text-sm font-medium text-slate-500">スタンプを読み込み中...</div>
         </div>
       </div>
     </div>
@@ -116,7 +116,7 @@
 
   <!-- 動的処理用 JavaScript -->
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/badge/script.js?v=2"></script>
+  <script src="script/badge/script.js?v=3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
