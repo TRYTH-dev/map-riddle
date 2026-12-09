@@ -600,6 +600,115 @@
 
         body.appendChild(geoErrSec);
 
+        // D6. バッジ操作セクション
+        const badgeSec = document.createElement("div");
+        badgeSec.className = "debug-section";
+        const badgeTitle = document.createElement("div");
+        badgeTitle.className = "debug-section-title";
+        badgeTitle.textContent = "バッジ操作 (D6)";
+        badgeSec.appendChild(badgeTitle);
+
+        const badgeStatus = document.createElement("div");
+        badgeStatus.id = "debug-badge-status";
+        badgeStatus.className = "debug-status-msg";
+        badgeStatus.textContent = "スポット・所持状況を読み込み中…";
+        badgeSec.appendChild(badgeStatus);
+
+        const badgeListEl = document.createElement("div");
+        badgeListEl.id = "debug-badge-list";
+        badgeListEl.className = "debug-badge-list";
+        badgeSec.appendChild(badgeListEl);
+
+        const refreshBadgePanel = async () => {
+          try {
+            const [spots, badgeRes] = await Promise.all([
+              loadUnifiedSpots(),
+              fetch("/api/get_user_badges.php", { credentials: "include", cache: "no-store" }),
+            ]);
+            if (!badgeRes.ok) {
+              throw new Error(`HTTP ${badgeRes.status}`);
+            }
+            const badgeJson = await badgeRes.json();
+            const acquiredSet = new Set(
+              (badgeJson?.badges || []).map((b) => Number(b.spot_id))
+            );
+            badgeStatus.textContent = `所持: ${acquiredSet.size} / ${spots.length}件`;
+            badgeStatus.className = "debug-status-msg";
+
+            badgeListEl.innerHTML = "";
+            for (const sp of spots) {
+              const has = acquiredSet.has(sp.id);
+              const row = document.createElement("div");
+              row.className = "debug-badge-row";
+              row.dataset.spotId = String(sp.id);
+
+              const nameSpan = document.createElement("span");
+              nameSpan.className = "debug-badge-name";
+              nameSpan.textContent = `${sp.id}: ${sp.name}`;
+              nameSpan.title = `${sp.id}: ${sp.name}`;
+
+              const stateSpan = document.createElement("span");
+              stateSpan.className = "debug-badge-state " + (has ? "is-on" : "is-off");
+              stateSpan.textContent = has ? "所持" : "未所持";
+
+              const grantBtn = document.createElement("button");
+              grantBtn.type = "button";
+              grantBtn.className = "debug-btn debug-btn-primary";
+              grantBtn.textContent = "付与";
+              grantBtn.dataset.action = "grant";
+
+              const revokeBtn = document.createElement("button");
+              revokeBtn.type = "button";
+              revokeBtn.className = "debug-btn";
+              revokeBtn.textContent = "剥奪";
+              revokeBtn.dataset.action = "revoke";
+
+              const handleBadgeAction = async (action) => {
+                grantBtn.disabled = true;
+                revokeBtn.disabled = true;
+                try {
+                  const res = await fetch("/api/debug_badges.php", {
+                    method: "POST",
+                    credentials: "include",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action, spot_id: sp.id }),
+                  });
+                  const resJson = await res.json().catch(() => ({}));
+                  if (!res.ok || resJson.status !== "ok") {
+                    badgeStatus.textContent = `操作失敗: ${resJson.message || `HTTP ${res.status}`}`;
+                    badgeStatus.className = "debug-status-msg is-error";
+                    return;
+                  }
+                  await refreshBadgePanel();
+                  badgeStatus.textContent = `#${sp.id} を${action === "grant" ? "付与" : "剥奪"}しました (acquired=${resJson.acquired})`;
+                  badgeStatus.className = "debug-status-msg is-ok";
+                } catch (err) {
+                  badgeStatus.textContent = `通信エラー: ${err.message}`;
+                  badgeStatus.className = "debug-status-msg is-error";
+                } finally {
+                  grantBtn.disabled = false;
+                  revokeBtn.disabled = false;
+                }
+              };
+
+              grantBtn.addEventListener("click", () => handleBadgeAction("grant"));
+              revokeBtn.addEventListener("click", () => handleBadgeAction("revoke"));
+
+              row.appendChild(nameSpan);
+              row.appendChild(stateSpan);
+              row.appendChild(grantBtn);
+              row.appendChild(revokeBtn);
+              badgeListEl.appendChild(row);
+            }
+          } catch (err) {
+            badgeStatus.textContent = `バッジ情報取得失敗: ${err.message}`;
+            badgeStatus.className = "debug-status-msg is-error";
+          }
+        };
+        refreshBadgePanel();
+
+        body.appendChild(badgeSec);
+
         panel.appendChild(header);
         panel.appendChild(body);
 

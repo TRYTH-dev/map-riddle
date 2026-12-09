@@ -266,3 +266,50 @@
   color: #ffffff;
   font-weight: 700;
 }
+
+.debug-badge-list {
+  max-height: 180px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 2px;
+}
+
+.debug-badge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid #334155;
+}
+
+.debug-badge-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+.debug-badge-state {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.debug-badge-state.is-on {
+  background: #065f46;
+  color: #a7f3d0;
+}
+
+.debug-badge-state.is-off {
+  background: #334155;
+  color: #cbd5e1;
+}
