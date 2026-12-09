@@ -14,6 +14,26 @@
 
     const ADMIN_EMAIL = "tryth.dev@gmail.com";
     const KEY_PANEL_OPEN = "debug_panel_open";
+    const KEY_MOCK_ENABLED = "debug_mock_enabled";
+    const KEY_MOCK_LAT = "debug_mock_lat";
+    const KEY_MOCK_LNG = "debug_mock_lng";
+
+    const safeGetStorage = (key, fallback = null) => {
+      try {
+        const v = localStorage.getItem(key);
+        return v !== null ? v : fallback;
+      } catch (_) {
+        return fallback;
+      }
+    };
+
+    const safeSetStorage = (key, value) => {
+      try {
+        localStorage.setItem(key, String(value));
+      } catch (_) {
+        // ignore storage failures
+      }
+    };
 
     const onBodyReady = (fn) => {
       if (document.body) {
@@ -34,32 +54,260 @@
       document.body.appendChild(banner);
     });
 
-    const safeGetStorage = (key, fallback = null) => {
-      try {
-        const v = localStorage.getItem(key);
-        return v !== null ? v : fallback;
-      } catch (_) {
-        return fallback;
+    // D3. Geolocation 透過プロキシ（map.js 等の即時 watchPosition 登録より先に差し替える）
+    const geo = navigator.geolocation;
+    const origGetCurrent = geo && typeof geo.getCurrentPosition === "function"
+      ? geo.getCurrentPosition.bind(geo)
+      : null;
+    const origWatchPosition = geo && typeof geo.watchPosition === "function"
+      ? geo.watchPosition.bind(geo)
+      : null;
+    const origClearWatch = geo && typeof geo.clearWatch === "function"
+      ? geo.clearWatch.bind(geo)
+      : null;
+
+    let authState = "pending"; // "pending" | "admin" | "denied"
+    const pendingGeoOps = [];
+    let nextWatchId = 1;
+    const activeWatchers = new Map(); // watchId -> { success, error, options, realWatchId }
+    const coordListeners = new Set();
+
+    const getMockCoords = () => {
+      const enabled = safeGetStorage(KEY_MOCK_ENABLED, "false") === "true";
+      const lat = Number(safeGetStorage(KEY_MOCK_LAT, ""));
+      const lng = Number(safeGetStorage(KEY_MOCK_LNG, ""));
+      const valid =
+        enabled &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180;
+      return { enabled: valid, lat, lng };
+    };
+
+    const buildMockPosition = (lat, lng) => ({
+      coords: {
+        latitude: lat,
+        longitude: lng,
+        accuracy: 10,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      },
+      timestamp: Date.now(),
+    });
+
+    const notifyCoordListeners = (pos, isMock) => {
+      coordListeners.forEach((cb) => {
+        try {
+          cb(pos, isMock);
+        } catch (_) {
+          // ignore listener errors
+        }
+      });
+    };
+
+    const executeGetCurrent = (success, error, options) => {
+      const mock = getMockCoords();
+      if (mock.enabled) {
+        const pos = buildMockPosition(mock.lat, mock.lng);
+        notifyCoordListeners(pos, true);
+        if (typeof success === "function") {
+          setTimeout(() => success(pos), 0);
+        }
+        return;
+      }
+      if (origGetCurrent) {
+        origGetCurrent(
+          (pos) => {
+            notifyCoordListeners(pos, false);
+            if (typeof success === "function") success(pos);
+          },
+          error,
+          options
+        );
+      } else if (typeof error === "function") {
+        error({ code: 2, message: "Geolocation unavailable" });
       }
     };
 
-    const safeSetStorage = (key, value) => {
-      try {
-        localStorage.setItem(key, String(value));
-      } catch (_) {
-        // ignore storage failures
+    const startWatchEntry = (watchId, entry) => {
+      const mock = getMockCoords();
+      if (mock.enabled) {
+        const pos = buildMockPosition(mock.lat, mock.lng);
+        notifyCoordListeners(pos, true);
+        if (typeof entry.success === "function") {
+          setTimeout(() => {
+            if (activeWatchers.has(watchId)) entry.success(pos);
+          }, 0);
+        }
+        return;
       }
+      if (origWatchPosition) {
+        entry.realWatchId = origWatchPosition(
+          (pos) => {
+            notifyCoordListeners(pos, false);
+            if (typeof entry.success === "function") entry.success(pos);
+          },
+          entry.error,
+          entry.options
+        );
+      }
+    };
+
+    const notifyAllWatchersWithMock = () => {
+      const mock = getMockCoords();
+      if (!mock.enabled) return;
+      const pos = buildMockPosition(mock.lat, mock.lng);
+      notifyCoordListeners(pos, true);
+      activeWatchers.forEach((entry) => {
+        if (typeof entry.success === "function") {
+          try {
+            entry.success(pos);
+          } catch (_) {
+            // ignore callback errors
+          }
+        }
+      });
+    };
+
+    const restoreRealGeolocation = () => {
+      if (!geo) return;
+      try {
+        delete geo.getCurrentPosition;
+        delete geo.watchPosition;
+        delete geo.clearWatch;
+      } catch (_) {
+        if (origGetCurrent) geo.getCurrentPosition = origGetCurrent;
+        if (origWatchPosition) geo.watchPosition = origWatchPosition;
+        if (origClearWatch) geo.clearWatch = origClearWatch;
+      }
+    };
+
+    if (geo && origGetCurrent && origWatchPosition && origClearWatch) {
+      try {
+        geo.getCurrentPosition = (success, error, options) => {
+          if (authState === "pending") {
+            pendingGeoOps.push({ type: "get", success, error, options });
+            return;
+          }
+          if (authState === "denied") {
+            origGetCurrent(success, error, options);
+            return;
+          }
+          executeGetCurrent(success, error, options);
+        };
+
+        geo.watchPosition = (success, error, options) => {
+          const watchId = nextWatchId++;
+          const entry = { success, error, options, realWatchId: null };
+          activeWatchers.set(watchId, entry);
+          if (authState === "pending") {
+            pendingGeoOps.push({ type: "watch", watchId, entry });
+          } else if (authState === "denied") {
+            entry.realWatchId = origWatchPosition(success, error, options);
+          } else {
+            startWatchEntry(watchId, entry);
+          }
+          return watchId;
+        };
+
+        geo.clearWatch = (watchId) => {
+          const entry = activeWatchers.get(watchId);
+          if (entry) {
+            if (entry.realWatchId !== null) {
+              origClearWatch(entry.realWatchId);
+            }
+            activeWatchers.delete(watchId);
+          } else {
+            origClearWatch(watchId);
+          }
+        };
+      } catch (geoErr) {
+        console.warn("Debug geolocation proxy skipped:", geoErr);
+      }
+    }
+
+    // 共通 SQL 行分割＆spots パース（D3/D5/D6 用）
+    const splitSqlValues = (str) =>
+      (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map((v) => {
+        const t = v.trim();
+        if ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('"') && t.endsWith('"'))) {
+          const q = t[0];
+          return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
+        }
+        return t === "NULL" ? null : t;
+      });
+
+    let cachedSpotsPromise = null;
+    const loadUnifiedSpots = () => {
+      if (cachedSpotsPromise) return cachedSpotsPromise;
+      cachedSpotsPromise = (async () => {
+        const byId = new Map();
+        try {
+          const seedRes = await fetch("/seed_spots_quiz.sql", { cache: "no-store" });
+          if (seedRes.ok) {
+            const sql = await seedRes.text();
+            const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+            const spotsRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+            let m;
+            while ((m = spotsRegex.exec(cleanSql)) !== null) {
+              const rows = m[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+              for (const rowStr of rows) {
+                const cols = splitSqlValues(rowStr.slice(1, -1));
+                const id = Number(cols[0]);
+                const lat = Number(cols[4]);
+                const lng = Number(cols[5]);
+                if (id > 0 && Number.isFinite(lat) && Number.isFinite(lng)) {
+                  byId.set(id, { id, name: cols[1] || `Spot ${id}`, lat, lng, source: "seed" });
+                }
+              }
+            }
+          }
+        } catch (err) {
+          console.warn("Debug seed spots load failed:", err);
+        }
+
+        try {
+          const apiRes = await fetch("/api/spots.php", { credentials: "include", cache: "no-store" });
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            for (const sp of data?.spots || []) {
+              const id = Number(sp.spot_id);
+              const lat = Number(sp.latitude);
+              const lng = Number(sp.longitude);
+              if (id > 0 && Number.isFinite(lat) && Number.isFinite(lng)) {
+                byId.set(id, { id, name: sp.name || `Spot ${id}`, lat, lng, source: "api" });
+              }
+            }
+          }
+        } catch (err) {
+          console.warn("Debug API spots load failed:", err);
+        }
+
+        return Array.from(byId.values()).sort((a, b) => a.id - b.id);
+      })();
+      return cachedSpotsPromise;
     };
 
     const initAdminDebugUI = (currentUser) => {
-      const mount = () => {
+      onBodyReady(() => {
         if (!document.body || document.getElementById("debug-toggle-btn")) return;
 
         const toggleBtn = document.createElement("button");
         toggleBtn.type = "button";
         toggleBtn.id = "debug-toggle-btn";
         toggleBtn.className = "debug-toggle-btn";
-        toggleBtn.textContent = "🛠 DEBUG";
+
+        const syncToggleBtnLabel = () => {
+          const isMock = getMockCoords().enabled;
+          toggleBtn.classList.toggle("is-mocking", isMock);
+          toggleBtn.textContent = isMock ? "🛠 DEBUG（MOCK中）" : "🛠 DEBUG";
+        };
+        syncToggleBtnLabel();
 
         const panel = document.createElement("aside");
         panel.id = "debug-panel";
@@ -85,6 +333,7 @@
         body.className = "debug-panel-body";
         body.id = "debug-panel-body";
 
+        // Admin info
         const infoSec = document.createElement("div");
         infoSec.className = "debug-section";
         const infoTitle = document.createElement("div");
@@ -95,6 +344,174 @@
         infoSec.appendChild(infoTitle);
         infoSec.appendChild(infoText);
         body.appendChild(infoSec);
+
+        // D3. 位置モックセクション
+        const mockSec = document.createElement("div");
+        mockSec.className = "debug-section";
+        const mockTitle = document.createElement("div");
+        mockTitle.className = "debug-section-title";
+        mockTitle.textContent = "位置モック (D3)";
+        mockSec.appendChild(mockTitle);
+
+        const mockToggleRow = document.createElement("label");
+        mockToggleRow.className = "debug-label";
+        const mockCheckbox = document.createElement("input");
+        mockCheckbox.type = "checkbox";
+        mockCheckbox.id = "debug-mock-enabled";
+        mockCheckbox.checked = getMockCoords().enabled;
+        const mockToggleLabel = document.createElement("span");
+        mockToggleLabel.textContent = "位置情報モックを有効にする";
+        mockToggleRow.appendChild(mockCheckbox);
+        mockToggleRow.appendChild(mockToggleLabel);
+        mockSec.appendChild(mockToggleRow);
+
+        const spotSelect = document.createElement("select");
+        spotSelect.id = "debug-spot-select";
+        spotSelect.className = "debug-select";
+        const defaultOpt = document.createElement("option");
+        defaultOpt.value = "";
+        defaultOpt.textContent = "スポット一覧を読み込み中…";
+        spotSelect.appendChild(defaultOpt);
+        mockSec.appendChild(spotSelect);
+
+        const coordPair = document.createElement("div");
+        coordPair.className = "debug-input-pair";
+        const latInput = document.createElement("input");
+        latInput.type = "number";
+        latInput.step = "any";
+        latInput.id = "debug-mock-lat";
+        latInput.className = "debug-input";
+        latInput.placeholder = "緯度 (lat)";
+        latInput.value = safeGetStorage(KEY_MOCK_LAT, "");
+        const lngInput = document.createElement("input");
+        lngInput.type = "number";
+        lngInput.step = "any";
+        lngInput.id = "debug-mock-lng";
+        lngInput.className = "debug-input";
+        lngInput.placeholder = "経度 (lng)";
+        lngInput.value = safeGetStorage(KEY_MOCK_LNG, "");
+        coordPair.appendChild(latInput);
+        coordPair.appendChild(lngInput);
+        mockSec.appendChild(coordPair);
+
+        const mockBtnRow = document.createElement("div");
+        mockBtnRow.className = "debug-row";
+        const applyBtn = document.createElement("button");
+        applyBtn.type = "button";
+        applyBtn.id = "debug-mock-apply";
+        applyBtn.className = "debug-btn debug-btn-primary";
+        applyBtn.textContent = "セット";
+        const clearMockBtn = document.createElement("button");
+        clearMockBtn.type = "button";
+        clearMockBtn.id = "debug-mock-clear";
+        clearMockBtn.className = "debug-btn";
+        clearMockBtn.textContent = "モック解除";
+        const reloadRealBtn = document.createElement("button");
+        reloadRealBtn.type = "button";
+        reloadRealBtn.id = "debug-mock-reload";
+        reloadRealBtn.className = "debug-btn";
+        reloadRealBtn.textContent = "再読み込み";
+        reloadRealBtn.style.display = "none";
+        mockBtnRow.appendChild(applyBtn);
+        mockBtnRow.appendChild(clearMockBtn);
+        mockBtnRow.appendChild(reloadRealBtn);
+        mockSec.appendChild(mockBtnRow);
+
+        const mockStatus = document.createElement("div");
+        mockStatus.id = "debug-mock-status";
+        mockStatus.className = "debug-status-msg";
+        mockSec.appendChild(mockStatus);
+
+        const setMockStatus = (msg, kind = "") => {
+          mockStatus.textContent = msg;
+          mockStatus.className = "debug-status-msg" + (kind ? ` ${kind}` : "");
+        };
+
+        const applyMockCoords = (latVal, lngVal, enableMock = true) => {
+          const lat = Number(latVal);
+          const lng = Number(lngVal);
+          if (
+            latVal === "" ||
+            lngVal === "" ||
+            !Number.isFinite(lat) ||
+            !Number.isFinite(lng) ||
+            lat < -90 ||
+            lat > 90 ||
+            lng < -180 ||
+            lng > 180
+          ) {
+            setMockStatus("有効な緯度(-90〜90)・経度(-180〜180)を入力してください。", "is-error");
+            return false;
+          }
+          safeSetStorage(KEY_MOCK_LAT, String(lat));
+          safeSetStorage(KEY_MOCK_LNG, String(lng));
+          safeSetStorage(KEY_MOCK_ENABLED, enableMock ? "true" : "false");
+          latInput.value = String(lat);
+          lngInput.value = String(lng);
+          mockCheckbox.checked = enableMock;
+          reloadRealBtn.style.display = "none";
+          syncToggleBtnLabel();
+          if (enableMock) {
+            notifyAllWatchersWithMock();
+            setMockStatus(`モック座標をセットしました (${lat.toFixed(6)}, ${lng.toFixed(6)})`, "is-ok");
+          }
+          return true;
+        };
+
+        mockCheckbox.addEventListener("change", () => {
+          if (mockCheckbox.checked) {
+            if (!applyMockCoords(latInput.value.trim(), lngInput.value.trim(), true)) {
+              mockCheckbox.checked = false;
+              safeSetStorage(KEY_MOCK_ENABLED, "false");
+              syncToggleBtnLabel();
+            }
+          } else {
+            safeSetStorage(KEY_MOCK_ENABLED, "false");
+            syncToggleBtnLabel();
+            reloadRealBtn.style.display = "inline-block";
+            setMockStatus("モックOFF。実GPSに戻すには再読み込みしてください。");
+          }
+        });
+
+        applyBtn.addEventListener("click", () => {
+          applyMockCoords(latInput.value.trim(), lngInput.value.trim(), true);
+        });
+
+        clearMockBtn.addEventListener("click", () => {
+          safeSetStorage(KEY_MOCK_ENABLED, "false");
+          mockCheckbox.checked = false;
+          syncToggleBtnLabel();
+          reloadRealBtn.style.display = "inline-block";
+          setMockStatus("モックを解除しました。実GPSに戻すには再読み込みしてください。");
+        });
+
+        reloadRealBtn.addEventListener("click", () => {
+          window.location.reload();
+        });
+
+        loadUnifiedSpots().then((spots) => {
+          spotSelect.innerHTML = "";
+          const placeholder = document.createElement("option");
+          placeholder.value = "";
+          placeholder.textContent = `-- スポットを選択 (${spots.length}件) --`;
+          spotSelect.appendChild(placeholder);
+          for (const sp of spots) {
+            const opt = document.createElement("option");
+            opt.value = String(sp.id);
+            opt.textContent = `${sp.id}: ${sp.name}`;
+            opt.dataset.lat = String(sp.lat);
+            opt.dataset.lng = String(sp.lng);
+            spotSelect.appendChild(opt);
+          }
+        });
+
+        spotSelect.addEventListener("change", () => {
+          const opt = spotSelect.selectedOptions[0];
+          if (!opt || !opt.value) return;
+          applyMockCoords(opt.dataset.lat, opt.dataset.lng, true);
+        });
+
+        body.appendChild(mockSec);
 
         panel.appendChild(header);
         panel.appendChild(body);
@@ -113,13 +530,7 @@
         document.body.appendChild(toggleBtn);
         document.body.appendChild(panel);
         applyPanelOpen(safeGetStorage(KEY_PANEL_OPEN, "false") === "true");
-      };
-
-      if (document.body) {
-        mount();
-      } else {
-        document.addEventListener("DOMContentLoaded", mount, { once: true });
-      }
+      });
     };
 
     // G2. 管理アカウントガード（サーバー側 retarn.php で本人確認）
@@ -132,10 +543,40 @@
       .then((data) => {
         const email = (data?.user?.email || "").trim().toLowerCase();
         if (data?.isLinked === true && email === ADMIN_EMAIL) {
+          authState = "admin";
+          while (pendingGeoOps.length > 0) {
+            const op = pendingGeoOps.shift();
+            if (op.type === "get") {
+              executeGetCurrent(op.success, op.error, op.options);
+            } else if (op.type === "watch" && activeWatchers.has(op.watchId)) {
+              startWatchEntry(op.watchId, op.entry);
+            }
+          }
           initAdminDebugUI(data.user);
+        } else {
+          authState = "denied";
+          restoreRealGeolocation();
+          while (pendingGeoOps.length > 0) {
+            const op = pendingGeoOps.shift();
+            if (op.type === "get" && origGetCurrent) {
+              origGetCurrent(op.success, op.error, op.options);
+            } else if (op.type === "watch" && origWatchPosition && activeWatchers.has(op.watchId)) {
+              op.entry.realWatchId = origWatchPosition(op.entry.success, op.entry.error, op.entry.options);
+            }
+          }
         }
       })
       .catch((err) => {
+        authState = "denied";
+        restoreRealGeolocation();
+        while (pendingGeoOps.length > 0) {
+          const op = pendingGeoOps.shift();
+          if (op.type === "get" && origGetCurrent) {
+            origGetCurrent(op.success, op.error, op.options);
+          } else if (op.type === "watch" && origWatchPosition && activeWatchers.has(op.watchId)) {
+            op.entry.realWatchId = origWatchPosition(op.entry.success, op.error, op.options);
+          }
+        }
         console.warn("Debug auth check skipped:", err);
       });
   } catch (err) {

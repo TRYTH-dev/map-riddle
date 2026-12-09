@@ -45,7 +45,7 @@
 
 .debug-toggle-btn.is-mocking {
   border-color: #ef4444;
-  background: rgba(127, 29, 29, 0.94);
+  background: rgba(153, 27, 27, 0.95);
   color: #fef2f2;
 }
 
@@ -133,4 +133,91 @@
   letter-spacing: 0.04em;
   color: #93c5fd;
   text-transform: uppercase;
+}
+
+.debug-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.debug-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #f1f5f9;
+  cursor: pointer;
+}
+
+.debug-select,
+.debug-input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 8px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.debug-input-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.debug-btn {
+  padding: 5px 10px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.debug-btn:hover:not(:disabled) {
+  background: #334155;
+}
+
+.debug-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.debug-btn-primary {
+  background: #2563eb;
+  border-color: #3b82f6;
+}
+
+.debug-btn-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+}
+
+.debug-btn-danger {
+  background: #991b1b;
+  border-color: #ef4444;
+}
+
+.debug-btn-danger:hover:not(:disabled) {
+  background: #7f1d1d;
+}
+
+.debug-status-msg {
+  font-size: 11px;
+  color: #cbd5e1;
+}
+
+.debug-status-msg.is-error {
+  color: #fca5a5;
+}
+
+.debug-status-msg.is-ok {
+  color: #86efac;
 }
