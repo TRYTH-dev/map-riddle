@@ -45,7 +45,7 @@ try {
         $params[':q'] = '%' . $q . '%';
     }
 
-    $sql = 'SELECT id, name, latitude, longitude, checkin_radius_m FROM spots WHERE '
+    $sql = 'SELECT id, name, category, latitude, longitude, checkin_radius_m FROM spots WHERE '
         . implode(' AND ', $conditions)
         . ' ORDER BY id ASC';
     $stmt = $pdo->prepare($sql);
@@ -77,6 +77,7 @@ try {
         $spots[] = [
             'spot_id' => $spotId,
             'name' => $row['name'],
+            'category' => (string)($row['category'] ?? ''),
             'latitude' => $lat,
             'longitude' => $lng,
             'allowed_radius_m' => (int)($row['checkin_radius_m'] ?? 50),

@@ -120,6 +120,8 @@ try {
     ]);
     $existingUser = $stmt->fetch();
 
+    $isNewUser = false;
+
     if ($existingUser) {
         // email一致でgoogle_subが未更新だった場合も同期
         if ($existingUser['google_sub'] !== $user['sub']) {
@@ -132,6 +134,7 @@ try {
         $userEmail = $existingUser['email'];
         $userLang = $existingUser['language'];
     } else {
+        $isNewUser = true;
         // 初回ログイン時の新規登録（languageカラムはVARCHAR(10)なので10文字以内に収める）
         $defaultName = mb_substr((string)($user['name'] ?? 'ゲストユーザー'), 0, 100);
         $rawLocale = (string)($user['locale'] ?? 'ja');
@@ -171,10 +174,8 @@ try {
     ];
 
 
-    header('Location: /map.html');
-
-    // 初回登録時はマップページへ案内付きでリダイレクト
-    header('Location: /map.html?welcome=1');
+    // 初回登録時は案内バナー付き、既存ユーザーは通常マップへリダイレクト
+    header('Location: ' . ($isNewUser ? '/map.html?welcome=1' : '/map.html'));
 
     exit;
 
