@@ -31,8 +31,6 @@ try {
             q.choice_2,
             q.choice_3,
             q.choice_4,
-            q.correct_choice,
-            q.explanation,
             q.question_order
         FROM quizzes q
         JOIN spots s ON q.spot_id = s.id

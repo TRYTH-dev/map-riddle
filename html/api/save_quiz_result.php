@@ -108,9 +108,9 @@ try {
         $pdo->beginTransaction();
     }
 
-    // quiz_id から正解番号を取得するステートメント（spot_id 一致も確認）
+    // quiz_id から正解番号・解説を取得するステートメント（spot_id 一致も確認）
     $stmtGetQuiz = $pdo->prepare("
-        SELECT id, correct_choice
+        SELECT id, question_order, correct_choice, explanation
         FROM quizzes
         WHERE id = :quiz_id AND spot_id = :spot_id
         LIMIT 1
@@ -118,7 +118,7 @@ try {
 
     // quiz_id 補完用ステートメント（spot_id と question_order から検索）
     $stmtFindQuiz = $pdo->prepare("
-        SELECT id, correct_choice
+        SELECT id, question_order, correct_choice, explanation
         FROM quizzes
         WHERE spot_id = :spot_id AND question_order = :question_order
         LIMIT 1
@@ -146,6 +146,7 @@ try {
     $evaluatedCount = 0;
     $allCorrect = true;
     $correctQuizIds = [];
+    $results = [];
 
     foreach ($answers as $ans) {
         $quizId = isset($ans['quiz_id']) && (int)$ans['quiz_id'] > 0 ? (int)$ans['quiz_id'] : null;
@@ -201,6 +202,14 @@ try {
             ]);
             $savedCount++;
         }
+
+        $results[] = [
+            'quiz_id'        => $resolvedQuizId,
+            'question_order' => (int)($quizRow['question_order'] ?? $questionOrder),
+            'is_correct'     => ($isCorrect === 1),
+            'correct_choice' => $dbCorrectChoice,
+            'explanation'    => (string)($quizRow['explanation'] ?? ''),
+        ];
     }
 
     // サーバー側再計算：全解答が正解かつスポット内の全クイズに解答している場合のみクリア
@@ -213,7 +222,8 @@ try {
             'logged_in'   => false,
             'message'     => 'アカウント未連携のためDBには保存されませんでした',
             'saved_count' => 0,
-            'is_cleared'  => $isCleared
+            'is_cleared'  => $isCleared,
+            'results'     => $results,
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -237,7 +247,8 @@ try {
         'logged_in'   => true,
         'user_id'     => $userId,
         'saved_count' => $savedCount,
-        'is_cleared'  => $isCleared
+        'is_cleared'  => $isCleared,
+        'results'     => $results,
     ], JSON_UNESCAPED_UNICODE);
 
 } catch (Exception $e) {

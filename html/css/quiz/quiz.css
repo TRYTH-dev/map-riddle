@@ -194,3 +194,67 @@ header h1 {
     padding: 18px 16px;
   }
 }
+
+/* --- 結果画面の問題別レビュー一覧 --- */
+.quiz-results-review {
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.quiz-review-item {
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #f9fbf9;
+}
+
+.quiz-review-item.is-correct {
+  background: #f4fbf7;
+  border-color: #86efac;
+}
+
+.quiz-review-item.is-wrong {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.quiz-review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: bold;
+  font-size: 0.9rem;
+  margin-bottom: 6px;
+}
+
+.quiz-review-status.is-correct {
+  color: #16a34a;
+}
+
+.quiz-review-status.is-wrong {
+  color: #dc2626;
+}
+
+.quiz-review-question {
+  font-size: 0.95rem;
+  font-weight: bold;
+  line-height: 1.5;
+  margin: 0 0 6px 0;
+}
+
+.quiz-review-answer {
+  font-size: 0.85rem;
+  color: #334155;
+  margin: 0 0 4px 0;
+}
+
+.quiz-review-explanation {
+  font-size: 0.85rem;
+  color: #475569;
+  line-height: 1.5;
+  margin: 4px 0 0 0;
+}

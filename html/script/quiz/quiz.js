@@ -6,8 +6,7 @@ let quizzes = [];
 let canonicalSpotName = "";
 let badgeData = null; // badge.sql から取得したバッジ情報を保持
 let currentIndex = 0;
-let score = 0;
-let answerRecords = []; // 各問題の解答履歴（DB保存用）
+let answerRecords = []; // 各問題の解答履歴（DB保存・サーバー採点用）
 let verifiedUserCoords = null; // GPSゲート通過時の座標
 let isAdminGateSkipped = false; // 管理者例外でGPSゲートをスキップしたか
 
@@ -128,8 +127,6 @@ if (!spotId) {
             choice_2: row.choice_2 || "",
             choice_3: row.choice_3 || "",
             choice_4: row.choice_4 || "",
-            correct_choice: Number(row.correct_choice),
-            explanation: row.explanation || "",
             question_order: Number(row.question_order || 0)
           }))
           .sort((a, b) => a.question_order - b.question_order);
@@ -209,8 +206,6 @@ function parseSeedSql(sql, targetSpotId) {
         choice_2: cols[3],
         choice_3: cols[4],
         choice_4: cols[5],
-        correct_choice: cols[6],
-        explanation: cols[7] || "",
         question_order: Number(cols[8] || 0)
       });
     }
@@ -231,8 +226,6 @@ function parseSeedSql(sql, targetSpotId) {
     const c2Idx = colNames.indexOf("choice_2");
     const c3Idx = colNames.indexOf("choice_3");
     const c4Idx = colNames.indexOf("choice_4");
-    const ansIdx = colNames.indexOf("correct_choice");
-    const expIdx = colNames.indexOf("explanation");
     const ordIdx = colNames.indexOf("question_order");
 
     const rowMatches = extractSqlValueRows(vMatch[2]);
@@ -246,8 +239,6 @@ function parseSeedSql(sql, targetSpotId) {
           choice_2: cols[c2Idx] || "",
           choice_3: cols[c3Idx] || "",
           choice_4: cols[c4Idx] || "",
-          correct_choice: cols[ansIdx],
-          explanation: expIdx !== -1 ? (cols[expIdx] || "") : "",
           question_order: ordIdx !== -1 ? Number(cols[ordIdx] || 0) : matchedQuizzes.length + 1
         });
       }
@@ -336,40 +327,34 @@ function showQuestion() {
 
 function checkAnswer(selectedNum, clickedBtn) {
   const q = quizzes[currentIndex];
-  const correctNum = Number(q.correct_choice);
   const allButtons = document.getElementById("choices-box").querySelectorAll("button");
 
-  allButtons.forEach((btn, idx) => {
+  allButtons.forEach((btn) => {
     btn.disabled = true;
-    if (idx + 1 === correctNum) {
-      btn.style.background = "#dcfce7";
-      btn.style.borderColor = "#16a34a";
-    }
   });
 
-  const isCorrect = selectedNum === correctNum;
-  const resultEl = document.getElementById("feedback-result");
-  if (isCorrect) {
-    score++;
-    resultEl.textContent = "⭕ 正解！";
-    resultEl.style.color = "#16a34a";
-  } else {
-    clickedBtn.style.background = "#fee2e2";
-    clickedBtn.style.borderColor = "#dc2626";
-    resultEl.textContent = `❌ 不正解（正解は ${correctNum} 番）`;
-    resultEl.style.color = "#dc2626";
+  if (clickedBtn) {
+    clickedBtn.style.background = "#e0f2fe";
+    clickedBtn.style.borderColor = "#0284c7";
   }
 
-  // DB保存用に各問題の解答履歴（選択番号・正解番号・正誤）を記録
+  // DB保存・サーバー採点用に選択内容のみ記録（正誤・正解番号はサーバーから受け取る）
   answerRecords.push({
     quiz_id: q.id,
     question_order: q.question_order || (currentIndex + 1),
-    selected_choice: selectedNum,
-    correct_choice: correctNum,
-    is_correct: isCorrect
+    selected_choice: selectedNum
   });
 
-  document.getElementById("explanation-text").textContent = q.explanation || "";
+  const resultEl = document.getElementById("feedback-result");
+  const explanationEl = document.getElementById("explanation-text");
+  if (resultEl) {
+    resultEl.textContent = "";
+    resultEl.style.display = "none";
+  }
+  if (explanationEl) {
+    explanationEl.textContent = "";
+    explanationEl.style.display = "none";
+  }
   document.getElementById("next-btn").textContent = (currentIndex + 1 < quizzes.length) ? "次の問題へ" : "結果を見る";
   document.getElementById("feedback-box").style.display = "block";
 }
@@ -444,12 +429,10 @@ function renderBadgeAnimation(targetEl, badge, spotTitle) {
   targetEl.appendChild(wrapper);
 }
 
-// データベース（quiz_logs / user_badges）へ結果を送信
-async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
+// データベース（quiz_logs / user_badges）へ結果を送信し、サーバー採点結果を受け取る
+async function saveQuizResultToDb(targetSpotId, answers) {
   const payload = {
     spot_id: targetSpotId,
-    is_cleared: isCleared,
-    score: score,
     total_questions: quizzes.length,
     answers: answers
   };
@@ -478,6 +461,63 @@ async function saveQuizResultToDb(targetSpotId, isCleared, answers) {
   }
 }
 
+function renderServerQuizResults(serverResults) {
+  const reviewEl = document.getElementById("quiz-results-review");
+  if (!reviewEl) return;
+  reviewEl.innerHTML = "";
+
+  quizzes.forEach((q, idx) => {
+    const qOrder = q.question_order || (idx + 1);
+    const ans = answerRecords[idx];
+    const matched = serverResults.find((r) =>
+      (q.id && Number(r.quiz_id) === Number(q.id)) ||
+      Number(r.question_order) === Number(qOrder)
+    );
+
+    const isCorrect = matched ? matched.is_correct === true : false;
+    const item = document.createElement("div");
+    item.className = `quiz-review-item ${matched ? (isCorrect ? "is-correct" : "is-wrong") : ""}`;
+
+    const header = document.createElement("div");
+    header.className = "quiz-review-header";
+
+    const qNumEl = document.createElement("span");
+    qNumEl.textContent = `第${idx + 1}問`;
+    const statusEl = document.createElement("span");
+    statusEl.className = `quiz-review-status ${matched ? (isCorrect ? "is-correct" : "is-wrong") : ""}`;
+    statusEl.textContent = matched ? (isCorrect ? "⭕ 正解" : "❌ 不正解") : "未判定";
+    header.appendChild(qNumEl);
+    header.appendChild(statusEl);
+
+    const qTextEl = document.createElement("p");
+    qTextEl.className = "quiz-review-question";
+    qTextEl.textContent = q.question_text || "";
+
+    const ansEl = document.createElement("p");
+    ansEl.className = "quiz-review-answer";
+    const selectedNum = ans ? Number(ans.selected_choice) : 0;
+    const selectedText = selectedNum >= 1 && selectedNum <= 4 ? (q[`choice_${selectedNum}`] || "") : "";
+    const correctNum = matched ? Number(matched.correct_choice) : 0;
+    const correctText = correctNum >= 1 && correctNum <= 4 ? (q[`choice_${correctNum}`] || "") : "";
+    ansEl.textContent = matched
+      ? `あなたの回答：${selectedNum}番 ${selectedText} / 正解：${correctNum}番 ${correctText}`
+      : `あなたの回答：${selectedNum}番 ${selectedText}`;
+
+    item.appendChild(header);
+    item.appendChild(qTextEl);
+    item.appendChild(ansEl);
+
+    if (matched && matched.explanation) {
+      const expEl = document.createElement("p");
+      expEl.className = "quiz-review-explanation";
+      expEl.textContent = matched.explanation;
+      item.appendChild(expEl);
+    }
+
+    reviewEl.appendChild(item);
+  });
+}
+
 document.getElementById("next-btn").onclick = async () => {
   currentIndex++;
   if (currentIndex < quizzes.length) {
@@ -486,16 +526,20 @@ document.getElementById("next-btn").onclick = async () => {
     document.getElementById("quiz-body").style.display = "none";
     document.getElementById("question-progress").textContent = "完了";
     document.getElementById("result-body").style.display = "block";
-    document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${score} 問正解！`;
+    document.getElementById("score-text").textContent = "採点中…";
 
-    const isCleared = quizzes.length > 0 && score === quizzes.length;
+    const reviewEl = document.getElementById("quiz-results-review");
+    if (reviewEl) reviewEl.innerHTML = "";
+    const badgeMsgEl = document.getElementById("badge-result-msg");
+    if (badgeMsgEl) badgeMsgEl.innerHTML = "";
+
     const spotTitle = canonicalSpotName;
 
-    // ログイン中であればDBにも解答履歴（正解情報）とバッジを保存
-    const saveResult = await saveQuizResultToDb(spotId, isCleared, answerRecords);
+    // サーバー採点およびDBへの保存を実行
+    const saveResult = await saveQuizResultToDb(spotId, answerRecords);
 
-    const badgeMsgEl = document.getElementById("badge-result-msg");
     if (!saveResult.ok) {
+      document.getElementById("score-text").textContent = "";
       if (badgeMsgEl) {
         badgeMsgEl.textContent = saveResult.status === 403
           ? "スポットから離れているため結果を保存できませんでした"
@@ -503,6 +547,12 @@ document.getElementById("next-btn").onclick = async () => {
       }
       return;
     }
+
+    const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
+    const correctCount = serverResults.filter((r) => r.is_correct === true).length;
+    document.getElementById("score-text").textContent = `${quizzes.length}問中${correctCount}問正解！`;
+
+    renderServerQuizResults(serverResults);
 
     const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
 
