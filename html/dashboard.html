@@ -413,6 +413,44 @@ const firedChimeKeys = new Set();
 let breakOpen = false;
 let breakDismissedKey = null;  // 手動で閉じた休憩区間のキー。その区間の間は再表示しない
 
+let chimeAudio = null;
+let chimeAudioFailed = false;
+let chimeAudioPrimed = false;
+function getChimeAudio() {
+  if (chimeAudioFailed || typeof Audio === "undefined") return null;
+  if (!chimeAudio) {
+    chimeAudio = new Audio("assets/sounds/chime.mp3");
+    chimeAudio.preload = "auto";
+    chimeAudio.addEventListener("error", () => { chimeAudioFailed = true; });
+  }
+  return chimeAudio;
+}
+function primeChimeAudio() {
+  if (chimeAudioPrimed || chimeAudioFailed) return;
+  const audio = getChimeAudio();
+  if (!audio) return;
+  try {
+    const prevVol = audio.volume;
+    audio.volume = 0;
+    const p = audio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = prevVol;
+        chimeAudioPrimed = true;
+      }).catch(() => {
+        audio.volume = prevVol;
+      });
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = prevVol;
+      chimeAudioPrimed = true;
+    }
+  } catch (e) { /* ignore */ }
+}
+
 function ensureAudio() {
   if (!chimeCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -422,8 +460,13 @@ function ensureAudio() {
   if (chimeCtx.state === "suspended") chimeCtx.resume();
   return chimeCtx;
 }
-/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext を解放する */
-document.addEventListener("pointerdown", () => { if (chimeEnabled) ensureAudio(); });
+/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext と音源 Audio を解放する */
+document.addEventListener("pointerdown", () => {
+  if (chimeEnabled) {
+    ensureAudio();
+    primeChimeAudio();
+  }
+});
 
 function playTone(freq, offset, dur) {
   const t0 = chimeCtx.currentTime + offset;
@@ -441,12 +484,31 @@ function playTone(freq, offset, dur) {
   osc.start(t0); osc2.start(t0);
   osc.stop(t0 + dur + 0.1); osc2.stop(t0 + dur + 0.1);
 }
-/* 学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
-function playChime() {
+/* フォールバック用学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
+function playChimeFallback() {
   const ctx = ensureAudio();
   if (!ctx || ctx.state !== "running") return;
   const notes = [329.63, 293.66, 261.63, 196.00, 196.00, 261.63, 293.66, 329.63];
   notes.forEach((f, i) => playTone(f, i * 0.45, 1.7));
+}
+function playChime() {
+  const audio = getChimeAudio();
+  if (audio && !chimeAudioFailed) {
+    try {
+      audio.volume = 1;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => playChimeFallback());
+      }
+      chimeAudioPrimed = true;
+      return;
+    } catch (e) {
+      playChimeFallback();
+      return;
+    }
+  }
+  playChimeFallback();
 }
 function renderChimeBtn() {
   const b = $("chime-btn");
@@ -458,8 +520,8 @@ $("chime-btn").addEventListener("click", () => {
   try { localStorage.setItem("dash-chime-enabled", chimeEnabled ? "1" : "0"); } catch (e) { /* ignore */ }
   renderChimeBtn();
   if (chimeEnabled) {
-    const ctx = ensureAudio();
-    if (ctx && ctx.resume) ctx.resume().then(() => playChime());  // 有効化の確認音
+    ensureAudio();
+    playChime();  // 有効化の確認音
   }
 });
 renderChimeBtn();
