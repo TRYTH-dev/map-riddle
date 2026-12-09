@@ -88,6 +88,7 @@
             <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">プライバシーポリシー</h1>
           </div>
           <a
+            id="header-login-link"
             href="index.html"
             aria-label="ログイン画面へ"
             class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0 whitespace-nowrap"
@@ -352,6 +353,23 @@
           window.location.href = 'index.html';
         }
       });
+
+      (function () {
+        var headerLink = document.getElementById('header-login-link');
+        if (!headerLink) return;
+        fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && data.isLinked) {
+              headerLink.textContent = 'マップへ';
+              headerLink.setAttribute('href', 'map.html');
+              headerLink.setAttribute('aria-label', 'マップ画面へ');
+            }
+          })
+          .catch(function () {
+            // 取得失敗時は現行表示（ログインへ）のまま維持
+          });
+      })();
     </script>
     <script>
       if ('serviceWorker' in navigator) {
