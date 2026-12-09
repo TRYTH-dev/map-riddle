@@ -896,6 +896,105 @@
 
         body.appendChild(dataSec);
 
+        // D9. キャッシュ制御セクション
+        const cacheSec = document.createElement("div");
+        cacheSec.className = "debug-section";
+        const cacheTitle = document.createElement("div");
+        cacheTitle.className = "debug-section-title";
+        cacheTitle.textContent = "キャッシュ制御 (D9)";
+        cacheSec.appendChild(cacheTitle);
+
+        const cacheBtnRow = document.createElement("div");
+        cacheBtnRow.className = "debug-row";
+        const swUnregBtn = document.createElement("button");
+        swUnregBtn.type = "button";
+        swUnregBtn.id = "debug-sw-unregister";
+        swUnregBtn.className = "debug-btn";
+        swUnregBtn.textContent = "SW登録解除";
+
+        const cacheClearBtn = document.createElement("button");
+        cacheClearBtn.type = "button";
+        cacheClearBtn.id = "debug-cache-clear";
+        cacheClearBtn.className = "debug-btn";
+        cacheClearBtn.textContent = "キャッシュ全削除";
+
+        const hardReloadBtn = document.createElement("button");
+        hardReloadBtn.type = "button";
+        hardReloadBtn.id = "debug-hard-reload";
+        hardReloadBtn.className = "debug-btn debug-btn-primary";
+        hardReloadBtn.textContent = "ハードリロード";
+
+        cacheBtnRow.appendChild(swUnregBtn);
+        cacheBtnRow.appendChild(cacheClearBtn);
+        cacheBtnRow.appendChild(hardReloadBtn);
+        cacheSec.appendChild(cacheBtnRow);
+
+        const cacheStatus = document.createElement("div");
+        cacheStatus.id = "debug-cache-status";
+        cacheStatus.className = "debug-status-msg";
+        cacheSec.appendChild(cacheStatus);
+
+        const swSupported = "serviceWorker" in navigator;
+        if (!swSupported) {
+          cacheStatus.textContent = "Service Worker 非対応";
+          swUnregBtn.disabled = true;
+          cacheClearBtn.disabled = true;
+          hardReloadBtn.disabled = true;
+        } else {
+          swUnregBtn.addEventListener("click", async () => {
+            try {
+              const reg = await navigator.serviceWorker.getRegistration();
+              if (!reg) {
+                cacheStatus.textContent = "登録されている Service Worker はありませんでした。";
+                cacheStatus.className = "debug-status-msg";
+              } else {
+                const ok = await reg.unregister();
+                cacheStatus.textContent = ok
+                  ? "Service Worker の登録を解除しました。"
+                  : "Service Worker の登録解除に失敗しました。";
+                cacheStatus.className = ok ? "debug-status-msg is-ok" : "debug-status-msg is-error";
+              }
+              refreshHooks.forEach((fn) => {
+                try { fn(); } catch (_) {}
+              });
+            } catch (err) {
+              cacheStatus.textContent = `SW解除エラー: ${err.message}`;
+              cacheStatus.className = "debug-status-msg is-error";
+            }
+          });
+
+          cacheClearBtn.addEventListener("click", async () => {
+            if (!("caches" in window)) {
+              cacheStatus.textContent = "Cache Storage 非対応です。";
+              cacheStatus.className = "debug-status-msg is-error";
+              return;
+            }
+            try {
+              const keys = await caches.keys();
+              if (keys.length === 0) {
+                cacheStatus.textContent = "削除対象のキャッシュはありません。";
+                cacheStatus.className = "debug-status-msg";
+              } else {
+                await Promise.all(keys.map((k) => caches.delete(k)));
+                cacheStatus.textContent = `キャッシュ削除: ${keys.join(", ")}`;
+                cacheStatus.className = "debug-status-msg is-ok";
+              }
+              refreshHooks.forEach((fn) => {
+                try { fn(); } catch (_) {}
+              });
+            } catch (err) {
+              cacheStatus.textContent = `キャッシュ削除エラー: ${err.message}`;
+              cacheStatus.className = "debug-status-msg is-error";
+            }
+          });
+
+          hardReloadBtn.addEventListener("click", () => {
+            window.location.reload();
+          });
+        }
+
+        body.appendChild(cacheSec);
+
         panel.appendChild(header);
         panel.appendChild(body);
 
@@ -964,6 +1063,7 @@
           }
         };
         refreshSwOverlay();
+        refreshHooks.add(refreshSwOverlay);
 
         let latestPos = null;
         let latestIsMock = false;
