@@ -709,6 +709,111 @@
 
         body.appendChild(badgeSec);
 
+        // D7. 進捗リセットセクション
+        const resetSec = document.createElement("div");
+        resetSec.className = "debug-section";
+        const resetTitle = document.createElement("div");
+        resetTitle.className = "debug-section-title";
+        resetTitle.textContent = "進捗リセット (D7)";
+        resetSec.appendChild(resetTitle);
+
+        const resetBtnRow = document.createElement("div");
+        resetBtnRow.className = "debug-row";
+        const resetLogsBtn = document.createElement("button");
+        resetLogsBtn.type = "button";
+        resetLogsBtn.id = "debug-reset-logs";
+        resetLogsBtn.className = "debug-btn debug-btn-danger";
+        resetLogsBtn.textContent = "解答履歴のみ";
+
+        const resetBadgesBtn = document.createElement("button");
+        resetBadgesBtn.type = "button";
+        resetBadgesBtn.id = "debug-reset-badges";
+        resetBadgesBtn.className = "debug-btn debug-btn-danger";
+        resetBadgesBtn.textContent = "バッジのみ";
+
+        const resetAllBtn = document.createElement("button");
+        resetAllBtn.type = "button";
+        resetAllBtn.id = "debug-reset-all";
+        resetAllBtn.className = "debug-btn debug-btn-danger";
+        resetAllBtn.textContent = "両方リセット";
+
+        resetBtnRow.appendChild(resetLogsBtn);
+        resetBtnRow.appendChild(resetBadgesBtn);
+        resetBtnRow.appendChild(resetAllBtn);
+        resetSec.appendChild(resetBtnRow);
+
+        const resetStatus = document.createElement("div");
+        resetStatus.id = "debug-reset-status";
+        resetStatus.className = "debug-status-msg";
+        resetSec.appendChild(resetStatus);
+
+        let lastKnownStats = null;
+        const refreshHooks = new Set();
+
+        const runReset = async (scope) => {
+          let confirmMsg = "";
+          const lCnt = lastKnownStats?.total_answers;
+          const bCnt = lastKnownStats?.total_badges;
+          if (scope === "logs") {
+            confirmMsg = typeof lCnt === "number"
+              ? `自分の解答履歴 ${lCnt} 件を削除します。元に戻せません。実行しますか？`
+              : "自分の解答履歴を削除します。元に戻せません。実行しますか？";
+          } else if (scope === "badges") {
+            confirmMsg = typeof bCnt === "number"
+              ? `自分のバッジ ${bCnt} 件を削除します。元に戻せません。実行しますか？`
+              : "自分のバッジを削除します。元に戻せません。実行しますか？";
+          } else {
+            confirmMsg = typeof lCnt === "number" && typeof bCnt === "number"
+              ? `自分の解答履歴 ${lCnt} 件・バッジ ${bCnt} 件を削除します。元に戻せません。実行しますか？`
+              : "自分の解答履歴とバッジをすべて削除します。元に戻せません。実行しますか？";
+          }
+
+          if (!window.confirm(confirmMsg)) {
+            return;
+          }
+
+          resetLogsBtn.disabled = true;
+          resetBadgesBtn.disabled = true;
+          resetAllBtn.disabled = true;
+          try {
+            const res = await fetch("/api/debug_reset.php", {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ scope }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== "ok") {
+              resetStatus.textContent = `リセット失敗: ${data.message || `HTTP ${res.status}`}`;
+              resetStatus.className = "debug-status-msg is-error";
+              return;
+            }
+            resetStatus.textContent = `削除完了 (logs: ${data.deleted_logs}件, badges: ${data.deleted_badges}件)`;
+            resetStatus.className = "debug-status-msg is-ok";
+            await refreshBadgePanel();
+            refreshHooks.forEach((fn) => {
+              try {
+                fn();
+              } catch (_) {
+                // ignore hook error
+              }
+            });
+          } catch (err) {
+            resetStatus.textContent = `通信エラー: ${err.message}`;
+            resetStatus.className = "debug-status-msg is-error";
+          } finally {
+            resetLogsBtn.disabled = false;
+            resetBadgesBtn.disabled = false;
+            resetAllBtn.disabled = false;
+          }
+        };
+
+        resetLogsBtn.addEventListener("click", () => runReset("logs"));
+        resetBadgesBtn.addEventListener("click", () => runReset("badges"));
+        resetAllBtn.addEventListener("click", () => runReset("all"));
+
+        body.appendChild(resetSec);
+
         panel.appendChild(header);
         panel.appendChild(body);
 
