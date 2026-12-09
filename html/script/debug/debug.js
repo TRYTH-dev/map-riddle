@@ -17,6 +17,7 @@
     const KEY_MOCK_ENABLED = "debug_mock_enabled";
     const KEY_MOCK_LAT = "debug_mock_lat";
     const KEY_MOCK_LNG = "debug_mock_lng";
+    const KEY_GEO_ERROR = "debug_geo_error";
 
     const safeGetStorage = (key, fallback = null) => {
       try {
@@ -100,6 +101,16 @@
       timestamp: Date.now(),
     });
 
+    const isGeoErrorEnabled = () => safeGetStorage(KEY_GEO_ERROR, "false") === "true";
+
+    const buildGeoDeniedError = () => ({
+      code: 1,
+      message: "User denied Geolocation",
+      PERMISSION_DENIED: 1,
+      POSITION_UNAVAILABLE: 2,
+      TIMEOUT: 3,
+    });
+
     const notifyCoordListeners = (pos, isMock) => {
       coordListeners.forEach((cb) => {
         try {
@@ -111,6 +122,12 @@
     };
 
     const executeGetCurrent = (success, error, options) => {
+      if (isGeoErrorEnabled()) {
+        if (typeof error === "function") {
+          setTimeout(() => error(buildGeoDeniedError()), 0);
+        }
+        return;
+      }
       const mock = getMockCoords();
       if (mock.enabled) {
         const pos = buildMockPosition(mock.lat, mock.lng);
@@ -135,6 +152,14 @@
     };
 
     const startWatchEntry = (watchId, entry) => {
+      if (isGeoErrorEnabled()) {
+        if (typeof entry.error === "function") {
+          setTimeout(() => {
+            if (activeWatchers.has(watchId)) entry.error(buildGeoDeniedError());
+          }, 0);
+        }
+        return;
+      }
       const mock = getMockCoords();
       if (mock.enabled) {
         const pos = buildMockPosition(mock.lat, mock.lng);
@@ -512,6 +537,57 @@
         });
 
         body.appendChild(mockSec);
+
+        // D4. 位置エラー再現トグル
+        const geoErrSec = document.createElement("div");
+        geoErrSec.className = "debug-section";
+        const geoErrTitle = document.createElement("div");
+        geoErrTitle.className = "debug-section-title";
+        geoErrTitle.textContent = "位置エラー再現 (D4)";
+        geoErrSec.appendChild(geoErrTitle);
+
+        const geoErrRow = document.createElement("label");
+        geoErrRow.className = "debug-label";
+        const geoErrCheckbox = document.createElement("input");
+        geoErrCheckbox.type = "checkbox";
+        geoErrCheckbox.id = "debug-geo-error";
+        geoErrCheckbox.checked = isGeoErrorEnabled();
+        const geoErrLabel = document.createElement("span");
+        geoErrLabel.textContent = "位置エラーを再現（モックより優先）";
+        geoErrRow.appendChild(geoErrCheckbox);
+        geoErrRow.appendChild(geoErrLabel);
+        geoErrSec.appendChild(geoErrRow);
+
+        const geoErrStatus = document.createElement("div");
+        geoErrStatus.className = "debug-status-msg";
+        geoErrStatus.textContent = geoErrCheckbox.checked
+          ? "ON（PERMISSION_DENIED を返却中）"
+          : "OFF";
+        geoErrSec.appendChild(geoErrStatus);
+
+        geoErrCheckbox.addEventListener("change", () => {
+          const enabled = geoErrCheckbox.checked;
+          safeSetStorage(KEY_GEO_ERROR, enabled ? "true" : "false");
+          geoErrStatus.textContent = enabled
+            ? "ON（PERMISSION_DENIED を返却中）"
+            : "OFF";
+          if (enabled) {
+            const errObj = buildGeoDeniedError();
+            activeWatchers.forEach((entry) => {
+              if (typeof entry.error === "function") {
+                try {
+                  entry.error(errObj);
+                } catch (_) {
+                  // ignore callback error
+                }
+              }
+            });
+          } else if (getMockCoords().enabled) {
+            notifyAllWatchersWithMock();
+          }
+        });
+
+        body.appendChild(geoErrSec);
 
         panel.appendChild(header);
         panel.appendChild(body);
