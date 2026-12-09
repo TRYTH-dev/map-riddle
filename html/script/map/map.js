@@ -414,33 +414,28 @@ const kobeSpots = [
 const kobeMarkers = L.layerGroup().addTo(map);
 const kobeMarkerEntries = [];
 
+// 通常スポットに使う青いピンアイコン
+const defaultPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-default.svg",
+  className: "custom-default-pin",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
+
 // 検索ヒット時に使う赤いピンアイコン
-const searchPinIcon = L.divIcon({
+const searchPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-search.svg",
   className: "custom-search-pin",
-  html: `<div style="
-    width: 28px; height: 28px;
-    background: #ef4444; border: 3px solid #ffffff;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-    display: flex; align-items: center; justify-content: center;
-  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28]
 });
 
 // 獲得済みスポットに使うグレーのピンアイコン
-const acquiredPinIcon = L.divIcon({
+const acquiredPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-acquired.svg",
   className: "custom-acquired-pin",
-  html: `<div style="
-    width: 28px; height: 28px;
-    background: #94a3b8; border: 3px solid #ffffff;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-    display: flex; align-items: center; justify-content: center;
-  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28]
@@ -515,7 +510,7 @@ function renderKobeSpots(filterKeyword = "") {
 
     const markerOptions = isMatched
       ? { icon: searchPinIcon }
-      : (isAcquired ? { icon: acquiredPinIcon } : {});
+      : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
 
     const popupEl = buildSpotPopupElement({
@@ -718,7 +713,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
         const markerOptions = isMatched
           ? { icon: searchPinIcon }
-          : (isAcquired ? { icon: acquiredPinIcon } : {});
+          : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
         const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
         const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
