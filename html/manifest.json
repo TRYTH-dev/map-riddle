@@ -1,6 +1,6 @@
 {
-  "name": "map-riddle",
-  "short_name": "map-riddle",
+  "name": "観光地コレクション",
+  "short_name": "観コレ",
   "start_url": "/index.html",
   "display": "standalone",
   "icons": [
