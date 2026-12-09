@@ -995,6 +995,72 @@
 
         body.appendChild(cacheSec);
 
+        // D10. 言語クイック切替セクション
+        const langSec = document.createElement("div");
+        langSec.className = "debug-section";
+        const langTitle = document.createElement("div");
+        langTitle.className = "debug-section-title";
+        langTitle.textContent = "言語クイック切替 (D10)";
+        langSec.appendChild(langTitle);
+
+        const langBtnRow = document.createElement("div");
+        langBtnRow.className = "debug-row";
+        const langs = ["ja", "zh-CN", "ko", "en"];
+        const langButtons = [];
+
+        const langStatus = document.createElement("div");
+        langStatus.id = "debug-lang-status";
+        langStatus.className = "debug-status-msg";
+
+        const langReloadBtn = document.createElement("button");
+        langReloadBtn.type = "button";
+        langReloadBtn.id = "debug-lang-reload";
+        langReloadBtn.className = "debug-btn debug-btn-primary";
+        langReloadBtn.textContent = "再読み込み";
+        langReloadBtn.style.display = "none";
+        langReloadBtn.addEventListener("click", () => window.location.reload());
+
+        const applyLang = (nextLang) => {
+          const selectEl = document.querySelector("[data-language]");
+          if (selectEl) {
+            selectEl.value = nextLang;
+            selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+            langStatus.textContent = `言語を ${nextLang} に切り替えました。`;
+            langStatus.className = "debug-status-msg is-ok";
+            langReloadBtn.style.display = "none";
+          } else {
+            safeSetStorage("kobe_language", nextLang);
+            try {
+              document.cookie = `kobe_language=${nextLang}; Path=/; SameSite=Lax; Max-Age=31536000`;
+            } catch (_) {
+              // ignore cookie error
+            }
+            langStatus.textContent = `${nextLang} を保存しました。再読み込みで反映されます。`;
+            langStatus.className = "debug-status-msg";
+            langReloadBtn.style.display = "inline-block";
+          }
+        };
+
+        for (const code of langs) {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "debug-btn";
+          b.dataset.debugLang = code;
+          b.textContent = code;
+          b.addEventListener("click", () => applyLang(code));
+          langBtnRow.appendChild(b);
+          langButtons.push(b);
+        }
+
+        langSec.appendChild(langBtnRow);
+        const langFeedbackRow = document.createElement("div");
+        langFeedbackRow.className = "debug-row";
+        langFeedbackRow.appendChild(langStatus);
+        langFeedbackRow.appendChild(langReloadBtn);
+        langSec.appendChild(langFeedbackRow);
+
+        body.appendChild(langSec);
+
         panel.appendChild(header);
         panel.appendChild(body);
 
