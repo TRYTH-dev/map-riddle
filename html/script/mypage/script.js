@@ -298,7 +298,7 @@ async function loadMypageAreas(currentUser = null) {
       unanswered: "Unanswered",
       summary: (c, t) => `${c}/${t} questions correct (${t} questions)`,
       ratePill: (c, t, r) => `🎯 ${c}/${t} questions (${r}%)`,
-      scoreDisplay: (s) => `Score: <span class="score-highlight">${s}</span> / 100`,
+      scoreDisplay: (s) => `Score: <span class="score-highlight">${s} points</span> / 100 points`,
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
       headerInfo: (name, t, c) => `${name} Sightseeing Quiz (${t} questions / ${c} completed)`,

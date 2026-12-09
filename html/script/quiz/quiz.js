@@ -550,7 +550,7 @@ document.getElementById("next-btn").onclick = async () => {
 
     const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
     const correctCount = serverResults.filter((r) => r.is_correct === true).length;
-    document.getElementById("score-text").textContent = `${quizzes.length}問中${correctCount}問正解！`;
+    document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${correctCount} 問正解！`;
 
     renderServerQuizResults(serverResults);
 
