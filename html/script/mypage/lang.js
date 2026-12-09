@@ -2,7 +2,7 @@
   const translations = {
     ja: {
       // 共通・ナビゲーション
-      app_title: "神戸観光クイズ",
+      app_title: "観コレ",
       nav_map: "マップ",
       nav_stamp_history: "スタンプ履歴",
       nav_mypage: "マイページ",
@@ -11,7 +11,7 @@
       btn_close: "閉じる",
 
       // マイページ・アカウント関連
-      page_title_mypage: "マイページ - 神戸観光クイズ",
+      page_title_mypage: "マイページ - 観コレ",
       mypage_title: "マイページ",
       guest_user: "ゲストユーザー",
       not_linked: "未連携",
@@ -47,14 +47,14 @@
       taken_suffix: "回受験",
 
       // マップ画面（map.html）
-      page_title_map: "マップ - 神戸観光クイズ",
+      page_title_map: "マップ - 観コレ",
       map_search_placeholder: "スポット名・エリアで検索...",
       btn_start_quiz: "クイズに挑戦する",
       btn_spot_detail: "詳細を見る",
       filter_all: "すべて",
 
       // スタンプ履歴・バッジ画面（badge.html）
-      page_title_badge: "スタンプ履歴 - 神戸観光クイズ",
+      page_title_badge: "スタンプ履歴 - 観コレ",
       badge_title: "スタンプ履歴",
       stamp_book_title: "神戸市観光スタンプ帳",
       stamp_hero_sub: "スポットを訪れて全問正解するとスタンプ（バッジ）が貯まります",
@@ -66,7 +66,7 @@
     },
     en: {
       // Common & Navigation
-      app_title: "Kobe Sightseeing Quiz",
+      app_title: "Landmark Collection",
       nav_map: "Map",
       nav_stamp_history: "Stamp History",
       nav_mypage: "My Page",
@@ -75,7 +75,7 @@
       btn_close: "Close",
 
       // My Page & Account
-      page_title_mypage: "My Page - Kobe Sightseeing Quiz",
+      page_title_mypage: "My Page - Landmark Collection",
       mypage_title: "My Page",
       guest_user: "Guest User",
       not_linked: "Not Linked",
@@ -111,14 +111,14 @@
       taken_suffix: "x Taken",
 
       // Map Page
-      page_title_map: "Map - Kobe Sightseeing Quiz",
+      page_title_map: "Map - Landmark Collection",
       map_search_placeholder: "Search by spot or area...",
       btn_start_quiz: "Take Quiz",
       btn_spot_detail: "View Details",
       filter_all: "All",
 
       // Stamp / Badge Page
-      page_title_badge: "Stamp History - Kobe Sightseeing Quiz",
+      page_title_badge: "Stamp History - Landmark Collection",
       badge_title: "Stamp History",
       stamp_book_title: "Kobe Sightseeing Stamp Book",
       stamp_hero_sub: "Answer all quiz questions correctly at each spot to earn stamps",
@@ -130,7 +130,7 @@
     },
     zh: {
       // 通用与导航
-      app_title: "神户观光问答",
+      app_title: "観コレ",
       nav_map: "地图",
       nav_stamp_history: "印章记录",
       nav_mypage: "个人中心",
@@ -139,7 +139,7 @@
       btn_close: "收起",
 
       // 个人中心与账号
-      page_title_mypage: "个人中心 - 神户观光问答",
+      page_title_mypage: "个人中心 - 観コレ",
       mypage_title: "个人中心",
       guest_user: "游客用户",
       not_linked: "未绑定",
@@ -176,14 +176,14 @@
       taken_suffix: "次参加",
 
       // 地图页面
-      page_title_map: "地图 - 神户观光问答",
+      page_title_map: "地图 - 観コレ",
       map_search_placeholder: "按景点或区域搜索...",
       btn_start_quiz: "开始问答",
       btn_spot_detail: "查看详情",
       filter_all: "全部",
 
       // 印章记录页面
-      page_title_badge: "印章记录 - 神户观光问答",
+      page_title_badge: "印章记录 - 観コレ",
       badge_title: "印章记录",
       stamp_book_title: "神户观光印章册",
       stamp_hero_sub: "在各景点全部答对问答即可获得印章（徽章）",
