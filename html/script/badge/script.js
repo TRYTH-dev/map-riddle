@@ -18,21 +18,11 @@ function localizeBadgeText(primaryText, fallbackText = "") {
   return translated || primaryText || fallbackText || "";
 }
 
-// ★【追加】SQLのVALUESやSELECT句のカンマ区切り値を安全に分割するヘルパー（クイズ画面と共通仕様）
-function splitSqlValues(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
-    }
-    return v === "NULL" ? null : v;
-  });
-}
+// SQLパース共通ヘルパー（splitSqlValues / stripSqlComments / extractSqlValueRows）は script/common/sql-utils.js を利用
 
 // ★【追加】badge.sql から全スポットのバッジ情報（画像パス・バッジ名）を抽出してマップ化
 function parseAllBadgesSql(sql) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
   const badgeMap = {};
 
   const registerRow = (cols) => {
@@ -66,7 +56,7 @@ function parseAllBadgesSql(sql) {
   const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let vMatch;
   while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[1]);
     for (const rowStr of rowMatches) {
       registerRow(splitSqlValues(rowStr.slice(1, -1)));
     }

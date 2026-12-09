@@ -127,20 +127,10 @@ if (!spotId) {
     });
 }
 
-// SQLのVALUESやSELECT句のカンマ区切り値を安全に分割する共通ヘルパー
-function splitSqlValues(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
-    }
-    return v === "NULL" ? null : v;
-  });
-}
+// SQLパース共通ヘルパーは script/common/sql-utils.js の splitSqlValues / stripSqlComments / extractSqlValueRows を利用
 
 function parseSeedSql(sql, targetSpotId) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
   let spotName = `スポット ID: ${targetSpotId}`;
   let spotLat = NaN;
   let spotLng = NaN;
@@ -150,7 +140,7 @@ function parseSeedSql(sql, targetSpotId) {
   const spotsRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let sMatch;
   while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
-    const rowMatches = sMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(sMatch[1]);
     for (const rowStr of rowMatches) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (Number(cols[0]) === targetSpotId) {
@@ -200,7 +190,7 @@ function parseSeedSql(sql, targetSpotId) {
     const expIdx = colNames.indexOf("explanation");
     const ordIdx = colNames.indexOf("question_order");
 
-    const rowMatches = vMatch[2].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[2]);
     for (const rowStr of rowMatches) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (spotIdx !== -1 && Number(cols[spotIdx]) === targetSpotId) {
@@ -226,7 +216,7 @@ function parseSeedSql(sql, targetSpotId) {
 
 // badge.sql から対象 spot_id のバッジ情報（画像パス含む）を抽出
 function parseBadgeSql(sql, targetSpotId) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
 
   const parseRow = (cols) => {
     if (Number(cols[0]) !== targetSpotId) return null;
@@ -261,7 +251,7 @@ function parseBadgeSql(sql, targetSpotId) {
   const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let vMatch;
   while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[1]);
     for (const rowStr of rowMatches) {
       const parsed = parseRow(splitSqlValues(rowStr.slice(1, -1)));
       if (parsed) return parsed;
