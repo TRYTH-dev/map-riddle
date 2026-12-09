@@ -221,3 +221,48 @@
 .debug-status-msg.is-ok {
   color: #86efac;
 }
+
+/* D5. 情報オーバーレイ（左下固定・等幅・固定幅・操作を妨げない） */
+.debug-info-overlay {
+  position: fixed;
+  left: 8px;
+  bottom: 80px;
+  width: 248px;
+  z-index: 99990;
+  pointer-events: none;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(51, 65, 85, 0.75);
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  backdrop-filter: blur(4px);
+}
+
+.debug-overlay-line {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.debug-overlay-mock {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.debug-overlay-gps {
+  display: inline-block;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: #0284c7;
+  color: #ffffff;
+  font-weight: 700;
+}

@@ -257,6 +257,17 @@
     }
 
     // 共通 SQL 行分割＆spots パース（D3/D5/D6 用）
+    const calculateDistanceMeters = (lat1, lng1, lat2, lng2) => {
+      const earthRadiusM = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+      return earthRadiusM * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+    };
+
     const splitSqlValues = (str) =>
       (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map((v) => {
         const t = v.trim();
@@ -606,6 +617,131 @@
         document.body.appendChild(toggleBtn);
         document.body.appendChild(panel);
         applyPanelOpen(safeGetStorage(KEY_PANEL_OPEN, "false") === "true");
+
+        // D5. 情報オーバーレイ（左下固定）
+        const overlay = document.createElement("div");
+        overlay.id = "debug-info-overlay";
+        overlay.className = "debug-info-overlay";
+        overlay.setAttribute("aria-hidden", "true");
+
+        const lineCoord = document.createElement("div");
+        lineCoord.className = "debug-overlay-line";
+        lineCoord.id = "debug-ov-coord";
+
+        const lineNearest = document.createElement("div");
+        lineNearest.className = "debug-overlay-line";
+        lineNearest.id = "debug-ov-nearest";
+
+        const lineUser = document.createElement("div");
+        lineUser.className = "debug-overlay-line";
+        lineUser.id = "debug-ov-user";
+
+        const lineSw = document.createElement("div");
+        lineSw.className = "debug-overlay-line";
+        lineSw.id = "debug-ov-sw";
+
+        overlay.appendChild(lineCoord);
+        overlay.appendChild(lineNearest);
+        overlay.appendChild(lineUser);
+        overlay.appendChild(lineSw);
+        document.body.appendChild(overlay);
+
+        lineUser.textContent = currentUser
+          ? `USR: ${currentUser.name || "-"} <${currentUser.email || "-"}>`
+          : "USR: 未ログイン";
+
+        const refreshSwOverlay = async () => {
+          try {
+            let swLabel = "非対応";
+            if ("serviceWorker" in navigator) {
+              const reg = await navigator.serviceWorker.getRegistration();
+              swLabel = reg ? "登録あり" : "登録なし";
+            }
+            let cacheLabel = "none";
+            if ("caches" in window) {
+              const keys = await caches.keys();
+              cacheLabel = keys.length > 0 ? keys.join(",") : "none";
+            }
+            lineSw.textContent = `SW: ${swLabel} | Cache: ${cacheLabel}`;
+          } catch (_) {
+            lineSw.textContent = "SW: 取得失敗";
+          }
+        };
+        refreshSwOverlay();
+
+        let latestPos = null;
+        let latestIsMock = false;
+        let loadedSpotsCache = [];
+
+        const renderCoordOverlay = () => {
+          if (!latestPos || !latestPos.coords) {
+            const mock = getMockCoords();
+            if (mock.enabled) {
+              latestPos = buildMockPosition(mock.lat, mock.lng);
+              latestIsMock = true;
+            } else {
+              lineCoord.textContent = isGeoErrorEnabled()
+                ? "POS: ERR (位置エラー再現中)"
+                : "POS: 取得待ち…";
+              lineNearest.textContent = "NEAR: -";
+              return;
+            }
+          }
+
+          const { latitude, longitude, accuracy } = latestPos.coords;
+          const accText = Number.isFinite(accuracy) ? ` ±${Math.round(accuracy)}m` : "";
+          lineCoord.innerHTML = "";
+          const badge = document.createElement("span");
+          badge.className = latestIsMock ? "debug-overlay-mock" : "debug-overlay-gps";
+          badge.textContent = latestIsMock ? "MOCK" : "GPS";
+          lineCoord.appendChild(badge);
+          lineCoord.appendChild(
+            document.createTextNode(` ${latitude.toFixed(6)}, ${longitude.toFixed(6)}${accText}`)
+          );
+
+          if (loadedSpotsCache.length > 0) {
+            let nearest = null;
+            let bestDist = Infinity;
+            for (const sp of loadedSpotsCache) {
+              const d = calculateDistanceMeters(latitude, longitude, sp.lat, sp.lng);
+              if (d < bestDist) {
+                bestDist = d;
+                nearest = sp;
+              }
+            }
+            if (nearest) {
+              lineNearest.textContent = `NEAR: #${nearest.id} ${nearest.name} (${Math.round(bestDist)}m)`;
+            }
+          } else {
+            lineNearest.textContent = "NEAR: 読込中…";
+          }
+        };
+
+        coordListeners.add((pos, isMock) => {
+          latestPos = pos;
+          latestIsMock = isMock;
+          renderCoordOverlay();
+        });
+
+        loadUnifiedSpots().then((spots) => {
+          loadedSpotsCache = spots;
+          renderCoordOverlay();
+        });
+
+        renderCoordOverlay();
+        if (navigator.geolocation && typeof navigator.geolocation.watchPosition === "function") {
+          navigator.geolocation.watchPosition(
+            (pos) => {
+              latestPos = pos;
+              latestIsMock = getMockCoords().enabled;
+              renderCoordOverlay();
+            },
+            () => {
+              renderCoordOverlay();
+            },
+            { enableHighAccuracy: true, maximumAge: 3000, timeout: 10000 }
+          );
+        }
       });
     };
 
