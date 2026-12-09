@@ -15,6 +15,25 @@
     const ADMIN_EMAIL = "tryth.dev@gmail.com";
     const KEY_PANEL_OPEN = "debug_panel_open";
 
+    const onBodyReady = (fn) => {
+      if (document.body) {
+        fn();
+      } else {
+        document.addEventListener("DOMContentLoaded", fn, { once: true });
+      }
+    };
+
+    // D2. 環境バッジ（G1合格時は管理者・一般・未ログインを問わず左上にSTAGING帯を表示）
+    onBodyReady(() => {
+      if (!document.body || document.getElementById("debug-staging-banner")) return;
+      const banner = document.createElement("div");
+      banner.id = "debug-staging-banner";
+      banner.className = "debug-staging-banner";
+      banner.textContent = "STAGING";
+      banner.setAttribute("aria-hidden", "true");
+      document.body.appendChild(banner);
+    });
+
     const safeGetStorage = (key, fallback = null) => {
       try {
         const v = localStorage.getItem(key);
