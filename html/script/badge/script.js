@@ -1,21 +1,28 @@
 let appData = null;
 let activeCategoryId = "all";
 
-// ★【追加】SQLのVALUESやSELECT句のカンマ区切り値を安全に分割するヘルパー（クイズ画面と共通仕様）
-function splitSqlValues(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
+function localizeBadgeText(primaryText, fallbackText = "") {
+  if (typeof KobeLanguage === "undefined" || typeof KobeLanguage.text !== "function") {
+    return primaryText || fallbackText || "";
+  }
+  const translated = primaryText ? KobeLanguage.text(primaryText) : "";
+  if (primaryText && translated && translated !== primaryText) {
+    return translated;
+  }
+  if (fallbackText && fallbackText !== primaryText) {
+    const fbTranslated = KobeLanguage.text(fallbackText);
+    if (fbTranslated && fbTranslated !== fallbackText) {
+      return fbTranslated;
     }
-    return v === "NULL" ? null : v;
-  });
+  }
+  return translated || primaryText || fallbackText || "";
 }
+
+// SQLパース共通ヘルパー（splitSqlValues / stripSqlComments / extractSqlValueRows）は script/common/sql-utils.js を利用
 
 // ★【追加】badge.sql から全スポットのバッジ情報（画像パス・バッジ名）を抽出してマップ化
 function parseAllBadgesSql(sql) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
   const badgeMap = {};
 
   const registerRow = (cols) => {
@@ -49,7 +56,7 @@ function parseAllBadgesSql(sql) {
   const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let vMatch;
   while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[1]);
     for (const rowStr of rowMatches) {
       registerRow(splitSqlValues(rowStr.slice(1, -1)));
     }
@@ -65,57 +72,90 @@ function parseAllBadgesSql(sql) {
   return badgeMap;
 }
 
-// ★【追加】DBの user_badges とも連動させる同期関数（ログイン中のみ反映）
-async function syncUserBadgesFromDb(badgeSqlMap) {
-  try {
-    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
-    if (!res.ok) return;
-    const data = await res.json();
+// ★【追加】DBの user_badges とも連動させる同期関数（並列取得済みレスポンスから統合）
+function mergeUserBadgesToLocalStorage(data, badgeSqlMap) {
+  if (data && data.status === "ok" && Array.isArray(data.badges)) {
+    const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
+    let isUpdated = false;
 
-    if (data.status === "ok" && Array.isArray(data.badges)) {
-      const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
-      let isUpdated = false;
-
-      data.badges.forEach(row => {
-        const idStr = String(row.spot_id);
-        const sqlBadge = badgeSqlMap[idStr];
-        if (!saved[idStr] || !saved[idStr].isCollected) {
-          saved[idStr] = {
-            isCollected: true,
-            date: row.earned_date || "獲得済み",
-            name: sqlBadge?.name || "",
-            imagePath: sqlBadge?.imagePath || "",
-            icon: sqlBadge?.icon || "🏅"
-          };
-          isUpdated = true;
-        }
-      });
-
-      if (isUpdated) {
-        localStorage.setItem("collectedStamps", JSON.stringify(saved));
+    data.badges.forEach(row => {
+      const idStr = String(row.spot_id);
+      const sqlBadge = badgeSqlMap[idStr];
+      if (!saved[idStr] || !saved[idStr].isCollected) {
+        saved[idStr] = {
+          isCollected: true,
+          date: row.earned_date || "獲得済み",
+          name: sqlBadge?.name || "",
+          imagePath: sqlBadge?.imagePath || "",
+          icon: sqlBadge?.icon || "🏅"
+        };
+        isUpdated = true;
       }
+    });
+
+    if (isUpdated) {
+      localStorage.setItem("collectedStamps", JSON.stringify(saved));
     }
-  } catch (err) {
-    console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
   }
 }
 
-// 1. データ取得（badge.sql と連動し、クイズ成功で保存された分だけ .png バッジを表示）
+function renderBadgeLoadError(message, showRetry = true) {
+  const grid = document.getElementById("stamp-grid");
+  if (!grid) return;
+  const retryHtml = showRetry
+    ? `<button type="button" onclick="window.location.reload()" class="mt-3 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">再読み込み</button>`
+    : "";
+  grid.innerHTML = `<div class="col-span-full py-10 px-4 text-center bg-white rounded-xl border border-red-200 text-red-600 text-sm font-medium">${message}${retryHtml ? `<div>${retryHtml}</div>` : ""}</div>`;
+}
+
+// 1. データ取得（badge.sql と DB API を並列取得し、クイズ成功で保存された分だけ .png バッジを表示）
 async function loadData() {
-  // ★【追加】badge.sql を読み込んで解析
   let badgeSqlMap = {};
+  let badgeSqlFailed = false;
+  let dbApiError = null;
+  let dbBadgeData = null;
+
   try {
-    const res = await fetch("badge.sql");
-    if (res.ok) {
-      const badgeSqlText = await res.text();
-      badgeSqlMap = parseAllBadgesSql(badgeSqlText);
+    const [badgeSqlResult, dbBadgesResult] = await Promise.all([
+      fetch("badge.sql")
+        .then(res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.text();
+        })
+        .catch(err => {
+          badgeSqlFailed = true;
+          console.warn("badge.sql 読み込みスキップ:", err);
+          return "";
+        }),
+      fetch("api/get_user_badges.php", { credentials: "include" })
+        .then(async res => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return res.json();
+        })
+        .catch(err => {
+          dbApiError = err;
+          console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
+          return null;
+        })
+    ]);
+
+    if (badgeSqlResult) {
+      badgeSqlMap = parseAllBadgesSql(badgeSqlResult);
+    }
+    dbBadgeData = dbBadgesResult;
+    if (dbBadgeData) {
+      mergeUserBadgesToLocalStorage(dbBadgeData, badgeSqlMap);
     }
   } catch (err) {
-    console.warn("badge.sql 読み込みスキップ:", err);
+    console.error("スタンプ帳データ取得エラー:", err);
+    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
+    return;
   }
 
-  // ★【追加】ログインユーザーであればDBの獲得情報もローカルに統合
-  await syncUserBadgesFromDb(badgeSqlMap);
+  if (badgeSqlFailed && dbApiError) {
+    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
+    return;
+  }
 
   const saved = JSON.parse(localStorage.getItem("collectedStamps") || "{}");
 
@@ -184,6 +224,7 @@ async function loadData() {
 
         return {
           ...stamp,
+          canonicalName: stamp.name,
           name: sqlBadge?.name || stamp.name, // badge.sql側に名前があれば反映
           isCollected: true,
           date: hit.date || "獲得済み",
@@ -192,12 +233,22 @@ async function loadData() {
       }
       return {
         ...stamp,
+        canonicalName: stamp.name,
         name: sqlBadge?.name || stamp.name
       };
     })
   };
 
   renderApp();
+  if (dbApiError) {
+    const grid = document.getElementById("stamp-grid");
+    if (grid) {
+      grid.insertAdjacentHTML(
+        "afterbegin",
+        `<div id="badge-sync-error" class="col-span-full px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2"><span>サーバーから獲得情報を取得できませんでした。</span><button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded-md bg-amber-600 text-white font-semibold shrink-0 cursor-pointer">再読み込み</button></div>`
+      );
+    }
+  }
 }
 
 // 2. 画面全体の描画更新
@@ -256,20 +307,21 @@ function renderStamps() {
     : appData.stamps.filter(s => s.categoryId === activeCategoryId);
 
   displayStamps.forEach(stamp => {
+    const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
     if (stamp.isCollected && stamp.badgeImg) {
       // ★【修正】万が一 .png が見つからない場合でも絵文字アイコン（stamp.icon）を表示するフォールバックを追加
       html += `
         <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
           <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
-            <img src="${stamp.badgeImg}" alt="${stamp.name} バッジ"
+            <img src="${stamp.badgeImg}" alt="${displayName} バッジ"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
                  class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
             <span style="display:none;" class="text-xl">${stamp.icon || "🏅"}</span>
             <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
           </div>
           <div class="mt-1.5 w-full">
-            <span class="text-xs font-bold text-slate-800 block truncate">${stamp.name}</span>
+            <span class="text-xs font-bold text-slate-800 block truncate">${displayName}</span>
             <span class="text-[10px] text-emerald-600 font-medium scale-90 block mt-0.5">${stamp.date}</span>
           </div>
         </div>`;
@@ -283,7 +335,7 @@ function renderStamps() {
             </svg>
           </div>
           <div class="mt-1 w-full">
-            <span class="text-xs font-medium text-slate-600 block truncate">${stamp.name}</span>
+            <span class="text-xs font-medium text-slate-600 block truncate">${displayName}</span>
             <span class="text-[10px] text-slate-400 block mt-0.5">未獲得・接近で解放</span>
           </div>
         </div>`;
@@ -314,10 +366,11 @@ function openBadgeModal(stampId) {
   const descEl = document.getElementById("modal-spot-desc");
   if (!modal || !visualEl || !nameEl || !statusEl) return;
 
+  const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
   if (areaEl) {
     areaEl.textContent = stamp.shortArea || "";
   }
-  nameEl.textContent = stamp.name || "";
+  nameEl.textContent = displayName;
 
   visualEl.innerHTML = "";
   if (stamp.isCollected && stamp.badgeImg) {
@@ -383,6 +436,12 @@ function closeBadgeModal() {
     }
   });
 })();
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]") && appData) {
+    setTimeout(() => renderApp(), 0);
+  }
+});
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
 loadData();

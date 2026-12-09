@@ -12,6 +12,7 @@
   <script src="script/badge/tailwind-config.js"></script>
   <link rel="stylesheet" href="css/badge/style.css">
 <link rel="stylesheet" href="script/i18n/language.css">
+<link rel="stylesheet" href="script/debug/debug.css?v=1">
 <script src="script/i18n/catalog.js"></script>
 <script src="script/i18n/language.js"></script>
 <script src="/script/auth-guard.js?v=7"></script>
@@ -72,7 +73,7 @@
 
         <!-- スタンプ一覧グリッド -->
         <div id="stamp-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-          <!-- JSでスタンプが生成されます -->
+          <div class="col-span-full py-10 text-center text-sm font-medium text-slate-500">スタンプを読み込み中...</div>
         </div>
       </div>
     </div>
@@ -114,7 +115,9 @@
   </div>
 
   <!-- 動的処理用 JavaScript -->
-  <script src="script/badge/script.js"></script>
+  <script src="script/common/sql-utils.js?v=1"></script>
+  <script src="script/debug/debug.js?v=1"></script>
+  <script src="script/badge/script.js?v=4"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

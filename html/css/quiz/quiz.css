@@ -185,3 +185,12 @@ header h1 {
     transform: translateY(0);
   }
 }
+
+@media (max-width: 640px) {
+  #quiz-container {
+    box-sizing: border-box;
+    width: calc(100% - 24px);
+    margin: 16px auto;
+    padding: 18px 16px;
+  }
+}

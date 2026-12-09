@@ -4,7 +4,38 @@ declare(strict_types=1);
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
+
 // 1. JSONデータの受け取りと検証
+
+// 1. セッションからユーザーIDを取得（getSessionUserId() と同じ優先順・正の整数のみ採用）
+$userId = 0;
+foreach ([
+    $_SESSION['user']['id'] ?? null,
+    $_SESSION['user_id'] ?? null,
+    $_SESSION['id'] ?? null,
+] as $candidateUserId) {
+    if ($candidateUserId !== null && $candidateUserId !== '' && is_numeric($candidateUserId) && (int)$candidateUserId > 0) {
+        $userId = (int)$candidateUserId;
+        break;
+    }
+}
+
+/* 
+// 【パターンB】ログイン必須にする場合は上の1行を消し、以下のコメントを解除してください
+if ($rawUserId === null) {
+    http_response_code(401);
+    echo json_encode([
+        'status' => 'error',
+        'message' => '未ログインのため保存しませんでした',
+        'session_keys' => array_keys($_SESSION)
+    ]);
+    exit;
+}
+$userId = (int)$rawUserId;
+*/
+
+// 2. JSONデータの受け取りと検証
+
 $data = json_decode(file_get_contents('php://input'), true);
 
 if (!$data || !isset($data['spot_id'], $data['answers']) || !is_array($data['answers'])) {

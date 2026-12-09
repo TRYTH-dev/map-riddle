@@ -7,8 +7,9 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=6">
+  <link rel="stylesheet" href="css/mypage/style.css?v=7">
   <link rel="stylesheet" href="script/i18n/language.css">
+  <link rel="stylesheet" href="script/debug/debug.css?v=1">
   <script src="script/i18n/catalog.js"></script>
   <script src="script/i18n/language.js"></script>
   <script src="/script/auth-guard.js?v=7"></script>
@@ -83,6 +84,27 @@
         >
           ログアウト
         </button>
+
+        <button
+          type="button"
+          id="deleteAccountBtn"
+          class="account-btn delete-account-btn"
+          style="display: none;"
+        >
+          アカウントを削除
+        </button>
+      </div>
+    </section>
+
+    <!-- アカウント削除 2段階確認ボックス -->
+    <section id="deleteAccountConfirmBox" class="card delete-confirm-card" style="display: none;" aria-live="polite">
+      <p id="deleteAccountWarningText" class="delete-confirm-warning">
+        解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。
+      </p>
+      <div id="deleteAccountErrorMsg" class="delete-confirm-error" style="display: none;"></div>
+      <div class="delete-confirm-actions">
+        <button type="button" id="confirmDeleteAccountBtn" class="confirm-delete-btn">本当に削除する</button>
+        <button type="button" id="cancelDeleteAccountBtn" class="cancel-delete-btn">キャンセル</button>
       </div>
     </section>
 
@@ -120,7 +142,8 @@
   </nav>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="script/mypage/script.js?v=8"></script>
+  <script src="script/debug/debug.js?v=1"></script>
+  <script src="script/mypage/script.js?v=11"></script>
   <script src="script/mypage/lang.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -13,6 +13,13 @@ let isAdminGateSkipped = false; // 管理者例外でGPSゲートをスキップ
 
 const QUIZ_ALLOWED_RADIUS_M = 50;
 
+function localizeQuizSpotName(name) {
+  if (!name) return "";
+  return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text(name)
+    : name;
+}
+
 function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
   const earthRadiusM = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -81,59 +88,94 @@ if (!spotId) {
   alert(alertMsg);
   window.location.href = "map.html";
 } else {
-  // seed_spots_quiz.sql と badge.sql を同時に読み込む
-  Promise.all([
-    fetch("seed_spots_quiz.sql").then(res => {
-      if (!res.ok) throw new Error(`seed_spots_quiz.sql HTTPエラー: ${res.status}`);
-      return res.text();
-    }),
-    fetch("badge.sql")
-      .then(res => (res.ok ? res.text() : ""))
-      .catch(err => {
-        console.warn("badge.sql 読み込みスキップ:", err);
-        return "";
-      })
-  ])
-    .then(([quizSqlText, badgeSqlText]) => {
-      const result = parseSeedSql(quizSqlText, spotId);
-      quizzes = result.quizzes;
-      canonicalSpotName = result.spotName;
-      document.getElementById("spot-title").textContent = result.spotName;
+  // DB API (get_quizzes.php) と badge.sql を同時に読み込む（API失敗/0件時は seed_spots_quiz.sql へフォールバック）
+  const apiFetchPromise = fetch(`api/get_quizzes.php?spot_id=${encodeURIComponent(spotId)}`, {
+    credentials: "include"
+  })
+    .then(async (res) => {
+      if (!res.ok) {
+        return { ok: false, reason: `HTTP ${res.status}` };
+      }
+      const rows = await res.json();
+      if (!Array.isArray(rows)) {
+        return { ok: false, reason: "invalid response format" };
+      }
+      return { ok: true, rows };
+    })
+    .catch((err) => ({ ok: false, reason: err?.message || "network error" }));
 
+  const badgeFetchPromise = fetch("badge.sql")
+    .then(res => (res.ok ? res.text() : ""))
+    .catch(err => {
+      console.warn("badge.sql 読み込みスキップ:", err);
+      return "";
+    });
+
+  Promise.all([apiFetchPromise, badgeFetchPromise])
+    .then(async ([apiResult, badgeSqlText]) => {
       // badge.sql から該当スポットのバッジ情報を取得
       if (badgeSqlText) {
         badgeData = parseBadgeSql(badgeSqlText, spotId);
       }
 
-      if (quizzes.length === 0) {
-        document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
-        document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
+      if (apiResult.ok && apiResult.rows.length > 0) {
+        const rows = apiResult.rows;
+        quizzes = rows
+          .map((row) => ({
+            id: Number(row.id),
+            question_text: row.question_text || "",
+            choice_1: row.choice_1 || "",
+            choice_2: row.choice_2 || "",
+            choice_3: row.choice_3 || "",
+            choice_4: row.choice_4 || "",
+            correct_choice: Number(row.correct_choice),
+            explanation: row.explanation || "",
+            question_order: Number(row.question_order || 0)
+          }))
+          .sort((a, b) => a.question_order - b.question_order);
+
+        canonicalSpotName = rows[0].spot_name || `スポット ID: ${spotId}`;
+        document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
+        runGpsGate(Number(rows[0].latitude), Number(rows[0].longitude));
         return;
       }
-      runGpsGate(result.lat, result.lng);
+
+      const reason = apiResult.ok ? "empty rows" : apiResult.reason;
+      const seedRes = await fetch("seed_spots_quiz.sql");
+      if (!seedRes.ok) {
+        throw new Error(`get_quizzes.php(${reason}) / seed_spots_quiz.sql HTTPエラー: ${seedRes.status}`);
+      }
+      const quizSqlText = await seedRes.text();
+      const result = parseSeedSql(quizSqlText, spotId);
+      quizzes = result.quizzes;
+      canonicalSpotName = result.spotName;
+      document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
+
+      if (quizzes.length > 0) {
+        console.warn(`[quiz] get_quizzes.php フォールバック発動 (spot_id=${spotId}):`, reason);
+        runGpsGate(result.lat, result.lng);
+        return;
+      }
+
+      if (!apiResult.ok) {
+        throw new Error(`get_quizzes.php failed (${reason}) and no seed data`);
+      }
+
+      document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
+      document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     })
     .catch(err => {
-      console.error("SQL読み込みエラー:", err);
+      console.error("クイズデータ読み込みエラー:", err);
       document.getElementById("spot-title").textContent = "読み込みエラー";
       document.getElementById("question-text").textContent = "クイズデータの読み込みに失敗しました。";
       document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     });
 }
 
-// SQLのVALUESやSELECT句のカンマ区切り値を安全に分割する共通ヘルパー
-function splitSqlValues(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
-    }
-    return v === "NULL" ? null : v;
-  });
-}
+// SQLパース共通ヘルパーは script/common/sql-utils.js の splitSqlValues / stripSqlComments / extractSqlValueRows を利用
 
 function parseSeedSql(sql, targetSpotId) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
   let spotName = `スポット ID: ${targetSpotId}`;
   let spotLat = NaN;
   let spotLng = NaN;
@@ -143,7 +185,7 @@ function parseSeedSql(sql, targetSpotId) {
   const spotsRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let sMatch;
   while ((sMatch = spotsRegex.exec(cleanSql)) !== null) {
-    const rowMatches = sMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(sMatch[1]);
     for (const rowStr of rowMatches) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (Number(cols[0]) === targetSpotId) {
@@ -193,7 +235,7 @@ function parseSeedSql(sql, targetSpotId) {
     const expIdx = colNames.indexOf("explanation");
     const ordIdx = colNames.indexOf("question_order");
 
-    const rowMatches = vMatch[2].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[2]);
     for (const rowStr of rowMatches) {
       const cols = splitSqlValues(rowStr.slice(1, -1));
       if (spotIdx !== -1 && Number(cols[spotIdx]) === targetSpotId) {
@@ -219,7 +261,7 @@ function parseSeedSql(sql, targetSpotId) {
 
 // badge.sql から対象 spot_id のバッジ情報（画像パス含む）を抽出
 function parseBadgeSql(sql, targetSpotId) {
-  const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const cleanSql = stripSqlComments(sql);
 
   const parseRow = (cols) => {
     if (Number(cols[0]) !== targetSpotId) return null;
@@ -254,7 +296,7 @@ function parseBadgeSql(sql, targetSpotId) {
   const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
   let vMatch;
   while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-    const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+    const rowMatches = extractSqlValueRows(vMatch[1]);
     for (const rowStr of rowMatches) {
       const parsed = parseRow(splitSqlValues(rowStr.slice(1, -1)));
       if (parsed) return parsed;
@@ -467,3 +509,12 @@ document.getElementById("next-btn").onclick = async () => {
     }
   }
 };
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]") && canonicalSpotName) {
+    setTimeout(() => {
+      const titleEl = document.getElementById("spot-title");
+      if (titleEl) titleEl.textContent = localizeQuizSpotName(canonicalSpotName);
+    }, 0);
+  }
+});

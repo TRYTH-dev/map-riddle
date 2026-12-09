@@ -101,11 +101,64 @@ function applyProfileEditLanguage() {
   }
 }
 
+function getDeleteAccountLabels(lang) {
+  const map = {
+    ja: {
+      deleteBtn: "アカウントを削除",
+      warning: "解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。",
+      confirmBtn: "本当に削除する",
+      deletingBtn: "削除中…",
+      cancelBtn: "キャンセル",
+      failErr: "アカウントの削除に失敗しました",
+    },
+    en: {
+      deleteBtn: "Delete Account",
+      warning: "All data, including quiz history and badges, will be permanently deleted and cannot be undone.",
+      confirmBtn: "Delete Permanently",
+      deletingBtn: "Deleting...",
+      cancelBtn: "Cancel",
+      failErr: "Failed to delete account",
+    },
+    zh: {
+      deleteBtn: "删除账号",
+      warning: "包括答题记录和徽章在内的所有数据将被永久删除，无法恢复。",
+      confirmBtn: "确认永久删除",
+      deletingBtn: "删除中…",
+      cancelBtn: "取消",
+      failErr: "删除账号失败",
+    },
+    ko: {
+      deleteBtn: "계정 삭제",
+      warning: "퀴즈 기록과 배지를 포함한 모든 데이터가 영구 삭제되며 복구할 수 없습니다.",
+      confirmBtn: "영구 삭제하기",
+      deletingBtn: "삭제 중…",
+      cancelBtn: "취소",
+      failErr: "계정 삭제에 실패했습니다",
+    },
+  };
+  return map[lang] || map.ja;
+}
+
+function applyDeleteAccountLanguage() {
+  const l = getDeleteAccountLabels(getMypageLang());
+  const delBtn = document.getElementById("deleteAccountBtn");
+  const warnEl = document.getElementById("deleteAccountWarningText");
+  const confirmBtn = document.getElementById("confirmDeleteAccountBtn");
+  const cancelBtn = document.getElementById("cancelDeleteAccountBtn");
+
+  if (delBtn && delBtn.textContent !== l.deleteBtn) delBtn.textContent = l.deleteBtn;
+  if (warnEl && warnEl.textContent !== l.warning) warnEl.textContent = l.warning;
+  if (confirmBtn && !confirmBtn.disabled && confirmBtn.textContent !== l.confirmBtn) confirmBtn.textContent = l.confirmBtn;
+  if (cancelBtn && cancelBtn.textContent !== l.cancelBtn) cancelBtn.textContent = l.cancelBtn;
+}
+
 async function updateCurrentUserUI() {
   const nameEl = document.getElementById("userName");
   const emailEl = document.getElementById("userEmail");
   const badgeEl = document.getElementById("linkStatusBadge");
   const logoutBtn = document.getElementById("logoutGoogleBtn");
+  const deleteAccountBtn = document.getElementById("deleteAccountBtn");
+  const deleteConfirmBox = document.getElementById("deleteAccountConfirmBox");
   const editNameBtn = document.getElementById("editNameBtn");
   const editNameForm = document.getElementById("editNameForm");
   const avatarImg = document.getElementById("userAvatarImg");
@@ -127,6 +180,7 @@ async function updateCurrentUserUI() {
         badgeEl.style.color = "#059669";
       }
       if (logoutBtn) logoutBtn.style.display = "inline-flex";
+      if (deleteAccountBtn) deleteAccountBtn.style.display = "inline-flex";
       if (editNameBtn) editNameBtn.style.display = "inline-flex";
 
       const photoUrl = data.user.picture || data.user.avatar || data.user.photoURL;
@@ -145,6 +199,8 @@ async function updateCurrentUserUI() {
         badgeEl.style.color = "var(--text-sub, #45464e)";
       }
       if (logoutBtn) logoutBtn.style.display = "none";
+      if (deleteAccountBtn) deleteAccountBtn.style.display = "none";
+      if (deleteConfirmBox) deleteConfirmBox.style.display = "none";
       if (editNameBtn) editNameBtn.style.display = "none";
       if (editNameForm) editNameForm.style.display = "none";
       if (avatarImg && defaultSvg) {
@@ -163,6 +219,8 @@ async function updateCurrentUserUI() {
       badgeEl.style.color = "var(--text-sub, #45464e)";
     }
     if (logoutBtn) logoutBtn.style.display = "none";
+    if (deleteAccountBtn) deleteAccountBtn.style.display = "none";
+    if (deleteConfirmBox) deleteConfirmBox.style.display = "none";
     if (editNameBtn) editNameBtn.style.display = "none";
     if (editNameForm) editNameForm.style.display = "none";
     return null;
@@ -309,6 +367,9 @@ async function loadMypageAreas(currentUser = null) {
         ? KobeLanguage.text(area.area_name)
         : area.area_name;
       const spotsHtml = area.spots.map((spot) => {
+        const localizedSpotName = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+          ? KobeLanguage.text(spot.spot_name)
+          : spot.spot_name;
         const badgeText = spot.passed ? t.pass : (spot.answered_count > 0 ? t.retry : t.unattempted);
         const badgeStyle = spot.passed
           ? ""
@@ -329,7 +390,7 @@ async function loadMypageAreas(currentUser = null) {
         return `
           <div class="spot-card">
             <div class="spot-card-top">
-              <div class="spot-title">${escapeHtml(spot.spot_name)}</div>
+              <div class="spot-title">${escapeHtml(localizedSpotName)}</div>
               <span class="pass-badge" ${badgeStyle}>${badgeText}</span>
             </div>
             <div class="quiz-results-row">
@@ -373,7 +434,7 @@ async function loadMypageAreas(currentUser = null) {
     }).join("");
   } catch (err) {
     console.error("マイページ達成状況の取得エラー:", err);
-    container.innerHTML = `<div style="padding:20px;text-align:center;color:#dc2626;">データの読み込みに失敗しました</div>`;
+    container.innerHTML = `<div style="padding:24px;text-align:center;color:#dc2626;display:flex;flex-direction:column;align-items:center;gap:10px;"><span>データの読み込みに失敗しました</span><button type="button" class="toggle-btn" onclick="window.location.reload()">再読み込み</button></div>`;
   }
 }
 
@@ -490,16 +551,75 @@ function initProfileNameEditor(currentUser) {
   });
 }
 
+function initDeleteAccountUI() {
+  const deleteBtn = document.getElementById("deleteAccountBtn");
+  const confirmBox = document.getElementById("deleteAccountConfirmBox");
+  const confirmBtn = document.getElementById("confirmDeleteAccountBtn");
+  const cancelBtn = document.getElementById("cancelDeleteAccountBtn");
+  const errorEl = document.getElementById("deleteAccountErrorMsg");
+  if (!deleteBtn || !confirmBox || !confirmBtn || !cancelBtn || !errorEl) return;
+
+  deleteBtn.addEventListener("click", () => {
+    errorEl.style.display = "none";
+    confirmBox.style.display = "flex";
+    confirmBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+
+  cancelBtn.addEventListener("click", () => {
+    errorEl.style.display = "none";
+    confirmBox.style.display = "none";
+  });
+
+  confirmBtn.addEventListener("click", async () => {
+    const l = getDeleteAccountLabels(getMypageLang());
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = l.deletingBtn;
+    errorEl.style.display = "none";
+
+    try {
+      const res = await fetch("/api/delete_account.php", {
+        method: "POST",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ confirm: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.status !== "ok") {
+        errorEl.textContent = data.message || l.failErr;
+        errorEl.style.display = "block";
+        return;
+      }
+
+      localStorage.removeItem("collectedStamps");
+      localStorage.removeItem("linkedGoogleAccount");
+      sessionStorage.clear();
+      window.location.href = "/index.html";
+    } catch (err) {
+      console.error("アカウント削除エラー:", err);
+      errorEl.textContent = l.failErr;
+      errorEl.style.display = "block";
+    } finally {
+      confirmBtn.disabled = false;
+      confirmBtn.textContent = getDeleteAccountLabels(getMypageLang()).confirmBtn;
+    }
+  });
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   applyProfileEditLanguage();
+  applyDeleteAccountLanguage();
   initProfileNameEditor(user);
+  initDeleteAccountUI();
   await loadMypageAreas(user);
 
   document.addEventListener("change", (event) => {
     if (event.target && event.target.matches("[data-language]")) {
       setTimeout(() => {
         applyProfileEditLanguage();
+        applyDeleteAccountLanguage();
         loadMypageAreas(user);
       }, 0);
     }
@@ -507,6 +627,7 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   window.addEventListener("languageChanged", () => {
     applyProfileEditLanguage();
+    applyDeleteAccountLanguage();
   });
 
   const switchBtn = document.getElementById("switchGoogleAccountBtn");

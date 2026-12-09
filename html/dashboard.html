@@ -168,6 +168,36 @@
   .modal .actions button{font:inherit; font-size:14.5px; font-weight:800; border-radius:99px; padding:9px 20px; cursor:pointer;}
   .modal .go{background:var(--accent); border:1px solid var(--accent); color:#fff;}
   .modal .cancel{background:#fff; border:1px solid var(--line); color:var(--muted);}
+  /* ---------- timetable mini (topbar) ---------- */
+  .tt-mini{font-size:15px; font-weight:700; line-height:1.5; white-space:nowrap;}
+  .tt-mini .tt-next{color:var(--muted); font-size:13.5px; font-weight:600;}
+  .tt-mini .tt-brk{color:#92580a;}
+  .share-btn.chime-on{color:#0d6e4f; border-color:#bfe6d6; background:var(--accent-soft);}
+  /* ---------- break overlay ---------- */
+  .break-overlay{
+    position:fixed; inset:0; z-index:55; display:none;
+    background:linear-gradient(160deg,#fdf6e9,#eef6f1);
+    flex-direction:column; align-items:center; justify-content:center; gap:2vh;
+    text-align:center; padding:4vh 4vw;
+  }
+  .break-overlay.open{display:flex;}
+  .break-overlay .bo-clock{font-size:16vh; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:2px;}
+  .break-overlay .bo-title{font-size:9vh; font-weight:800; color:#92580a;}
+  .break-overlay.lunch .bo-title{color:#b45309;}
+  .break-overlay .bo-next{font-size:4.4vh; font-weight:700;}
+  .break-overlay .bo-remain{font-size:6.4vh; font-weight:800; font-variant-numeric:tabular-nums;}
+  .break-overlay .bo-remain span{font-size:3.6vh; color:var(--muted); font-weight:700;}
+  .bo-progress{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94vw; margin-top:1.5vh;}
+  .bo-seg{font-size:2.3vh; font-weight:700; padding:.8vh 1.5vh; border-radius:99px; background:#fff; border:1px solid var(--line); color:var(--muted); font-variant-numeric:tabular-nums;}
+  .bo-seg.done{opacity:.42;}
+  .bo-seg.now{background:var(--warn); border-color:var(--warn); color:#fff; opacity:1;}
+  .break-overlay.lunch .bo-seg.now{background:#b45309; border-color:#b45309;}
+  .bo-close{
+    position:absolute; top:22px; right:26px; font-size:16px; font-weight:700;
+    border:1px solid var(--line); background:#fff; color:var(--muted);
+    border-radius:99px; padding:9px 20px; cursor:pointer;
+  }
+  .bo-close:hover{color:var(--text);}
 </style>
 </head>
 <body>
@@ -179,6 +209,7 @@
         <div class="time" id="clock-time">--:--:--</div>
         <div class="date" id="clock-date">----</div>
       </div>
+      <div class="tt-mini" id="tt-mini"></div>
       <div class="milestones" id="milestones"></div>
     </div>
 
@@ -223,6 +254,7 @@
       <span id="latest-activity"></span>
       <span class="spacer"></span>
       <span id="data-updated"></span>
+      <button class="share-btn" id="chime-btn" type="button">🔕 チャイムOFF</button>
       <button class="share-btn" id="share-view-btn" type="button">共有画面を表示</button>
       <button class="share-btn" id="share-start-btn" type="button">画面共有</button>
     </div>
@@ -286,6 +318,16 @@
   </div>
 </div>
 
+<!-- ================= break overlay ================= -->
+<div class="break-overlay" id="break-overlay">
+  <button type="button" class="bo-close" id="break-close-btn">閉じる ✕</button>
+  <div class="bo-clock" id="bo-clock">--:--</div>
+  <div class="bo-title" id="bo-title">休憩時間</div>
+  <div class="bo-next" id="bo-next"></div>
+  <div class="bo-remain" id="bo-remain"></div>
+  <div class="bo-progress" id="bo-progress"></div>
+</div>
+
 <!-- ================= share overlay ================= -->
 <div class="share-overlay" id="share-overlay">
   <header><b>画面共有<span id="share-title-name"></span></b><span style="font-size:13px;color:#9db2c8">共有の開始・終了は自動で切り替わります</span>
@@ -328,6 +370,247 @@ const FALLBACK = {
   "latest_activity": "GitHub: PR #70「マップ画面修正」マージ（12/6 15:07）"
 };
 
+/* == TIMETABLE LOGIC START == */
+/* 学校の時間割（矢野さん提示の50分授業の時間割）。純粋な判定ロジックのみ（DOMに触らない）。
+   終了は 15:00 の一点なので end == start の長さ0区間として持ち、
+   「現在の区間」には入らないが、チャイムの境界としては扱う。 */
+const TIMETABLE = [
+  { name: "1限",   start: "09:20", end: "10:10", type: "class" },
+  { name: "休憩",   start: "10:10", end: "10:20", type: "break" },
+  { name: "2限",   start: "10:20", end: "11:10", type: "class" },
+  { name: "休憩",   start: "11:10", end: "11:20", type: "break" },
+  { name: "3限",   start: "11:20", end: "12:10", type: "class" },
+  { name: "昼休み", start: "12:10", end: "13:10", type: "lunch" },
+  { name: "4限",   start: "13:10", end: "14:00", type: "class" },
+  { name: "休憩",   start: "14:00", end: "14:10", type: "break" },
+  { name: "5限",   start: "14:10", end: "15:00", type: "class" },
+  { name: "終了",   start: "15:00", end: "15:00", type: "other" }
+];
+function ttMin(hm) { const a = hm.split(":"); return Number(a[0]) * 60 + Number(a[1]); }
+function ttSegAt(mins) {
+  for (let i = 0; i < TIMETABLE.length; i++) {
+    const s = ttMin(TIMETABLE[i].start), e = ttMin(TIMETABLE[i].end);
+    if (e > s && mins >= s && mins < e) return { seg: TIMETABLE[i], index: i };
+  }
+  return null;
+}
+function ttNextSeg(mins) {
+  for (let i = 0; i < TIMETABLE.length; i++) {
+    if (ttMin(TIMETABLE[i].start) > mins) return { seg: TIMETABLE[i], index: i };
+  }
+  return null;
+}
+function ttIsBreak(seg) { return !!seg && (seg.type === "break" || seg.type === "lunch"); }
+/* == TIMETABLE LOGIC END == */
+
+/* ---------- timetable / chime / break overlay ----------
+   すべて既存の1秒時計ループ（tickClock）に相乗りし、新しいタイマーは作らない。
+   ページ全体のリロードやスマホ枠には一切触らない。 */
+let chimeCtx = null;
+let chimeEnabled = false;
+try { chimeEnabled = localStorage.getItem("dash-chime-enabled") === "1"; } catch (e) { /* ignore */ }
+const firedChimeKeys = new Set();
+let breakOpen = false;
+let breakDismissedKey = null;  // 手動で閉じた休憩区間のキー。その区間の間は再表示しない
+
+let chimeAudio = null;
+let chimeAudioFailed = false;
+let chimeAudioPrimed = false;
+function getChimeAudio() {
+  if (chimeAudioFailed || typeof Audio === "undefined") return null;
+  if (!chimeAudio) {
+    chimeAudio = new Audio("assets/sounds/chime.mp3");
+    chimeAudio.preload = "auto";
+    chimeAudio.addEventListener("error", () => { chimeAudioFailed = true; });
+  }
+  return chimeAudio;
+}
+function primeChimeAudio() {
+  if (chimeAudioPrimed || chimeAudioFailed) return;
+  const audio = getChimeAudio();
+  if (!audio) return;
+  try {
+    const prevVol = audio.volume;
+    audio.volume = 0;
+    const p = audio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = prevVol;
+        chimeAudioPrimed = true;
+      }).catch(() => {
+        audio.volume = prevVol;
+      });
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = prevVol;
+      chimeAudioPrimed = true;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function ensureAudio() {
+  if (!chimeCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    chimeCtx = new AC();
+  }
+  if (chimeCtx.state === "suspended") chimeCtx.resume();
+  return chimeCtx;
+}
+/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext と音源 Audio を解放する */
+document.addEventListener("pointerdown", () => {
+  if (chimeEnabled) {
+    ensureAudio();
+    primeChimeAudio();
+  }
+});
+
+function playTone(freq, offset, dur) {
+  const t0 = chimeCtx.currentTime + offset;
+  const osc = chimeCtx.createOscillator();
+  const osc2 = chimeCtx.createOscillator();
+  const g = chimeCtx.createGain();
+  const g2 = chimeCtx.createGain();
+  osc.type = "sine"; osc.frequency.value = freq;
+  osc2.type = "triangle"; osc2.frequency.value = freq * 2;
+  g2.gain.value = 0.22;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); osc2.connect(g2); g2.connect(g); g.connect(chimeCtx.destination);
+  osc.start(t0); osc2.start(t0);
+  osc.stop(t0 + dur + 0.1); osc2.stop(t0 + dur + 0.1);
+}
+/* フォールバック用学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
+function playChimeFallback() {
+  const ctx = ensureAudio();
+  if (!ctx || ctx.state !== "running") return;
+  const notes = [329.63, 293.66, 261.63, 196.00, 196.00, 261.63, 293.66, 329.63];
+  notes.forEach((f, i) => playTone(f, i * 0.45, 1.7));
+}
+function playChime() {
+  const audio = getChimeAudio();
+  if (audio && !chimeAudioFailed) {
+    try {
+      audio.volume = 1;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => playChimeFallback());
+      }
+      chimeAudioPrimed = true;
+      return;
+    } catch (e) {
+      playChimeFallback();
+      return;
+    }
+  }
+  playChimeFallback();
+}
+function renderChimeBtn() {
+  const b = $("chime-btn");
+  b.textContent = chimeEnabled ? "🔔 チャイムON" : "🔕 チャイムOFF";
+  b.classList.toggle("chime-on", chimeEnabled);
+}
+$("chime-btn").addEventListener("click", () => {
+  chimeEnabled = !chimeEnabled;
+  try { localStorage.setItem("dash-chime-enabled", chimeEnabled ? "1" : "0"); } catch (e) { /* ignore */ }
+  renderChimeBtn();
+  if (chimeEnabled) {
+    ensureAudio();
+    playChime();  // 有効化の確認音
+  }
+});
+renderChimeBtn();
+
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+}
+function buildBreakProgress(curIdx) {
+  $("bo-progress").innerHTML = TIMETABLE.map((s, i) =>
+    "<span class='bo-seg' data-i='" + i + "'>" + s.start + " " + s.name + "</span>").join("");
+  markBreakProgress(curIdx);
+}
+function markBreakProgress(curIdx) {
+  document.querySelectorAll("#bo-progress .bo-seg").forEach((el) => {
+    const i = Number(el.getAttribute("data-i"));
+    el.classList.toggle("now", i === curIdx);
+    el.classList.toggle("done", i < curIdx);
+  });
+}
+$("break-close-btn").addEventListener("click", () => {
+  const now = new Date();
+  const cur = ttSegAt(now.getHours() * 60 + now.getMinutes());
+  if (cur) breakDismissedKey = now.toDateString() + " " + cur.seg.start;
+  $("break-overlay").classList.remove("open");
+  breakOpen = false;
+});
+
+function tickTimetable(now) {
+  const p = (n) => String(n).padStart(2, "0");
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+  /* --- チャイム: 各区間の開始時刻ちょうどに1回だけ鳴らす --- */
+  if (now.getSeconds() === 0) {
+    for (const seg of TIMETABLE) {
+      if (ttMin(seg.start) !== mins) continue;
+      const key = now.toDateString() + " " + seg.start + " " + seg.name;
+      let lastFired = null;
+      try { lastFired = localStorage.getItem("dash-chime-last"); } catch (e) { /* ignore */ }
+      if (!firedChimeKeys.has(key) && lastFired !== key) {
+        firedChimeKeys.add(key);
+        try { localStorage.setItem("dash-chime-last", key); } catch (e) { /* ignore */ }
+        if (chimeEnabled) playChime();
+      }
+    }
+  }
+
+  const cur = ttSegAt(mins);
+  const nxt = ttNextSeg(mins);
+
+  /* --- F3: 左カラムのミニ表示 --- */
+  let curTxt;
+  if (cur) {
+    const remain = ttMin(cur.seg.end) * 60 - secOfDay;
+    curTxt = "いま： <b" + (ttIsBreak(cur.seg) ? " class='tt-brk'" : "") + ">" + cur.seg.name +
+      "</b>（〜" + cur.seg.end + "・あと " + fmtDur(remain) + "）";
+  } else if (nxt) {
+    curTxt = "いま： 時間割外";
+  } else {
+    curTxt = "いま： 本日の時間割は終了";
+  }
+  const nextTxt = nxt
+    ? "<div class='tt-next'>次： " + nxt.seg.name + " " + nxt.seg.start + "〜（あと " +
+      fmtDur(ttMin(nxt.seg.start) * 60 - secOfDay) + "）</div>" : "";
+  $("tt-mini").innerHTML = curTxt + nextTxt;
+
+  /* --- F2: 休憩オーバーレイ --- */
+  const overlay = $("break-overlay");
+  if (cur && ttIsBreak(cur.seg)) {
+    const key = now.toDateString() + " " + cur.seg.start;
+    if (breakDismissedKey === key) {
+      if (breakOpen) { overlay.classList.remove("open"); breakOpen = false; }
+    } else {
+      if (!breakOpen) { overlay.classList.add("open"); breakOpen = true; buildBreakProgress(cur.index); }
+      overlay.classList.toggle("lunch", cur.seg.type === "lunch");
+      $("bo-clock").textContent = p(now.getHours()) + ":" + p(now.getMinutes());
+      $("bo-title").textContent = cur.seg.type === "lunch" ? "昼休み" : "休憩時間";
+      const after = TIMETABLE[cur.index + 1];
+      $("bo-next").textContent = after ? "次は " + after.name + "（" + after.start + "〜）" : "";
+      $("bo-remain").innerHTML = "<span>あと </span>" + fmtDur(ttMin(cur.seg.end) * 60 - secOfDay);
+      markBreakProgress(cur.index);
+    }
+  } else if (breakOpen) {
+    overlay.classList.remove("open");
+    breakOpen = false;
+  }
+}
+
 /* ---------- clock (1s) ---------- */
 const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
 function tickClock() {
@@ -335,6 +618,7 @@ function tickClock() {
   const p = (n) => String(n).padStart(2, "0");
   $("clock-time").textContent = p(now.getHours()) + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds());
   $("clock-date").textContent = now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEK[now.getDay()] + "）";
+  tickTimetable(now);
 }
 setInterval(tickClock, 1000); tickClock();
 

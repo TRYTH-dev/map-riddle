@@ -255,6 +255,13 @@ L.control.zoom({
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
 
+function localizeSpotName(name) {
+  if (!name) return "";
+  return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text(name)
+    : name;
+}
+
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
@@ -273,7 +280,7 @@ function buildSpotPopupElement({
 
   const title = document.createElement("div");
   title.className = "tourism-title font-bold text-sm";
-  title.textContent = name;
+  title.textContent = localizeSpotName(name);
   popupContent.appendChild(title);
 
   const distBadge = document.createElement("div");
@@ -399,7 +406,7 @@ const kobeSpots = [
   { id: "34", name: "錨山", lat: 34.701826, lng: 135.179722, tags: "山 夜景" },
   { id: "35", name: "堂徳山", lat: 34.706198, lng: 135.182869, tags: "山" },
   { id: "36", name: "バンドー神戸青少年科学館", lat: 34.666111, lng: 135.218611, tags: "ポートアイランド 科学館" },
-  { id: "37", name: "ハーバーランドmozaiku", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
+  { id: "37", name: "モザイク (mosaic)", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
   { id: "38", name: "ハーバーセンター", lat: 34.67833, lng: 135.18028, tags: "ハーバーランド" },
   { id: "39", name: "プロメナ神戸", lat: 34.679785, lng: 135.181007, tags: "ハーバーランド" },
 ];
@@ -407,17 +414,19 @@ const kobeSpots = [
 const kobeMarkers = L.layerGroup().addTo(map);
 const kobeMarkerEntries = [];
 
+// 通常スポットに使う青いピンアイコン
+const defaultPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-default.svg",
+  className: "custom-default-pin",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
+
 // 検索ヒット時に使う赤いピンアイコン
-const searchPinIcon = L.divIcon({
+const searchPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-search.svg",
   className: "custom-search-pin",
-  html: `<div style="
-    width: 28px; height: 28px;
-    background: #ef4444; border: 3px solid #ffffff;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-    display: flex; align-items: center; justify-content: center;
-  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28]
@@ -427,6 +436,16 @@ const searchPinIcon = L.divIcon({
 // 獲得済みスポット用：バッジ画像ピン生成 & アカウント別同期
 // =====================================
 const STAMP_USER_KEY = "collectedStampsOwnerId";
+
+// 獲得済みスポットに使うグレーのピンアイコン
+const acquiredPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-acquired.svg",
+  className: "custom-acquired-pin",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
+
 const acquiredSpotIds = new Set();
 const badgeImageMap = {}; // { "1": "badgepng/01_神戸ポートタワー.png", ... }
 const badgeIconCache = new Map();
@@ -633,12 +652,18 @@ function renderKobeSpots(filterKeyword = "") {
     const isMatched = isSearching && words.every((w) => targetText.includes(w));
     const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
+
     let markerOptions = {};
     if (isAcquired) {
       markerOptions = { icon: getAcquiredBadgeIcon(spot.id, spot.name, isMatched) };
     } else if (isMatched) {
       markerOptions = { icon: searchPinIcon };
     }
+
+
+    const markerOptions = isMatched
+      ? { icon: searchPinIcon }
+      : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
 
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
 
@@ -846,6 +871,12 @@ async function loadPlaces(isSearchSubmit = false) {
           markerOptions = { icon: searchPinIcon };
         }
 
+
+
+        const markerOptions = isMatched
+          ? { icon: searchPinIcon }
+          : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
+
         const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
         const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
@@ -990,10 +1021,16 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
       ? `${(item.distance / 1000).toFixed(1)}km`
       : `${Math.round(item.distance)}m`;
 
-    li.innerHTML = `
-      <span class="font-medium text-slate-800 truncate pr-2">${item.name}</span>
-      <span class="text-[11px] font-semibold text-blue-600 shrink-0">${distText}</span>
-    `;
+    const liName = document.createElement("span");
+    liName.className = "font-medium text-slate-800 truncate pr-2";
+    liName.textContent = localizeSpotName(item.name);
+
+    const liDist = document.createElement("span");
+    liDist.className = "text-[11px] font-semibold text-blue-600 shrink-0";
+    liDist.textContent = distText;
+
+    li.appendChild(liName);
+    li.appendChild(liDist);
 
     li.addEventListener("click", () => {
       map.setView(item.marker.getLatLng(), 17);
@@ -1074,4 +1111,38 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
   cardEl.appendChild(toggleBtn);
   applySearchOnlyState();
+})();
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]")) {
+    setTimeout(() => {
+      refreshKobeSpotPopups(currentUserPos);
+      loadPlaces(false);
+    }, 0);
+  }
+});
+
+// 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
+(function initWelcomeGuideBanner() {
+  const banner = document.getElementById("welcome-guide-banner");
+  const closeBtn = document.getElementById("welcome-close-btn");
+  if (!banner) return;
+
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("welcome") === "1") {
+    banner.style.display = "block";
+    url.searchParams.delete("welcome");
+    const nextUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "") + url.hash;
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch (_) {
+      // ignore replaceState error
+    }
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      banner.style.display = "none";
+    });
+  }
 })();

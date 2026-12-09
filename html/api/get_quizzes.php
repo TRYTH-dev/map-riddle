@@ -8,44 +8,14 @@ if ($spotId <= 0) {
     exit;
 }
 
-// Dockerの環境変数があれば優先し、なければ下の候補を順に試す
-$host   = getenv('DB_HOST') ?: getenv('MYSQL_HOST') ?: 'db';
-$dbname = getenv('DB_NAME') ?: getenv('MYSQL_DATABASE') ?: 'map_riddle';
-$user   = getenv('DB_USER') ?: getenv('MYSQL_USER') ?: 'root';
-$pass   = getenv('DB_PASS') ?: getenv('MYSQL_PASSWORD') ?: getenv('MYSQL_ROOT_PASSWORD');
+require_once __DIR__ . '/config/db.php';
 
-// ▼▼▼【ここを変更・追加する】▼▼▼
-// docker-compose.yml に書かれている [ユーザー名, パスワード, データベース名] を入れる
-$candidates = $pass !== false
-    ? [[$user, $pass, $dbname]]
-    : [
-        ['tryth_user', 'tryth_pass', 'tryth_db'], // ← ここを書き換える！
-        ['root', 'root', 'map_riddle'],
-        ['root', 'password', 'map_riddle'],
-        ['root', '', 'map_riddle'],
-    ];
-// ▲▲▲【変更箇所はここまで】▲▲▲
-
-$pdo = null;
-$lastError = '';
-
-foreach ($candidates as [$u, $p, $db]) {
-    try {
-        $pdo = new PDO(
-            "mysql:host={$host};dbname={$db};charset=utf8mb4",
-            $u,
-            $p,
-            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-        );
-        break;
-    } catch (PDOException $e) {
-        $lastError = $e->getMessage();
-    }
-}
-
-if (!$pdo) {
+try {
+    $pdo = getDbConnection();
+} catch (Throwable $e) {
+    error_log('get_quizzes DB error: ' . $e->getMessage());
     http_response_code(500);
-    echo json_encode(['error' => 'DB接続失敗: ' . $lastError], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['error' => 'DB接続失敗'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -53,6 +23,8 @@ try {
     $stmt = $pdo->prepare("
         SELECT
             s.name AS spot_name,
+            s.latitude,
+            s.longitude,
             q.id,
             q.question_text,
             q.choice_1,
@@ -60,7 +32,8 @@ try {
             q.choice_3,
             q.choice_4,
             q.correct_choice,
-            q.explanation
+            q.explanation,
+            q.question_order
         FROM quizzes q
         JOIN spots s ON q.spot_id = s.id
         WHERE q.spot_id = :spot_id
