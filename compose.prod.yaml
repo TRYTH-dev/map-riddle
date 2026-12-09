@@ -7,12 +7,22 @@ services:
       - "127.0.0.1:50080:80"
     volumes:
       - ./html:/var/www/html
+      - ./deploy/prod-stubs/notfound.html:/var/www/html/dashboard.html:ro
+      - ./deploy/prod-stubs/notfound.json:/var/www/html/dashboard-data.json:ro
+      - ./deploy/prod-stubs/notfound.html:/var/www/html/share.html:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/share_state.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_badges.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_reset.php:ro
+      - ./deploy/prod-stubs/empty.js:/var/www/html/script/debug/debug.js:ro
+      - ./deploy/prod-stubs/empty.css:/var/www/html/script/debug/debug.css:ro
     environment:
       DB_HOST: db
       DB_NAME: ${MYSQL_DATABASE:-tryth_db}
       DB_USER: ${MYSQL_USER:-tryth_user}
       DB_PASS: ${MYSQL_PASSWORD:-tryth_pass}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://map-riddle.zyuuuukak1n.dev/api/auth/google/callback.php}
     depends_on:
       db:
         condition: service_healthy

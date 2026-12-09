@@ -6,13 +6,16 @@
   <title>神戸市観光スタンプ帳</title>
   <link rel="icon" type="image/png" href="../ico/ico.png?v=1"/>
   <link rel="apple-touch-icon" href="../ico/ico.png?v=1"/>
+  <link rel="manifest" href="/manifest.json"/>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script src="script/badge/tailwind-config.js"></script>
   <link rel="stylesheet" href="css/badge/style.css">
 <link rel="stylesheet" href="script/i18n/language.css">
+<link rel="stylesheet" href="script/debug/debug.css?v=1">
 <script src="script/i18n/catalog.js"></script>
 <script src="script/i18n/language.js"></script>
+<script src="/script/auth-guard.js?v=7"></script>
 </head>
 <body class="text-slate-800 font-sans antialiased">
   <main id="app-shell" class="app-shell">
@@ -70,7 +73,7 @@
 
         <!-- スタンプ一覧グリッド -->
         <div id="stamp-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-          <!-- JSでスタンプが生成されます -->
+          <div class="col-span-full py-10 text-center text-sm font-medium text-slate-500">スタンプを読み込み中...</div>
         </div>
       </div>
     </div>
@@ -95,7 +98,38 @@
 
   </main>
 
+  <!-- バッジ詳細モーダル -->
+  <div id="badge-detail-modal" class="fixed inset-0 z-[700] hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4" role="dialog" aria-modal="true" aria-labelledby="modal-spot-name">
+    <div id="badge-modal-panel" class="bg-white rounded-2xl w-full max-w-sm p-5 shadow-xl border border-slate-200 relative flex flex-col items-center text-center">
+      <button id="badge-modal-close" type="button" aria-label="閉じる" class="absolute top-3 right-3 w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition cursor-pointer">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+      <span id="modal-area-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 mb-3"></span>
+      <div id="modal-badge-visual" class="w-24 h-24 rounded-full flex items-center justify-center mb-3 overflow-hidden"></div>
+      <h2 id="modal-spot-name" class="text-base font-bold text-slate-900 mb-1.5"></h2>
+      <p id="modal-acquire-status" class="text-xs font-semibold px-3 py-1 rounded-full mb-2"></p>
+      <p id="modal-spot-desc" class="text-xs text-slate-600 leading-relaxed hidden"></p>
+    </div>
+  </div>
+
   <!-- 動的処理用 JavaScript -->
-  <script src="script/badge/script.js"></script>
+  <script src="script/common/sql-utils.js?v=2"></script>
+  <script src="script/debug/debug.js?v=1"></script>
+  <script src="script/badge/script.js?v=6"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
 </body>
 </html>

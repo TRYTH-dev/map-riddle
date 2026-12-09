@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TRYTH ダッシュボード | map-riddle ステージング</title>
+<style>
+  :root{
+    --bg:#eef3f9; --card:#ffffff; --line:#dbe4ef; --text:#16283c; --muted:#5b6b7f;
+    --accent:#1d9e75; --accent-soft:#e2f4ec; --warn:#d97706; --warn-soft:#fdf0dd;
+    --danger:#d64545; --danger-soft:#fdecec; --blue:#2563eb; --blue-soft:#e3ecfd;
+    --radius:18px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%;}
+  body{
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,sans-serif;
+    background:var(--bg); color:var(--text); overflow:hidden;
+  }
+  :root{ --phone-col:484px; }
+  .layout{
+    display:grid; grid-template-columns:1fr 12px var(--phone-col); gap:6px;
+    height:100vh; padding:12px;
+  }
+  .divider{
+    cursor:col-resize; touch-action:none; position:relative; border-radius:99px;
+  }
+  .divider::after{
+    content:""; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:4px; height:64px; border-radius:99px; background:#c3d0df; transition:background .15s;
+  }
+  .divider:hover::after, .divider.dragging::after{background:var(--accent);}
+  /* ---------- left ---------- */
+  .left{display:grid; grid-template-rows:auto auto auto minmax(0,1fr) auto; gap:10px; min-width:0; min-height:0;}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:12px 16px;}
+  .topbar{display:flex; align-items:center; gap:26px;}
+  .clock{font-variant-numeric:tabular-nums; line-height:1;}
+  .clock .time{font-size:54px; font-weight:800; letter-spacing:1px;}
+  .clock .date{font-size:17px; color:var(--muted); margin-top:5px; font-weight:600;}
+  .milestones{display:flex; gap:10px; flex:1; justify-content:flex-end; flex-wrap:wrap;}
+  .ms{background:var(--accent-soft); border:1px solid #bfe6d6; border-radius:14px; padding:8px 14px; text-align:center; min-width:150px;}
+  .ms .ms-name{font-size:14px; font-weight:700; color:#0d6e4f;}
+  .ms .ms-count{font-size:24px; font-weight:800; font-variant-numeric:tabular-nums;}
+  .ms .ms-date{font-size:12.5px; color:var(--muted);}
+  .ms.urgent{background:var(--danger-soft); border-color:#f3c2c2;}
+  .ms.urgent .ms-name{color:#a02c2c;}
+  .mid{display:grid; grid-template-columns:402px 1fr; gap:10px;}
+  .progress-wrap{display:flex; align-items:center; gap:12px;}
+  .ring{position:relative; width:124px; height:124px; flex:none;}
+  .ring svg{transform:rotate(-90deg);}
+  .ring .ring-num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+  .ring .ring-num b{font-size:27px; font-variant-numeric:tabular-nums;}
+  .ring .ring-num span{font-size:11px; color:var(--muted); font-weight:700;}
+  .counts{font-size:14px; line-height:1.6; font-weight:600; white-space:nowrap;}
+  .counts .num{font-variant-numeric:tabular-nums; font-weight:800;}
+  .counts .sub{color:var(--muted); font-size:13.5px; font-weight:600;}
+  .members{display:flex; flex-direction:column; justify-content:center; gap:6px;}
+  .member{display:grid; grid-template-columns:124px 1fr 52px; align-items:center; gap:10px; font-size:14px;}
+  .member .m-name{font-weight:700; white-space:nowrap;}
+  .member .m-role{color:var(--muted); font-size:11px; font-weight:600; white-space:nowrap;}
+  .bar{height:11px; background:#e7edf4; border-radius:99px; overflow:hidden;}
+  .bar > i{display:block; height:100%; background:var(--accent); border-radius:99px;}
+  .bar.low > i{background:var(--danger);}
+  .bar.mid > i{background:var(--warn);}
+  .member .m-pct{text-align:right; font-weight:800; font-variant-numeric:tabular-nums;}
+  .blockers h2, .panel h2{font-size:16.5px; margin-bottom:8px; display:flex; align-items:center; gap:8px;}
+  .blocker{display:flex; gap:10px; align-items:flex-start; background:var(--danger-soft); border:1px solid #f3c2c2; border-radius:12px; padding:7px 12px; font-size:14.5px; font-weight:600; line-height:1.4;}
+  .blocker + .blocker{margin-top:6px;}
+  .blocker.mid{background:var(--warn-soft); border-color:#f0d9ae;}
+  .chip{flex:none; font-size:12px; font-weight:800; color:#fff; background:var(--danger); border-radius:99px; padding:2px 9px; margin-top:2px;}
+  .blocker.mid .chip{background:var(--warn);}
+  .bottom{display:grid; grid-template-columns:1.25fr 1fr; gap:10px; min-height:0;}
+  .panel{display:flex; flex-direction:column; min-height:0;}
+  .panel .list{overflow-y:auto; min-height:0; font-size:13px;}
+  table{width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;}
+  td,th{padding:2.6px 6px; border-bottom:1px solid #eef2f7; vertical-align:top;}
+  .t-id{font-weight:800; white-space:nowrap; color:#0d6e4f;}
+  .t-name{line-height:1.35;}
+  .t-owner{white-space:nowrap; color:var(--muted); font-weight:600;}
+  .t-due{white-space:nowrap; color:var(--muted);}
+  .t-due.over{color:var(--danger); font-weight:800;}
+  .t-pct{white-space:nowrap; font-weight:800; text-align:right;}
+  .issue-counts{display:flex; gap:8px; margin-bottom:8px;}
+  .ic{flex:1; text-align:center; border-radius:12px; padding:6px 4px; font-weight:800;}
+  .ic small{display:block; font-size:12px; font-weight:700;}
+  .ic b{font-size:23px; font-variant-numeric:tabular-nums;}
+  .ic.todo{background:var(--danger-soft); color:#a02c2c;}
+  .ic.doing{background:var(--warn-soft); color:#92580a;}
+  .ic.done{background:var(--accent-soft); color:#0d6e4f;}
+  .issue{display:flex; gap:8px; align-items:flex-start; padding:3.8px 2px; border-bottom:1px solid #eef2f7; line-height:1.32;}
+  .issue .i-num{font-weight:800; color:var(--blue); white-space:nowrap;}
+  .issue .i-title{flex:1;}
+  .tag{flex:none; font-size:11px; font-weight:800; border-radius:99px; padding:1.5px 8px; margin-top:1px;}
+  .tag.bug{background:#fdecec; color:#a02c2c; border:1px solid #f3c2c2;}
+  .tag.enh{background:#e3ecfd; color:#1e40af; border:1px solid #c3d4f7;}
+  .tag.state{background:#eef2f7; color:var(--muted); border:1px solid var(--line);}
+  .tag.state.doing{background:var(--warn-soft); color:#92580a; border-color:#f0d9ae;}
+  .footer{display:flex; align-items:center; gap:18px; font-size:13.5px; color:var(--muted); font-weight:600;}
+  .dot{display:inline-block; width:11px; height:11px; border-radius:50%; background:var(--accent); margin-right:6px; vertical-align:-1px;}
+  .dot.ng{background:var(--danger);}
+  .footer .spacer{flex:1;}
+  .share-btn{
+    font-size:12px; color:#8a99ad; background:none; border:1px solid #dde5ee;
+    border-radius:99px; padding:4px 12px; cursor:pointer; font-weight:600;
+  }
+  .share-btn:hover{color:var(--text); border-color:#b9c8da;}
+  /* ---------- right / phone ---------- */
+  .right{display:flex; flex-direction:column; align-items:center; gap:8px; min-height:0;}
+  .phone-controls{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; align-items:center;}
+  .phone-controls button{
+    font-size:13px; font-weight:700; color:var(--text); background:#fff; border:1px solid var(--line);
+    border-radius:99px; padding:6px 13px; cursor:pointer;
+  }
+  .phone-controls button:hover{border-color:var(--accent); color:#0d6e4f;}
+  .phone-controls button.login-btn{background:var(--accent-soft); border-color:#bfe6d6; color:#0d6e4f;}
+  .deploy-badge{display:none; background:var(--warn-soft); border:1px solid #f0d9ae; color:#92580a; font-size:12.5px; font-weight:800; border-radius:99px; padding:5px 12px;}
+  .phone-wrap{flex:1; min-height:0; display:flex; justify-content:center; width:100%;}
+  .phone{
+    width:100%; height:100%;
+    background:#111; border-radius:40px; padding:11px;
+    box-shadow:0 14px 34px rgba(22,40,60,.22);
+  }
+  .phone iframe{width:100%; height:100%; border:0; border-radius:36px; background:#fff;}
+  .phone-caption{font-size:12.5px; color:var(--muted); font-weight:600; text-align:center;}
+  /* ---------- share overlay ---------- */
+  .share-overlay{
+    position:fixed; inset:0; background:#0c141d; display:none; z-index:50;
+    flex-direction:column;
+  }
+  .share-overlay.open{display:flex;}
+  .share-overlay header{display:flex; align-items:center; gap:14px; padding:12px 18px; color:#e8eef5;}
+  .share-overlay header b{font-size:18px;}
+  .share-overlay header button{margin-left:auto; font-size:14px; font-weight:700; border:1px solid #3b4c61; background:#16222f; color:#e8eef5; border-radius:99px; padding:7px 16px; cursor:pointer;}
+  .share-overlay iframe{flex:1; border:0; width:100%;}
+  /* ---------- issue modal ---------- */
+  .panel-head{display:flex; align-items:center; justify-content:space-between;}
+  .issue-new-btn{
+    font-size:12.5px; font-weight:800; color:#0d6e4f; background:var(--accent-soft);
+    border:1px solid #bfe6d6; border-radius:99px; padding:4px 12px; cursor:pointer;
+  }
+  .issue-new-btn:hover{background:#cdeede;}
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(18,30,45,.45); display:none; z-index:60;
+    align-items:center; justify-content:center;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal{
+    background:#fff; border-radius:20px; width:620px; max-width:94vw; max-height:92vh; overflow-y:auto;
+    padding:22px 24px; box-shadow:0 24px 60px rgba(10,25,40,.35);
+  }
+  .modal h3{font-size:19px; margin-bottom:4px;}
+  .modal .hint{font-size:13px; color:var(--muted); margin-bottom:14px; line-height:1.5;}
+  .modal label{display:block; font-size:13.5px; font-weight:800; margin:12px 0 5px;}
+  .modal input[type="text"], .modal textarea, .modal select{
+    width:100%; font:inherit; font-size:14.5px; color:var(--text);
+    border:1px solid var(--line); border-radius:10px; padding:8px 11px; background:#fbfcfe;
+  }
+  .modal textarea{resize:vertical; line-height:1.5;}
+  .modal .row{display:grid; grid-template-columns:1fr 160px; gap:12px;}
+  .modal .seg{display:flex; gap:8px;}
+  .modal .seg button{
+    flex:1; font:inherit; font-size:14px; font-weight:800; padding:8px; border-radius:10px;
+    border:1px solid var(--line); background:#fff; color:var(--muted); cursor:pointer;
+  }
+  .modal .seg button.active-bug{background:var(--danger-soft); border-color:#f3c2c2; color:#a02c2c;}
+  .modal .seg button.active-enh{background:var(--blue-soft); border-color:#c3d4f7; color:#1e40af;}
+  .modal .actions{display:flex; gap:10px; margin-top:18px;}
+  .modal .actions button{font:inherit; font-size:14.5px; font-weight:800; border-radius:99px; padding:9px 20px; cursor:pointer;}
+  .modal .go{background:var(--accent); border:1px solid var(--accent); color:#fff;}
+  .modal .cancel{background:#fff; border:1px solid var(--line); color:var(--muted);}
+  /* ---------- timetable mini (topbar) ---------- */
+  .tt-mini{font-size:15px; font-weight:700; line-height:1.5; white-space:nowrap;}
+  .tt-mini .tt-next{color:var(--muted); font-size:13.5px; font-weight:600;}
+  .tt-mini .tt-brk{color:#92580a;}
+  .share-btn.chime-on{color:#0d6e4f; border-color:#bfe6d6; background:var(--accent-soft);}
+  /* ---------- break overlay ---------- */
+  .break-overlay{
+    position:fixed; inset:0; z-index:55; display:none;
+    background:linear-gradient(160deg,#fdf6e9,#eef6f1);
+    flex-direction:column; align-items:center; justify-content:center; gap:2vh;
+    text-align:center; padding:4vh 4vw;
+  }
+  .break-overlay.open{display:flex;}
+  .break-overlay .bo-clock{font-size:16vh; font-weight:800; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:2px;}
+  .break-overlay .bo-title{font-size:9vh; font-weight:800; color:#92580a;}
+  .break-overlay.lunch .bo-title{color:#b45309;}
+  .break-overlay .bo-next{font-size:4.4vh; font-weight:700;}
+  .break-overlay .bo-remain{font-size:6.4vh; font-weight:800; font-variant-numeric:tabular-nums;}
+  .break-overlay .bo-remain span{font-size:3.6vh; color:var(--muted); font-weight:700;}
+  .bo-progress{display:flex; gap:6px; flex-wrap:wrap; justify-content:center; max-width:94vw; margin-top:1.5vh;}
+  .bo-seg{font-size:2.3vh; font-weight:700; padding:.8vh 1.5vh; border-radius:99px; background:#fff; border:1px solid var(--line); color:var(--muted); font-variant-numeric:tabular-nums;}
+  .bo-seg.done{opacity:.42;}
+  .bo-seg.now{background:var(--warn); border-color:var(--warn); color:#fff; opacity:1;}
+  .break-overlay.lunch .bo-seg.now{background:#b45309; border-color:#b45309;}
+  .bo-close{
+    position:absolute; top:22px; right:26px; font-size:16px; font-weight:700;
+    border:1px solid var(--line); background:#fff; color:var(--muted);
+    border-radius:99px; padding:9px 20px; cursor:pointer;
+  }
+  .bo-close:hover{color:var(--text);}
+</style>
+</head>
+<body>
+<div class="layout">
+  <!-- ================= left ================= -->
+  <div class="left">
+    <div class="card topbar">
+      <div class="clock">
+        <div class="time" id="clock-time">--:--:--</div>
+        <div class="date" id="clock-date">----</div>
+      </div>
+      <div class="tt-mini" id="tt-mini"></div>
+      <div class="milestones" id="milestones"></div>
+    </div>
+
+    <div style="display:contents">
+      <div class="mid" style="display:grid">
+        <div class="card progress-wrap">
+          <div class="ring">
+            <svg width="124" height="124" viewBox="0 0 148 148">
+              <circle cx="74" cy="74" r="64" fill="none" stroke="#e7edf4" stroke-width="13"/>
+              <circle id="ring-arc" cx="74" cy="74" r="64" fill="none" stroke="#1d9e75" stroke-width="13"
+                      stroke-linecap="round" stroke-dasharray="402.1" stroke-dashoffset="402.1"/>
+            </svg>
+            <div class="ring-num"><b id="overall-pct">--%</b><span>全体進捗</span></div>
+          </div>
+          <div class="counts" id="counts"></div>
+        </div>
+        <div class="card members" id="members"></div>
+      </div>
+    </div>
+
+    <div class="card blockers" id="blockers" style="align-self:start"></div>
+
+    <div class="bottom">
+      <div class="card panel">
+        <h2>進行中タスク（<span id="task-count">-</span>件）</h2>
+        <div class="list"><table><tbody id="task-list"></tbody></table></div>
+      </div>
+      <div class="card panel">
+        <div class="panel-head"><h2>改善点・問題点（GitHub Issue）</h2><button class="issue-new-btn" id="issue-open-btn" type="button">＋ Issueを立てる</button></div>
+        <div class="issue-counts">
+          <div class="ic todo"><small>未対応</small><b id="ic-todo">-</b></div>
+          <div class="ic doing"><small>対応中</small><b id="ic-doing">-</b></div>
+          <div class="ic done"><small>完了</small><b id="ic-done">-</b></div>
+        </div>
+        <div class="list" id="issue-list"></div>
+        <div id="issue-note" style="display:none;font-size:12px;color:var(--warn);font-weight:700;padding-top:5px"></div>
+      </div>
+    </div>
+
+    <div class="card footer">
+      <span><span class="dot" id="health-dot"></span><span id="health-text">ステージング確認中…</span></span>
+      <span id="latest-activity"></span>
+      <span class="spacer"></span>
+      <span id="data-updated"></span>
+      <button class="share-btn" id="chime-btn" type="button">🔕 チャイムOFF</button>
+      <button class="share-btn" id="share-view-btn" type="button">共有画面を表示</button>
+      <button class="share-btn" id="share-start-btn" type="button">画面共有</button>
+    </div>
+  </div>
+
+  <div class="divider" id="divider" title="ドラッグでスマホ枠の幅を変更 / ダブルクリックで初期幅に戻す"></div>
+
+  <!-- ================= right ================= -->
+  <div class="right">
+    <div class="phone-controls">
+      <button type="button" data-nav="./index.html">トップ</button>
+      <button type="button" data-nav="./map.html">マップ</button>
+      <button type="button" data-nav="./badge.html">スタンプ帳</button>
+      <button type="button" data-nav="./mypage.html">マイページ</button>
+      <button type="button" data-nav="./quiz.html">クイズ</button>
+      <button type="button" id="phone-reload">↻ 再読み込み</button>
+      <button type="button" class="login-btn" id="phone-login">ログイン（別タブ）</button>
+    </div>
+    <div class="deploy-badge" id="deploy-badge">新しいデプロイがあります。確認したら再読み込みしてください</div>
+    <div class="phone-wrap"><div class="phone"><iframe id="phone-frame" src="./index.html" title="ステージング（スマホ表示）" allow="geolocation"></iframe></div></div>
+    <div class="phone-caption">Googleログインは枠の中では開けません（Googleの仕様）。「ログイン（別タブ）」でログインしてから、この画面に戻って再読み込みしてください</div>
+  </div>
+</div>
+
+<!-- ================= issue modal ================= -->
+<div class="modal-backdrop" id="issue-modal">
+  <div class="modal">
+    <h3>Issueを立てる</h3>
+    <p class="hint">入力して「GitHubで開く」を押すと、内容が入力済みのGitHub Issue作成画面が別タブで開きます。内容を確認して、GitHub側で「Submit new issue」を押せば起票完了です（このPCでGitHubにログインしている必要があります）。</p>
+    <label>種別</label>
+    <div class="seg">
+      <button type="button" id="seg-bug" class="active-bug">🐛 問題点（bug）</button>
+      <button type="button" id="seg-enh">✨ 改善点（enhancement）</button>
+    </div>
+    <div class="row">
+      <div>
+        <label for="issue-title">タイトル</label>
+        <input type="text" id="issue-title" placeholder="例: ログアウトボタンが反応しない" />
+      </div>
+      <div>
+        <label for="issue-severity">重要度</label>
+        <select id="issue-severity">
+          <option value="高">高</option>
+          <option value="中" selected>中</option>
+          <option value="低">低</option>
+        </select>
+      </div>
+    </div>
+    <label for="issue-body" id="issue-body-label">不具合の概要</label>
+    <textarea id="issue-body" rows="4" placeholder="発生している内容を簡潔に"></textarea>
+    <div id="issue-steps-wrap">
+      <label for="issue-steps">再現手順</label>
+      <textarea id="issue-steps" rows="3" placeholder="1. 〇〇画面を開く&#10;2. △△ボタンをクリックする&#10;3. エラーが発生する"></textarea>
+      <label for="issue-expected">期待される挙動</label>
+      <textarea id="issue-expected" rows="2" placeholder="本来どう動くべきか"></textarea>
+    </div>
+    <div class="actions">
+      <button type="button" class="go" id="issue-go-btn">GitHubで開く</button>
+      <button type="button" class="cancel" id="issue-cancel-btn">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= break overlay ================= -->
+<div class="break-overlay" id="break-overlay">
+  <button type="button" class="bo-close" id="break-close-btn">閉じる ✕</button>
+  <div class="bo-clock" id="bo-clock">--:--</div>
+  <div class="bo-title" id="bo-title">休憩時間</div>
+  <div class="bo-next" id="bo-next"></div>
+  <div class="bo-remain" id="bo-remain"></div>
+  <div class="bo-progress" id="bo-progress"></div>
+</div>
+
+<!-- ================= share overlay ================= -->
+<div class="share-overlay" id="share-overlay">
+  <header><b>画面共有<span id="share-title-name"></span></b><span style="font-size:13px;color:#9db2c8">共有の開始・終了は自動で切り替わります</span>
+    <button type="button" id="share-close-btn">ダッシュボードに戻る</button></header>
+  <iframe id="share-frame" title="画面共有" allow="autoplay; fullscreen" allowfullscreen></iframe>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const REPO = "TRYTH-dev/map-riddle";
+const SHARE_ID = "trythdash8k2m";
+const SHARE_VIEW_URL = "https://vdo.ninja/?view=" + SHARE_ID + "&autoplay&cleanoutput&volume=0&bitrate=10000";
+
+/* 初期表示用の埋め込みデータ（dashboard-data.json が読めない場合のフォールバック）。
+   通常は dashboard-data.json の内容で上書きされる。 */
+const FALLBACK = {
+  "updated_label": "2026/12/07 0:00時点",
+  "overall_progress": 69.53,
+  "task_counts": {"total": 43, "done": 19, "in_progress": 16, "not_started": 8},
+  "effort": {"total": 137.0, "consumed": 100.0, "remaining": 37.0},
+  "members": [
+    {"name": "矢野 倖也", "role": "PM / インフラ", "progress": 80.0},
+    {"name": "田中 宏樹", "role": "フロントリーダー", "progress": 66.7},
+    {"name": "李 朝暘", "role": "フロント / UI", "progress": 78.0},
+    {"name": "田中 一樹", "role": "バックエンドリーダー", "progress": 35.0},
+    {"name": "橋本 奏音", "role": "バックエンド / データ", "progress": 54.0}
+  ],
+  "milestones": [
+    {"name": "MVP完成目標", "date": "2026-12-08"},
+    {"name": "第1版完成目標", "date": "2026-12-15"},
+    {"name": "最終完成目標", "date": "2026-12-25"}
+  ],
+  "blockers": [
+    {"level": "高", "text": "Googleログインが成立しない（12/6レビューで回帰を確認・継続中）"},
+    {"level": "高", "text": "クイズ結果が保存されず、バッジが付与されない（5.7 解答判定・バッジ付与API）"},
+    {"level": "中", "text": "本番デプロイ失敗（12/4 18:30）の原因・復旧報告なし。MVP判定（12/5）の結果も未確認"}
+  ],
+  "tasks_in_progress": [],
+  "latest_activity": "GitHub: PR #70「マップ画面修正」マージ（12/6 15:07）"
+};
+
+/* == TIMETABLE LOGIC START == */
+/* 学校の時間割（矢野さん提示の50分授業の時間割）。純粋な判定ロジックのみ（DOMに触らない）。
+   終了は 15:00 の一点なので end == start の長さ0区間として持ち、
+   「現在の区間」には入らないが、チャイムの境界としては扱う。 */
+const TIMETABLE = [
+  { name: "1限",   start: "09:20", end: "10:10", type: "class" },
+  { name: "休憩",   start: "10:10", end: "10:20", type: "break" },
+  { name: "2限",   start: "10:20", end: "11:10", type: "class" },
+  { name: "休憩",   start: "11:10", end: "11:20", type: "break" },
+  { name: "3限",   start: "11:20", end: "12:10", type: "class" },
+  { name: "昼休み", start: "12:10", end: "13:10", type: "lunch" },
+  { name: "4限",   start: "13:10", end: "14:00", type: "class" },
+  { name: "休憩",   start: "14:00", end: "14:10", type: "break" },
+  { name: "5限",   start: "14:10", end: "15:00", type: "class" },
+  { name: "終了",   start: "15:00", end: "15:00", type: "other" }
+];
+function ttMin(hm) { const a = hm.split(":"); return Number(a[0]) * 60 + Number(a[1]); }
+function ttSegAt(mins) {
+  for (let i = 0; i < TIMETABLE.length; i++) {
+    const s = ttMin(TIMETABLE[i].start), e = ttMin(TIMETABLE[i].end);
+    if (e > s && mins >= s && mins < e) return { seg: TIMETABLE[i], index: i };
+  }
+  return null;
+}
+function ttNextSeg(mins) {
+  for (let i = 0; i < TIMETABLE.length; i++) {
+    if (ttMin(TIMETABLE[i].start) > mins) return { seg: TIMETABLE[i], index: i };
+  }
+  return null;
+}
+function ttIsBreak(seg) { return !!seg && (seg.type === "break" || seg.type === "lunch"); }
+/* == TIMETABLE LOGIC END == */
+
+/* ---------- timetable / chime / break overlay ----------
+   すべて既存の1秒時計ループ（tickClock）に相乗りし、新しいタイマーは作らない。
+   ページ全体のリロードやスマホ枠には一切触らない。 */
+let chimeCtx = null;
+let chimeEnabled = false;
+try { chimeEnabled = localStorage.getItem("dash-chime-enabled") === "1"; } catch (e) { /* ignore */ }
+const firedChimeKeys = new Set();
+let breakOpen = false;
+let breakDismissedKey = null;  // 手動で閉じた休憩区間のキー。その区間の間は再表示しない
+
+let chimeAudio = null;
+let chimeAudioFailed = false;
+let chimeAudioPrimed = false;
+function getChimeAudio() {
+  if (chimeAudioFailed || typeof Audio === "undefined") return null;
+  if (!chimeAudio) {
+    chimeAudio = new Audio("assets/sounds/chime.mp3");
+    chimeAudio.preload = "auto";
+    chimeAudio.addEventListener("error", () => { chimeAudioFailed = true; });
+  }
+  return chimeAudio;
+}
+function primeChimeAudio() {
+  if (chimeAudioPrimed || chimeAudioFailed) return;
+  const audio = getChimeAudio();
+  if (!audio) return;
+  try {
+    const prevVol = audio.volume;
+    audio.volume = 0;
+    const p = audio.play();
+    if (p && typeof p.then === "function") {
+      p.then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = prevVol;
+        chimeAudioPrimed = true;
+      }).catch(() => {
+        audio.volume = prevVol;
+      });
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+      audio.volume = prevVol;
+      chimeAudioPrimed = true;
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function ensureAudio() {
+  if (!chimeCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    chimeCtx = new AC();
+  }
+  if (chimeCtx.state === "suspended") chimeCtx.resume();
+  return chimeCtx;
+}
+/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext と音源 Audio を解放する */
+document.addEventListener("pointerdown", () => {
+  if (chimeEnabled) {
+    ensureAudio();
+    primeChimeAudio();
+  }
+});
+
+function playTone(freq, offset, dur) {
+  const t0 = chimeCtx.currentTime + offset;
+  const osc = chimeCtx.createOscillator();
+  const osc2 = chimeCtx.createOscillator();
+  const g = chimeCtx.createGain();
+  const g2 = chimeCtx.createGain();
+  osc.type = "sine"; osc.frequency.value = freq;
+  osc2.type = "triangle"; osc2.frequency.value = freq * 2;
+  g2.gain.value = 0.22;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); osc2.connect(g2); g2.connect(g); g.connect(chimeCtx.destination);
+  osc.start(t0); osc2.start(t0);
+  osc.stop(t0 + dur + 0.1); osc2.stop(t0 + dur + 0.1);
+}
+/* フォールバック用学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
+function playChimeFallback() {
+  const ctx = ensureAudio();
+  if (!ctx || ctx.state !== "running") return;
+  const notes = [329.63, 293.66, 261.63, 196.00, 196.00, 261.63, 293.66, 329.63];
+  notes.forEach((f, i) => playTone(f, i * 0.45, 1.7));
+}
+function playChime() {
+  const audio = getChimeAudio();
+  if (audio && !chimeAudioFailed) {
+    try {
+      audio.volume = 1;
+      audio.currentTime = 0;
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => playChimeFallback());
+      }
+      chimeAudioPrimed = true;
+      return;
+    } catch (e) {
+      playChimeFallback();
+      return;
+    }
+  }
+  playChimeFallback();
+}
+function renderChimeBtn() {
+  const b = $("chime-btn");
+  b.textContent = chimeEnabled ? "🔔 チャイムON" : "🔕 チャイムOFF";
+  b.classList.toggle("chime-on", chimeEnabled);
+}
+$("chime-btn").addEventListener("click", () => {
+  chimeEnabled = !chimeEnabled;
+  try { localStorage.setItem("dash-chime-enabled", chimeEnabled ? "1" : "0"); } catch (e) { /* ignore */ }
+  renderChimeBtn();
+  if (chimeEnabled) {
+    ensureAudio();
+    playChime();  // 有効化の確認音
+  }
+});
+renderChimeBtn();
+
+function fmtDur(sec) {
+  sec = Math.max(0, Math.round(sec));
+  return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0");
+}
+function buildBreakProgress(curIdx) {
+  $("bo-progress").innerHTML = TIMETABLE.map((s, i) =>
+    "<span class='bo-seg' data-i='" + i + "'>" + s.start + " " + s.name + "</span>").join("");
+  markBreakProgress(curIdx);
+}
+function markBreakProgress(curIdx) {
+  document.querySelectorAll("#bo-progress .bo-seg").forEach((el) => {
+    const i = Number(el.getAttribute("data-i"));
+    el.classList.toggle("now", i === curIdx);
+    el.classList.toggle("done", i < curIdx);
+  });
+}
+$("break-close-btn").addEventListener("click", () => {
+  const now = new Date();
+  const cur = ttSegAt(now.getHours() * 60 + now.getMinutes());
+  if (cur) breakDismissedKey = now.toDateString() + " " + cur.seg.start;
+  $("break-overlay").classList.remove("open");
+  breakOpen = false;
+});
+
+function tickTimetable(now) {
+  const p = (n) => String(n).padStart(2, "0");
+  const mins = now.getHours() * 60 + now.getMinutes();
+  const secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+
+  /* --- チャイム: 各区間の開始時刻ちょうどに1回だけ鳴らす --- */
+  if (now.getSeconds() === 0) {
+    for (const seg of TIMETABLE) {
+      if (ttMin(seg.start) !== mins) continue;
+      const key = now.toDateString() + " " + seg.start + " " + seg.name;
+      let lastFired = null;
+      try { lastFired = localStorage.getItem("dash-chime-last"); } catch (e) { /* ignore */ }
+      if (!firedChimeKeys.has(key) && lastFired !== key) {
+        firedChimeKeys.add(key);
+        try { localStorage.setItem("dash-chime-last", key); } catch (e) { /* ignore */ }
+        if (chimeEnabled) playChime();
+      }
+    }
+  }
+
+  const cur = ttSegAt(mins);
+  const nxt = ttNextSeg(mins);
+
+  /* --- F3: 左カラムのミニ表示 --- */
+  let curTxt;
+  if (cur) {
+    const remain = ttMin(cur.seg.end) * 60 - secOfDay;
+    curTxt = "いま： <b" + (ttIsBreak(cur.seg) ? " class='tt-brk'" : "") + ">" + cur.seg.name +
+      "</b>（〜" + cur.seg.end + "・あと " + fmtDur(remain) + "）";
+  } else if (nxt) {
+    curTxt = "いま： 時間割外";
+  } else {
+    curTxt = "いま： 本日の時間割は終了";
+  }
+  const nextTxt = nxt
+    ? "<div class='tt-next'>次： " + nxt.seg.name + " " + nxt.seg.start + "〜（あと " +
+      fmtDur(ttMin(nxt.seg.start) * 60 - secOfDay) + "）</div>" : "";
+  $("tt-mini").innerHTML = curTxt + nextTxt;
+
+  /* --- F2: 休憩オーバーレイ --- */
+  const overlay = $("break-overlay");
+  if (cur && ttIsBreak(cur.seg)) {
+    const key = now.toDateString() + " " + cur.seg.start;
+    if (breakDismissedKey === key) {
+      if (breakOpen) { overlay.classList.remove("open"); breakOpen = false; }
+    } else {
+      if (!breakOpen) { overlay.classList.add("open"); breakOpen = true; buildBreakProgress(cur.index); }
+      overlay.classList.toggle("lunch", cur.seg.type === "lunch");
+      $("bo-clock").textContent = p(now.getHours()) + ":" + p(now.getMinutes());
+      $("bo-title").textContent = cur.seg.type === "lunch" ? "昼休み" : "休憩時間";
+      const after = TIMETABLE[cur.index + 1];
+      $("bo-next").textContent = after ? "次は " + after.name + "（" + after.start + "〜）" : "";
+      $("bo-remain").innerHTML = "<span>あと </span>" + fmtDur(ttMin(cur.seg.end) * 60 - secOfDay);
+      markBreakProgress(cur.index);
+    }
+  } else if (breakOpen) {
+    overlay.classList.remove("open");
+    breakOpen = false;
+  }
+}
+
+/* ---------- clock (1s) ---------- */
+const WEEK = ["日", "月", "火", "水", "木", "金", "土"];
+function tickClock() {
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  $("clock-time").textContent = p(now.getHours()) + ":" + p(now.getMinutes()) + ":" + p(now.getSeconds());
+  $("clock-date").textContent = now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + WEEK[now.getDay()] + "）";
+  tickTimetable(now);
+}
+setInterval(tickClock, 1000); tickClock();
+
+/* ---------- dashboard data (60s) ----------
+   正本はWBSシート「ダッシュボード用」タブの公開CSV。
+   ドキュメント更新ジョブ（0:00/12:00）がこのタブを更新する。
+   取得に失敗した場合は ./dashboard-data.json → 埋め込み初期値の順にフォールバック。 */
+const DATA_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQHZenxx3hMk4GkHoeeOycNhvD5r5QqU6YAq9kT_xjN3mSDq2ZC25yG3TqevC5Euljb7npO56vXQWUK/pub?gid=906978002&single=true&output=csv";
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(field); field = "";
+    } else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && text[i + 1] === "\n") i++;
+      row.push(field); field = "";
+      if (row.length > 1 || row[0] !== "") rows.push(row);
+      row = [];
+    } else field += ch;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+function dataFromCSV(text) {
+  const d = { members: [], milestones: [], blockers: [], tasks_in_progress: [] };
+  for (const r of parseCSV(text)) {
+    const kind = r[0];
+    if (kind === "meta") {
+      if (r[1] === "updated_label") d.updated_label = r[2];
+      else if (r[1] === "overall_progress") d.overall_progress = Number(r[2]);
+      else if (r[1] === "counts") d.task_counts = { total: Number(r[2]), done: Number(r[3]), in_progress: Number(r[4]), not_started: Number(r[5]) };
+      else if (r[1] === "effort") d.effort = { total: Number(r[2]), consumed: Number(r[3]), remaining: Number(r[4]) };
+      else if (r[1] === "latest_activity") d.latest_activity = r[2];
+    } else if (kind === "member") {
+      d.members.push({ name: r[1], role: r[2], progress: Number(r[3]) });
+    } else if (kind === "milestone") {
+      d.milestones.push({ name: r[1], date: String(r[2]).replaceAll("/", "-") });
+    } else if (kind === "blocker") {
+      d.blockers.push({ level: r[1], text: r[2] });
+    } else if (kind === "task") {
+      d.tasks_in_progress.push({ id: r[1], name: r[2], owner: r[3], due: String(r[4]).replaceAll("/", "-"), progress: Number(r[5]) });
+    }
+  }
+  if (!d.task_counts || !d.members.length) throw new Error("CSV format unexpected");
+  return d;
+}
+function daysUntil(dateStr) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const target = new Date(dateStr + "T00:00:00");
+  return Math.round((target - today) / 86400000);
+}
+function renderData(d) {
+  const pct = Number(d.overall_progress) || 0;
+  $("overall-pct").textContent = (Math.round(pct * 10) / 10) + "%";
+  const C = 402.1;
+  $("ring-arc").style.strokeDashoffset = String(C * (1 - pct / 100));
+  const c = d.task_counts || {}, e = d.effort || {};
+  $("counts").innerHTML =
+    "完了 <span class='num'>" + c.done + "</span> ／ 進行中 <span class='num'>" + c.in_progress +
+    "</span> ／ 未着手 <span class='num'>" + c.not_started + "</span><br>" +
+    "<span class='sub'>全" + c.total + "タスク</span><br>" +
+    "残工数 <span class='num'>" + e.remaining + "</span> 人日" +
+    "<span class='sub'>（消化 " + e.consumed + " ／ 総 " + e.total + "）</span>";
+  $("members").innerHTML = (d.members || []).map((m) => {
+    const cls = m.progress < 40 ? "low" : (m.progress < 65 ? "mid" : "");
+    return "<div class='member'><div><div class='m-name'>" + m.name + "</div><div class='m-role'>" + (m.role || "") +
+      "</div></div><div class='bar " + cls + "'><i style='width:" + m.progress + "%'></i></div>" +
+      "<div class='m-pct'>" + (Math.round(m.progress * 10) / 10) + "%</div></div>";
+  }).join("");
+  $("milestones").innerHTML = (d.milestones || []).map((ms) => {
+    const days = daysUntil(ms.date);
+    const label = days > 0 ? "あと" + days + "日" : (days === 0 ? "今日" : Math.abs(days) + "日超過");
+    const urgent = days <= 1 ? " urgent" : "";
+    return "<div class='ms" + urgent + "'><div class='ms-name'>" + ms.name + "</div>" +
+      "<div class='ms-count'>" + label + "</div><div class='ms-date'>" + ms.date.replaceAll("-", "/") + "</div></div>";
+  }).join("");
+  $("blockers").innerHTML = "<h2>⚠ ブロッカー</h2>" + (d.blockers || []).map((b) =>
+    "<div class='blocker" + (b.level === "中" ? " mid" : "") + "'><span class='chip'>" + b.level + "</span><div>" + b.text + "</div></div>"
+  ).join("");
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const tasks = d.tasks_in_progress || [];
+  $("task-count").textContent = tasks.length;
+  $("task-list").innerHTML = tasks.map((t) => {
+    const dueNorm = String(t.due).replaceAll("/", "-");
+    const over = new Date(dueNorm + "T00:00:00") < today;
+    return "<tr><td class='t-id'>" + t.id + "</td><td class='t-name'>" + t.name + "</td>" +
+      "<td class='t-owner'>" + t.owner + "</td>" +
+      "<td class='t-due" + (over ? " over" : "") + "'>" + dueNorm.slice(5).replace("-", "/") + (over ? " 超過" : "") + "</td>" +
+      "<td class='t-pct'>" + t.progress + "%</td></tr>";
+  }).join("");
+  $("latest-activity").textContent = d.latest_activity || "";
+  $("data-updated").textContent = "進捗データ: " + (d.updated_label || "");
+}
+let lastData = FALLBACK;
+async function fetchData() {
+  try {
+    const res = await fetch(DATA_CSV_URL, { cache: "no-store" });
+    if (res.ok) { lastData = dataFromCSV(await res.text()); renderData(lastData); return; }
+    throw new Error("csv fetch failed");
+  } catch (e) {
+    try {
+      const res2 = await fetch("./dashboard-data.json", { cache: "no-store" });
+      if (res2.ok) { lastData = await res2.json(); renderData(lastData); }
+    } catch (e2) { /* フォールバック表示のまま */ }
+  }
+}
+renderData(FALLBACK);
+fetchData(); setInterval(fetchData, 60000);
+/* 日付境界でカウントダウンを更新するため5分ごとに再描画 */
+setInterval(() => renderData(lastData), 5 * 60000);
+
+/* ---------- staging health (60s) ---------- */
+async function fetchHealth() {
+  try {
+    const res = await fetch("./api/health.php", { cache: "no-store" });
+    const j = await res.json();
+    if (j && j.status === "ok") {
+      $("health-dot").className = "dot";
+      $("health-text").textContent = "ステージング稼働中（スポット " + j.spot_count + "件）";
+    } else { throw new Error("not ok"); }
+  } catch (e) {
+    $("health-dot").className = "dot ng";
+    $("health-text").textContent = "ステージング応答なし（health確認失敗）";
+  }
+}
+fetchHealth(); setInterval(fetchHealth, 60000);
+
+/* ---------- GitHub issues (60s, ETag + localStorageキャッシュ) ----------
+   未認証APIは同一IPから60回/時まで。学内NAT配下では枯渇しやすいため、
+   キャッシュをlocalStorageに残して再読み込みでも即表示し、
+   403/429のときは10分間リトライを止めて注記を出す。 */
+let issueEtag = null, issueData = null, issueRetryAfter = 0;
+try {
+  const cache = JSON.parse(localStorage.getItem("dash-issues-cache") || "null");
+  if (cache && Array.isArray(cache.data)) {
+    issueData = cache.data; issueEtag = cache.etag || null;
+  }
+} catch (e) { /* ignore */ }
+function saveIssueCache() {
+  try {
+    localStorage.setItem("dash-issues-cache", JSON.stringify({
+      etag: issueEtag, data: issueData, savedAt: new Date().toISOString()
+    }));
+  } catch (e) { /* ignore */ }
+}
+function setIssueNote(text) {
+  const el = $("issue-note");
+  if (text) { el.textContent = text; el.style.display = "block"; }
+  else { el.style.display = "none"; }
+}
+function renderIssues(items) {
+  const issues = items.filter((i) => !i.pull_request);
+  let todo = 0, doing = 0, done = 0;
+  for (const i of issues) {
+    if (i.state === "closed") done++;
+    else if ((i.assignees || []).length > 0) doing++;
+    else todo++;
+  }
+  $("ic-todo").textContent = todo; $("ic-doing").textContent = doing; $("ic-done").textContent = done;
+  const open = issues.filter((i) => i.state === "open")
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at)).slice(0, 10);
+  $("issue-list").innerHTML = open.map((i) => {
+    const labels = (i.labels || []).map((l) => typeof l === "string" ? l : l.name);
+    const kind = labels.includes("bug") ? "<span class='tag bug'>問題点</span>"
+      : labels.includes("enhancement") ? "<span class='tag enh'>改善点</span>" : "";
+    const doingNow = (i.assignees || []).length > 0;
+    const state = doingNow ? "<span class='tag state doing'>対応中: " + i.assignees[0].login + "</span>"
+      : "<span class='tag state'>未対応</span>";
+    return "<div class='issue'><span class='i-num'>#" + i.number + "</span>" + kind +
+      "<span class='i-title'>" + i.title + "</span>" + state + "</div>";
+  }).join("") || "<div style='color:var(--muted);padding:6px 2px'>OpenなIssueはありません</div>";
+}
+async function fetchIssues() {
+  if (Date.now() < issueRetryAfter) return;
+  try {
+    const headers = { "Accept": "application/vnd.github+json" };
+    if (issueEtag) headers["If-None-Match"] = issueEtag;
+    const res = await fetch("https://api.github.com/repos/" + REPO + "/issues?state=all&per_page=100&sort=updated&direction=desc", { headers });
+    if (res.status === 200) {
+      issueEtag = res.headers.get("ETag");
+      issueData = await res.json();
+      saveIssueCache();
+      setIssueNote("");
+      renderIssues(issueData);
+    } else if (res.status === 304 && issueData) {
+      setIssueNote("");
+      renderIssues(issueData);
+    } else if (res.status === 403 || res.status === 429) {
+      issueRetryAfter = Date.now() + 10 * 60000;
+      setIssueNote("GitHub APIの利用制限中のため、前回取得したデータを表示しています（10分後に再試行）");
+    }
+  } catch (e) { /* 前回表示のまま */ }
+}
+if (issueData) renderIssues(issueData);
+fetchIssues(); setInterval(fetchIssues, 60000);
+
+/* ---------- phone frame ---------- */
+const frame = $("phone-frame");
+let currentAppUrl = "./index.html";
+document.querySelectorAll("[data-nav]").forEach((btn) => {
+  btn.addEventListener("click", () => { currentAppUrl = btn.getAttribute("data-nav"); frame.src = currentAppUrl; });
+});
+$("phone-reload").addEventListener("click", () => {
+  frame.src = currentAppUrl;
+  $("deploy-badge").style.display = "none";
+  checkDeployBaseline();
+});
+$("phone-login").addEventListener("click", () => { window.open("./index.html", "_blank", "noopener"); });
+let deployBaseline = null;
+async function checkDeployBaseline() {
+  try {
+    const res = await fetch("./map.html", { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("Last-Modified");
+    if (lm) deployBaseline = lm;
+  } catch (e) { /* ignore */ }
+}
+const PAGE_STARTED_AT = Date.now();
+async function checkDeploy() {
+  try {
+    const res = await fetch("./map.html", { method: "HEAD", cache: "no-store" });
+    const lm = res.headers.get("Last-Modified");
+    if (lm && deployBaseline && lm !== deployBaseline) $("deploy-badge").style.display = "block";
+    /* ダッシュボード自身が新しい版に差し替わっていたら、開いたままの古い画面を自動で読み直す */
+    const self = await fetch("./dashboard.html", { method: "HEAD", cache: "no-store" });
+    const slm = self.headers.get("Last-Modified");
+    if (slm && new Date(slm).getTime() > PAGE_STARTED_AT - 2000) location.reload();
+  } catch (e) { /* ignore */ }
+}
+checkDeployBaseline(); setInterval(checkDeploy, 5 * 60000);
+
+/* ---------- phone width divider (drag) ---------- */
+(function () {
+  const DEFAULT_W = 484, MIN_W = 330, MAX_W = 980;
+  const divider = $("divider");
+  const saved = Number(localStorage.getItem("dash-phone-col") || 0);
+  if (saved >= MIN_W && saved <= MAX_W) {
+    document.documentElement.style.setProperty("--phone-col", saved + "px");
+  }
+  let dragging = false;
+  divider.addEventListener("pointerdown", (ev) => {
+    dragging = true; divider.classList.add("dragging");
+    divider.setPointerCapture(ev.pointerId);
+    ev.preventDefault();
+  });
+  divider.addEventListener("pointermove", (ev) => {
+    if (!dragging) return;
+    /* 右端（画面右端 - ページ余白12px）からの距離がスマホ列の幅 */
+    let w = window.innerWidth - ev.clientX - 12;
+    w = Math.max(MIN_W, Math.min(MAX_W, w));
+    document.documentElement.style.setProperty("--phone-col", w + "px");
+    localStorage.setItem("dash-phone-col", String(Math.round(w)));
+  });
+  const stop = () => { dragging = false; divider.classList.remove("dragging"); };
+  divider.addEventListener("pointerup", stop);
+  divider.addEventListener("pointercancel", stop);
+  divider.addEventListener("dblclick", () => {
+    document.documentElement.style.setProperty("--phone-col", DEFAULT_W + "px");
+    localStorage.removeItem("dash-phone-col");
+  });
+})();
+
+/* ---------- issue creation (GitHub prefilled form) ---------- */
+let issueKind = "bug";
+function setIssueKind(kind) {
+  issueKind = kind;
+  $("seg-bug").className = kind === "bug" ? "active-bug" : "";
+  $("seg-enh").className = kind === "enhancement" ? "active-enh" : "";
+  $("issue-steps-wrap").style.display = kind === "bug" ? "block" : "none";
+  $("issue-body-label").textContent = kind === "bug" ? "不具合の概要" : "概要・目的";
+}
+$("seg-bug").addEventListener("click", () => setIssueKind("bug"));
+$("seg-enh").addEventListener("click", () => setIssueKind("enhancement"));
+$("issue-open-btn").addEventListener("click", () => $("issue-modal").classList.add("open"));
+$("issue-cancel-btn").addEventListener("click", () => $("issue-modal").classList.remove("open"));
+$("issue-modal").addEventListener("click", (ev) => {
+  if (ev.target === $("issue-modal")) $("issue-modal").classList.remove("open");
+});
+$("issue-go-btn").addEventListener("click", () => {
+  const title = $("issue-title").value.trim();
+  if (!title) { alert("タイトルを入力してください"); $("issue-title").focus(); return; }
+  const bodyText = $("issue-body").value.trim() || "（未記入）";
+  const severity = $("issue-severity").value;
+  const now = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  const stamp = now.getFullYear() + "/" + p(now.getMonth() + 1) + "/" + p(now.getDate()) + " " + p(now.getHours()) + ":" + p(now.getMinutes());
+  let fullTitle, body;
+  if (issueKind === "bug") {
+    fullTitle = "[Bug] " + title;
+    body = [
+      "## 1. 不具合の概要", bodyText, "",
+      "## 2. 再現手順", $("issue-steps").value.trim() || "（未記入）", "",
+      "## 3. 期待される挙動", $("issue-expected").value.trim() || "（未記入）", "",
+      "## 4. 修正作業内容",
+      "- [ ] 原因の特定", "- [ ] コードの修正", "- [ ] ローカルでの再現・解消確認", "",
+      "## 5. 完了条件",
+      "- [ ] 不具合が解消され、意図通りの挙動になっていること",
+      "- [ ] テスト環境（Staging）で再発しないことが確認できていること", "",
+      "## 備考",
+      "- 重要度: " + severity,
+      "- 起票元: 教室ダッシュボード（" + stamp + "）",
+      "- 確認環境: https://stage-map-riddle.zyuuuukak1n.dev/"
+    ].join("\n");
+  } else {
+    fullTitle = "[Feature] " + title;
+    body = [
+      "## 1. 概要・目的", bodyText, "",
+      "## 2. 具体的な作業内容",
+      "- [ ] 画面レイアウト・UIの作成", "- [ ] ロジック・コンポーネントの実装", "- [ ] ローカル環境での動作確認", "",
+      "## 3. 完了条件 (Definition of Done)",
+      "- [ ] ローカル環境でエラーなく意図通りに動作すること",
+      "- [ ] テスト環境（Staging）で実機確認が完了していること",
+      "- [ ] コンソールに不要なエラーログが出ていないこと", "",
+      "## 4. 備考・参考情報",
+      "- 重要度: " + severity,
+      "- 起票元: 教室ダッシュボード（" + stamp + "）"
+    ].join("\n");
+  }
+  const url = "https://github.com/" + REPO + "/issues/new" +
+    "?template=" + (issueKind === "bug" ? "bug_report.md" : "feature_request.md") +
+    "&title=" + encodeURIComponent(fullTitle) +
+    "&body=" + encodeURIComponent(body) +
+    "&labels=" + encodeURIComponent(issueKind === "bug" ? "bug" : "enhancement");
+  window.open(url, "_blank", "noopener");
+  $("issue-modal").classList.remove("open");
+});
+
+/* ---------- screen share (VDO.Ninja) ---------- */
+$("share-start-btn").addEventListener("click", () => { window.open("./share.html", "_blank", "noopener"); });
+
+/* 共有の自動切り替え: 判定は受信側では行わない。
+   共有する側のページ（share.html）が自分の共有状態をサーバーの
+   api/share_state.php に書き込み、ダッシュボードは3秒ごとにそれを読むだけ。
+   状態の遷移にだけ反応する：共有が始まったら自動で開き、終わったら
+   （自動で開いた場合のみ）自動で閉じる。手動で開いた画面は自動では閉じない。
+   手動で閉じた場合は、その共有が終わるまで自動では開き直さない。 */
+const shareFrame = $("share-frame");
+const shareOverlay = $("share-overlay");
+let serverShareActive = false;  // サーバー上の共有状態
+let overlayOpen = false;
+let overlayAuto = false;        // 自動で開いた画面か
+let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない
+
+function openShare(auto) {
+  overlayOpen = true;
+  overlayAuto = !!auto;
+  shareOverlay.classList.add("open");
+  if (!auto) suppressAutoOpen = false;
+}
+function closeShare(manual) {
+  overlayOpen = false;
+  overlayAuto = false;
+  shareOverlay.classList.remove("open");
+  if (manual && serverShareActive) suppressAutoOpen = true;
+}
+$("share-view-btn").addEventListener("click", () => openShare(false));
+$("share-close-btn").addEventListener("click", () => closeShare(true));
+
+async function pollShareState() {
+  try {
+    const res = await fetch("./api/share_state.php", { cache: "no-store" });
+    if (!res.ok) return;
+    const s = await res.json();
+    $("share-title-name").textContent = s.active && s.name ? "（" + s.name + "）" : "";
+    if (s.active && !serverShareActive) {
+      serverShareActive = true;
+      if (!overlayOpen && !suppressAutoOpen) openShare(true);
+    } else if (!s.active && serverShareActive) {
+      serverShareActive = false;
+      suppressAutoOpen = false;
+      if (overlayOpen && overlayAuto) closeShare(false);
+    }
+  } catch (e) { /* 次回ポーリングで再試行 */ }
+}
+shareFrame.src = SHARE_VIEW_URL;
+pollShareState();
+setInterval(pollShareState, 3000);
+</script>
+</body>
+</html>

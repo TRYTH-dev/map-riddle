@@ -1,139 +1,263 @@
 <?php
 declare(strict_types=1);
+
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    http_response_code(405);
-    echo json_encode(['status' => 'error', 'message' => 'Method Not Allowed'], JSON_UNESCAPED_UNICODE);
-    exit;
-}
 
-$rawInput = file_get_contents('php://input');
-$payload = json_decode($rawInput, true);
+// 1. JSONデータの受け取りと検証
+$data = json_decode(file_get_contents('php://input'), true);
 
-if (!is_array($payload)) {
+if (!$data || !isset($data['spot_id'], $data['answers']) || !is_array($data['answers'])) {
     http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'Invalid JSON'], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['status' => 'error', 'message' => '送信データが不正です'], JSON_UNESCAPED_UNICODE);
     exit;
 }
 
-$spotId    = isset($payload['spot_id']) ? (int)$payload['spot_id'] : 0;
-$isCleared = !empty($payload['is_cleared']);
-$answers   = is_array($payload['answers'] ?? null) ? $payload['answers'] : [];
+$spotId = (int)$data['spot_id'];
+$answers = $data['answers'];
 
-if ($spotId <= 0) {
-    http_response_code(400);
-    echo json_encode(['status' => 'error', 'message' => 'spot_id is required'], JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-$host = getenv('DB_HOST') ?: 'db';
-$db   = getenv('DB_NAME') ?: 'tryth_db';
-$user = getenv('DB_USER') ?: 'root';
-$pass = getenv('DB_PASSWORD') ?: 'rootpass';
+// 2. DB接続（正規設定）
+require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/lib/geo.php';
 
 try {
-    $pdo = new PDO(
-        "mysql:host={$host};dbname={$db};charset=utf8mb4",
-        $user,
-        $pass,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
-} catch (Throwable $e) {
-    http_response_code(500);
-    echo json_encode(['status' => 'error', 'message' => 'DB接続エラー: ' . $e->getMessage()], JSON_UNESCAPED_UNICODE);
-    exit;
-}
+    $pdo = getDbConnection();
 
-$userId = null;
-if (!empty($_SESSION['user']['id'])) {
-    $userId = (int)$_SESSION['user']['id'];
-} elseif (!empty($_SESSION['user_id'])) {
-    $userId = (int)$_SESSION['user_id'];
-} elseif (!empty($_SESSION['user']['email'])) {
-    $stmt = $pdo->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
-    $stmt->execute([$_SESSION['user']['email']]);
-    $row = $stmt->fetch();
-    if ($row) {
-        $userId = (int)$row['id'];
+    // 3. get_user_badges.php と同じルールで正規の user_id を解決（email 最優先）
+    $userId = null;
+    $email = $_SESSION['user']['email'] ?? $_SESSION['email'] ?? null;
+
+    if (!empty($email)) {
+        $uStmt = $pdo->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+        $uStmt->execute([':email' => trim((string)$email)]);
+        $userRow = $uStmt->fetch();
+        if ($userRow && isset($userRow['id'])) {
+            $userId = (int)$userRow['id'];
+            $_SESSION['user_id'] = $userId;
+        }
     }
-}
 
-if (!$userId) {
-    echo json_encode([
-        'status' => 'guest',
-        'message' => '未ログインのためローカルのみに保存しました'
-    ], JSON_UNESCAPED_UNICODE);
-    exit;
-}
+    if ($userId === null) {
+        foreach ([
+            $_SESSION['user']['id'] ?? null,
+            $_SESSION['user_id'] ?? null,
+            $_SESSION['id'] ?? null,
+        ] as $candidateUserId) {
+            if (
+                $candidateUserId !== null &&
+                $candidateUserId !== '' &&
+                ctype_digit((string)$candidateUserId) &&
+                (int)$candidateUserId > 0 &&
+                (int)$candidateUserId < 2147483647
+            ) {
+                $userId = (int)$candidateUserId;
+                break;
+            }
+        }
+    }
 
-try {
-    $pdo->beginTransaction();
+    // 3-2. サーバー側GPS位置検証（未ログインでも400/403を先に判定。管理者 tryth.dev@gmail.com のみスキップ）
+    $sessionEmail = strtolower(trim((string)$email));
+    if ($sessionEmail !== 'tryth.dev@gmail.com') {
+        if (!isset($data['lat'], $data['lng']) || !is_numeric($data['lat']) || !is_numeric($data['lng'])) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'location required'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        $userLat = (float)$data['lat'];
+        $userLng = (float)$data['lng'];
+        if (
+            !is_finite($userLat) || !is_finite($userLng) ||
+            $userLat < -90.0 || $userLat > 90.0 ||
+            $userLng < -180.0 || $userLng > 180.0
+        ) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'location required'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
 
-    if (!empty($answers)) {
-        $findQuizStmt = $pdo->prepare('SELECT id FROM quizzes WHERE spot_id = ? AND question_order = ? LIMIT 1');
-        $insertLogStmt = $pdo->prepare(
-            'INSERT INTO quiz_logs (user_id, quiz_id, is_correct, score_earned, answered_at) VALUES (?, ?, ?, ?, NOW())'
+        $stmtSpot = $pdo->prepare("
+            SELECT latitude, longitude
+            FROM spots
+            WHERE id = :spot_id
+            LIMIT 1
+        ");
+        $stmtSpot->execute([':spot_id' => $spotId]);
+        $spotRow = $stmtSpot->fetch();
+        if (!$spotRow) {
+            http_response_code(400);
+            echo json_encode(['status' => 'error', 'message' => 'spot not found'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        $distanceMeters = calculateDistanceMeters(
+            $userLat,
+            $userLng,
+            (float)$spotRow['latitude'],
+            (float)$spotRow['longitude']
         );
-
-        $perQuestionScore = (int)floor(100 / count($answers));
-        foreach ($answers as $ans) {
-            $qOrder = (int)($ans['question_order'] ?? 0);
-            $isCorrect = !empty($ans['is_correct']) ? 1 : 0;
-            $earned = $isCorrect ? $perQuestionScore : 0;
-
-            $findQuizStmt->execute([$spotId, $qOrder]);
-            $quizRow = $findQuizStmt->fetch();
-            if ($quizRow) {
-                $insertLogStmt->execute([$userId, (int)$quizRow['id'], $isCorrect, $earned]);
-            }
+        if ($distanceMeters > 50.0) {
+            http_response_code(403);
+            echo json_encode(['status' => 'error', 'message' => 'out of range'], JSON_UNESCAPED_UNICODE);
+            exit;
         }
     }
 
-    $badgeSaved = false;
-    if ($isCleared) {
-        $tableCheck = $pdo->query("SHOW TABLES LIKE 'user_badges'")->fetch();
-        if ($tableCheck) {
-            $badgeId = $spotId;
-            $badgeTableCheck = $pdo->query("SHOW TABLES LIKE 'badges'")->fetch();
-            if ($badgeTableCheck) {
-                $bStmt = $pdo->prepare('SELECT id FROM badges WHERE spot_id = ? OR id = ? LIMIT 1');
-                $bStmt->execute([$spotId, $spotId]);
-                $bRow = $bStmt->fetch();
-                if ($bRow) {
-                    $badgeId = (int)$bRow['id'];
-                }
-            }
+    if ($userId !== null) {
+        $pdo->beginTransaction();
+    }
 
-            $dupStmt = $pdo->prepare('SELECT id FROM user_badges WHERE user_id = ? AND badge_id = ? LIMIT 1');
-            $dupStmt->execute([$userId, $badgeId]);
-            if (!$dupStmt->fetch()) {
-                $insBadge = $pdo->prepare('INSERT INTO user_badges (user_id, badge_id, earned_at) VALUES (?, ?, NOW())');
-                $insBadge->execute([$userId, $badgeId]);
-            }
-            $badgeSaved = true;
+    // quiz_id から正解番号・解説を取得するステートメント（spot_id 一致も確認）
+    $stmtGetQuiz = $pdo->prepare("
+        SELECT id, question_order, correct_choice, explanation
+        FROM quizzes
+        WHERE id = :quiz_id AND spot_id = :spot_id
+        LIMIT 1
+    ");
+
+    // quiz_id 補完用ステートメント（spot_id と question_order から検索）
+    $stmtFindQuiz = $pdo->prepare("
+        SELECT id, question_order, correct_choice, explanation
+        FROM quizzes
+        WHERE spot_id = :spot_id AND question_order = :question_order
+        LIMIT 1
+    ");
+
+    // スポットのクイズ総数を取得
+    $stmtTotal = $pdo->prepare("
+        SELECT COUNT(*) AS total
+        FROM quizzes
+        WHERE spot_id = :spot_id
+    ");
+    $stmtTotal->execute([':spot_id' => $spotId]);
+    $totalSpotQuizzes = (int)($stmtTotal->fetch()['total'] ?? 0);
+    $scorePerCorrect = $totalSpotQuizzes > 0 ? (int)round(100 / $totalSpotQuizzes) : 0;
+
+    // 4. 解答履歴を quiz_logs に登録（正誤・score_earnedはサーバー側で再計算）
+    $stmtLog = $pdo->prepare("
+        INSERT INTO quiz_logs
+            (user_id, quiz_id, selected_choice, is_correct, score_earned)
+        VALUES
+            (:user_id, :quiz_id, :selected_choice, :is_correct, :score_earned)
+    ");
+
+    $savedCount = 0;
+    $evaluatedCount = 0;
+    $allCorrect = true;
+    $correctQuizIds = [];
+    $results = [];
+
+    foreach ($answers as $ans) {
+        $quizId = isset($ans['quiz_id']) && (int)$ans['quiz_id'] > 0 ? (int)$ans['quiz_id'] : null;
+        $questionOrder = (int)($ans['question_order'] ?? 0);
+        $quizRow = null;
+
+        if ($quizId !== null) {
+            $stmtGetQuiz->execute([
+                ':quiz_id' => $quizId,
+                ':spot_id' => $spotId,
+            ]);
+            $quizRow = $stmtGetQuiz->fetch() ?: null;
         }
+        if (!$quizRow && $questionOrder > 0) {
+            $stmtFindQuiz->execute([
+                ':spot_id' => $spotId,
+                ':question_order' => $questionOrder,
+            ]);
+            $quizRow = $stmtFindQuiz->fetch() ?: null;
+        }
+
+        if (!$quizRow || !isset($quizRow['id'], $quizRow['correct_choice'])) {
+            error_log(sprintf(
+                'save_quiz_result: quiz not found (spot_id=%d, quiz_id=%s, question_order=%d)',
+                $spotId,
+                $quizId !== null ? (string)$quizId : 'null',
+                $questionOrder
+            ));
+            $allCorrect = false;
+            continue;
+        }
+
+        $resolvedQuizId = (int)$quizRow['id'];
+        $dbCorrectChoice = (int)$quizRow['correct_choice'];
+        $selectedChoice = (int)($ans['selected_choice'] ?? 0);
+        $isCorrect = ($selectedChoice === $dbCorrectChoice) ? 1 : 0;
+        $scoreEarned = ($isCorrect === 1) ? $scorePerCorrect : 0;
+        $evaluatedCount++;
+
+        if ($isCorrect === 1) {
+            $correctQuizIds[$resolvedQuizId] = true;
+        } else {
+            $allCorrect = false;
+        }
+
+        if ($userId !== null) {
+            $stmtLog->execute([
+                ':user_id'         => $userId,
+                ':quiz_id'         => $resolvedQuizId,
+                ':selected_choice' => $selectedChoice,
+                ':is_correct'      => $isCorrect,
+                ':score_earned'    => $scoreEarned,
+            ]);
+            $savedCount++;
+        }
+
+        $results[] = [
+            'quiz_id'        => $resolvedQuizId,
+            'question_order' => (int)($quizRow['question_order'] ?? $questionOrder),
+            'is_correct'     => ($isCorrect === 1),
+            'correct_choice' => $dbCorrectChoice,
+            'explanation'    => (string)($quizRow['explanation'] ?? ''),
+        ];
+    }
+
+    // サーバー側再計算：全解答が正解かつスポット内の全クイズに解答している場合のみクリア
+    $isCleared = ($totalSpotQuizzes > 0 && $evaluatedCount > 0 && $allCorrect && count($correctQuizIds) === $totalSpotQuizzes);
+
+    // アカウント未連携（未ログイン）の場合はDBへ保存しない
+    if ($userId === null) {
+        echo json_encode([
+            'status'      => 'guest',
+            'logged_in'   => false,
+            'message'     => 'アカウント未連携のためDBには保存されませんでした',
+            'saved_count' => 0,
+            'is_cleared'  => $isCleared,
+            'results'     => $results,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // 5. 全問正解（クリア）なら user_badges にバッジを登録（重複時はスキップ）
+    if ($isCleared) {
+        $stmtBadge = $pdo->prepare("
+            INSERT IGNORE INTO user_badges (user_id, spot_id)
+            VALUES (:user_id, :spot_id)
+        ");
+        $stmtBadge->execute([
+            ':user_id' => $userId,
+            ':spot_id' => $spotId,
+        ]);
     }
 
     $pdo->commit();
 
     echo json_encode([
-        'status' => 'ok',
-        'user_id' => $userId,
-        'spot_id' => $spotId,
-        'badge_saved' => $badgeSaved
+        'status'      => 'success',
+        'logged_in'   => true,
+        'user_id'     => $userId,
+        'saved_count' => $savedCount,
+        'is_cleared'  => $isCleared,
+        'results'     => $results,
     ], JSON_UNESCAPED_UNICODE);
-} catch (Throwable $e) {
-    if ($pdo->inTransaction()) {
+
+} catch (Exception $e) {
+    if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
     http_response_code(500);
     echo json_encode([
-        'status' => 'error',
-        'message' => '保存エラー: ' . $e->getMessage()
+        'status'  => 'error',
+        'message' => 'DB保存エラー: ' . $e->getMessage()
     ], JSON_UNESCAPED_UNICODE);
 }

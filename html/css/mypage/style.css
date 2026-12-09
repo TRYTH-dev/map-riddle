@@ -474,10 +474,130 @@ body {
   flex: 1;
 }
 
+.user-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
 .user-name {
   font-size: 20px;
   font-weight: 700;
   color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-name-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.edit-name-btn:hover {
+  background-color: var(--surface-container-low);
+  border-color: #94a3b8;
+}
+
+.edit-name-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.edit-name-input {
+  flex: 1 1 160px;
+  min-width: 120px;
+  max-width: 260px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text-main);
+  background: #ffffff;
+}
+
+.edit-name-input:focus {
+  outline: 2px solid var(--secondary);
+  outline-offset: 1px;
+  border-color: var(--secondary);
+}
+
+.save-name-btn,
+.cancel-name-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.save-name-btn {
+  padding: 0 12px;
+  border: none;
+  background: var(--primary-blue);
+  color: #ffffff;
+}
+
+.save-name-btn:hover {
+  background: var(--primary-blue-hover);
+}
+
+.save-name-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancel-name-btn {
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--text-sub);
+}
+
+.cancel-name-btn:hover {
+  background-color: var(--surface-container-low);
+}
+
+.edit-name-feedback {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.edit-name-feedback.is-success {
+  color: #059669;
+}
+
+.edit-name-feedback.is-error {
+  color: #dc2626;
 }
 
 .user-email {
@@ -498,6 +618,167 @@ body {
   padding: 4px 10px;
   border-radius: 999px;
   width: fit-content;
+  white-space: nowrap;
+}
+
+/* 右側の操作ボタンエリア（2つのボタンの見た目・高さを統一） */
+.account-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.switch-btn,
+.logout-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #ffffff;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.switch-btn {
+  border: 1px solid #cbd5e1;
+  color: var(--text-main);
+}
+
+.switch-btn:hover {
+  background-color: var(--surface-container-low);
+  border-color: #94a3b8;
+}
+
+.logout-btn {
+  border: 1px solid #fca5a5;
+  color: #dc2626;
+}
+
+.logout-btn:hover {
+  background-color: #fef2f2;
+  border-color: #f87171;
+}
+
+.delete-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.delete-account-btn:hover {
+  background-color: #fee2e2;
+  border-color: #f87171;
+}
+
+.delete-confirm-card {
+  padding: 16px 20px;
+  border: 1px solid #fca5a5;
+  background-color: #fef2f2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.delete-confirm-warning {
+  font-size: 13px;
+  font-weight: 600;
+  color: #991b1b;
+  line-height: 1.5;
+}
+
+.delete-confirm-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.delete-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.confirm-delete-btn,
+.cancel-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.confirm-delete-btn {
+  border: none;
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.confirm-delete-btn:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.confirm-delete-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancel-delete-btn {
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: var(--text-main);
+}
+
+.cancel-delete-btn:hover {
+  background-color: var(--surface-container-low);
+}
+
+/* スマホ表示（640px以下）のレイアウト調整 */
+@media (max-width: 640px) {
+  .profile-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .profile-left {
+    width: 100%;
+    gap: 12px;
+  }
+
+  .account-actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-light);
+  }
 }
 
 .area-list-card {

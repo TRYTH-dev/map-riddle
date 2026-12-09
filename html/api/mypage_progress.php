@@ -1,40 +1,49 @@
 <?php
 declare(strict_types=1);
+
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-$host = getenv('DB_HOST') ?: 'db';
-$db   = getenv('DB_NAME') ?: (getenv('MYSQL_DATABASE') ?: 'tryth_db');
-$user = getenv('DB_USER') ?: (getenv('MYSQL_USER') ?: 'tryth_user');
-$pass = getenv('DB_PASS') ?: (getenv('MYSQL_PASSWORD') ?: 'tryth_pass');
+require_once __DIR__ . '/config/db.php';
 
 try {
-    $pdo = new PDO(
-        "mysql:host={$host};dbname={$db};charset=utf8mb4",
-        $user,
-        $pass,
-        [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-        ]
-    );
-} catch (PDOException $e) {
-    http_response_code(500);
-    echo json_encode(['error' => 'DB connection failed', 'detail' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
-    exit;
-}
+    $pdo = getDbConnection();
 
-try {
-    // 1. ユーザーIDの特定（セッションまたはGETパラメータから取得）
-    $userId = $_SESSION['user_id'] ?? null;
-    if (!$userId && !empty($_GET['user_id'])) {
+    // 1. ユーザーIDの特定（email最優先 → セッションID → GETパラメータ）
+    $userId = null;
+    $email = $_SESSION['user']['email'] ?? $_SESSION['email'] ?? null;
+    if (!empty($email)) {
+        $stmtU = $pdo->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+        $stmtU->execute([':email' => trim((string)$email)]);
+        $uRow = $stmtU->fetch();
+        if ($uRow && isset($uRow['id'])) {
+            $userId = (int)$uRow['id'];
+            $_SESSION['user_id'] = $userId;
+        }
+    }
+
+    if ($userId === null) {
+        foreach ([
+            $_SESSION['user']['id'] ?? null,
+            $_SESSION['user_id'] ?? null,
+            $_SESSION['id'] ?? null,
+        ] as $candidateId) {
+            if ($candidateId !== null && $candidateId !== '' && is_numeric($candidateId) && (int)$candidateId > 0) {
+                $userId = (int)$candidateId;
+                break;
+            }
+        }
+    }
+
+    if ($userId === null && !empty($_GET['user_id']) && is_numeric($_GET['user_id']) && (int)$_GET['user_id'] > 0) {
         $userId = (int)$_GET['user_id'];
     }
-    if (!$userId && !empty($_GET['email'])) {
-        $stmtU = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
-        $stmtU->execute([trim((string)$_GET['email'])]);
+
+    if ($userId === null && !empty($_GET['email'])) {
+        $stmtU = $pdo->prepare('SELECT id FROM users WHERE email = :email LIMIT 1');
+        $stmtU->execute([':email' => trim((string)$_GET['email'])]);
         $uRow = $stmtU->fetch();
-        if ($uRow) {
+        if ($uRow && isset($uRow['id'])) {
             $userId = (int)$uRow['id'];
         }
     }
@@ -216,12 +225,16 @@ try {
     }
 
     echo json_encode([
+        'status'    => 'ok',
         'logged_in' => (bool)$userId,
+        'user_id'   => $userId,
         'areas'     => $areas,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
+    error_log('mypage_progress error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode([
+        'status' => 'error',
         'error'  => 'Query or processing failed',
         'detail' => $e->getMessage(),
     ], JSON_UNESCAPED_UNICODE);

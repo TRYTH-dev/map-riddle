@@ -6,8 +6,10 @@
     <title>プライバシーポリシー - 神戸観光クイズ</title>
     <link rel="icon" type="image/png" href="ico/ico.png?v=1" />
     <link rel="apple-touch-icon" href="ico/ico.png?v=1" />
+    <link rel="manifest" href="/manifest.json" />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/script/auth-guard.js?v=7"></script>
     <script id="tailwind-config">
       tailwind.config = {
         theme: {
@@ -62,18 +64,20 @@
         scroll-margin-top: 120px;
       }
     </style>
+    <link rel="stylesheet" href="script/debug/debug.css?v=1" />
   </head>
-  <body class="bg-slate-100 font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed">
-    <main class="w-full max-w-md bg-surface min-h-screen flex flex-col shadow-2xl relative border-x border-slate-200/80">
+  <body class="bg-surface-container-low font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed overflow-x-hidden">
+    <!-- スマホはw-fullで画面幅いっぱい、PCはmax-w-5xl(1024px)で横長に表示 -->
+    <main class="w-full max-w-5xl bg-surface min-h-screen flex flex-col md:shadow-2xl relative md:border-x border-slate-200/80">
 
       <!-- Sticky Top Header -->
-      <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-200/80 px-4 pt-safe pb-3">
+      <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-6 lg:px-8 pt-safe pb-3">
         <div class="flex items-center gap-2.5 mb-3">
           <button
             type="button"
             id="back-btn"
             aria-label="前の画面に戻る"
-            class="w-9 h-9 rounded-xl bg-surface-container-lowest border border-slate-200/80 flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer shrink-0 shadow-xs"
+            class="w-9 h-9 rounded-xl bg-surface-container-lowest border border-slate-200/80 flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer shrink-0 shadow-sm"
           >
             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m15 18-6-6 6-6" />
@@ -81,12 +85,13 @@
           </button>
           <div class="min-w-0 flex-1">
             <p class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Privacy &amp; Data</p>
-            <h1 class="text-lg font-bold text-on-surface leading-tight truncate">プライバシーポリシー</h1>
+            <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">プライバシーポリシー</h1>
           </div>
           <a
+            id="header-login-link"
             href="index.html"
             aria-label="ログイン画面へ"
-            class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0"
+            class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0 whitespace-nowrap"
           >
             ログインへ
           </a>
@@ -96,9 +101,9 @@
         <nav aria-label="法的文書ナビゲーション" class="grid grid-cols-2 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-slate-200/60">
           <a
             href="terms.html"
-            class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-medium text-xs transition-colors"
+            class="flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-medium text-[11px] sm:text-xs transition-colors whitespace-nowrap"
           >
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
               <polyline points="14 2 14 8 20 8" />
               <line x1="16" y1="13" x2="8" y2="13" />
@@ -109,9 +114,9 @@
           <a
             href="privacy.html"
             aria-current="page"
-            class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-surface-container-lowest text-secondary font-semibold text-xs shadow-xs"
+            class="flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg bg-surface-container-lowest text-secondary font-semibold text-[11px] sm:text-xs shadow-sm whitespace-nowrap"
           >
-            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
               <path d="m9 12 2 2 4-4" />
             </svg>
@@ -121,30 +126,30 @@
       </header>
 
       <!-- Main Content -->
-      <div class="flex-1 px-4 py-5 space-y-4">
+      <div class="flex-1 px-4 md:px-6 lg:px-8 py-5 md:py-6 space-y-4 md:space-y-5">
 
         <!-- Intro Card -->
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-slate-200/70 relative overflow-hidden">
+        <div class="bg-surface-container-lowest rounded-2xl p-5 md:p-6 lg:p-7 shadow-sm border border-slate-200/70 relative overflow-hidden">
           <div class="absolute -top-12 -right-12 w-28 h-28 bg-surface-container-high rounded-full blur-2xl pointer-events-none opacity-60"></div>
           <div class="relative z-10">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-secondary text-[11px] font-semibold mb-3">
-              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
               </svg>
               <span>制定日：2026年12月4日</span>
             </div>
-            <h2 class="text-base font-bold text-on-surface mb-2">神戸観光クイズ（map-riddle）プライバシーポリシー</h2>
-            <p class="text-[13px] text-on-surface-variant leading-relaxed">
+            <h2 class="text-base md:text-lg font-bold text-on-surface mb-2">神戸観光クイズ（map-riddle）プライバシーポリシー</h2>
+            <p class="text-[13px] md:text-sm text-on-surface-variant leading-relaxed">
               神戸観光クイズ（map-riddle）運営事務局（以下「当運営」といいます）は、本サービスにおけるユーザーの個人情報の取扱いについて、個人情報の保護に関する法律その他の関係法令を遵守し、以下のとおりプライバシーポリシー（以下「本ポリシー」といいます）を定めます。
             </p>
           </div>
         </div>
 
         <!-- Quick Table of Contents -->
-        <details class="bg-surface-container-lowest rounded-2xl border border-slate-200/70 shadow-xs group">
-          <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none text-xs font-semibold text-on-surface">
+        <details class="bg-surface-container-lowest rounded-2xl border border-slate-200/70 shadow-sm group">
+          <summary class="flex items-center justify-between px-4 md:px-6 py-3 cursor-pointer select-none text-xs md:text-[13px] font-semibold text-on-surface">
             <span class="flex items-center gap-2">
-              <svg class="w-4 h-4 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg class="w-4 h-4 text-secondary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="8" y1="6" x2="21" y2="6" />
                 <line x1="8" y1="12" x2="21" y2="12" />
                 <line x1="8" y1="18" x2="21" y2="18" />
@@ -154,11 +159,12 @@
               </svg>
               目次を開く
             </span>
-            <svg class="w-4 h-4 text-outline transition-transform duration-200 group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="w-4 h-4 text-outline transition-transform duration-200 group-open:rotate-180 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="m6 9 6 6 6-6" />
             </svg>
           </summary>
-          <div class="px-4 pb-3 pt-1 border-t border-slate-100 grid grid-cols-1 gap-1.5 text-xs">
+          <!-- PCの横幅に合わせて3列表示 -->
+          <div class="px-4 md:px-6 pb-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs md:text-[13px]">
             <a href="#sec-1" class="text-secondary hover:underline py-0.5">1. 収集する情報</a>
             <a href="#sec-2" class="text-secondary hover:underline py-0.5">2. 利用目的</a>
             <a href="#sec-3" class="text-secondary hover:underline py-0.5">3. 位置情報の取扱い</a>
@@ -171,30 +177,31 @@
         </details>
 
         <!-- Policy Sections Container -->
-        <div class="bg-surface-container-lowest rounded-2xl p-5 shadow-sm border border-slate-200/70 space-y-6 text-[13.5px] leading-relaxed text-on-surface-variant">
+        <div class="bg-surface-container-lowest rounded-2xl p-5 md:p-6 lg:p-8 shadow-sm border border-slate-200/70 space-y-6 text-[13.5px] md:text-sm leading-relaxed text-on-surface-variant break-words">
 
           <section id="sec-1">
-            <h3 class="text-sm font-bold text-on-surface mb-2.5 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2.5 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               1. 収集する情報
             </h3>
             <p class="mb-3">当運営は、本サービスの提供にあたり、以下の情報を取得します。</p>
-            <div class="space-y-3">
-              <div class="bg-surface-container-low/60 rounded-xl p-3.5 border border-slate-200/60">
-                <p class="font-semibold text-on-surface text-xs mb-1">（1）Googleアカウント認証により取得する情報</p>
-                <p class="text-xs leading-relaxed">
+            <!-- PCでは3カードを横並びグリッド表示 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-3">
+              <div class="bg-surface-container-low/60 rounded-xl p-3.5 md:p-4 border border-slate-200/60">
+                <p class="font-semibold text-on-surface text-xs md:text-[13px] mb-1">（1）Googleアカウント認証により取得する情報</p>
+                <p class="text-xs md:text-[13px] leading-relaxed">
                   Google OAuth 2.0（OpenID Connect）を通じたログイン時に、ユーザー識別子（sub）、氏名（表示名）、メールアドレス、プロフィール画像URL、言語設定（locale）を取得します。パスワード情報は取得・保存しません。
                 </p>
               </div>
-              <div class="bg-surface-container-low/60 rounded-xl p-3.5 border border-slate-200/60">
-                <p class="font-semibold text-on-surface text-xs mb-1">（2）位置情報（GPS等）</p>
-                <p class="text-xs leading-relaxed">
+              <div class="bg-surface-container-low/60 rounded-xl p-3.5 md:p-4 border border-slate-200/60">
+                <p class="font-semibold text-on-surface text-xs md:text-[13px] mb-1">（2）位置情報（GPS等）</p>
+                <p class="text-xs md:text-[13px] leading-relaxed">
                   マップ上への現在地表示、周辺スポットの検索、および観光スポット圏内（チェックイン判定）におけるクイズ挑戦可否の確認のため、ブラウザの位置情報APIを通じて緯度・経度を取得します。
                 </p>
               </div>
-              <div class="bg-surface-container-low/60 rounded-xl p-3.5 border border-slate-200/60">
-                <p class="font-semibold text-on-surface text-xs mb-1">（3）サービス利用履歴・設定情報</p>
-                <p class="text-xs leading-relaxed">
+              <div class="bg-surface-container-low/60 rounded-xl p-3.5 md:p-4 border border-slate-200/60">
+                <p class="font-semibold text-on-surface text-xs md:text-[13px] mb-1">（3）サービス利用履歴・設定情報</p>
+                <p class="text-xs md:text-[13px] leading-relaxed">
                   クイズの解答履歴、正誤・スコア、獲得したスタンプ・バッジ情報、画面レイアウト設定、選択された表示言語、およびアクセス日時・IPアドレス等の技術的ログを取得します。
                 </p>
               </div>
@@ -204,7 +211,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-2">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               2. 利用目的
             </h3>
@@ -222,7 +229,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-3">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               3. 位置情報の取扱い
             </h3>
@@ -234,7 +241,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-4">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               4. Cookie・ローカルストレージ等の利用
             </h3>
@@ -248,14 +255,14 @@
           <hr class="border-slate-100" />
 
           <section id="sec-5">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               5. 第三者提供および外部サービスの利用
             </h3>
             <ol class="list-decimal pl-5 space-y-1.5">
               <li>当運営は、法令に基づく場合や人の生命・身体・財産の保護のために必要な場合を除き、ユーザーの同意なく個人情報を第三者に提供しません。</li>
               <li>本サービスでは、機能提供のため以下の外部サービスを利用しており、各サービス提供元へIPアドレスやリクエスト情報等が送信される場合があります。各社のプライバシーポリシーもあわせてご確認ください。
-                <ul class="list-disc pl-5 mt-1.5 space-y-1 text-xs">
+                <ul class="list-disc pl-5 mt-1.5 space-y-1 text-xs md:text-[13px]">
                   <li>Google OAuth 2.0 / Google Fonts（Google LLC）</li>
                   <li>OpenStreetMap 地図タイル（OpenStreetMap Foundation）</li>
                   <li>Leaflet / Tailwind CSS（各CDN配信元）</li>
@@ -267,7 +274,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-6">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               6. 安全管理措置
             </h3>
@@ -279,7 +286,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-7">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               7. 連携解除・情報削除・設定変更
             </h3>
@@ -294,7 +301,7 @@
           <hr class="border-slate-100" />
 
           <section id="sec-8">
-            <h3 class="text-sm font-bold text-on-surface mb-2 flex items-center gap-2">
+            <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
               <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
               8. 本ポリシーの変更
             </h3>
@@ -306,12 +313,12 @@
         </div>
 
         <!-- Contact Box -->
-        <div class="bg-surface-container-low rounded-2xl p-4 border border-slate-200/70 text-xs text-on-surface-variant flex items-start gap-3">
+        <div class="bg-surface-container-low rounded-2xl p-4 md:p-5 lg:p-6 border border-slate-200/70 text-xs md:text-[13px] text-on-surface-variant flex items-start gap-3">
           <svg class="w-4 h-4 text-secondary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect width="20" height="16" x="2" y="4" rx="2" />
             <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
           </svg>
-          <div>
+          <div class="min-w-0">
             <p class="font-semibold text-on-surface mb-0.5">お問い合わせ窓口</p>
             <p class="leading-relaxed">
               個人情報の取扱いに関するお問い合わせ・開示等のご請求は、神戸観光クイズ（map-riddle）運営事務局までご連絡ください。
@@ -337,6 +344,7 @@
       </footer>
     </main>
 
+    <script src="script/debug/debug.js?v=1"></script>
     <script>
       document.getElementById('back-btn').addEventListener('click', function () {
         if (window.history.length > 1) {
@@ -345,6 +353,36 @@
           window.location.href = 'index.html';
         }
       });
+
+      (function () {
+        var headerLink = document.getElementById('header-login-link');
+        if (!headerLink) return;
+        fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && data.isLinked) {
+              headerLink.textContent = 'マップへ';
+              headerLink.setAttribute('href', 'map.html');
+              headerLink.setAttribute('aria-label', 'マップ画面へ');
+            }
+          })
+          .catch(function () {
+            // 取得失敗時は現行表示（ログインへ）のまま維持
+          });
+      })();
+    </script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          try {
+            navigator.serviceWorker.register('/sw.js').catch(function (err) {
+              console.warn('ServiceWorker registration failed:', err);
+            });
+          } catch (err) {
+            console.warn('ServiceWorker registration error:', err);
+          }
+        });
+      }
     </script>
   </body>
 </html>

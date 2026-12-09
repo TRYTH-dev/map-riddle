@@ -6,10 +6,13 @@
   <title data-i18n="page_title">マイページ - 神戸観光クイズ</title>
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
-  <link rel="stylesheet" href="css/mypage/style.css?v=3">
-<link rel="stylesheet" href="script/i18n/language.css">
-<script src="script/i18n/catalog.js"></script>
-<script src="script/i18n/language.js"></script>
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="css/mypage/style.css?v=7">
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <link rel="stylesheet" href="script/debug/debug.css?v=1">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <script src="/script/auth-guard.js?v=7"></script>
 </head>
 <body>
 
@@ -17,7 +20,12 @@
     <button class="back-btn" onclick="history.back()" aria-label="戻る">‹</button>
     <h1 class="header-title" data-i18n="mypage_title">マイページ</h1>
 
-    <select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
+    <select class="kobe-language" aria-label="言語" data-language>
+      <option lang="ja" value="ja">日本語</option>
+      <option lang="zh-CN" value="zh-CN">简体中文</option>
+      <option lang="ko" value="ko">한국어</option>
+      <option lang="en" value="en">English</option>
+    </select>
   </header>
 
   <!-- メインコンテンツ -->
@@ -40,20 +48,29 @@
         </div>
 
         <div class="user-info">
-          <div class="user-name" id="userName">ゲストユーザー</div>
-          <div class="user-email" id="userEmail">未連携</div>
-          <span class="link-status-badge" id="linkStatusBadge">未連携</span>
+          <div class="user-name-row">
+            <div class="user-name" id="userName">読み込み中…</div>
+            <button type="button" id="editNameBtn" class="edit-name-btn" style="display: none;">表示名を変更</button>
+          </div>
+          <form id="editNameForm" class="edit-name-form" style="display: none;" novalidate>
+            <input type="text" id="editNameInput" class="edit-name-input" maxlength="50" autocomplete="nickname" />
+            <button type="submit" id="saveNameBtn" class="save-name-btn">保存</button>
+            <button type="button" id="cancelNameBtn" class="cancel-name-btn">キャンセル</button>
+          </form>
+          <div id="editNameFeedback" class="edit-name-feedback" role="status" aria-live="polite" style="display: none;"></div>
+          <div class="user-email" id="userEmail"></div>
+          <span class="link-status-badge" id="linkStatusBadge">読み込み中…</span>
         </div>
       </div>
 
       <!-- 右側の操作エリア（連携中はログアウト／切り替え、未連携時は連携） -->
-      <div id="accountActions" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+      <div id="accountActions" class="account-actions">
         <button
           type="button"
           id="switchGoogleAccountBtn"
+          class="account-btn switch-btn"
           title="Googleアカウントを連携・切り替え"
           data-i18n="switch_account"
-          style="background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 15px; cursor: pointer; color: #0b1c30;"
         >
           アカウント切替
         </button>
@@ -61,11 +78,33 @@
         <button
           type="button"
           id="logoutGoogleBtn"
+          class="account-btn logout-btn"
           data-i18n="logout"
-          style="display: none; background: #ffffff; border: 1px solid #fca5a5; color: #dc2626; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer;"
+          style="display: none;"
         >
           ログアウト
         </button>
+
+        <button
+          type="button"
+          id="deleteAccountBtn"
+          class="account-btn delete-account-btn"
+          style="display: none;"
+        >
+          アカウントを削除
+        </button>
+      </div>
+    </section>
+
+    <!-- アカウント削除 2段階確認ボックス -->
+    <section id="deleteAccountConfirmBox" class="card delete-confirm-card" style="display: none;" aria-live="polite">
+      <p id="deleteAccountWarningText" class="delete-confirm-warning">
+        解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。
+      </p>
+      <div id="deleteAccountErrorMsg" class="delete-confirm-error" style="display: none;"></div>
+      <div class="delete-confirm-actions">
+        <button type="button" id="confirmDeleteAccountBtn" class="confirm-delete-btn">本当に削除する</button>
+        <button type="button" id="cancelDeleteAccountBtn" class="cancel-delete-btn">キャンセル</button>
       </div>
     </section>
 
@@ -103,7 +142,21 @@
   </nav>
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="script/mypage/script.js?v=6"></script>
+  <script src="script/debug/debug.js?v=1"></script>
+  <script src="script/mypage/script.js?v=12"></script>
   <script src="script/mypage/lang.js?v=6"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
 </body>
 </html>

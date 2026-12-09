@@ -4,8 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title data-i18n="page_title_map">観光クイズマップ</title>
-<link rel="icon" href="../ico/ico.png?v=1" />
-<link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
+  <link rel="icon" href="../ico/ico.png?v=1" />
+  <link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
+  <link rel="manifest" href="/manifest.json">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -14,34 +15,100 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <link rel="stylesheet" href="css/map/style.css">
-<link rel="stylesheet" href="script/i18n/language.css">
-<script src="script/i18n/catalog.js"></script>
-<script src="script/i18n/language.js"></script>
+  <link rel="stylesheet" href="script/debug/debug.css?v=1">
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <script src="/script/auth-guard.js?v=7"></script>
 </head>
 
 <body>
   <main id="app-shell" class="app-shell">
 
+    <!-- 画面上部ヘッダー（戻るボタン ＋ タイトル ＋ 言語 ＋ 設定） -->
+<!-- 画面上部ヘッダー（‹ ＋ タイトル ＋ 言語 ＋ 設定） -->
+    <header id="top-app-header" class="w-full bg-white border-b border-slate-200 px-3 py-2.5 flex items-center justify-between shrink-0 z-30">
+      <div class="flex items-center gap-2 min-w-0">
+        <!-- 戻るボタン（枠線なしの ‹ アイコン） -->
+        <button
+          id="header-back-btn"
+          type="button"
+          class="p-1.5 -ml-1 inline-flex items-center justify-center rounded-lg text-slate-800 hover:bg-slate-100 active:bg-slate-200 transition-colors shrink-0"
+          title="前の画面に戻る"
+          aria-label="前の画面に戻る"
+          data-i18n-title="nav_back"
+          data-i18n-aria="nav_back"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+        </button>
+
+        <span class="font-bold text-base text-slate-900 tracking-tight truncate" data-i18n="page_title_map">観光クイズマップ</span>
+      </div>
+
+      <div id="top-header-controls" class="flex items-center gap-2 shrink-0">
+        <div class="map-language" style="position: static; top: auto; right: auto; transform: none;">
+          <select class="kobe-language bg-white border border-slate-200 rounded-lg px-2 py-1 text-xs font-semibold shadow-sm" aria-label="言語" data-language>
+            <option lang="ja" value="ja">日本語</option>
+            <option lang="zh-CN" value="zh-CN">简体中文</option>
+            <option lang="ko" value="ko">한국어</option>
+            <option lang="en" value="en">English</option>
+          </select>
+        </div>
+
+        <!-- 画面位置・表示設定ボタン -->
+        <button
+          id="layout-toggle-btn"
+          type="button"
+          style="position: static; top: auto; right: auto; transform: none; width: 30px; height: 30px;"
+          class="inline-flex items-center justify-center bg-white border border-slate-200 rounded-lg text-sm shadow-sm"
+          title="画面位置・サイズを調整"
+          aria-label="画面位置・サイズを調整"
+          data-i18n-title="map_layout_btn_title"
+          data-i18n-aria="map_layout_btn_title"
+        >
+          ⚙
+        </button>
+      </div>
+    </header>
+
     <!-- 地図検索エリア -->
     <section class="relative flex-1 flex flex-col min-h-0">
 
-      <div class="map-language"><select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select></div>
       <div id="map"></div>
 
-      <!-- 画面位置・表示設定ボタン -->
-      <button
-        id="layout-toggle-btn"
-        type="button"
-        title="画面位置・サイズを調整"
-        aria-label="画面位置・サイズを調整"
-        data-i18n-title="map_layout_btn_title"
-        data-i18n-aria="map_layout_btn_title"
+      <!-- 初回登録時の案内バナー（welcome=1 のときのみ表示） -->
+      <div
+        id="welcome-guide-banner"
+        style="display: none; z-index: 620;"
+        class="absolute left-3 right-3 bottom-4 md:left-auto md:right-4 md:bottom-24 md:w-96 bg-white/95 backdrop-blur-md border border-blue-200 rounded-2xl p-4 shadow-xl text-slate-800"
+        role="region"
+        aria-label="はじめての方へのご案内"
       >
-        ⚙
-      </button>
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div>
+            <p class="text-[11px] font-bold tracking-wider uppercase text-blue-600">Welcome</p>
+            <h2 class="text-sm font-bold text-slate-900">map-riddleへようこそ！</h2>
+          </div>
+          <button
+            id="welcome-close-btn"
+            type="button"
+            aria-label="閉じる"
+            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer shrink-0"
+          >
+            閉じる
+          </button>
+        </div>
+        <ol class="text-xs text-slate-600 space-y-1 list-decimal pl-4 leading-relaxed">
+          <li>気になる観光スポットに近づく（半径50m以内）</li>
+          <li>ピンをタップしてクイズに挑戦する</li>
+          <li>全問正解でスタンプ帳にバッジを獲得！</li>
+        </ol>
+      </div>
 
       <!-- 画面位置調整パネル -->
-      <div id="layout-drawer">
+      <div id="layout-drawer" style="top: 10px;">
         <div class="font-bold text-sm border-b pb-1 flex justify-between items-center">
           <span data-i18n="map_layout_title">画面レイアウト調整</span>
           <button id="layout-reset-btn" type="button" class="text-xs text-blue-600 hover:underline" data-i18n="map_layout_reset">リセット</button>
@@ -83,7 +150,7 @@
           <input id="range-scale" type="range" min="85" max="115" value="100" class="accent-blue-600">
         </label>
 
-        <!-- 管理者（tryth.dev@gmail.com）専用：半径50m当たり判定 ON/OFF -->
+        <!-- 管理者専用：半径50m当たり判定 ON/OFF -->
         <div id="admin-radius-control" style="display: none;" class="pt-2 border-t flex items-center justify-between">
           <div class="flex flex-col">
             <span class="font-semibold text-slate-700 text-xs">半径50m当たり判定</span>
@@ -125,10 +192,22 @@
           </button>
         </form>
 
+        <div id="area-filter-chips" class="flex items-center gap-1.5 overflow-x-auto pt-2 pb-0.5 text-[11px]" role="group" aria-label="エリア絞り込み"></div>
+
         <div id="status" data-i18n="map_status_loading">
           地図周辺の施設を読み込んでいます…
         </div>
-      </div>
+      
+      <div id="nearby-list-container" class="mt-2 pt-2 border-t border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500 mb-1 flex justify-between items-center">
+            <span>📍 近くの観光地</span>
+            <span id="nearby-list-note" class="font-normal text-[10px]">タップでピンへ移動</span>
+          </div>
+          <ul id="nearby-list" class="max-h-36 overflow-y-auto divide-y divide-slate-100 text-xs">
+            <!-- JSでここにリストが自動挿入されます -->
+          </ul>
+        </div>
+        </div>
     </section>
 
     <!-- 下部メニュー -->
@@ -150,12 +229,27 @@
     </nav>
 
   </main>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="script/map/map.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script src="script/debug/debug.js?v=1"></script>
+  <script src="script/map/map.js?v=8"></script>
 
 
   <footer style="display:none">
     <a href="https://openpoiapi.com/attribution.html">OpenPOI API</a>
   </footer>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
 </body>
 </html>
