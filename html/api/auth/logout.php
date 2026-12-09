@@ -3,10 +3,10 @@ declare(strict_types=1);
 
 session_start();
 
-// セッション変数を空にする
+// Webサイト側のセッション変数を全消去
 $_SESSION = [];
 
-// セッションクッキーがあれば期限切れにして削除する
+// セッションCookieも無効化
 if (ini_get('session.use_cookies')) {
     $params = session_get_cookie_params();
     setcookie(
@@ -15,13 +15,20 @@ if (ini_get('session.use_cookies')) {
         time() - 42000,
         $params['path'],
         $params['domain'],
-        (bool)$params['secure'],
-        (bool)$params['httponly']
+        $params['secure'],
+        $params['httponly']
     );
 }
 
-// セッションを破棄する
 session_destroy();
 
-header('Content-Type: application/json; charset=utf-8');
-echo json_encode(['status' => 'ok'], JSON_UNESCAPED_UNICODE);
+// JSONリクエスト（fetch）か画面遷移かで応答を切り替え
+$accept = $_SERVER['HTTP_ACCEPT'] ?? '';
+if (str_contains($accept, 'application/json')) {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['status' => 'ok', 'logged_in' => false], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+header('Location: /index.html');
+exit;

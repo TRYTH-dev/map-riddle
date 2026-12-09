@@ -11,9 +11,8 @@ function showLoginError(string $message): void {
     exit;
 }
 
-
-$config = require dirname(__DIR__, 2) .'/config/google.php';
-require_once dirname(__DIR__, 2) .'/config/db.php';
+$config = require dirname(__DIR__, 2) . '/config/google.php';
+require_once dirname(__DIR__, 2) . '/config/db.php';
 
 // Google認証エラー
 if (isset($_GET['error'])) {
@@ -44,11 +43,11 @@ $ch = curl_init($config['token_endpoint']);
 curl_setopt_array($ch, [
     CURLOPT_POST => true,
     CURLOPT_POSTFIELDS => http_build_query([
-        'code' => $code,
-        'client_id' => $config['client_id'],
+        'code'          => $code,
+        'client_id'     => $config['client_id'],
         'client_secret' => $config['client_secret'],
-        'redirect_uri' => $config['redirect_uri'],
-        'grant_type' => 'authorization_code',
+        'redirect_uri'  => $config['redirect_uri'],
+        'grant_type'    => 'authorization_code',
     ]),
     CURLOPT_RETURNTRANSFER => true,
     CURLOPT_HTTPHEADER => [
@@ -95,7 +94,6 @@ if ($userResponse === false || $userStatus !== 200) {
 
 $user = json_decode($userResponse, true);
 
-// Googleアカウント情報を確認
 if (
     !is_array($user) ||
     empty($user['sub']) ||
@@ -107,84 +105,81 @@ if (
 }
 
 try {
-    // MySQL接続
     $pdo = getDbConnection();
 
-    // Google IDで登録済みユーザーを検索
+    // google_sub または email で既存ユーザーを検索
     $stmt = $pdo->prepare(
         'SELECT id, google_sub, name, email, language
          FROM users
-         WHERE google_sub = :google_sub
+         WHERE google_sub = :google_sub OR email = :email
          LIMIT 1'
     );
-
     $stmt->execute([
         ':google_sub' => $user['sub'],
+        ':email'      => trim((string)$user['email']),
     ]);
-
     $existingUser = $stmt->fetch();
 
-    // 既に登録されている場合
     if ($existingUser) {
-        session_regenerate_id(true);
+        // email一致でgoogle_subが未更新だった場合も同期
+        if ($existingUser['google_sub'] !== $user['sub']) {
+            $upd = $pdo->prepare('UPDATE users SET google_sub = :sub WHERE id = :id');
+            $upd->execute([':sub' => $user['sub'], ':id' => $existingUser['id']]);
+        }
 
-        $_SESSION['user'] = [
-            'id' => $existingUser['id'],
-            'google_id' => $existingUser['google_sub'],
-            'name' => $existingUser['name'],
-            'email' => $existingUser['email'],
-            'language' => $existingUser['language'],
-            'picture' => $user['picture'] ?? '',
-        ];
+        $resolvedUserId = (int)$existingUser['id'];
+        $userName = $existingUser['name'];
+        $userEmail = $existingUser['email'];
+        $userLang = $existingUser['language'];
+    } else {
+        // 初回ログイン時の新規登録（languageカラムはVARCHAR(10)なので10文字以内に収める）
+        $defaultName = mb_substr((string)($user['name'] ?? 'ゲストユーザー'), 0, 100);
+        $rawLocale = (string)($user['locale'] ?? 'ja');
+        $defaultLanguage = mb_substr($rawLocale, 0, 10);
 
-        header('Location: /map.html');
-        exit;
+        $insertStmt = $pdo->prepare(
+            'INSERT INTO users (google_sub, name, email, language)
+             VALUES (:google_sub, :name, :email, :language)'
+        );
+        $insertStmt->execute([
+            ':google_sub' => $user['sub'],
+            ':name'       => $defaultName,
+            ':email'      => trim((string)$user['email']),
+            ':language'   => $defaultLanguage,
+        ]);
+
+        $resolvedUserId = (int)$pdo->lastInsertId();
+        $userName = $defaultName;
+        $userEmail = trim((string)$user['email']);
+        $userLang = $defaultLanguage;
     }
 
-    // ==========================================
-    // 初回ログインの場合 (新規登録をここで行う)
-    // ==========================================
-    
-    // Googleから取得した名前を使用する（取得できない場合はデフォルト値を設定）
-    $defaultName = $user['name'] ?? 'ゲストユーザー';
-    $defaultLanguage = $user['locale'] ?? 'ja'; // 必要に応じてデフォルト言語を設定
-
-    // DBに新規ユーザーとして挿入
-    $insertStmt = $pdo->prepare(
-        'INSERT INTO users (google_sub, name, email, language)
-         VALUES (:google_sub, :name, :email, :language)'
-    );
-
-    $insertStmt->execute([
-        ':google_sub' => $user['sub'],
-        ':name'       => $defaultName,
-        ':email'      => $user['email'],
-        ':language'   => $defaultLanguage,
-    ]);
-
-    // 挿入したユーザーのIDを取得
-    $newUserId = $pdo->lastInsertId();
-
-    // セッションハイジャック対策
+    // 古いアカウントのセッション変数を完全にクリアしてから再生成
+    $_SESSION = [];
     session_regenerate_id(true);
 
-    // セッションにログイン情報を保存
-    $_SESSION['user'] = [
-        'id'        => $newUserId,
+    // 全APIで参照できるよう統一して保存
+    $_SESSION['user_id'] = $resolvedUserId;
+    $_SESSION['email']   = $userEmail;
+    $_SESSION['user']    = [
+        'id'        => $resolvedUserId,
         'google_id' => $user['sub'],
-        'name'      => $defaultName,
-        'email'     => $user['email'],
-        'language'  => $defaultLanguage,
+        'name'      => $userName,
+        'email'     => $userEmail,
+        'language'  => $userLang,
         'picture'   => $user['picture'] ?? '',
     ];
 
+
+    header('Location: /map.html');
+
     // 初回登録時はマップページへ案内付きでリダイレクト
     header('Location: /map.html?welcome=1');
+
     exit;
 
 } catch (Throwable $e) {
     error_log('Google login DB Error: ' . $e->getMessage());
-
     http_response_code(500);
     showLoginError('ログイン処理に失敗しました。');
 }

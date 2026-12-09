@@ -432,6 +432,11 @@ const searchPinIcon = L.icon({
   popupAnchor: [0, -28]
 });
 
+// =====================================
+// 獲得済みスポット用：バッジ画像ピン生成 & アカウント別同期
+// =====================================
+const STAMP_USER_KEY = "collectedStampsOwnerId";
+
 // 獲得済みスポットに使うグレーのピンアイコン
 const acquiredPinIcon = L.icon({
   iconUrl: "assets/pins/pin-acquired.svg",
@@ -442,22 +447,162 @@ const acquiredPinIcon = L.icon({
 });
 
 const acquiredSpotIds = new Set();
+const badgeImageMap = {}; // { "1": "badgepng/01_神戸ポートタワー.png", ... }
+const badgeIconCache = new Map();
+
+function splitSqlValuesSimple(str) {
+  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
+    v = v.trim();
+    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
+      const quote = v[0];
+      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
+    }
+    return v === "NULL" ? null : v;
+  });
+}
+
+async function loadBadgeSqlMap() {
+  try {
+    const res = await fetch("badge.sql");
+    if (!res.ok) return;
+    const sql = await res.text();
+    const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
+
+    const registerRow = (cols) => {
+      const id = Number(cols[0]);
+      if (!id || id < 1) return;
+      const col3 = cols[3] || "";
+      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/")) {
+        badgeImageMap[String(id)] = col3;
+      }
+    };
+
+    const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
+    let vMatch;
+    while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
+      const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
+      for (const rowStr of rowMatches) {
+        registerRow(splitSqlValuesSimple(rowStr.slice(1, -1)));
+      }
+    }
+
+    const selectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
+    let sMatch;
+    while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
+      registerRow(splitSqlValuesSimple(sMatch[1]));
+    }
+
+    badgeIconCache.clear();
+    if (acquiredSpotIds.size > 0) {
+      loadPlaces(false);
+    }
+  } catch (err) {
+    console.warn("badge.sql 読み込みスキップ:", err);
+  }
+}
+
+function resolveBadgeImageUrl(spotId, spotName = "") {
+  const numId = Number(spotId);
+  const key = String(numId);
+  if (badgeImageMap[key]) {
+    return badgeImageMap[key];
+  }
+  const foundSpot = kobeSpots.find(s => Number(s.id) === numId);
+  const resolvedName = spotName || foundSpot?.name || "";
+  const paddedId = String(numId).padStart(2, "0");
+  return `badgepng/${paddedId}_${resolvedName}.png`;
+}
+
+function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
+  const imgUrl = resolveBadgeImageUrl(spotId, spotName);
+  const cacheKey = `${Number(spotId)}_${imgUrl}_${isHighlighted ? "1" : "0"}`;
+  if (badgeIconCache.has(cacheKey)) {
+    return badgeIconCache.get(cacheKey);
+  }
+
+  const borderColor = isHighlighted ? "#ef4444" : "#10b981";
+  const ringShadow = isHighlighted
+    ? "0 0 0 3px rgba(239,68,68,0.35), 0 4px 10px rgba(0,0,0,0.35)"
+    : "0 3px 8px rgba(0,0,0,0.35)";
+
+  const icon = L.divIcon({
+    className: "custom-badge-pin",
+    html: `
+      <div style="position: relative; width: 42px; height: 48px; display: flex; flex-direction: column; align-items: center;">
+        <div style="
+          width: 40px;
+          height: 40px;
+          border-radius: 9999px;
+          background: #ffffff;
+          border: 2.5px solid ${borderColor};
+          box-shadow: ${ringShadow};
+          overflow: hidden;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 2px;
+        ">
+          <img
+            src="${imgUrl}"
+            alt="獲得バッジ"
+            style="width: 100%; height: 100%; object-fit: contain; display: block;"
+            onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+          />
+          <span style="display: none; font-size: 20px; line-height: 1;">🏅</span>
+        </div>
+        <div style="
+          width: 0;
+          height: 0;
+          border-left: 6px solid transparent;
+          border-right: 6px solid transparent;
+          border-top: 8px solid ${borderColor};
+          margin-top: -1px;
+        "></div>
+      </div>
+    `,
+    iconSize: [42, 48],
+    iconAnchor: [21, 48],
+    popupAnchor: [0, -46]
+  });
+
+  badgeIconCache.set(cacheKey, icon);
+  return icon;
+}
 
 async function loadAcquiredSpotIds() {
   try {
     const res = await fetch("api/get_user_badges.php", { credentials: "include" });
     if (!res.ok) return;
     const data = await res.json();
-    if (data?.status === "ok" && Array.isArray(data.badges)) {
-      acquiredSpotIds.clear();
-      data.badges.forEach((b) => {
+    if (data?.status !== "ok") return;
+
+    acquiredSpotIds.clear();
+
+    // 1. アカウントと紐づいている（ログイン中）場合：DBのデータだけを正とする
+    if (data.logged_in && data.user_id) {
+      localStorage.setItem(STAMP_USER_KEY, String(data.user_id));
+      const rebuiltStamps = {};
+
+      (data.badges || []).forEach((b) => {
         const id = Number(b.spot_id);
-        if (id > 0) acquiredSpotIds.add(id);
+        if (id > 0) {
+          acquiredSpotIds.add(id);
+          rebuiltStamps[String(id)] = {
+            isCollected: true,
+            date: b.earned_date || "獲得済み"
+          };
+        }
       });
-      if (acquiredSpotIds.size > 0) {
-        loadPlaces(false);
-      }
+
+      localStorage.setItem("collectedStamps", JSON.stringify(rebuiltStamps));
+      loadPlaces(false);
+      return;
     }
+
+    // 2. アカウントと紐づいていない（未ログイン・連携解除後）場合：ローカルも必ず空にする
+    localStorage.removeItem("collectedStamps");
+    localStorage.removeItem(STAMP_USER_KEY);
+    loadPlaces(false);
   } catch (err) {
     console.warn("獲得済みバッジ取得スキップ:", err);
   }
@@ -502,15 +647,24 @@ function renderKobeSpots(filterKeyword = "") {
   const isSearching = words.length > 0;
   const matchedEntries = [];
 
-  // 周囲のピンも青のまま残すため全件描画し、一致したものだけ赤ピンにする
   kobeSpots.forEach((spot) => {
     const targetText = `${spot.name} ${spot.tags || ""}`.toLowerCase();
     const isMatched = isSearching && words.every((w) => targetText.includes(w));
     const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
+
+    let markerOptions = {};
+    if (isAcquired) {
+      markerOptions = { icon: getAcquiredBadgeIcon(spot.id, spot.name, isMatched) };
+    } else if (isMatched) {
+      markerOptions = { icon: searchPinIcon };
+    }
+
+
     const markerOptions = isMatched
       ? { icon: searchPinIcon }
       : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
+
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
 
     const popupEl = buildSpotPopupElement({
@@ -557,7 +711,6 @@ let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
 
-// 初期ピン描画
 renderKobeSpots();
 
 function updateUserLocation(lat, lng, centerMap = false) {
@@ -709,11 +862,21 @@ async function loadPlaces(isSearchSubmit = false) {
       for (const spot of spots) {
         const isMatched = searchWords.length > 0 &&
           searchWords.every((w) => (spot.name || "").toLowerCase().includes(w));
-        const isAcquired = spot.is_acquired === true || acquiredSpotIds.has(Number(spot.spot_id));
+        const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
+
+        let markerOptions = {};
+        if (isAcquired) {
+          markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched) };
+        } else if (isMatched) {
+          markerOptions = { icon: searchPinIcon };
+        }
+
+
 
         const markerOptions = isMatched
           ? { icon: searchPinIcon }
           : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
+
         const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
         const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
@@ -755,7 +918,7 @@ async function loadPlaces(isSearchSubmit = false) {
     ...apiMarkers
   ];
 
-  // 検索ボタン送信時：ヒットした観光スポットへ移動＆ポップアップを開く（外部検索は行わない）
+  // 検索ボタン送信時：ヒットした観光スポットへ移動＆ポップアップを開く
   if (isSearchSubmit && rawKeyword && allMatchedMarkers.length > 0) {
     if (allMatchedMarkers.length === 1) {
       const targetMarker = allMatchedMarkers[0];
@@ -804,6 +967,7 @@ map.on("moveend", () => {
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
+loadBadgeSqlMap();
 loadPlaces(false);
 loadAcquiredSpotIds();
 initAdminRadiusToggle();
@@ -876,6 +1040,7 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     listEl.appendChild(li);
   });
 }
+
 // =====================================
 // 検索ボックスだけ表示する 表示/非表示 切り替え
 // =====================================
@@ -883,7 +1048,6 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   const formEl = document.getElementById("search-form");
   if (!formEl) return;
 
-  // #search-form を囲んでいるカード要素を取得
   const cardEl =
     formEl.closest(".search-card, .search-panel, [data-search-card]") ||
     formEl.parentElement;
@@ -893,7 +1057,6 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     cardEl.style.position = "relative";
   }
 
-  // 検索フォーム以外の要素（ステータス・近くの観光地など）を切り替え対象にする
   const collapsibleTargets = Array.from(cardEl.children).filter(
     (el) => el !== formEl && !el.classList.contains("card-collapse-toggle-btn")
   );
@@ -917,11 +1080,9 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   ].join(";");
 
   const STORAGE_KEY = "kobeMapSearchOnlyMode";
-  // 初期状態：true なら検索ボックスだけ表示
   let isSearchOnly = localStorage.getItem(STORAGE_KEY) === "true";
 
   function applySearchOnlyState() {
-    // 検索ボックスは常に表示
     formEl.style.display = "";
 
     collapsibleTargets.forEach((el) => {

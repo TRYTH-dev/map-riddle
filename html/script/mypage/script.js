@@ -167,6 +167,7 @@ async function updateCurrentUserUI() {
   try {
     const res = await fetch("/api/retarn.php", {
       credentials: "include",
+      cache: "no-store",
     });
     const data = await res.json();
 
