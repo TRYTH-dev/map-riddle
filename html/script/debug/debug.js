@@ -814,6 +814,88 @@
 
         body.appendChild(resetSec);
 
+        // D8. データ閲覧（生JSON表示）セクション
+        const dataSec = document.createElement("div");
+        dataSec.className = "debug-section";
+        const dataTitle = document.createElement("div");
+        dataTitle.className = "debug-section-title";
+        dataTitle.textContent = "データ閲覧 (D8)";
+        dataSec.appendChild(dataTitle);
+
+        const dataBtnRow = document.createElement("div");
+        dataBtnRow.className = "debug-row";
+        const btnProgress = document.createElement("button");
+        btnProgress.type = "button";
+        btnProgress.id = "debug-view-progress";
+        btnProgress.className = "debug-btn";
+        btnProgress.textContent = "mypage_progress.php";
+
+        const btnStats = document.createElement("button");
+        btnStats.type = "button";
+        btnStats.id = "debug-view-stats";
+        btnStats.className = "debug-btn";
+        btnStats.textContent = "stats.php";
+
+        dataBtnRow.appendChild(btnProgress);
+        dataBtnRow.appendChild(btnStats);
+        dataSec.appendChild(dataBtnRow);
+
+        const jsonPre = document.createElement("pre");
+        jsonPre.id = "debug-json-output";
+        jsonPre.className = "debug-json-pre";
+        jsonPre.textContent = "ボタンを押してJSONを取得してください。";
+        dataSec.appendChild(jsonPre);
+
+        let lastDataEndpoint = null;
+        const loadStatsQuietly = async () => {
+          try {
+            const res = await fetch("/api/stats.php", { credentials: "include", cache: "no-store" });
+            if (res.ok) {
+              const j = await res.json();
+              if (j && j.status === "ok") lastKnownStats = j;
+            }
+          } catch (_) {
+            // ignore
+          }
+        };
+        loadStatsQuietly();
+
+        const fetchRawJson = async (label, url) => {
+          lastDataEndpoint = { label, url };
+          jsonPre.textContent = `${label} を読み込み中…`;
+          try {
+            const res = await fetch(url, { credentials: "include", cache: "no-store" });
+            const text = await res.text();
+            if (!res.ok) {
+              jsonPre.textContent = `${label}: HTTP ${res.status}\n${text}`;
+              return;
+            }
+            try {
+              const parsed = JSON.parse(text);
+              if (label === "stats.php" && parsed?.status === "ok") {
+                lastKnownStats = parsed;
+              }
+              jsonPre.textContent = JSON.stringify(parsed, null, 2);
+            } catch (_) {
+              jsonPre.textContent = text;
+            }
+          } catch (err) {
+            jsonPre.textContent = `${label}: 通信エラー (${err.message})`;
+          }
+        };
+
+        btnProgress.addEventListener("click", () => fetchRawJson("mypage_progress.php", "/api/mypage_progress.php"));
+        btnStats.addEventListener("click", () => fetchRawJson("stats.php", "/api/stats.php"));
+
+        refreshHooks.add(() => {
+          loadStatsQuietly();
+          if (lastDataEndpoint) {
+            fetchRawJson(lastDataEndpoint.label, lastDataEndpoint.url);
+          }
+        });
+
+        body.appendChild(dataSec);
+
         panel.appendChild(header);
         panel.appendChild(body);
 
