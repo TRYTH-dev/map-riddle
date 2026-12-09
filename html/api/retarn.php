@@ -1,69 +1,69 @@
 <?php
 declare(strict_types=1);
 
-ob_start();
+session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+require_once __DIR__ . '/config/db.php';
 
 try {
-    // 配置場所に合わせてパスを確認してください
-    // 例: html/api/auth/me.php なら dirname(__DIR__, 2) . '/config/db.php'
-    // 例: html/api/me.php なら __DIR__ . '/config/db.php'
-    $dbConfigPath = __DIR__ . '/config/db.php';
-    if (!file_exists($dbConfigPath)) {
-        throw new RuntimeException('db.php not found: ' . $dbConfigPath);
-    }
-    require_once $dbConfigPath;
-
-    $sessionUser = $_SESSION['user'] ?? null;
-    if (!is_array($sessionUser) || empty($sessionUser['id'])) {
-        ob_clean();
-        echo json_encode([
-            'isLinked' => false,
-            'user' => null,
-        ]);
-        exit;
-    }
-
     $pdo = getDbConnection();
-    $stmt = $pdo->prepare(
-        'SELECT id, google_sub, name, email, language
-         FROM users
-         WHERE id = :id
-         LIMIT 1'
-    );
-    $stmt->execute([':id' => $sessionUser['id']]);
-    $dbUser = $stmt->fetch();
+    $userId = null;
+    $row = null;
 
-    ob_clean();
-    if (!$dbUser) {
+    $email = $_SESSION['user']['email'] ?? $_SESSION['email'] ?? null;
+    if (!empty($email)) {
+        $stmt = $pdo->prepare('SELECT id, name, email, language FROM users WHERE email = :email LIMIT 1');
+        $stmt->execute([':email' => trim((string)$email)]);
+        $row = $stmt->fetch();
+        if ($row) {
+            $userId = (int)$row['id'];
+            $_SESSION['user_id'] = $userId;
+        }
+    }
+
+    if ($userId === null) {
+        $rawId = $_SESSION['user_id'] ?? $_SESSION['user']['id'] ?? null;
+        if ($rawId !== null && ctype_digit((string)$rawId) && (int)$rawId > 0) {
+            $stmt = $pdo->prepare('SELECT id, name, email, language FROM users WHERE id = :id LIMIT 1');
+            $stmt->execute([':id' => (int)$rawId]);
+            $row = $stmt->fetch();
+            if ($row) {
+                $userId = (int)$row['id'];
+            }
+        }
+    }
+
+    if ($userId === null || !$row) {
         echo json_encode([
-            'isLinked' => false,
-            'user' => null,
-        ]);
+            'status'    => 'ok',
+            'isLinked'  => false,
+            'logged_in' => false,
+            'user'      => null,
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     echo json_encode([
-        'isLinked' => true,
-        'user' => [
-            'id' => $dbUser['id'],
-            'google_sub' => $dbUser['google_sub'],
-            'name' => $dbUser['name'],
-            'email' => $dbUser['email'],
-            'language' => $dbUser['language'],
-            'picture' => $sessionUser['picture'] ?? '',
+        'status'    => 'ok',
+        'isLinked'  => true,
+        'logged_in' => true,
+        'user_id'   => $userId,
+        'user'      => [
+            'id'       => $userId,
+            'name'     => $row['name'],
+            'email'    => $row['email'],
+            'language' => $row['language'],
+            'picture'  => $_SESSION['user']['picture'] ?? '',
         ],
-    ]);
+    ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
-    ob_clean();
+    error_log('retarn.php error: ' . $e->getMessage());
     http_response_code(500);
     echo json_encode([
-        'isLinked' => false,
-        'user' => null,
-        'error' => $e->getMessage(),
-    ]);
+        'status'    => 'error',
+        'isLinked'  => false,
+        'logged_in' => false,
+        'user'      => null,
+    ], JSON_UNESCAPED_UNICODE);
 }
