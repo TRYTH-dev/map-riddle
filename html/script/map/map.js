@@ -255,6 +255,13 @@ L.control.zoom({
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
 
+function localizeSpotName(name) {
+  if (!name) return "";
+  return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text(name)
+    : name;
+}
+
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
@@ -273,7 +280,7 @@ function buildSpotPopupElement({
 
   const title = document.createElement("div");
   title.className = "tourism-title font-bold text-sm";
-  title.textContent = name;
+  title.textContent = localizeSpotName(name);
   popupContent.appendChild(title);
 
   const distBadge = document.createElement("div");
@@ -407,33 +414,28 @@ const kobeSpots = [
 const kobeMarkers = L.layerGroup().addTo(map);
 const kobeMarkerEntries = [];
 
+// 通常スポットに使う青いピンアイコン
+const defaultPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-default.svg",
+  className: "custom-default-pin",
+  iconSize: [28, 28],
+  iconAnchor: [14, 28],
+  popupAnchor: [0, -28]
+});
+
 // 検索ヒット時に使う赤いピンアイコン
-const searchPinIcon = L.divIcon({
+const searchPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-search.svg",
   className: "custom-search-pin",
-  html: `<div style="
-    width: 28px; height: 28px;
-    background: #ef4444; border: 3px solid #ffffff;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-    display: flex; align-items: center; justify-content: center;
-  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28]
 });
 
 // 獲得済みスポットに使うグレーのピンアイコン
-const acquiredPinIcon = L.divIcon({
+const acquiredPinIcon = L.icon({
+  iconUrl: "assets/pins/pin-acquired.svg",
   className: "custom-acquired-pin",
-  html: `<div style="
-    width: 28px; height: 28px;
-    background: #94a3b8; border: 3px solid #ffffff;
-    border-radius: 50% 50% 50% 0;
-    transform: rotate(-45deg);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.35);
-    display: flex; align-items: center; justify-content: center;
-  "><div style="width: 8px; height: 8px; background: #ffffff; border-radius: 50%;"></div></div>`,
   iconSize: [28, 28],
   iconAnchor: [14, 28],
   popupAnchor: [0, -28]
@@ -508,7 +510,7 @@ function renderKobeSpots(filterKeyword = "") {
 
     const markerOptions = isMatched
       ? { icon: searchPinIcon }
-      : (isAcquired ? { icon: acquiredPinIcon } : {});
+      : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
 
     const popupEl = buildSpotPopupElement({
@@ -711,7 +713,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
         const markerOptions = isMatched
           ? { icon: searchPinIcon }
-          : (isAcquired ? { icon: acquiredPinIcon } : {});
+          : (isAcquired ? { icon: acquiredPinIcon } : { icon: defaultPinIcon });
         const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
 
         const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
@@ -855,10 +857,16 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
       ? `${(item.distance / 1000).toFixed(1)}km`
       : `${Math.round(item.distance)}m`;
 
-    li.innerHTML = `
-      <span class="font-medium text-slate-800 truncate pr-2">${item.name}</span>
-      <span class="text-[11px] font-semibold text-blue-600 shrink-0">${distText}</span>
-    `;
+    const liName = document.createElement("span");
+    liName.className = "font-medium text-slate-800 truncate pr-2";
+    liName.textContent = localizeSpotName(item.name);
+
+    const liDist = document.createElement("span");
+    liDist.className = "text-[11px] font-semibold text-blue-600 shrink-0";
+    liDist.textContent = distText;
+
+    li.appendChild(liName);
+    li.appendChild(liDist);
 
     li.addEventListener("click", () => {
       map.setView(item.marker.getLatLng(), 17);
@@ -942,4 +950,38 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
   cardEl.appendChild(toggleBtn);
   applySearchOnlyState();
+})();
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]")) {
+    setTimeout(() => {
+      refreshKobeSpotPopups(currentUserPos);
+      loadPlaces(false);
+    }, 0);
+  }
+});
+
+// 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
+(function initWelcomeGuideBanner() {
+  const banner = document.getElementById("welcome-guide-banner");
+  const closeBtn = document.getElementById("welcome-close-btn");
+  if (!banner) return;
+
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("welcome") === "1") {
+    banner.style.display = "block";
+    url.searchParams.delete("welcome");
+    const nextUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "") + url.hash;
+    try {
+      window.history.replaceState(null, "", nextUrl);
+    } catch (_) {
+      // ignore replaceState error
+    }
+  }
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", () => {
+      banner.style.display = "none";
+    });
+  }
 })();

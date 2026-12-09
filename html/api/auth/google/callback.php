@@ -178,8 +178,8 @@ try {
         'picture'   => $user['picture'] ?? '',
     ];
 
-    // マップページへリダイレクト
-    header('Location: /map.html');
+    // 初回登録時はマップページへ案内付きでリダイレクト
+    header('Location: /map.html?welcome=1');
     exit;
 
 } catch (Throwable $e) {

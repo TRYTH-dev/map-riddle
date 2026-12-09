@@ -64,8 +64,9 @@
         scroll-margin-top: 120px;
       }
     </style>
+    <link rel="stylesheet" href="script/debug/debug.css?v=1" />
   </head>
-  <body class="bg-slate-100 font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed overflow-x-hidden">
+  <body class="bg-surface-container-low font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed overflow-x-hidden">
     <!-- スマホはw-fullで画面幅いっぱい、PCはmax-w-5xl(1024px)で横長に表示 -->
     <main class="w-full max-w-5xl bg-surface min-h-screen flex flex-col md:shadow-2xl relative md:border-x border-slate-200/80">
 
@@ -87,6 +88,7 @@
             <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">プライバシーポリシー</h1>
           </div>
           <a
+            id="header-login-link"
             href="index.html"
             aria-label="ログイン画面へ"
             class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0 whitespace-nowrap"
@@ -342,6 +344,7 @@
       </footer>
     </main>
 
+    <script src="script/debug/debug.js?v=1"></script>
     <script>
       document.getElementById('back-btn').addEventListener('click', function () {
         if (window.history.length > 1) {
@@ -350,6 +353,23 @@
           window.location.href = 'index.html';
         }
       });
+
+      (function () {
+        var headerLink = document.getElementById('header-login-link');
+        if (!headerLink) return;
+        fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && data.isLinked) {
+              headerLink.textContent = 'マップへ';
+              headerLink.setAttribute('href', 'map.html');
+              headerLink.setAttribute('aria-label', 'マップ画面へ');
+            }
+          })
+          .catch(function () {
+            // 取得失敗時は現行表示（ログインへ）のまま維持
+          });
+      })();
     </script>
     <script>
       if ('serviceWorker' in navigator) {

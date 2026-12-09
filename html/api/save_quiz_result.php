@@ -2,14 +2,18 @@
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
-// 1. セッションからユーザーIDを取得（よくあるセッション変数名に一通り対応）
-$rawUserId = $_SESSION['user_id']
-    ?? $_SESSION['id']
-    ?? $_SESSION['user']['id']
-    ?? null;
-
-// 【パターンA】未ログイン（ゲスト）でも user_id = 0 としてDBに保存する場合（現在の設定）
-$userId = $rawUserId !== null ? (int)$rawUserId : 0;
+// 1. セッションからユーザーIDを取得（getSessionUserId() と同じ優先順・正の整数のみ採用）
+$userId = 0;
+foreach ([
+    $_SESSION['user']['id'] ?? null,
+    $_SESSION['user_id'] ?? null,
+    $_SESSION['id'] ?? null,
+] as $candidateUserId) {
+    if ($candidateUserId !== null && $candidateUserId !== '' && is_numeric($candidateUserId) && (int)$candidateUserId > 0) {
+        $userId = (int)$candidateUserId;
+        break;
+    }
+}
 
 /* 
 // 【パターンB】ログイン必須にする場合は上の1行を消し、以下のコメントを解除してください

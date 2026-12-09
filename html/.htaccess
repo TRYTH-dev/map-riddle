@@ -1,7 +1,7 @@
 RewriteEngine On
 
 # 1. CSS, JS, JSON, 画像などのデータファイルはそのまま通す
-RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|sql|woff2)$ [NC]
+RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|sql|woff2|mp3|wav|ogg|m4a)$ [NC]
 RewriteRule ^ - [L]
 
 # 2. router.php 以外の実在する .php ファイル（ログイン処理・APIなど）はそのまま実行する

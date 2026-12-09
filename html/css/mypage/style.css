@@ -667,6 +667,99 @@ body {
   border-color: #f87171;
 }
 
+.delete-account-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.delete-account-btn:hover {
+  background-color: #fee2e2;
+  border-color: #f87171;
+}
+
+.delete-confirm-card {
+  padding: 16px 20px;
+  border: 1px solid #fca5a5;
+  background-color: #fef2f2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.delete-confirm-warning {
+  font-size: 13px;
+  font-weight: 600;
+  color: #991b1b;
+  line-height: 1.5;
+}
+
+.delete-confirm-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: #dc2626;
+}
+
+.delete-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.confirm-delete-btn,
+.cancel-delete-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.confirm-delete-btn {
+  border: none;
+  background-color: #dc2626;
+  color: #ffffff;
+}
+
+.confirm-delete-btn:hover:not(:disabled) {
+  background-color: #b91c1c;
+}
+
+.confirm-delete-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancel-delete-btn {
+  border: 1px solid #cbd5e1;
+  background-color: #ffffff;
+  color: var(--text-main);
+}
+
+.cancel-delete-btn:hover {
+  background-color: var(--surface-container-low);
+}
+
 /* スマホ表示（640px以下）のレイアウト調整 */
 @media (max-width: 640px) {
   .profile-card {
