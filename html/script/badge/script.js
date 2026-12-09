@@ -1,6 +1,23 @@
 let appData = null;
 let activeCategoryId = "all";
 
+function localizeBadgeText(primaryText, fallbackText = "") {
+  if (typeof KobeLanguage === "undefined" || typeof KobeLanguage.text !== "function") {
+    return primaryText || fallbackText || "";
+  }
+  const translated = primaryText ? KobeLanguage.text(primaryText) : "";
+  if (primaryText && translated && translated !== primaryText) {
+    return translated;
+  }
+  if (fallbackText && fallbackText !== primaryText) {
+    const fbTranslated = KobeLanguage.text(fallbackText);
+    if (fbTranslated && fbTranslated !== fallbackText) {
+      return fbTranslated;
+    }
+  }
+  return translated || primaryText || fallbackText || "";
+}
+
 // ★【追加】SQLのVALUESやSELECT句のカンマ区切り値を安全に分割するヘルパー（クイズ画面と共通仕様）
 function splitSqlValues(str) {
   return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
@@ -184,6 +201,7 @@ async function loadData() {
 
         return {
           ...stamp,
+          canonicalName: stamp.name,
           name: sqlBadge?.name || stamp.name, // badge.sql側に名前があれば反映
           isCollected: true,
           date: hit.date || "獲得済み",
@@ -192,6 +210,7 @@ async function loadData() {
       }
       return {
         ...stamp,
+        canonicalName: stamp.name,
         name: sqlBadge?.name || stamp.name
       };
     })
@@ -256,20 +275,21 @@ function renderStamps() {
     : appData.stamps.filter(s => s.categoryId === activeCategoryId);
 
   displayStamps.forEach(stamp => {
+    const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
     if (stamp.isCollected && stamp.badgeImg) {
       // ★【修正】万が一 .png が見つからない場合でも絵文字アイコン（stamp.icon）を表示するフォールバックを追加
       html += `
         <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
           <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
-            <img src="${stamp.badgeImg}" alt="${stamp.name} バッジ"
+            <img src="${stamp.badgeImg}" alt="${displayName} バッジ"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
                  class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
             <span style="display:none;" class="text-xl">${stamp.icon || "🏅"}</span>
             <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
           </div>
           <div class="mt-1.5 w-full">
-            <span class="text-xs font-bold text-slate-800 block truncate">${stamp.name}</span>
+            <span class="text-xs font-bold text-slate-800 block truncate">${displayName}</span>
             <span class="text-[10px] text-emerald-600 font-medium scale-90 block mt-0.5">${stamp.date}</span>
           </div>
         </div>`;
@@ -283,7 +303,7 @@ function renderStamps() {
             </svg>
           </div>
           <div class="mt-1 w-full">
-            <span class="text-xs font-medium text-slate-600 block truncate">${stamp.name}</span>
+            <span class="text-xs font-medium text-slate-600 block truncate">${displayName}</span>
             <span class="text-[10px] text-slate-400 block mt-0.5">未獲得・接近で解放</span>
           </div>
         </div>`;
@@ -314,10 +334,11 @@ function openBadgeModal(stampId) {
   const descEl = document.getElementById("modal-spot-desc");
   if (!modal || !visualEl || !nameEl || !statusEl) return;
 
+  const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
   if (areaEl) {
     areaEl.textContent = stamp.shortArea || "";
   }
-  nameEl.textContent = stamp.name || "";
+  nameEl.textContent = displayName;
 
   visualEl.innerHTML = "";
   if (stamp.isCollected && stamp.badgeImg) {
@@ -383,6 +404,12 @@ function closeBadgeModal() {
     }
   });
 })();
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]") && appData) {
+    setTimeout(() => renderApp(), 0);
+  }
+});
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
 loadData();

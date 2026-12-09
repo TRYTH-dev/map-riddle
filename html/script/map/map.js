@@ -255,6 +255,13 @@ L.control.zoom({
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
 
+function localizeSpotName(name) {
+  if (!name) return "";
+  return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text(name)
+    : name;
+}
+
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
@@ -273,7 +280,7 @@ function buildSpotPopupElement({
 
   const title = document.createElement("div");
   title.className = "tourism-title font-bold text-sm";
-  title.textContent = name;
+  title.textContent = localizeSpotName(name);
   popupContent.appendChild(title);
 
   const distBadge = document.createElement("div");
@@ -855,10 +862,16 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
       ? `${(item.distance / 1000).toFixed(1)}km`
       : `${Math.round(item.distance)}m`;
 
-    li.innerHTML = `
-      <span class="font-medium text-slate-800 truncate pr-2">${item.name}</span>
-      <span class="text-[11px] font-semibold text-blue-600 shrink-0">${distText}</span>
-    `;
+    const liName = document.createElement("span");
+    liName.className = "font-medium text-slate-800 truncate pr-2";
+    liName.textContent = localizeSpotName(item.name);
+
+    const liDist = document.createElement("span");
+    liDist.className = "text-[11px] font-semibold text-blue-600 shrink-0";
+    liDist.textContent = distText;
+
+    li.appendChild(liName);
+    li.appendChild(liDist);
 
     li.addEventListener("click", () => {
       map.setView(item.marker.getLatLng(), 17);
@@ -943,3 +956,12 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   cardEl.appendChild(toggleBtn);
   applySearchOnlyState();
 })();
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]")) {
+    setTimeout(() => {
+      refreshKobeSpotPopups(currentUserPos);
+      loadPlaces(false);
+    }, 0);
+  }
+});

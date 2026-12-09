@@ -13,6 +13,13 @@ let isAdminGateSkipped = false; // 管理者例外でGPSゲートをスキップ
 
 const QUIZ_ALLOWED_RADIUS_M = 50;
 
+function localizeQuizSpotName(name) {
+  if (!name) return "";
+  return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+    ? KobeLanguage.text(name)
+    : name;
+}
+
 function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
   const earthRadiusM = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -98,7 +105,7 @@ if (!spotId) {
       const result = parseSeedSql(quizSqlText, spotId);
       quizzes = result.quizzes;
       canonicalSpotName = result.spotName;
-      document.getElementById("spot-title").textContent = result.spotName;
+      document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
 
       // badge.sql から該当スポットのバッジ情報を取得
       if (badgeSqlText) {
@@ -467,3 +474,12 @@ document.getElementById("next-btn").onclick = async () => {
     }
   }
 };
+
+document.addEventListener("change", (event) => {
+  if (event.target && event.target.matches("[data-language]") && canonicalSpotName) {
+    setTimeout(() => {
+      const titleEl = document.getElementById("spot-title");
+      if (titleEl) titleEl.textContent = localizeQuizSpotName(canonicalSpotName);
+    }, 0);
+  }
+});

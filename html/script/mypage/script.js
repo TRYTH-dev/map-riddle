@@ -308,6 +308,9 @@ async function loadMypageAreas(currentUser = null) {
         ? KobeLanguage.text(area.area_name)
         : area.area_name;
       const spotsHtml = area.spots.map((spot) => {
+        const localizedSpotName = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
+          ? KobeLanguage.text(spot.spot_name)
+          : spot.spot_name;
         const badgeText = spot.passed ? t.pass : (spot.answered_count > 0 ? t.retry : t.unattempted);
         const badgeStyle = spot.passed
           ? ""
@@ -328,7 +331,7 @@ async function loadMypageAreas(currentUser = null) {
         return `
           <div class="spot-card">
             <div class="spot-card-top">
-              <div class="spot-title">${escapeHtml(spot.spot_name)}</div>
+              <div class="spot-title">${escapeHtml(localizedSpotName)}</div>
               <span class="pass-badge" ${badgeStyle}>${badgeText}</span>
             </div>
             <div class="quiz-results-row">
