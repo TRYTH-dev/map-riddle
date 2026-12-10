@@ -187,11 +187,11 @@ async function initAdminRadiusToggle() {
   }
 
   try {
-    const res = await fetch("api/retarn.php", { credentials: "include" });
+    const res = await fetch("api/retarn.php", { credentials: "include", cache: "no-store" });
     const data = await res.json();
 
     const email = (data?.user?.email || "").trim().toLowerCase();
-    if (data?.isLinked && email === "tryth.dev@gmail.com") {
+    if ((data?.isLinked || data?.logged_in) && email === "tryth.dev@gmail.com") {
       controlBox.style.display = "flex";
 
       const saved = localStorage.getItem("admin_radius_50m");
@@ -475,14 +475,83 @@ const defaultPinIcon = L.icon({
   popupAnchor: [0, -28]
 });
 
-// 検索ヒット時に使う「青のまま2倍サイズ」のピンアイコン
-const defaultPinLargeIcon = L.icon({
-  iconUrl: "assets/pins/pin-default.svg",
+// 検索ヒット・一覧選択時に使う「青のまま2倍サイズ（56×56）」のピンアイコン
+const defaultPinLargeIcon = L.divIcon({
   className: "custom-default-pin-large",
+  html: `
+    <div style="width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+      <img
+        src="assets/pins/pin-default.svg"
+        alt=""
+        style="width: 56px !important; height: 56px !important; max-width: none !important; max-height: none !important; display: block;"
+      />
+    </div>
+  `,
   iconSize: [56, 56],
   iconAnchor: [28, 56],
   popupAnchor: [0, -56]
 });
+
+// 選択中ピンの座標（再描画や移動後でも確実に2倍サイズを維持するための状態）
+let selectedLatLng = null;
+
+function isSameSpotLatLng(latLngA, latLngB) {
+  if (!latLngA || !latLngB) return false;
+  return L.latLng(latLngA).distanceTo(L.latLng(latLngB)) < 1;
+}
+
+function forceMarkerDomSize(marker, isLarge) {
+  if (!marker) return;
+  const el = marker.getElement();
+  if (!el) return;
+
+  const size = isLarge ? 56 : 28;
+  el.style.setProperty("width", `${size}px`, "important");
+  el.style.setProperty("height", `${size}px`, "important");
+  el.style.setProperty("margin-left", `-${size / 2}px`, "important");
+  el.style.setProperty("margin-top", `-${size}px`, "important");
+  el.style.setProperty("z-index", isLarge ? "1000" : "", "important");
+
+  const wrapper = el.querySelector("div");
+  if (wrapper) {
+    wrapper.style.setProperty("width", `${size}px`, "important");
+    wrapper.style.setProperty("height", `${size}px`, "important");
+  }
+
+  const img = el.tagName === "IMG" ? el : el.querySelector("img");
+  if (img) {
+    img.style.setProperty("width", `${size}px`, "important");
+    img.style.setProperty("height", `${size}px`, "important");
+    img.style.setProperty("max-width", "none", "important");
+    img.style.setProperty("max-height", "none", "important");
+  }
+}
+
+function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
+  const allMarkers = [
+    ...kobeMarkerEntries.map((e) => e.marker),
+    ...apiMarkerEntries.map((e) => e.marker)
+  ];
+
+  allMarkers.forEach((m) => {
+    const meta = m._pinMeta || {};
+    const shouldBeLarge = Boolean(targetLatLng && isSameSpotLatLng(m.getLatLng(), targetLatLng));
+
+    if (meta.isAcquired) {
+      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge));
+    } else {
+      m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
+      requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
+      setTimeout(() => forceMarkerDomSize(m, shouldBeLarge), 80);
+    }
+
+    if (shouldBeLarge && typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(1000);
+    } else if (typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(0);
+    }
+  });
+}
 
 // =====================================
 // 獲得済みスポット用：バッジ画像ピン生成 & アカウント別同期
@@ -572,21 +641,24 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
     return badgeIconCache.get(cacheKey);
   }
 
+  const circleSize = isHighlighted ? 64 : 40;
+  const totalWidth = isHighlighted ? 68 : 42;
+  const totalHeight = isHighlighted ? 76 : 48;
   const borderColor = isHighlighted ? "#ef4444" : "#10b981";
   const ringShadow = isHighlighted
-    ? "0 0 0 3px rgba(239,68,68,0.35), 0 4px 10px rgba(0,0,0,0.35)"
+    ? "0 0 0 4px rgba(239,68,68,0.35), 0 6px 14px rgba(0,0,0,0.4)"
     : "0 3px 8px rgba(0,0,0,0.35)";
 
   const icon = L.divIcon({
     className: "custom-badge-pin",
     html: `
-      <div style="position: relative; width: 42px; height: 48px; display: flex; flex-direction: column; align-items: center;">
+      <div style="position: relative; width: ${totalWidth}px; height: ${totalHeight}px; display: flex; flex-direction: column; align-items: center;">
         <div style="
-          width: 40px;
-          height: 40px;
+          width: ${circleSize}px;
+          height: ${circleSize}px;
           border-radius: 9999px;
           background: #ffffff;
-          border: 2.5px solid ${borderColor};
+          border: 3px solid ${borderColor};
           box-shadow: ${ringShadow};
           overflow: hidden;
           display: flex;
@@ -600,21 +672,21 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
             style="width: 100%; height: 100%; object-fit: contain; display: block;"
             onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
           />
-          <span style="display: none; font-size: 20px; line-height: 1;">🏅</span>
+          <span style="display: none; font-size: ${isHighlighted ? 28 : 20}px; line-height: 1;">🏅</span>
         </div>
         <div style="
           width: 0;
           height: 0;
-          border-left: 6px solid transparent;
-          border-right: 6px solid transparent;
-          border-top: 8px solid ${borderColor};
+          border-left: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-right: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-top: ${isHighlighted ? 11 : 8}px solid ${borderColor};
           margin-top: -1px;
         "></div>
       </div>
     `,
-    iconSize: [42, 48],
-    iconAnchor: [21, 48],
-    popupAnchor: [0, -46]
+    iconSize: [totalWidth, totalHeight],
+    iconAnchor: [totalWidth / 2, totalHeight],
+    popupAnchor: [0, -(totalHeight - 2)]
   });
 
   badgeIconCache.set(cacheKey, icon);
@@ -623,7 +695,10 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
 
 async function loadAcquiredSpotIds() {
   try {
-    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
+    const res = await fetch("api/get_user_badges.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
     if (!res.ok) return;
     const data = await res.json();
     if (data?.status !== "ok") return;
@@ -697,7 +772,10 @@ function renderKobeSpots(highlightedKeys = null) {
     }
 
     const key = `kobe_${spot.id}_${spot.name}`;
-    const isMatched = highlightedKeys instanceof Set && highlightedKeys.has(key);
+    const spotLatLng = L.latLng(spot.lat, spot.lng);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
     let markerOptions;
@@ -710,6 +788,16 @@ function renderKobeSpots(highlightedKeys = null) {
     }
 
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.id,
+      spotName: spot.name,
+      isAcquired
+    };
+
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
 
     const popupEl = buildSpotPopupElement({
       spotId: spot.id,
@@ -726,7 +814,11 @@ function renderKobeSpots(highlightedKeys = null) {
     });
     marker.addTo(kobeMarkers);
 
-    kobeMarkerEntries.push({ spot, marker });
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
+    }
+
+    kobeMarkerEntries.push({ spot, marker, key });
   });
 
   return kobeMarkerEntries;
@@ -978,7 +1070,10 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     }
 
     const key = `api_${spot.spot_id}_${spot.name || ""}`;
-    const isMatched = highlightedKeys instanceof Set && highlightedKeys.has(key);
+    const spotLatLng = L.latLng(spot.latitude, spot.longitude);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
 
     let markerOptions;
@@ -991,6 +1086,16 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     }
 
     const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.spot_id,
+      spotName: spot.name,
+      isAcquired
+    };
+
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
 
     const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
     const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
@@ -1014,6 +1119,11 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     });
 
     marker.addTo(markers);
+
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
+    }
+
     const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
     apiMarkerEntries.push(entry);
     visibleEntries.push(entry);
@@ -1058,7 +1168,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
   try {
     try {
-      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include" });
+      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include", cache: "no-store" });
       if (response.ok) {
         const data = await response.json();
         if (thisRequest !== requestNumber) return;
@@ -1073,6 +1183,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
     // キーワードがある場合のみ外部検索を実行し、登録ピンに一致するものだけ採用
     if (rawKeyword) {
+
       const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
         pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
       );
@@ -1088,6 +1199,24 @@ async function loadPlaces(isSearchSubmit = false) {
             if (matchedPin) {
               matchedKeys.add(matchedPin.key);
             }
+
+      if (isSearchSubmit) {
+        selectedLatLng = null;
+      }
+      const matchedKeys = new Set();
+
+      try {
+        const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter((t) =>
+          activeAreaFilter === "all" ? true : t.area === activeAreaFilter
+        );
+        const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
+        if (thisRequest !== requestNumber) return;
+
+        for (const extItem of externalResults) {
+          const matchedPin = matchPinFromExternalResult(extItem, pinTargets);
+          if (matchedPin) {
+            matchedKeys.add(matchedPin.key);
+
           }
         } catch (extError) {
           if (thisRequest !== requestNumber) return;
@@ -1117,15 +1246,21 @@ async function loadPlaces(isSearchSubmit = false) {
       ];
 
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
+        const targetMarker = allMatchedMarkers[0];
+        selectedLatLng = L.latLng(targetMarker.getLatLng());
+        applyPinSizeToAllMarkers(selectedLatLng);
+
         if (allMatchedMarkers.length === 1) {
-          const targetMarker = allMatchedMarkers[0];
-          map.setView(targetMarker.getLatLng(), 16);
+          map.setView(selectedLatLng, 16);
           targetMarker.openPopup();
         } else {
           const group = L.featureGroup(allMatchedMarkers);
           map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
-          allMatchedMarkers[0].openPopup();
+          targetMarker.openPopup();
         }
+
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 450);
       }
 
       if (thisRequest === requestNumber) {
@@ -1139,11 +1274,14 @@ async function loadPlaces(isSearchSubmit = false) {
           matchedKobeEntries,
           matchedApiEntries.map((e) => e.marker)
         );
+        if (selectedLatLng) {
+          applyPinSizeToAllMarkers(selectedLatLng);
+        }
       }
       return;
     }
 
-    // キーワードなしの場合：通常表示
+    // キーワードなしの場合：通常表示（selectedLatLng は維持）
     renderKobeSpots(null);
     renderApiSpots(fetchedApiSpots, null);
 
@@ -1157,6 +1295,9 @@ async function loadPlaces(isSearchSubmit = false) {
         kobeMarkerEntries,
         apiMarkerEntries.map((e) => e.marker)
       );
+      if (selectedLatLng) {
+        applyPinSizeToAllMarkers(selectedLatLng);
+      }
     }
   } finally {
     if (thisRequest === requestNumber && searchButton) {
@@ -1186,6 +1327,14 @@ renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
 initAdminRadiusToggle();
+
+// 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
+window.addEventListener("pageshow", loadAcquiredSpotIds);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadAcquiredSpotIds();
+  }
+});
 
 document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
@@ -1256,8 +1405,15 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     li.appendChild(liDist);
 
     li.addEventListener("click", () => {
-      map.setView(item.marker.getLatLng(), 17);
+      const targetLatLng = L.latLng(item.marker.getLatLng());
+      selectedLatLng = targetLatLng;
+
+      applyPinSizeToAllMarkers(targetLatLng);
+      map.setView(targetLatLng, 17);
       item.marker.openPopup();
+
+      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 120);
+      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 450);
     });
 
     listEl.appendChild(li);
