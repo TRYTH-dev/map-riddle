@@ -475,14 +475,70 @@ const defaultPinIcon = L.icon({
   popupAnchor: [0, -28]
 });
 
-// 検索ヒット時に使う「青のまま2倍サイズ」のピンアイコン
-const defaultPinLargeIcon = L.icon({
-  iconUrl: "assets/pins/pin-default.svg",
+// 検索ヒット・一覧選択時に使う「青のまま2倍サイズ（56×56）」のピンアイコン
+const defaultPinLargeIcon = L.divIcon({
   className: "custom-default-pin-large",
+  html: `
+    <div style="width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+      <img
+        src="assets/pins/pin-default.svg"
+        alt=""
+        style="width: 56px !important; height: 56px !important; max-width: none !important; max-height: none !important; display: block;"
+      />
+    </div>
+  `,
   iconSize: [56, 56],
   iconAnchor: [28, 56],
   popupAnchor: [0, -56]
 });
+
+// 選択中ピンの座標（再描画や移動後でも確実に2倍サイズを維持するための状態）
+let selectedLatLng = null;
+
+function isSameSpotLatLng(latLngA, latLngB) {
+  if (!latLngA || !latLngB) return false;
+  return L.latLng(latLngA).distanceTo(L.latLng(latLngB)) < 1;
+}
+
+function forceMarkerDomSize(marker, isLarge) {
+  if (!marker) return;
+  const el = marker.getElement();
+  if (!el) return;
+
+  const size = isLarge ? 56 : 28;
+  el.style.width = `${size}px`;
+  el.style.height = `${size}px`;
+  el.style.marginLeft = `-${size / 2}px`;
+  el.style.marginTop = `-${size}px`;
+
+  const img = el.tagName === "IMG" ? el : el.querySelector("img");
+  if (img) {
+    img.style.setProperty("width", `${size}px`, "important");
+    img.style.setProperty("height", `${size}px`, "important");
+    img.style.setProperty("max-width", "none", "important");
+    img.style.setProperty("max-height", "none", "important");
+  }
+}
+
+function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
+  const allMarkers = [
+    ...kobeMarkerEntries.map((e) => e.marker),
+    ...apiMarkerEntries.map((e) => e.marker)
+  ];
+
+  allMarkers.forEach((m) => {
+    const meta = m._pinMeta || {};
+    const shouldBeLarge = Boolean(targetLatLng && isSameSpotLatLng(m.getLatLng(), targetLatLng));
+
+    if (meta.isAcquired) {
+      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge));
+    } else {
+      m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
+      requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
+      setTimeout(() => forceMarkerDomSize(m, shouldBeLarge), 80);
+    }
+  });
+}
 
 // =====================================
 // 獲得済みスポット用：バッジ画像ピン生成 & アカウント別同期
@@ -697,7 +753,10 @@ function renderKobeSpots(highlightedKeys = null) {
     }
 
     const key = `kobe_${spot.id}_${spot.name}`;
-    const isMatched = highlightedKeys instanceof Set && highlightedKeys.has(key);
+    const spotLatLng = L.latLng(spot.lat, spot.lng);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
     let markerOptions;
@@ -710,6 +769,12 @@ function renderKobeSpots(highlightedKeys = null) {
     }
 
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.id,
+      spotName: spot.name,
+      isAcquired
+    };
 
     const popupEl = buildSpotPopupElement({
       spotId: spot.id,
@@ -726,7 +791,11 @@ function renderKobeSpots(highlightedKeys = null) {
     });
     marker.addTo(kobeMarkers);
 
-    kobeMarkerEntries.push({ spot, marker });
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
+    }
+
+    kobeMarkerEntries.push({ spot, marker, key });
   });
 
   return kobeMarkerEntries;
@@ -962,7 +1031,10 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     }
 
     const key = `api_${spot.spot_id}_${spot.name || ""}`;
-    const isMatched = highlightedKeys instanceof Set && highlightedKeys.has(key);
+    const spotLatLng = L.latLng(spot.latitude, spot.longitude);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
 
     let markerOptions;
@@ -975,6 +1047,12 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     }
 
     const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.spot_id,
+      spotName: spot.name,
+      isAcquired
+    };
 
     const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
     const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
@@ -998,6 +1076,11 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     });
 
     marker.addTo(markers);
+
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
+    }
+
     const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
     apiMarkerEntries.push(entry);
     visibleEntries.push(entry);
@@ -1057,6 +1140,9 @@ async function loadPlaces(isSearchSubmit = false) {
 
     // キーワードがある場合のみ外部検索を実行し、登録ピンに一致するものだけ採用
     if (rawKeyword) {
+      if (isSearchSubmit) {
+        selectedLatLng = null;
+      }
       const matchedKeys = new Set();
 
       try {
@@ -1121,11 +1207,14 @@ async function loadPlaces(isSearchSubmit = false) {
           matchedKobeEntries,
           matchedApiEntries.map((e) => e.marker)
         );
+        if (selectedLatLng) {
+          applyPinSizeToAllMarkers(selectedLatLng);
+        }
       }
       return;
     }
 
-    // キーワードなしの場合：通常表示
+    // キーワードなしの場合：通常表示（selectedLatLng は維持）
     renderKobeSpots(null);
     renderApiSpots(fetchedApiSpots, null);
 
@@ -1139,6 +1228,9 @@ async function loadPlaces(isSearchSubmit = false) {
         kobeMarkerEntries,
         apiMarkerEntries.map((e) => e.marker)
       );
+      if (selectedLatLng) {
+        applyPinSizeToAllMarkers(selectedLatLng);
+      }
     }
   } finally {
     if (thisRequest === requestNumber && searchButton) {
@@ -1236,8 +1328,15 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     li.appendChild(liDist);
 
     li.addEventListener("click", () => {
-      map.setView(item.marker.getLatLng(), 17);
+      const targetLatLng = L.latLng(item.marker.getLatLng());
+      selectedLatLng = targetLatLng;
+
+      applyPinSizeToAllMarkers(targetLatLng);
+      map.setView(targetLatLng, 17);
       item.marker.openPopup();
+
+      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 120);
+      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 450);
     });
 
     listEl.appendChild(li);
