@@ -187,11 +187,11 @@ async function initAdminRadiusToggle() {
   }
 
   try {
-    const res = await fetch("api/retarn.php", { credentials: "include" });
+    const res = await fetch("api/retarn.php", { credentials: "include", cache: "no-store" });
     const data = await res.json();
 
     const email = (data?.user?.email || "").trim().toLowerCase();
-    if (data?.isLinked && email === "tryth.dev@gmail.com") {
+    if ((data?.isLinked || data?.logged_in) && email === "tryth.dev@gmail.com") {
       controlBox.style.display = "flex";
 
       const saved = localStorage.getItem("admin_radius_50m");
@@ -506,10 +506,17 @@ function forceMarkerDomSize(marker, isLarge) {
   if (!el) return;
 
   const size = isLarge ? 56 : 28;
-  el.style.width = `${size}px`;
-  el.style.height = `${size}px`;
-  el.style.marginLeft = `-${size / 2}px`;
-  el.style.marginTop = `-${size}px`;
+  el.style.setProperty("width", `${size}px`, "important");
+  el.style.setProperty("height", `${size}px`, "important");
+  el.style.setProperty("margin-left", `-${size / 2}px`, "important");
+  el.style.setProperty("margin-top", `-${size}px`, "important");
+  el.style.setProperty("z-index", isLarge ? "1000" : "", "important");
+
+  const wrapper = el.querySelector("div");
+  if (wrapper) {
+    wrapper.style.setProperty("width", `${size}px`, "important");
+    wrapper.style.setProperty("height", `${size}px`, "important");
+  }
 
   const img = el.tagName === "IMG" ? el : el.querySelector("img");
   if (img) {
@@ -536,6 +543,12 @@ function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
       m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
       requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
       setTimeout(() => forceMarkerDomSize(m, shouldBeLarge), 80);
+    }
+
+    if (shouldBeLarge && typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(1000);
+    } else if (typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(0);
     }
   });
 }
@@ -628,21 +641,24 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
     return badgeIconCache.get(cacheKey);
   }
 
+  const circleSize = isHighlighted ? 64 : 40;
+  const totalWidth = isHighlighted ? 68 : 42;
+  const totalHeight = isHighlighted ? 76 : 48;
   const borderColor = isHighlighted ? "#ef4444" : "#10b981";
   const ringShadow = isHighlighted
-    ? "0 0 0 3px rgba(239,68,68,0.35), 0 4px 10px rgba(0,0,0,0.35)"
+    ? "0 0 0 4px rgba(239,68,68,0.35), 0 6px 14px rgba(0,0,0,0.4)"
     : "0 3px 8px rgba(0,0,0,0.35)";
 
   const icon = L.divIcon({
     className: "custom-badge-pin",
     html: `
-      <div style="position: relative; width: 42px; height: 48px; display: flex; flex-direction: column; align-items: center;">
+      <div style="position: relative; width: ${totalWidth}px; height: ${totalHeight}px; display: flex; flex-direction: column; align-items: center;">
         <div style="
-          width: 40px;
-          height: 40px;
+          width: ${circleSize}px;
+          height: ${circleSize}px;
           border-radius: 9999px;
           background: #ffffff;
-          border: 2.5px solid ${borderColor};
+          border: 3px solid ${borderColor};
           box-shadow: ${ringShadow};
           overflow: hidden;
           display: flex;
@@ -656,21 +672,21 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
             style="width: 100%; height: 100%; object-fit: contain; display: block;"
             onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
           />
-          <span style="display: none; font-size: 20px; line-height: 1;">🏅</span>
+          <span style="display: none; font-size: ${isHighlighted ? 28 : 20}px; line-height: 1;">🏅</span>
         </div>
         <div style="
           width: 0;
           height: 0;
-          border-left: 6px solid transparent;
-          border-right: 6px solid transparent;
-          border-top: 8px solid ${borderColor};
+          border-left: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-right: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-top: ${isHighlighted ? 11 : 8}px solid ${borderColor};
           margin-top: -1px;
         "></div>
       </div>
     `,
-    iconSize: [42, 48],
-    iconAnchor: [21, 48],
-    popupAnchor: [0, -46]
+    iconSize: [totalWidth, totalHeight],
+    iconAnchor: [totalWidth / 2, totalHeight],
+    popupAnchor: [0, -(totalHeight - 2)]
   });
 
   badgeIconCache.set(cacheKey, icon);
@@ -679,7 +695,10 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
 
 async function loadAcquiredSpotIds() {
   try {
-    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
+    const res = await fetch("api/get_user_badges.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
     if (!res.ok) return;
     const data = await res.json();
     if (data?.status !== "ok") return;
@@ -775,6 +794,10 @@ function renderKobeSpots(highlightedKeys = null) {
       spotName: spot.name,
       isAcquired
     };
+
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
 
     const popupEl = buildSpotPopupElement({
       spotId: spot.id,
@@ -1054,6 +1077,10 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       isAcquired
     };
 
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
+
     const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
     const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
       ? Number(spot.distance_m)
@@ -1125,7 +1152,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
   try {
     try {
-      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include" });
+      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include", cache: "no-store" });
       if (response.ok) {
         const data = await response.json();
         if (thisRequest !== requestNumber) return;
@@ -1185,15 +1212,21 @@ async function loadPlaces(isSearchSubmit = false) {
       ];
 
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
+        const targetMarker = allMatchedMarkers[0];
+        selectedLatLng = L.latLng(targetMarker.getLatLng());
+        applyPinSizeToAllMarkers(selectedLatLng);
+
         if (allMatchedMarkers.length === 1) {
-          const targetMarker = allMatchedMarkers[0];
-          map.setView(targetMarker.getLatLng(), 16);
+          map.setView(selectedLatLng, 16);
           targetMarker.openPopup();
         } else {
           const group = L.featureGroup(allMatchedMarkers);
           map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
-          allMatchedMarkers[0].openPopup();
+          targetMarker.openPopup();
         }
+
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 450);
       }
 
       if (thisRequest === requestNumber) {
@@ -1258,6 +1291,14 @@ renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
 initAdminRadiusToggle();
+
+// 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
+window.addEventListener("pageshow", loadAcquiredSpotIds);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadAcquiredSpotIds();
+  }
+});
 
 document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
