@@ -23,16 +23,17 @@ $stateFile = sys_get_temp_dir() . '/tryth_share_state.json';
 function loadShareState(string $file): array
 {
     if (!is_file($file)) {
-        return ['active' => false, 'name' => '', 'updated_at' => 0];
+        return ['active' => false, 'name' => '', 'session' => '', 'updated_at' => 0];
     }
     $raw = file_get_contents($file);
     $data = is_string($raw) ? json_decode($raw, true) : null;
     if (!is_array($data)) {
-        return ['active' => false, 'name' => '', 'updated_at' => 0];
+        return ['active' => false, 'name' => '', 'session' => '', 'updated_at' => 0];
     }
     return [
         'active' => (bool)($data['active'] ?? false),
         'name' => (string)($data['name'] ?? ''),
+        'session' => (string)($data['session'] ?? ''),
         'updated_at' => (int)($data['updated_at'] ?? 0),
     ];
 }
@@ -46,9 +47,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $name = trim((string)($input['name'] ?? ''));
     $name = function_exists('mb_substr') ? mb_substr($name, 0, 30) : substr($name, 0, 30);
+    // 共有セッションの識別子。ダッシュボードが「新しい共有」と
+    // 「終了した共有の残存状態」を見分けるために使う。
+    $session = preg_replace('/[^A-Za-z0-9_\-]/', '', (string)($input['session'] ?? ''));
+    $session = substr((string)$session, 0, 64);
     $state = [
         'active' => (bool)($input['active'] ?? false),
         'name' => $name,
+        'session' => $session,
         'updated_at' => time(),
     ];
     $written = file_put_contents($stateFile, json_encode($state, JSON_UNESCAPED_UNICODE), LOCK_EX);
@@ -68,5 +74,8 @@ echo json_encode([
     'status' => 'ok',
     'active' => $active,
     'name' => $active ? $state['name'] : '',
+    // 終了後も最後のセッションIDは返す（ダッシュボードが
+    // 「そのセッションは終わった」と記録できるようにするため）
+    'session' => $state['session'],
     'updated_at' => $state['updated_at'],
 ], JSON_UNESCAPED_UNICODE);
