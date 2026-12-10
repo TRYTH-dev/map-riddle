@@ -3878,5 +3878,490 @@ window.KobeMessages = {
   "选择“安装应用”或“添加到主屏幕”",
   "‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요",
   "Select \"Install app\" or \"Add to Home screen\""
+ ],
+ "利用規約 - 観コレ": [
+  "服务条款 - 观Colle",
+  "이용약관 - 간코레",
+  "Terms of Service - Kankore"
+ ],
+ "前の画面に戻る": [
+  "返回上一页",
+  "이전 화면으로 돌아가기",
+  "Go back to previous screen"
+ ],
+ "Legal & Terms": [
+  "Legal & Terms",
+  "Legal & Terms",
+  "Legal & Terms"
+ ],
+ "ログインへ": [
+  "前往登录",
+  "로그인으로",
+  "Log In"
+ ],
+ "ログイン画面へ": [
+  "前往登录页面",
+  "로그인 화면으로 이동",
+  "Go to login screen"
+ ],
+ "マップへ": [
+  "前往地图",
+  "지도로",
+  "Map"
+ ],
+ "マップ画面へ": [
+  "前往地图页面",
+  "지도 화면으로 이동",
+  "Go to map screen"
+ ],
+ "法的文書ナビゲーション": [
+  "法律文件导航",
+  "법적 문서 내비게이션",
+  "Legal documents navigation"
+ ],
+ "制定日：2026年12月4日": [
+  "制定日期：2026年12月4日",
+  "제정일: 2026년 12월 4일",
+  "Effective Date: December 4, 2026"
+ ],
+ "観光地コレクション 利用規約": [
+  "观光地收藏 服务条款",
+  "관광지 컬렉션 이용약관",
+  "Tourist Spot Collection Terms of Service"
+ ],
+ "この利用規約（以下「本規約」といいます）は、観光地コレクション運営事務局（以下「当運営」といいます）が提供する観光クイズ・スタンプラリーWebサービス「観光地コレクション」（略称「観コレ」、以下「本サービス」といいます）の利用条件を定めるものです。ご利用にあたっては、本規約に同意いただく必要があります。": [
+  "本服务条款（以下简称“本条款”）旨在规定由观光地收藏运营事务局（以下简称“本运营方”）提供的观光问答与集章Web服务“观光地收藏”（简称“观Colle”，以下简称“本服务”）的使用条件。使用本服务前，您必须同意本条款。",
+  "본 이용약관(이하 \"본 약관\")은 관광지 컬렉션 운영사무국(이하 \"당 운영\")이 제공하는 관광 퀴즈·스탬프 랠리 웹 서비스 \"관광지 컬렉션\"(약칭 \"간코레\", 이하 \"본 서비스\")의 이용 조건을 규정합니다. 본 서비스를 이용하려면 본 약관에 동의해야 합니다.",
+  "These Terms of Service (the \"Terms\") set forth the conditions for using \"Tourist Spot Collection\" (abbreviated as \"Kankore\", the \"Service\"), a sightseeing quiz and stamp-rally web service operated by the Tourist Spot Collection Management Office (the \"Operator\"). By using the Service, you agree to these Terms."
+ ],
+ "目次を開く": [
+  "展开目录",
+  "목차 열기",
+  "Open Table of Contents"
+ ],
+ "第1条（適用）": [
+  "第1条（适用范围）",
+  "제1조 (적용)",
+  "Article 1 (Scope of Application)"
+ ],
+ "第2条（アカウントおよびログイン）": [
+  "第2条（账号与登录）",
+  "제2조 (계정 및 로그인)",
+  "Article 2 (Accounts and Login)"
+ ],
+ "第3条（位置情報の利用と安全上の注意）": [
+  "第3条（位置信息的使用与安全注意事项）",
+  "제3조 (위치정보 이용 및 안전상 주의사항)",
+  "Article 3 (Location Data and Safety Precautions)"
+ ],
+ "第4条（禁止事項）": [
+  "第4条（禁止事项）",
+  "제4조 (금지사항)",
+  "Article 4 (Prohibited Acts)"
+ ],
+ "第5条（知的財産権および外部データ）": [
+  "第5条（知识产权与外部数据）",
+  "제5조 (지식재산권 및 외부 데이터)",
+  "Article 5 (Intellectual Property and External Data)"
+ ],
+ "第6条（本サービスの変更・停止・終了）": [
+  "第6条（本服务的变更、暂停或终止）",
+  "제6조 (본 서비스의 변경·중단·종료)",
+  "Article 6 (Modification, Suspension, or Termination)"
+ ],
+ "第7条（免責事項）": [
+  "第7条（免责声明）",
+  "제7조 (면책사항)",
+  "Article 7 (Disclaimer)"
+ ],
+ "第8条（利用規約の変更）": [
+  "第8条（服务条款的变更）",
+  "제8조 (이용약관의 변경)",
+  "Article 8 (Changes to Terms)"
+ ],
+ "第9条（準拠法および裁判管轄）": [
+  "第9条（适用法律与管辖法院）",
+  "제9조 (준거법 및 재판관할)",
+  "Article 9 (Governing Law and Jurisdiction)"
+ ],
+ "本規約は、本サービスの提供条件および本サービスの利用に関する当運営と利用者（以下「ユーザー」といいます）との間の権利義務関係を定めることを目的とし、ユーザーと当運営との間の本サービスの利用に関わる一切の関係に適用されます。": [
+  "本条款旨在规定本服务的提供条件以及本运营方与使用者（以下简称“用户”）之间就使用本服务所产生的权利义务关系，适用于用户与本运营方之间与使用本服务相关的一切关系。",
+  "본 약관은 본 서비스의 제공 조건 및 본 서비스 이용에 관한 당 운영과 이용자(이하 \"회원\") 간의 권리·의무 관계를 정함을 목적으로 하며, 회원과 당 운영 간의 본 서비스 이용과 관련된 모든 관계에 적용됩니다.",
+  "These Terms define the terms of providing the Service and the rights and obligations between the Operator and users (\"Users\") regarding use of the Service, applying to all relationships related to use of the Service."
+ ],
+ "ユーザーは、Google LLCが提供する認証システム（Googleアカウント）を利用して本サービスにログインすることができます。": [
+  "用户可使用 Google LLC 提供的身份验证系统（Google 账号）登录本服务。",
+  "회원은 Google LLC가 제공하는 인증 시스템(Google 계정)을 이용하여 본 서비스에 로그인할 수 있습니다.",
+  "Users may log in to the Service using the authentication system (Google Account) provided by Google LLC."
+ ],
+ "ユーザーは、自己の責任においてGoogleアカウントおよびログイン状態を適切に管理するものとし、第三者による不正利用等により生じた損害について、当運営は一切の責任を負いません。": [
+  "用户应自行负责妥善管理其 Google 账号及登录状态，对于因第三方未经授权使用等造成的任何损害，本运营方概不承担任何责任。",
+  "회원은 자신의 책임하에 Google 계정 및 로그인 상태를 적절히 관리해야 하며, 제3자의 부정 이용 등으로 발생한 손해에 대해 당 운영은 일절 책임을 지지 않습니다.",
+  "Users are responsible for properly managing their Google Account and login state, and the Operator assumes no liability for damages caused by unauthorized third-party use."
+ ],
+ "ユーザーは、マイページからいつでもGoogleアカウントとの連携解除（ログアウト）を行うことができます。": [
+  "用户可随时在“我的页面”中解除与 Google 账号的关联（退出登录）。",
+  "회원은 마이페이지에서 언제든지 Google 계정과의 연동 해제(로그아웃)를 할 수 있습니다.",
+  "Users may unlink their Google Account (log out) at any time from My Page."
+ ],
+ "本サービスは、観光スポット周辺でのチェックイン判定およびクイズ挑戦可否の判定のため、端末の位置情報（GPS等）を利用します。": [
+  "本服务为判定用户是否在观光景点周边打卡以及是否具备参与问答的资格，将使用终端设备的位置信息（GPS等）。",
+  "본 서비스는 관광 명소 주변에서의 체크인 판정 및 퀴즈 도전 가능 여부 판정을 위해 단말기의 위치정보(GPS 등)를 이용합니다.",
+  "The Service uses device location information (such as GPS) to determine check-ins near tourist spots and eligibility to attempt quizzes."
+ ],
+ "安全にご利用いただくために": [
+  "为了您的安全使用",
+  "안전한 이용을 위하여",
+  "For Your Safety"
+ ],
+ "歩行中や車両・自転車等の運転中に画面を注視・操作する行為（いわゆる「歩きスマホ」やながら運転）は大変危険ですので絶対におやめください。必ず安全な場所に立ち止まって操作してください。": [
+  "步行或驾驶机动车、自行车等交通工具时注视或操作屏幕（即“低头看手机走路”或分心驾驶）极其危险，请绝对不要这样做。请务必在安全地点停下后再进行操作。",
+  "보행 중이거나 차량·자전거 등을 운전하는 중에 화면을 주시하거나 조작하는 행위(이른바 \"스몸비\" 및 운전 중 조작)는 매우 위험하므로 절대 삼가 주십시오. 반드시 안전한 장소에 멈춰 서서 조작해 주십시오.",
+  "Staring at or operating the screen while walking or driving a vehicle or bicycle (\"walking while texting/viewing\" or distracted driving) is extremely dangerous and strictly prohibited. Always stop in a safe place before operating your device."
+ ],
+ "各観光施設、神社仏閣、公園、私有地等のルールやマナー、開館時間、立ち入り禁止区域を必ず遵守してください。": [
+  "请务必遵守各观光设施、神社寺庙、公园、私有土地等的规章制度与礼仪、开放时间及禁止入内区域规定。",
+  "각 관광시설, 신사·사찰, 공원, 사유지 등의 규칙과 매너, 개관 시간, 출입 금지 구역을 반드시 준수해 주십시오.",
+  "Always follow the rules, manners, operating hours, and restricted areas of tourist facilities, shrines and temples, parks, and private property."
+ ],
+ "ユーザーは、本サービスの利用にあたり、以下の行為をしてはなりません。": [
+  "用户在使用本服务时，不得从事以下行为：",
+  "회원은 본 서비스를 이용함에 있어 다음 행위를 해서는 안 됩니다.",
+  "When using the Service, Users must not engage in any of the following acts:"
+ ],
+ "法令または公序良俗に違反する行為": [
+  "违反法律法规或公序良俗的行为",
+  "법령 또는 공서양속에 위반되는 행위",
+  "Acts that violate laws or public order and morals"
+ ],
+ "位置情報の偽装（GPSスプーフィング等）や自動化ツール等を用いた不正なチェックインまたはクイズ解答": [
+  "伪造位置信息（如 GPS 欺骗）或使用自动化工具等进行不正当打卡或问答作答",
+  "위치정보 위조(GPS 스푸핑 등)나 자동화 도구 등을 이용한 부정한 체크인 또는 퀴즈 풀이",
+  "Fraudulent check-ins or quiz answers using location spoofing (such as GPS spoofing) or automated tools"
+ ],
+ "本サービスのサーバーやネットワークに過度な負荷をかける行為、リバースエンジニアリング、スクレイピング、不正アクセス": [
+  "对本服务的服务器或网络造成过度负荷的行为、逆向工程、数据抓取或未经授权的访问",
+  "본 서비스의 서버나 네트워크에 과도한 부하를 주는 행위, 리버스 엔지니어링, 스크래핑, 부정 접근",
+  "Placing excessive load on servers or networks, reverse engineering, scraping, or unauthorized access"
+ ],
+ "他のユーザーまたは第三者の権利・利益・プライバシーを侵害する行為": [
+  "侵害其他用户或第三方权利、利益或隐私的行为",
+  "다른 회원 또는 제3자의 권리·이익·프라이버시를 침해하는 행위",
+  "Infringing the rights, interests, or privacy of other Users or third parties"
+ ],
+ "本サービスを商業目的で無断利用・転載・再配布する行為": [
+  "未经许可将本服务用于商业目的、转载或再分发的行为",
+  "본 서비스를 상업적 목적으로 무단 이용·전재·재배포하는 행위",
+  "Unauthorized commercial use, reproduction, or redistribution of the Service"
+ ],
+ "その他、当運営が不適切と判断する行為": [
+  "其他本运营方认定为不适当的行为",
+  "기타 당 운영이 부적절하다고 판단하는 행위",
+  "Any other acts that the Operator deems inappropriate"
+ ],
+ "本サービスに含まれるクイズ問題、解説文、スタンプ・バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。": [
+  "本服务中包含的问答题库、解说文本、印章及徽章图像、程序、UI设计等相关的著作权及其他知识产权，均归属于本运营方或拥有合法权利的第三方。",
+  "본 서비스에 포함된 퀴즈 문제, 해설문, 스탬프·배지 이미지, 프로그램, UI 디자인 등에 관한 저작권 및 기타 지식재산권은 당 운영 또는 정당한 권리를 가진 제3자에게 귀속됩니다.",
+  "Copyrights and other intellectual property rights in quiz questions, explanations, stamp/badge images, programs, and UI designs included in the Service belong to the Operator or rightful third-party owners."
+ ],
+ "本サービスの地図表示には": [
+  "本服务的地图显示使用了",
+  "본 서비스의 지도 표시에는",
+  "Map display in the Service uses map data from"
+ ],
+ "OpenStreetMap": [
+  "OpenStreetMap",
+  "OpenStreetMap",
+  "OpenStreetMap"
+ ],
+ "の地図データを利用しており、地図データの著作権は": [
+  "的地图数据，地图数据的著作权归",
+  "의 지도 데이터를 이용하고 있으며, 지도 데이터의 저작권은",
+  ", and copyrights in the map data belong to"
+ ],
+ "に帰属します。": [
+  "所有。",
+  "에 귀속됩니다.",
+  "."
+ ],
+ "当運営は、システムの保守点検、天災・通信障害等の不可抗力、外部連携サービス（Google認証や地図タイル提供等）の仕様変更・障害、その他やむを得ない事由がある場合、ユーザーへ事前の通知なく本サービスの全部または一部を変更、停止または終了することができるものとします。": [
+  "如因系统维护检修、自然灾害或通信故障等不可抗力、外部关联服务（Google 身份验证或地图瓦片提供等）的规格变更或故障，以及其他不得已的事由，本运营方可在未事先通知用户的情况下变更、暂停或终止本服务的全部或部分内容。",
+  "당 운영은 시스템의 보수 점검, 천재지변·통신 장애 등의 불가항력, 외부 연동 서비스(Google 인증 및 지도 타일 제공 등)의 사양 변경·장애, 기타 부득이한 사유가 있는 경우 회원에게 사전 통지 없이 본 서비스의 전부 또는 일부를 변경, 중단 또는 종료할 수 있습니다.",
+  "The Operator may modify, suspend, or terminate all or part of the Service without prior notice to Users due to system maintenance, force majeure such as natural disasters or communication failures, specification changes or outages in external services (such as Google authentication or map tile providers), or other unavoidable reasons."
+ ],
+ "当運営は、本サービスに掲載される観光スポットの位置・営業時間・施設状況およびクイズ内容の正確性、完全性、最新性について保証するものではありません。": [
+  "本运营方不保证本服务所刊载的观光景点位置、营业时间、设施状况及问答内容的准确性、完整性或最新性。",
+  "당 운영은 본 서비스에 게재되는 관광 명소의 위치·영업시간·시설 현황 및 퀴즈 내용의 정확성, 완전성, 최신성에 대해 보증하지 않습니다.",
+  "The Operator does not guarantee the accuracy, completeness, or up-to-dateness of tourist spot locations, hours, facility conditions, or quiz contents on the Service."
+ ],
+ "GPS等の測位誤差や通信環境により、スポット圏内にいる場合でもクイズに挑戦できない場合や、地図表示が遅延する場合があります。": [
+  "受 GPS 定位误差或网络通信环境影响，即使用户身处景点范围内，也可能出现无法参与问答或地图显示延迟的情况。",
+  "GPS 등의 측위 오차나 통신 환경으로 인해 명소 권역 내에 있더라도 퀴즈에 도전할 수 없거나 지도 표시가 지연되는 경우가 있습니다.",
+  "Due to GPS positioning errors or network conditions, Users may be unable to attempt quizzes even within a spot area, or map rendering may be delayed."
+ ],
+ "本サービスの利用（現地への移動を含む）に伴いユーザーまたは第三者に生じた事故、怪我、損害、トラブルおよび通信料金について、当運営に故意または重過失がある場合を除き、一切の責任を負いません。": [
+  "因使用本服务（包括前往当地的移动过程）而给用户或第三方造成的事故、伤害、损害、纠纷及通信费用，除本运营方存在故意或重大过失外，本运营方概不承担任何责任。",
+  "본 서비스의 이용(현지로의 이동 포함)에 따라 회원 또는 제3자에게 발생한 사고, 부상, 손해, 트러블 및 통신 요금에 대해 당 운영에 고의 또는 중대한 과실이 있는 경우를 제외하고 일절 책임을 지지 않습니다.",
+  "Except in cases of willful misconduct or gross negligence by the Operator, the Operator assumes no liability for accidents, injuries, damages, disputes, or communication charges arising from use of the Service (including travel to locations)."
+ ],
+ "当運営は、必要と判断した場合には、本規約をいつでも変更できるものとします。変更後の利用規約は、本サービス上に掲載した時点から効力を生じるものとし、変更後にユーザーが本サービスを利用した場合は、変更後の規約に同意したものとみなします。": [
+  "本运营方认为必要时，可随时变更本条款。变更后的服务条款自在本服务上公布之时起生效；条款变更后用户继续使用本服务的，即视为已同意变更后的条款。",
+  "당 운영은 필요하다고 판단하는 경우 본 약관을 언제든지 변경할 수 있습니다. 변경 후의 이용약관은 본 서비스상에 게시한 시점부터 효력이 발생하며, 변경 후 회원이 본 서비스를 이용한 경우 변경된 약관에 동의한 것으로 간주합니다.",
+  "The Operator may change these Terms whenever deemed necessary. Revised Terms take effect when posted on the Service, and continued use of the Service after changes constitutes agreement to the revised Terms."
+ ],
+ "本規約の解釈にあたっては日本法を準拠法とし、本サービスに関して紛争が生じた場合には、当運営の所在地または神戸市を管轄する神戸地方裁判所を第一審の専属的合意管轄裁判所とします。": [
+  "本条款的解释以日本法律为准据法；如就本服务发生争议，应以管辖本运营方所在地或神户市的神户地方法院作为第一审专属协议管辖法院。",
+  "본 약관의 해석에는 일본법을 준거법으로 하며, 본 서비스와 관련하여 분쟁이 발생한 경우에는 당 운영의 소재지 또는 고베시를 관할하는 고베 지방법원을 제1심의 전속적 합의관할법원으로 합니다.",
+  "Japanese law governs the interpretation of these Terms, and the Kobe District Court (having jurisdiction over the Operator's location or Kobe City) shall have exclusive agreed jurisdiction as the court of first instance for any disputes arising in connection with the Service."
+ ],
+ "お問い合わせ窓口": [
+  "联系窗口",
+  "문의 창구",
+  "Contact Information"
+ ],
+ "本規約に関するお問い合わせは、観光地コレクション運営事務局までご連絡ください。": [
+  "如对本条款有任何疑问，请联系观光地收藏运营事务局。",
+  "본 약관에 관한 문의는 관광지 컬렉션 운영사무국으로 연락해 주시기 바랍니다.",
+  "For inquiries regarding these Terms, please contact the Tourist Spot Collection Management Office."
+ ],
+ "ログイン画面": [
+  "登录页面",
+  "로그인 화면",
+  "Login Screen"
+ ],
+ "マップ画面": [
+  "地图页面",
+  "지도 화면",
+  "Map Screen"
+ ],
+ "プライバシーポリシー - 観コレ": [
+  "隐私政策 - 观Colle",
+  "개인정보 처리방침 - 간코레",
+  "Privacy Policy - Kankore"
+ ],
+ "Privacy & Data": [
+  "Privacy & Data",
+  "Privacy & Data",
+  "Privacy & Data"
+ ],
+ "観光地コレクション プライバシーポリシー": [
+  "观光地收藏 隐私政策",
+  "관광지 컬렉션 개인정보 처리방침",
+  "Tourist Spot Collection Privacy Policy"
+ ],
+ "観光地コレクション運営事務局（以下「当運営」といいます）は、当運営が提供する「観光地コレクション」（略称「観コレ」、以下「本サービス」といいます）におけるユーザーの個人情報の取扱いについて、個人情報の保護に関する法律その他の関係法令を遵守し、以下のとおりプライバシーポリシー（以下「本ポリシー」といいます）を定めます。": [
+  "观光地收藏运营事务局（以下简称“本运营方”）在提供“观光地收藏”（简称“观Colle”，以下简称“本服务”）时，将遵守《个人信息保护法》及其他相关法律法规，就用户个人信息的处理制定如下隐私政策（以下简称“本政策”）。",
+  "관광지 컬렉션 운영사무국(이하 \"당 운영\")은 당 운영이 제공하는 \"관광지 컬렉션\"(약칭 \"간코레\", 이하 \"본 서비스\")에서의 이용자 개인정보 처리와 관련하여 개인정보 보호법 및 기타 관계 법령을 준수하며, 다음과 같이 개인정보 처리방침(이하 \"본 방침\")을 정합니다.",
+  "The Tourist Spot Collection Management Office (the \"Operator\") complies with the Act on the Protection of Personal Information and other applicable laws and regulations regarding the handling of user personal information in \"Tourist Spot Collection\" (abbreviated as \"Kankore\", the \"Service\"), and establishes this Privacy Policy (the \"Policy\") as follows."
+ ],
+ "1. 収集する情報": [
+  "1. 收集的信息",
+  "1. 수집하는 정보",
+  "1. Information We Collect"
+ ],
+ "2. 利用目的": [
+  "2. 使用目的",
+  "2. 이용 목적",
+  "2. Purposes of Use"
+ ],
+ "3. 位置情報の取扱い": [
+  "3. 位置信息的处理",
+  "3. 위치정보 처리",
+  "3. Handling of Location Information"
+ ],
+ "4. Cookie・ローカルストレージ等の利用": [
+  "4. Cookie 与本地存储等的使用",
+  "4. 쿠키 및 로컬 스토리지 등의 이용",
+  "4. Use of Cookies and Local Storage"
+ ],
+ "5. 第三者提供および外部サービスの利用": [
+  "5. 向第三方提供及使用外部服务",
+  "5. 제3자 제공 및 외부 서비스 이용",
+  "5. Third-Party Provision and External Services"
+ ],
+ "6. 安全管理措置": [
+  "6. 安全管理措施",
+  "6. 안전관리조치",
+  "6. Security Measures"
+ ],
+ "7. 連携解除・情報削除・設定変更": [
+  "7. 解除关联、删除信息与更改设置",
+  "7. 연동 해제·정보 삭제·설정 변경",
+  "7. Unlinking, Data Deletion, and Settings Changes"
+ ],
+ "8. 本ポリシーの変更": [
+  "8. 本政策的变更",
+  "8. 본 방침의 변경",
+  "8. Changes to This Policy"
+ ],
+ "当運営は、本サービスの提供にあたり、以下の情報を取得します。": [
+  "本运营方在提供本服务时将获取以下信息。",
+  "당 운영은 본 서비스 제공을 위하여 다음 정보를 수집합니다.",
+  "The Operator collects the following information when providing the Service."
+ ],
+ "（1）Googleアカウント認証により取得する情報": [
+  "（1）通过 Google 账号身份验证获取的信息",
+  "（1）Google 계정 인증을 통해 수집하는 정보",
+  "(1) Information Obtained via Google Account Authentication"
+ ],
+ "Google OAuth 2.0（OpenID Connect）を通じたログイン時に、ユーザー識別子（sub）、氏名（表示名）、メールアドレス、プロフィール画像URL、言語設定（locale）を取得します。パスワード情報は取得・保存しません。": [
+  "通过 Google OAuth 2.0（OpenID Connect）登录时，将获取用户标识符（sub）、姓名（显示名称）、电子邮箱地址、头像 URL 及语言设置（locale）。本服务不会获取或保存密码信息。",
+  "Google OAuth 2.0(OpenID Connect)을 통한 로그인 시 사용자 식별자(sub), 성명(표시 이름), 이메일 주소, 프로필 이미지 URL, 언어 설정(locale)을 수집합니다. 비밀번호 정보는 수집하거나 저장하지 않습니다.",
+  "When signing in via Google OAuth 2.0 (OpenID Connect), we obtain your user identifier (sub), name (display name), email address, profile picture URL, and language setting (locale). Password information is not collected or stored."
+ ],
+ "（2）位置情報（GPS等）": [
+  "（2）位置信息（GPS 等）",
+  "（2）위치정보(GPS 등)",
+  "(2) Location Information (GPS, etc.)"
+ ],
+ "マップ上への現在地表示、周辺スポットの検索、および観光スポット圏内（チェックイン判定）におけるクイズ挑戦可否の確認のため、ブラウザの位置情報APIを通じて緯度・経度を取得します。": [
+  "为在地图上显示当前位置、搜索周边景点以及确认在观光景点范围内（打卡判定）是否可参与问答，将通过浏览器的位置信息 API 获取经纬度。",
+  "지도에 현재 위치 표시, 주변 명소 검색, 관광 명소 반경 내(체크인 판정) 퀴즈 도전 가능 여부 확인을 위해 브라우저 위치정보 API를 통해 위도와 경도를 수집합니다.",
+  "To display your current location on the map, search nearby spots, and check quiz eligibility within a tourist spot area (check-in determination), we obtain latitude and longitude via the browser’s geolocation API."
+ ],
+ "（3）サービス利用履歴・設定情報": [
+  "（3）服务使用记录与设置信息",
+  "（3）서비스 이용 이력 및 설정 정보",
+  "(3) Service Usage History and Settings Information"
+ ],
+ "クイズの解答履歴、正誤・スコア、獲得したスタンプ・バッジ情報、画面レイアウト設定、選択された表示言語、およびアクセス日時・IPアドレス等の技術的ログを取得します。": [
+  "将获取问答作答记录、正误与得分、已获得的印章及徽章信息、界面布局设置、所选显示语言，以及访问时间、IP 地址等技术日志。",
+  "퀴즈 풀이 이력, 정오·점수, 획득한 스탬프·배지 정보, 화면 레이아웃 설정, 선택한 표시 언어 및 접속 일시·IP 주소 등의 기술 로그를 수집합니다.",
+  "We collect quiz answer history, correctness and scores, earned stamp and badge information, screen layout settings, selected display language, and technical logs such as access timestamps and IP addresses."
+ ],
+ "取得した情報は、以下の目的に必要な範囲でのみ利用します。": [
+  "获取的信息仅在以下目的所需的范围内使用。",
+  "수집한 정보는 다음 목적에 필요한 범위 내에서만 이용합니다.",
+  "Collected information is used only within the scope necessary for the following purposes."
+ ],
+ "Googleアカウントを用いた本人認証およびログイン状態の維持": [
+  "使用 Google 账号进行身份验证及维持登录状态",
+  "Google 계정을 이용한 본인 인증 및 로그인 상태 유지",
+  "Identity verification via Google Account and maintaining login sessions"
+ ],
+ "観光スポット周辺の案内、現在地との距離判定、クイズ機能の提供": [
+  "提供观光景点周边指引、与当前位置的距离判定及问答功能",
+  "관광 명소 주변 안내, 현재 위치와의 거리 판정, 퀴즈 기능 제공",
+  "Providing guidance around tourist spots, distance checks from your location, and quiz features"
+ ],
+ "マイページおよびスタンプ帳における進捗・获得バッジの表示": [
+  "在个人中心和徽章册中显示进度与已获得徽章",
+  "마이페이지 및 스탬프북에서 진행 상황 및 획득 배지 표시",
+  "Displaying progress and earned badges on My Page and the stamp book"
+ ],
+ "マイページおよびスタンプ帳における進捗・獲得バッジの表示": [
+  "在个人中心和徽章册中显示进度与已获得徽章",
+  "마이페이지 및 스탬프북에서 진행 상황 및 획득 배지 표시",
+  "Displaying progress and earned badges on My Page and the stamp book"
+ ],
+ "言語設定やUIレイアウトなどユーザー設定の保持": [
+  "保存语言设置、界面布局等用户偏好",
+  "언어 설정 및 UI 레이아웃 등 사용자 설정 유지",
+  "Preserving user preferences such as language and UI layout"
+ ],
+ "不正アクセス・位置情報偽装等の不正利用の防止およびセキュリティ維持": [
+  "防止未经授权访问、位置信息伪造等不当使用行为并维护安全",
+  "부정 접근·위치정보 위조 등 부정 이용 방지 및 보안 유지",
+  "Preventing unauthorized access, location spoofing, and other misuse, and maintaining security"
+ ],
+ "本サービスの品質向上、不具合調査および機能改善": [
+  "提升本服务质量、排查故障及改进功能",
+  "본 서비스의 품질 향상, 오류 조사 및 기능 개선",
+  "Improving Service quality, investigating issues, and enhancing features"
+ ],
+ "位置情報は、ユーザーがブラウザ上で許可した場合にのみ取得され、マップ表示や周辺スポット検索、クイズ挑戦時の距離判定のために使用します。位置情報の利用を許可しない場合、マップ上の現在地表示やスポット圏内判定に基づくクイズ機能をご利用いただけません。": [
+  "位置信息仅在用户在浏览器中允许时获取，并用于地图显示、周边景点搜索以及参与问答时的距离判定。若不允许使用位置信息，将无法使用地图上的当前位置显示以及基于景点范围判定的问答功能。",
+  "위치정보는 이용자가 브라우저에서 허용한 경우에만 수집되며, 지도 표시, 주변 명소 검색, 퀴즈 도전 시 거리 판정을 위해 사용됩니다. 위치정보 이용을 허용하지 않는 경우 지도의 현재 위치 표시 및 명소 반경 판정에 기반한 퀴즈 기능을 이용할 수 없습니다.",
+  "Location information is collected only when permitted by the user in the browser and is used for map display, nearby spot search, and distance checks when attempting quizzes. If location access is not allowed, current location display on the map and quiz features based on spot proximity will be unavailable."
+ ],
+ "本サービスでは、利便性向上とセッション維持のため、以下の仕組みを利用します。": [
+  "为提升便利性和维持会话，本服务使用以下机制。",
+  "본 서비스는 편의성 향상 및 세션 유지를 위해 다음 기능을 이용합니다.",
+  "To improve convenience and maintain sessions, the Service uses the following mechanisms."
+ ],
+ "セッションCookie：": [
+  "会话 Cookie：",
+  "세션 쿠키:",
+  "Session cookies:"
+ ],
+ "ログイン状態およびCSRF対策用トークンの維持のために使用します。": [
+  "用于维持登录状态及 CSRF 防护令牌。",
+  "로그인 상태 및 CSRF 방지용 토큰 유지를 위해 사용합니다.",
+  "Used to maintain login status and CSRF protection tokens."
+ ],
+ "ローカルストレージ（localStorage）：": [
+  "本地存储（localStorage）：",
+  "로컬 스토리지(localStorage):",
+  "Local storage (localStorage):"
+ ],
+ "画面レイアウト調整値（検索バーの位置・余白・サイズ）、表示言語設定、スタンプ・バッジ表示データ等を端末内に保持するために使用します。": [
+  "用于在设备内保存界面布局调整值（搜索栏位置、边距、大小）、显示语言设置、印章与徽章显示数据等。",
+  "화면 레이아웃 설정값(검색창 위치·여백·크기), 표시 언어 설정, 스탬프·배지 표시 데이터 등을 기기 내에 저장하기 위해 사용합니다.",
+  "Used to store screen layout adjustments (search bar position, margins, and size), display language settings, stamp/badge display data, and similar items on your device."
+ ],
+ "当運営は、法令に基づく場合や人の生命・身体・財産の保护のために必要な場合を除き、ユーザーの同意なく個人情報を第三者に提供しません。": [
+  "除法律法规规定或为保护人的生命、身体、财产安全所必需的情形外，未经用户同意，本运营方不会向第三方提供个人信息。",
+  "당 운영은 법령에 따른 경우나 사람의 생명·신체·재산 보호를 위해 필요한 경우를 제외하고 이용자의 동의 없이 개인정보를 제3자에게 제공하지 않습니다.",
+  "Except as required by law or necessary to protect human life, body, or property, the Operator does not provide personal information to third parties without user consent."
+ ],
+ "当運営は、法令に基づく場合や人の生命・身体・財産の保護のために必要な場合を除き、ユーザーの同意なく個人情報を第三者に提供しません。": [
+  "除法律法规规定或为保护人的生命、身体、财产安全所必需的情形外，未经用户同意，本运营方不会向第三方提供个人信息。",
+  "당 운영은 법령에 따른 경우나 사람의 생명·신체·재산 보호를 위해 필요한 경우를 제외하고 이용자의 동의 없이 개인정보를 제3자에게 제공하지 않습니다.",
+  "Except as required by law or necessary to protect human life, body, or property, the Operator does not provide personal information to third parties without user consent."
+ ],
+ "本サービスでは、機能提供のため以下の外部サービスを利用しており、各サービス提供元へIPアドレスやリクエスト情報等が送信される場合があります。各社のプライバシーポリシーもあわせてご確認ください。": [
+  "为提供相关功能，本服务使用了以下外部服务，可能会向各服务提供方发送 IP 地址或请求信息等。请同时查阅各方的隐私政策。",
+  "본 서비스는 기능 제공을 위해 다음 외부 서비스를 이용하며, 각 서비스 제공업체로 IP 주소 및 요청 정보 등이 전송될 수 있습니다. 각사의 개인정보 처리방침도 함께 확인해 주시기 바랍니다.",
+  "The Service uses the following external services to provide features, and IP addresses, request data, and similar information may be sent to each provider. Please also review each provider’s privacy policy."
+ ],
+ "Google OAuth 2.0 / Google Fonts（Google LLC）": [
+  "Google OAuth 2.0 / Google Fonts（Google LLC）",
+  "Google OAuth 2.0 / Google Fonts(Google LLC)",
+  "Google OAuth 2.0 / Google Fonts (Google LLC)"
+ ],
+ "OpenStreetMap 地図タイル（OpenStreetMap Foundation）": [
+  "OpenStreetMap 地图瓦片（OpenStreetMap Foundation）",
+  "OpenStreetMap 지도 타일(OpenStreetMap Foundation)",
+  "OpenStreetMap Map Tiles (OpenStreetMap Foundation)"
+ ],
+ "Leaflet / Tailwind CSS（各CDN配信元）": [
+  "Leaflet / Tailwind CSS（各 CDN 节点）",
+  "Leaflet / Tailwind CSS(각 CDN 제공처)",
+  "Leaflet / Tailwind CSS (respective CDN providers)"
+ ],
+ "当運営は、取得した情報の漏洩、滅失または毀損の防止その他の安全管理のため、アクセス制御、セッションIDの再生成、通信の暗号化（HTTPS）および適切なセキュリティ対策を講じます。": [
+  "为防止所获取信息的泄露、丢失或损坏并做好其他安全管理，本运营方将采取访问控制、重新生成会话 ID、通信加密（HTTPS）及其他适当的安全措施。",
+  "당 운영은 수집한 정보의 유출, 멸실 또는 훼손 방지 및 기타 안전관리를 위해 접근 제어, 세션 ID 재생성, 통신 암호화(HTTPS) 및 적절한 보안 조치를 시행합니다.",
+  "To prevent leaks, loss, or damage of collected information and ensure security, the Operator implements access controls, session ID regeneration, transport encryption (HTTPS), and appropriate security measures."
+ ],
+ "マイページの「ログアウト」ボタンから、いつでもセッションを終了できます。": [
+  "您可随时点击个人中心的“退出登录”按钮结束会话。",
+  "마이페이지의 '로그아웃' 버튼에서 언제든지 세션을 종료할 수 있습니다.",
+  "You can end your session at any time using the \"Log out\" button on My Page."
+ ],
+ "Googleアカウントの設定画面（「サードパーティ製のアプリとサービス」）から、本サービスへのアクセス許可をいつでも取り消すことができます。": [
+  "您可随时在 Google 账号设置页面（“第三方应用和服务”）中撤销对本服务的访问权限。",
+  "Google 계정 설정 화면('서드 파티 앱 및 서비스')에서 본 서비스에 대한 접근 권한을 언제든지 취소할 수 있습니다.",
+  "You can revoke access permissions for the Service at any time in your Google Account settings (\"Third-party apps & services\")."
+ ],
+ "ブラウザの設定により、位置情報の許可変更やCookie・ローカルストレージの削除を行うことができます。": [
+  "您可通过浏览器设置更改位置信息权限，或删除 Cookie 与本地存储。",
+  "브라우저 설정을 통해 위치정보 권한 변경이나 쿠키·로컬 스토리지 삭제를 할 수 있습니다.",
+  "You can change location permissions or clear cookies and local storage through your browser settings."
+ ],
+ "登録情報の開示・訂正・削除をご希望の場合は、下記のお問い合わせ窓口までご連絡ください。": [
+  "如需申请公开、更正或删除注册信息，请联系下方的咨询窗口。",
+  "등록 정보의 열람·정정·삭제를 원하시는 경우 아래 문의 창구로 연락해 주시기 바랍니다.",
+  "If you wish to request disclosure, correction, or deletion of your registered information, please contact the inquiry desk below."
+ ],
+ "当運営は、法令改正や本サービスの機能追加等に応じて、本ポリシーの内容を随時見直し、改定することがあります。重要な変更がある場合は本サービス上で周知し、掲載時点から効力を生じるものとします。": [
+  "本运营方可能会根据法律法规修订或本服务功能新增等情况，随时审查并修订本政策内容。如有重大变更，将在本服务上进行公告，并自发布之时起生效。",
+  "당 운영은 법령 개정이나 본 서비스의 기능 추가 등에 따라 본 방침 내용을 수시로 검토하고 개정할 수 있습니다. 중요한 변경이 있는 경우 본 서비스에 공지하며 게시 시점부터 효력이 발생합니다.",
+  "The Operator may review and revise this Policy from time to time in response to legal changes, new Service features, and other factors. Significant changes will be announced on the Service and take effect upon posting."
+ ],
+ "個人情報の取扱いに関するお問い合わせ・開示等のご請求は、観光地コレクション運営事務局までご連絡ください。": [
+  "有关个人信息处理的咨询及公开等请求，请联系观光地收藏运营事务局。",
+  "개인정보 처리에 관한 문의 및 열람 등의 요청은 관광지 컬렉션 운영사무국으로 연락해 주시기 바랍니다.",
+  "For inquiries or requests such as disclosure regarding the handling of personal information, please contact the Tourist Spot Collection Management Office."
  ]
 };
