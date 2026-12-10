@@ -1159,7 +1159,7 @@ async function loadPlaces(isSearchSubmit = false) {
 
   if (status) {
     status.textContent = rawKeyword
-      ? `「${rawKeyword}」を外部検索で確認中…`
+      ? `「${rawKeyword}」を検索中…`
       : "施設を読み込んでいます…";
   }
   if (searchButton) searchButton.disabled = true;
@@ -1181,14 +1181,18 @@ async function loadPlaces(isSearchSubmit = false) {
 
     if (thisRequest !== requestNumber) return;
 
-    // キーワードがある場合のみ外部検索を実行し、登録ピンに一致するものだけ採用
+    // キーワードがある場合：まず登録ピンから照合し、見つからなければ外部検索APIで照合
     if (rawKeyword) {
+      if (isSearchSubmit) {
+        selectedLatLng = null;
+      }
 
       const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
         pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
       );
       const matches = findRegisteredPins(rawKeyword, pinTargets);
       const matchedKeys = new Set(matches.map(pin => pin.key));
+
       if (!matchedKeys.size) {
         try {
           const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
@@ -1199,24 +1203,6 @@ async function loadPlaces(isSearchSubmit = false) {
             if (matchedPin) {
               matchedKeys.add(matchedPin.key);
             }
-
-      if (isSearchSubmit) {
-        selectedLatLng = null;
-      }
-      const matchedKeys = new Set();
-
-      try {
-        const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter((t) =>
-          activeAreaFilter === "all" ? true : t.area === activeAreaFilter
-        );
-        const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
-        if (thisRequest !== requestNumber) return;
-
-        for (const extItem of externalResults) {
-          const matchedPin = matchPinFromExternalResult(extItem, pinTargets);
-          if (matchedPin) {
-            matchedKeys.add(matchedPin.key);
-
           }
         } catch (extError) {
           if (thisRequest !== requestNumber) return;
@@ -1318,7 +1304,7 @@ let moveTimer;
 map.on("moveend", () => {
   clearTimeout(moveTimer);
   // A named search already covers all registered pins, independent of map bounds.
-  if (keyword.value.trim()) return;
+  if (keyword && keyword.value.trim()) return;
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
@@ -1340,6 +1326,8 @@ document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
     setTimeout(() => {
       renderAreaFilterChips();
+      refreshKobeSpotPopups(currentUserPos);
+      loadPlaces(false);
     }, 0);
   }
 });
@@ -1491,15 +1479,6 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   cardEl.appendChild(toggleBtn);
   applySearchOnlyState();
 })();
-
-document.addEventListener("change", (event) => {
-  if (event.target && event.target.matches("[data-language]")) {
-    setTimeout(() => {
-      refreshKobeSpotPopups(currentUserPos);
-      loadPlaces(false);
-    }, 0);
-  }
-});
 
 // 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
 (function initWelcomeGuideBanner() {
