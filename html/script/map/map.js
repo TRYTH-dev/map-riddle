@@ -851,10 +851,26 @@ const EXTERNAL_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
 const PIN_MATCH_MAX_DISTANCE_M = 150;
 
 function normalizePlaceName(str = "") {
-  return String(str)
+  return String(str).normalize("NFKC")
     .toLowerCase()
-    .replace(/[（）()・\s ]+/g, "")
+    .replace(/[\s\p{P}]+/gu, "")
     .trim();
+}
+
+// 登録名と各言語の表示名を、画面の言語に関係なく検索する。
+function findRegisteredPins(query, targets) {
+  const term = normalizePlaceName(query);
+  if (!term) return [];
+  const exact = [];
+  const partial = [];
+  for (const target of targets) {
+    const names = [target.name, ...(window.KobeMessages?.[target.name] || [])];
+    if (target.name === "神戸ポートタワー") names.push("神户港口塔", "神戶港塔");
+    const normalized = names.map(normalizePlaceName);
+    if (normalized.includes(term)) exact.push(target);
+    else if (normalized.some(name => name.includes(term))) partial.push(target);
+  }
+  return exact.length ? exact : partial;
 }
 
 function getAllRegisteredPinTargets(apiSpotsList = []) {
@@ -1057,31 +1073,33 @@ async function loadPlaces(isSearchSubmit = false) {
 
     // キーワードがある場合のみ外部検索を実行し、登録ピンに一致するものだけ採用
     if (rawKeyword) {
-      const matchedKeys = new Set();
+      const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
+        pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
+      );
+      const matches = findRegisteredPins(rawKeyword, pinTargets);
+      const matchedKeys = new Set(matches.map(pin => pin.key));
+      if (!matchedKeys.size) {
+        try {
+          const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
+          if (thisRequest !== requestNumber) return;
 
-      try {
-        const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter((t) =>
-          activeAreaFilter === "all" ? true : t.area === activeAreaFilter
-        );
-        const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
-        if (thisRequest !== requestNumber) return;
-
-        for (const extItem of externalResults) {
-          const matchedPin = matchPinFromExternalResult(extItem, pinTargets);
-          if (matchedPin) {
-            matchedKeys.add(matchedPin.key);
+          for (const extItem of externalResults) {
+            const matchedPin = matchPinFromExternalResult(extItem, pinTargets);
+            if (matchedPin) {
+              matchedKeys.add(matchedPin.key);
+            }
           }
+        } catch (extError) {
+          if (thisRequest !== requestNumber) return;
+          console.error("外部検索エラー:", extError);
+          renderKobeSpots(new Set());
+          renderApiSpots(fetchedApiSpots, new Set());
+          if (status) {
+            status.textContent = "外部検索の取得に失敗しました。";
+          }
+          updateNearbySpotsList([], []);
+          return;
         }
-      } catch (extError) {
-        if (thisRequest !== requestNumber) return;
-        console.error("外部検索エラー:", extError);
-        renderKobeSpots(new Set());
-        renderApiSpots(fetchedApiSpots, new Set());
-        if (status) {
-          status.textContent = "外部検索の取得に失敗しました。";
-        }
-        updateNearbySpotsList([], []);
-        return;
       }
 
       renderKobeSpots(matchedKeys);
@@ -1158,6 +1176,8 @@ if (searchFormEl) {
 let moveTimer;
 map.on("moveend", () => {
   clearTimeout(moveTimer);
+  // A named search already covers all registered pins, independent of map bounds.
+  if (keyword.value.trim()) return;
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 

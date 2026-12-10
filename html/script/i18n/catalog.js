@@ -1,4 +1,5 @@
 window.KobeMessages = {
+  "モザイク (mosaic)": ["神户临海乐园 MOSAIC", "고베 하버랜드 모자이크", "Harborland MOSAIC"],
  "ログイン": [
   "登录",
   "로그인",
