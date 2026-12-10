@@ -199,10 +199,10 @@ window.KobeMessages = {
   "불러오는 중…",
   "Loading…"
  ],
- "マイページ - 神戸観光クイズ": [
-  "个人中心 - 神户观光答题",
-  "마이페이지 - 고베 관광 퀴즈",
-  "My Profile – Kobe Sightseeing Quiz"
+ "マイページ - 観コレ": [
+  "个人中心 - 観コレ",
+  "마이페이지 - 観コレ",
+  "My Profile – Landmark Collection"
  ],
  "Googleアカウント連携中": [
   "已绑定 Google 账号",
@@ -3420,9 +3420,9 @@ window.KobeMessages = {
   "Kobe Sightseeing Area"
  ],
  "観光地コレクション": [
-  "观光景点收藏",
-  "관광지 컬렉션",
-  "Kobe Spot Collection"
+  "観光地コレクション",
+  "観光地コレクション",
+  "Landmark Collection"
  ],
  "読み込み中…": [
   "加载中…",
@@ -3488,5 +3488,50 @@ window.KobeMessages = {
   "未找到地点。",
   "시설을 찾을 수 없습니다.",
   "No places found."
+ ],
+ "観コレ": [
+  "観コレ",
+  "観コレ",
+  "Landmark Collection"
+ ],
+ "ログイン - 観コレ": [
+  "登录 - 観コレ",
+  "로그인 - 観コレ",
+  "Sign in – Landmark Collection"
+ ],
+ "観コレへログイン": [
+  "登录 観コレ",
+  "観コレ 로그인",
+  "Sign in to Landmark Collection"
+ ],
+ "© 2026 観コレ": [
+  "© 2026 観コレ",
+  "© 2026 観コレ",
+  "© 2026 Landmark Collection"
+ ],
+ "観コレへようこそ！": [
+  "欢迎来到 観コレ！",
+  "観コレ에 오신 것을 환영합니다!",
+  "Welcome to Landmark Collection!"
+ ],
+ "利用規約 - 観コレ": [
+  "使用条款 - 観コレ",
+  "이용약관 - 観コレ",
+  "Terms of Use – Landmark Collection"
+ ],
+ "プライバシーポリシー - 観コレ": [
+  "隐私政策 - 観コレ",
+  "개인정보 처리방침 - 観コレ",
+  "Privacy Policy – Landmark Collection"
+ ],
+ "観光地コレクション 利用規約": [
+  "観光地コレクション 使用条款",
+  "観光地コレクション 이용약관",
+  "Landmark Collection Terms of Use"
+ ],
+ "観光地コレクション プライバシーポリシー": [
+  "観光地コレクション 隐私政策",
+  "観光地コレクション 개인정보 처리방침",
+  "Landmark Collection Privacy Policy"
  ]
 };
