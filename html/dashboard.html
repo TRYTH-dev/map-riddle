@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>TRYTH ダッシュボード | 観コレ ステージング</title>
+<title>TRYTH ダッシュボード | map-riddle ステージング</title>
 <style>
   :root{
     --bg:#eef3f9; --card:#ffffff; --line:#dbe4ef; --text:#16283c; --muted:#5b6b7f;
@@ -44,18 +44,18 @@
   .ms .ms-date{font-size:12.5px; color:var(--muted);}
   .ms.urgent{background:var(--danger-soft); border-color:#f3c2c2;}
   .ms.urgent .ms-name{color:#a02c2c;}
-  .mid{display:grid; grid-template-columns:402px 1fr; gap:10px;}
-  .progress-wrap{display:flex; align-items:center; gap:12px;}
+  .mid{display:grid; grid-template-columns:452px minmax(0,1fr); gap:10px;}
+  .progress-wrap{display:flex; align-items:center; gap:12px; min-width:0;}
   .ring{position:relative; width:124px; height:124px; flex:none;}
   .ring svg{transform:rotate(-90deg);}
   .ring .ring-num{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
   .ring .ring-num b{font-size:27px; font-variant-numeric:tabular-nums;}
   .ring .ring-num span{font-size:11px; color:var(--muted); font-weight:700;}
-  .counts{font-size:14px; line-height:1.6; font-weight:600; white-space:nowrap;}
+  .counts{font-size:14px; line-height:1.6; font-weight:600; min-width:0; word-break:keep-all;}
   .counts .num{font-variant-numeric:tabular-nums; font-weight:800;}
   .counts .sub{color:var(--muted); font-size:13.5px; font-weight:600;}
-  .members{display:flex; flex-direction:column; justify-content:center; gap:6px;}
-  .member{display:grid; grid-template-columns:124px 1fr 52px; align-items:center; gap:10px; font-size:14px;}
+  .members{display:flex; flex-direction:column; justify-content:center; gap:6px; min-width:0;}
+  .member{display:grid; grid-template-columns:124px minmax(0,1fr) 52px; align-items:center; gap:10px; font-size:14px;}
   .member .m-name{font-weight:700; white-space:nowrap;}
   .member .m-role{color:var(--muted); font-size:11px; font-weight:600; white-space:nowrap;}
   .bar{height:11px; background:#e7edf4; border-radius:99px; overflow:hidden;}
@@ -357,9 +357,10 @@ const FALLBACK = {
     {"name": "橋本 奏音", "role": "バックエンド / データ", "progress": 54.0}
   ],
   "milestones": [
-    {"name": "MVP完成目標", "date": "2026-12-08"},
     {"name": "第1版完成目標", "date": "2026-12-15"},
-    {"name": "最終完成目標", "date": "2026-12-25"}
+    {"name": "最終完成目標", "date": "2026-12-25"},
+    {"name": "期末発表会（ソフトIII）", "date": "2027-01-25"},
+    {"name": "デジタルワークス（選出時）", "date": "2027-02-04"}
   ],
   "blockers": [
     {"level": "高", "text": "Googleログインが成立しない（12/6レビューで回帰を確認・継続中）"},
@@ -413,44 +414,6 @@ const firedChimeKeys = new Set();
 let breakOpen = false;
 let breakDismissedKey = null;  // 手動で閉じた休憩区間のキー。その区間の間は再表示しない
 
-let chimeAudio = null;
-let chimeAudioFailed = false;
-let chimeAudioPrimed = false;
-function getChimeAudio() {
-  if (chimeAudioFailed || typeof Audio === "undefined") return null;
-  if (!chimeAudio) {
-    chimeAudio = new Audio("assets/sounds/chime.mp3");
-    chimeAudio.preload = "auto";
-    chimeAudio.addEventListener("error", () => { chimeAudioFailed = true; });
-  }
-  return chimeAudio;
-}
-function primeChimeAudio() {
-  if (chimeAudioPrimed || chimeAudioFailed) return;
-  const audio = getChimeAudio();
-  if (!audio) return;
-  try {
-    const prevVol = audio.volume;
-    audio.volume = 0;
-    const p = audio.play();
-    if (p && typeof p.then === "function") {
-      p.then(() => {
-        audio.pause();
-        audio.currentTime = 0;
-        audio.volume = prevVol;
-        chimeAudioPrimed = true;
-      }).catch(() => {
-        audio.volume = prevVol;
-      });
-    } else {
-      audio.pause();
-      audio.currentTime = 0;
-      audio.volume = prevVol;
-      chimeAudioPrimed = true;
-    }
-  } catch (e) { /* ignore */ }
-}
-
 function ensureAudio() {
   if (!chimeCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -460,13 +423,8 @@ function ensureAudio() {
   if (chimeCtx.state === "suspended") chimeCtx.resume();
   return chimeCtx;
 }
-/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext と音源 Audio を解放する */
-document.addEventListener("pointerdown", () => {
-  if (chimeEnabled) {
-    ensureAudio();
-    primeChimeAudio();
-  }
-});
+/* 既存のクリック導線（共有ボタン等）に相乗りして AudioContext を解放する */
+document.addEventListener("pointerdown", () => { if (chimeEnabled) ensureAudio(); });
 
 function playTone(freq, offset, dur) {
   const t0 = chimeCtx.currentTime + offset;
@@ -484,31 +442,12 @@ function playTone(freq, offset, dur) {
   osc.start(t0); osc2.start(t0);
   osc.stop(t0 + dur + 0.1); osc2.stop(t0 + dur + 0.1);
 }
-/* フォールバック用学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
-function playChimeFallback() {
+/* 学校チャイム（ウェストミンスター風）：ミ レ ド ソ ｜ ソ ド レ ミ */
+function playChime() {
   const ctx = ensureAudio();
   if (!ctx || ctx.state !== "running") return;
   const notes = [329.63, 293.66, 261.63, 196.00, 196.00, 261.63, 293.66, 329.63];
   notes.forEach((f, i) => playTone(f, i * 0.45, 1.7));
-}
-function playChime() {
-  const audio = getChimeAudio();
-  if (audio && !chimeAudioFailed) {
-    try {
-      audio.volume = 1;
-      audio.currentTime = 0;
-      const p = audio.play();
-      if (p && typeof p.catch === "function") {
-        p.catch(() => playChimeFallback());
-      }
-      chimeAudioPrimed = true;
-      return;
-    } catch (e) {
-      playChimeFallback();
-      return;
-    }
-  }
-  playChimeFallback();
 }
 function renderChimeBtn() {
   const b = $("chime-btn");
@@ -520,8 +459,8 @@ $("chime-btn").addEventListener("click", () => {
   try { localStorage.setItem("dash-chime-enabled", chimeEnabled ? "1" : "0"); } catch (e) { /* ignore */ }
   renderChimeBtn();
   if (chimeEnabled) {
-    ensureAudio();
-    playChime();  // 有効化の確認音
+    const ctx = ensureAudio();
+    if (ctx && ctx.resume) ctx.resume().then(() => playChime());  // 有効化の確認音
   }
 });
 renderChimeBtn();
