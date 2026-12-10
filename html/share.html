@@ -63,12 +63,18 @@ const nameInput = document.getElementById("name-input");
 nameInput.value = localStorage.getItem("share-name") || "";
 nameInput.addEventListener("change", () => {
   localStorage.setItem("share-name", nameInput.value.trim());
-  if (isLive) postState(true);
+  if (isLive) postState(true, liveSessionId);
 });
 
 let isLive = false;
-let lastOutTotal = -1;
+let lastSampleTotal = -1;  // 直近のstatsで観測した累積送信バイト。終了後も保持し続ける（下記の判定参照）
 let missStreak = 0;
+let liveSessionId = "";    // 現在の共有セッションID（live の間だけ有効）
+let hasBeenLive = false;   // このページで一度でも共有したか
+
+function newSessionId() {
+  return "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
 
 /* ---------- 診断情報（ページ内で実データを確認するため） ---------- */
 const debugBox = document.getElementById("debug-box");
@@ -87,12 +93,12 @@ function setStatus(mode, text) {
   statusText.textContent = text;
 }
 let postFailed = false;
-async function postState(active) {
+async function postState(active, sessionId) {
   try {
     const res = await fetch(STATE_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ key: STATE_KEY, active: active, name: nameInput.value.trim() }),
+      body: JSON.stringify({ key: STATE_KEY, active: active, session: sessionId || "", name: nameInput.value.trim() }),
       keepalive: true
     });
     if (!res.ok) throw new Error("post failed");
@@ -109,7 +115,7 @@ async function postState(active) {
 function postInactiveBeacon() {
   if (!isLive) return;
   try {
-    const body = new Blob([JSON.stringify({ key: STATE_KEY, active: false, name: nameInput.value.trim() })],
+    const body = new Blob([JSON.stringify({ key: STATE_KEY, active: false, session: liveSessionId, name: nameInput.value.trim() })],
       { type: "application/json" });
     navigator.sendBeacon(STATE_API, body);
   } catch (e) { /* ハートビート途絶でもサーバー側で自動的に終了扱いになる */ }
@@ -120,7 +126,15 @@ window.addEventListener("pagehide", postInactiveBeacon);
    実測（2026-12-07）: VDO.Ninjaの統計は outbound 配下に接続ごとの集計を持ち、
    送信バイト数は "_lastBytesSent" という名前で入っている（実測値 2,487,538）。
    そのためキー名に bytessent / framesencoded を含む数値をすべて拾う。
-   開始の判定はこの送信バイトを必須とし、接続系イベントは継続の延長にだけ使う。 */
+   開始の判定はこの送信バイトを必須とし、接続系イベントは継続の延長にだけ使う。
+
+   【2026-12-10 修正】送信バイトは「累積値」であり、共有を停止しても統計の中に
+   残り続けることがある。以前の判定（値がある＆減っていない＝送信中）は、
+   停止後も残存値で「送信中」と誤判定し続け、さらに終了検出時に基準値を
+   リセットしていたため、残存値の再出現がそのまま「新しい共有開始」に
+   なって、ダッシュボードが勝手に共有表示へ切り替わる不具合があった。
+   そのため判定を「前回サンプルより累積値が増えたか（＝今まさに送っているか）」
+   に改め、基準値は終了後もリセットしない。凍結した残存値では再開しない。 */
 function outboundVideoTotal(stats) {
   let total = 0, seen = false;
   (function scan(obj, depth) {
@@ -151,33 +165,56 @@ window.addEventListener("message", (ev) => {
   /* 接続系イベントは「継続中」の延長にだけ使う（開始の根拠にはしない） */
   if (isLive && typeof d.action === "string" &&
       (d.action.indexOf("connection") !== -1 || d.action.indexOf("connected") !== -1)) {
-    postState(true);
+    postState(true, liveSessionId);
   }
   if (!d.stats) return;
   const total = outboundVideoTotal(d.stats);
   dbg.lastTotal = total;
   renderDebug();
-  if (total > 0 && (lastOutTotal < 0 || total >= lastOutTotal)) {
-    lastOutTotal = total;
-    missStreak = 0;
-    if (!isLive) {
-      isLive = true;
-      setStatus("live", "共有中（モニターに表示されています）");
-    }
-    postState(true);
-  } else {
-    if (isLive) {
-      missStreak++;
-      if (missStreak >= 2) {
-        isLive = false;
-        lastOutTotal = -1;
-        missStreak = 0;
-        setStatus("", "共有していません");
-        postState(false);
-      }
-    }
-  }
+  handleStats(total);
 });
+
+function startLive() {
+  isLive = true;
+  hasBeenLive = true;
+  liveSessionId = newSessionId();
+  setStatus("live", "共有中（モニターに表示されています）");
+}
+function endLive() {
+  const sid = liveSessionId;
+  isLive = false;
+  liveSessionId = "";
+  missStreak = 0;
+  setStatus("", "共有していません");
+  postState(false, sid);
+}
+/* 1回分の統計サンプルを受けて、送信中かどうかを判定する。
+   - 送信中とみなすのは「累積値が前回より増えた」ときだけ。
+     ただしこのページでまだ一度も共有していない場合の初回観測だけは、
+     値があること自体を送信中とみなす（このページ自身の接続の累積値なので、
+     過去の共有の残存値ではあり得ないため）。
+   - 値が凍結・欠落したサンプルが3回続いたら共有終了と確定し、
+     セッションID付きで明示的に inactive を送る。
+   - 累積値が減った場合（再接続でカウンタが作り直された等）は、
+     終了とは数えず基準値だけ更新する。 */
+function handleStats(total) {
+  const has = total >= 0;
+  const firstSight = has && total > 0 && lastSampleTotal < 0 && !hasBeenLive;
+  const sending = firstSight ||
+    (has && lastSampleTotal >= 0 && total > lastSampleTotal);
+  const decreased = has && lastSampleTotal >= 0 && total < lastSampleTotal;
+  if (has) lastSampleTotal = total;
+  if (sending) {
+    missStreak = 0;
+    if (!isLive) startLive();
+    postState(true, liveSessionId);
+    return;
+  }
+  if (!isLive) return;
+  if (!decreased) missStreak++;
+  if (missStreak >= 3) endLive();
+  else postState(true, liveSessionId);  // 終了が確定するまではハートビートを続ける
+}
 frame.src = PUSH_URL;
 setStatus("wait", "VDO.Ninjaに接続中…");
 setInterval(() => {

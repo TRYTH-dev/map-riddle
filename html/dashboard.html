@@ -901,13 +901,26 @@ $("share-start-btn").addEventListener("click", () => { window.open("./share.html
    api/share_state.php に書き込み、ダッシュボードは3秒ごとにそれを読むだけ。
    状態の遷移にだけ反応する：共有が始まったら自動で開き、終わったら
    （自動で開いた場合のみ）自動で閉じる。手動で開いた画面は自動では閉じない。
-   手動で閉じた場合は、その共有が終わるまで自動では開き直さない。 */
+   手動で閉じた場合は、その共有が終わるまで自動では開き直さない。
+
+   【2026-12-10 修正】共有終了後、share.html のタブを開いたままにしていると
+   残存した状態で active が断続的に立ち、ダッシュボードが勝手に共有表示へ
+   切り替わることがあった。対策として次を入れた：
+   - 状態に共有セッションIDを持たせ、ダッシュボードはセッション単位で管理する。
+     終了を観測したセッションと、手動で閉じたセッションは二度と自動で開かない。
+   - 自動オープンは、同じセッションの active を2回連続のポーリングで
+     確認できてからにする（瞬間的な誤検知では開かない）。 */
 const shareFrame = $("share-frame");
 const shareOverlay = $("share-overlay");
 let serverShareActive = false;  // サーバー上の共有状態
 let overlayOpen = false;
 let overlayAuto = false;        // 自動で開いた画面か
-let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない
+let suppressAutoOpen = false;   // 手動で閉じたら、その共有中は自動で開かない（セッションIDが無い旧形式の状態用）
+let activeSession = "";         // 現在 active な共有のセッションID
+const closedSessionIds = new Set();  // 終了した／手動で閉じたセッション
+let pendingSession = null;      // 自動オープンの確認待ちセッション
+let pendingPolls = 0;           // 同じセッションの active を連続で観測した回数
+const SHARE_OPEN_CONFIRM_POLLS = 2;
 
 function openShare(auto) {
   overlayOpen = true;
@@ -919,7 +932,10 @@ function closeShare(manual) {
   overlayOpen = false;
   overlayAuto = false;
   shareOverlay.classList.remove("open");
-  if (manual && serverShareActive) suppressAutoOpen = true;
+  if (manual) {
+    if (activeSession) closedSessionIds.add(activeSession);
+    if (serverShareActive) suppressAutoOpen = true;
+  }
 }
 $("share-view-btn").addEventListener("click", () => openShare(false));
 $("share-close-btn").addEventListener("click", () => closeShare(true));
@@ -930,13 +946,35 @@ async function pollShareState() {
     if (!res.ok) return;
     const s = await res.json();
     $("share-title-name").textContent = s.active && s.name ? "（" + s.name + "）" : "";
-    if (s.active && !serverShareActive) {
+    const session = typeof s.session === "string" ? s.session : "";
+    if (s.active) {
       serverShareActive = true;
-      if (!overlayOpen && !suppressAutoOpen) openShare(true);
-    } else if (!s.active && serverShareActive) {
+      if (overlayOpen) {
+        activeSession = session;
+      } else if (session ? !closedSessionIds.has(session) : !suppressAutoOpen) {
+        if (pendingSession === session) pendingPolls++;
+        else { pendingSession = session; pendingPolls = 1; }
+        if (pendingPolls >= SHARE_OPEN_CONFIRM_POLLS) {
+          activeSession = session;
+          pendingSession = null;
+          pendingPolls = 0;
+          openShare(true);
+        }
+      } else {
+        pendingSession = null;
+        pendingPolls = 0;
+      }
+    } else {
+      // 終了を観測したら、そのセッションは「終わったもの」として記録し、
+      // 後から同じセッションの active が残存しても開き直さない。
+      if (activeSession) closedSessionIds.add(activeSession);
+      else if (session) closedSessionIds.add(session);
       serverShareActive = false;
       suppressAutoOpen = false;
+      pendingSession = null;
+      pendingPolls = 0;
       if (overlayOpen && overlayAuto) closeShare(false);
+      activeSession = "";
     }
   } catch (e) { /* 次回ポーリングで再試行 */ }
 }
