@@ -3533,5 +3533,350 @@ window.KobeMessages = {
   "観光地コレクション 隐私政策",
   "観光地コレクション 개인정보 처리방침",
   "Landmark Collection Privacy Policy"
+ ],
+ "言語を選択": [
+  "选择语言",
+  "언어 선택",
+  "Select language"
+ ],
+ "言語切替": [
+  "切换语言",
+  "언어 전환",
+  "Switch language"
+ ],
+ "観コレ アプリアイコン": [
+  "観コレ 应用图标",
+  "観コレ 앱 아이콘",
+  "Landmark Collection app icon"
+ ],
+ "神戸の観光地クイズ＆スタンプ収集": [
+  "神户观光地问答与印章收集",
+  "고베 관광지 퀴즈 & 스탬프 수집",
+  "Kobe Sightseeing Quiz & Stamp Collection"
+ ],
+ "ホーム画面に追加": [
+  "添加到主屏幕",
+  "홈 화면에 추가",
+  "Add to Home Screen"
+ ],
+ "このアプリを共有": [
+  "分享此应用",
+  "이 앱 공유하기",
+  "Share this app"
+ ],
+ "ログインしてスタンプ帳の記録を保存しよう": [
+  "登录后即可保存你的印章册记录",
+  "로그인하여 스탬프북 기록을 저장하세요",
+  "Sign in to save your stamp book progress"
+ ],
+ "アプリ基本情報": [
+  "应用基本信息",
+  "앱 기본 정보",
+  "App information"
+ ],
+ "評価": [
+  "评分",
+  "평가",
+  "Rating"
+ ],
+ "5つ星中4.8": [
+  "满分 5 星中的 4.8 星",
+  "5점 만점에 4.8점",
+  "4.8 out of 5 stars"
+ ],
+ "年齢": [
+  "年龄",
+  "연령",
+  "Age"
+ ],
+ "歳": [
+  "岁",
+  "세",
+  "Years+"
+ ],
+ "カテゴリ": [
+  "类别",
+  "카테고리",
+  "Category"
+ ],
+ "旅行": [
+  "旅游",
+  "여행",
+  "Travel"
+ ],
+ "スポット": [
+  "景点",
+  "명소",
+  "Spots"
+ ],
+ "日本語 他": [
+  "日语等",
+  "일본어 외",
+  "Japanese +"
+ ],
+ "プレビュー": [
+  "预览",
+  "미리보기",
+  "Preview"
+ ],
+ "神戸市内 39スポット": [
+  "神户市内 39个景点",
+  "고베 시내 39개 명소",
+  "39 Spots in Kobe"
+ ],
+ "現在地から 32m・挑戦可能": [
+  "距当前位置 32m・可挑战",
+  "현재 위치에서 32m · 도전 가능",
+  "32m away · Ready to play"
+ ],
+ "1. 神戸マップで名所を探す": [
+  "1. 在神户地图探索名胜",
+  "1. 고베 지도에서 명소 찾기",
+  "1. Explore Kobe landmarks on the map"
+ ],
+ "GPSチェックイン済": [
+  "GPS已签到",
+  "GPS 체크인 완료",
+  "GPS Checked In"
+ ],
+ "Q1. 神戸ポートタワーの独特な構造は何と呼ばれている？": [
+  "Q1. 神户港塔的独特造型结构被称为什么？",
+  "Q1. 고베 포트타워의 독특한 구조는 무엇이라 불리나요?",
+  "Q1. What is Kobe Port Tower's unique structure called?"
+ ],
+ "鼓（つづみ）型・双曲面": [
+  "鼓型・双曲面结构",
+  "장구(쓰즈미)형 · 쌍곡면",
+  "Tsuzumi drum hyperboloid"
+ ],
+ "五重塔型": [
+  "五重塔型",
+  "오층탑형",
+  "Five-story pagoda"
+ ],
+ "ピラミッド型": [
+  "金字塔型",
+  "피라미드형",
+  "Pyramid"
+ ],
+ "2. 50m以内でクイズに挑戦": [
+  "2. 进入50米范围内挑战问答",
+  "2. 50m 이내에서 퀴즈 도전",
+  "2. Take quizzes within 50 m"
+ ],
+ "スタンプ帳": [
+  "印章册",
+  "스탬프북",
+  "Stamp Book"
+ ],
+ "タワー": [
+  "港塔",
+  "타워",
+  "Port Tower"
+ ],
+ "異人館": [
+  "异人馆",
+  "이진칸",
+  "Ijinkan"
+ ],
+ "摩耶山": [
+  "摩耶山",
+  "마야산",
+  "Mt. Maya"
+ ],
+ "須磨浦": [
+  "须磨浦",
+  "스마우라",
+  "Sumaura"
+ ],
+ "ハーバー": [
+  "海港城",
+  "하버랜드",
+  "Harborland"
+ ],
+ "旧居留地": [
+  "旧居留地",
+  "구 거류지",
+  "Former Settlement"
+ ],
+ "全問正解でオリジナルバッジを獲得！": [
+  "全部答对即可获得专属徽章！",
+  "모두 정답 시 오리지널 배지 획득!",
+  "Answer all correctly to earn an original badge!"
+ ],
+ "3. スタンプ帳に記録": [
+  "3. 记录到印章册",
+  "3. 스탬프북에 기록",
+  "3. Collect stamps in your Stamp Book"
+ ],
+ "神戸マスター見習い": [
+  "神户见习达人",
+  "고베 마스터 견습생",
+  "Kobe Apprentice"
+ ],
+ "12 / 39 スポット制覇": [
+  "已征服 12 / 39 个景点",
+  "12 / 39 명소 정복",
+  "12 / 39 Spots Cleared"
+ ],
+ "クイズ正解率": [
+  "问答正确率",
+  "퀴즈 정답률",
+  "Quiz Accuracy"
+ ],
+ "制覇エリア": [
+  "已征服区域",
+  "정복 구역",
+  "Areas Cleared"
+ ],
+ "4. マイページで進捗確認": [
+  "4. 在个人中心查看进度",
+  "4. 마이페이지에서 진행률 확인",
+  "4. Track progress on My Page"
+ ],
+ "新規機能": [
+  "新功能",
+  "새로운 기능",
+  "What's New"
+ ],
+ "バージョン履歴": [
+  "版本历史",
+  "버전 기록",
+  "Version History"
+ ],
+ "説明": [
+  "简介",
+  "설명",
+  "Description"
+ ],
+ "神戸の街を巡って、観光地クイズとスタンプを集めよう。マップで神戸の名所を探し、現地に近づいてクイズに挑戦。全問正解するとスポットごとのオリジナルバッジがスタンプ帳に記録されます。": [
+  "漫步神户街头，挑战观光问答并收集印章吧！在地图上寻找神户名胜，靠近现场即可挑战问答。全部答对后，各景点的专属徽章将记录在你的印章册中。",
+  "고베 거리를 누비며 관광지 퀴즈와 스탬프를 모아보세요. 지도에서 고베 명소를 찾고 현장에 다가가 퀴즈에 도전하면, 전 문항 정답 시 명소별 오리지널 배지가 스탬프북에 기록됩니다.",
+  "Explore Kobe, answer sightseeing quizzes, and collect stamps. Find landmarks on the map, walk within range to unlock the quiz, and answer every question correctly to earn each spot's original badge."
+ ],
+ "GPSチェックイン": [
+  "GPS 签到",
+  "GPS 체크인",
+  "GPS Check-In"
+ ],
+ "観光スポットの半径50m以内に近づくとクイズに挑戦できます": [
+  "靠近观光景点半径50米以内即可挑战问答",
+  "관광지 반경 50m 이내로 다가가면 퀴즈에 도전할 수 있습니다",
+  "Walk within 50 m of any attraction to unlock its quiz"
+ ],
+ "スポットごとのクイズ": [
+  "景点专属问答",
+  "명소별 퀴즈",
+  "Spot-by-Spot Quizzes"
+ ],
+ "歴史や見どころにまつわる4択クイズと解説を楽しめます": [
+  "畅享与历史和看点相关的四选一问答与解析",
+  "역사와 볼거리에 관한 4지선다 퀴즈 및 해설을 즐길 수 있습니다",
+  "Enjoy multiple-choice trivia and cultural notes for every landmark"
+ ],
+ "バッジ収集": [
+  "收集徽章",
+  "배지 수집",
+  "Badge Collection"
+ ],
+ "全問正解で獲得したスタンプをエリア別にコレクションできます": [
+  "将全对获得的印章按区域分类收藏",
+  "모두 정답으로 획득한 스탬프를 구역별로 수집할 수 있습니다",
+  "Organize earned stamps by Kobe sightseeing area"
+ ],
+ "評価とレビュー": [
+  "评分与评论",
+  "평가 및 리뷰",
+  "Ratings & Reviews"
+ ],
+ "参考プレビュー": [
+  "参考预览",
+  "참고 미리보기",
+  "Preview Sample"
+ ],
+ "5段階評価": [
+  "5分制评分",
+  "5점 만점",
+  "Out of 5"
+ ],
+ "情報": [
+  "信息",
+  "정보",
+  "Information"
+ ],
+ "提供元": [
+  "提供方",
+  "제공자",
+  "Provider"
+ ],
+ "観光地コレクション運営事務局": [
+  "観光地コレクション运营事务局",
+  "観光地コレクション 운영사무국",
+  "Landmark Collection Team"
+ ],
+ "互換性": [
+  "兼容性",
+  "호환성",
+  "Compatibility"
+ ],
+ "ブラウザで動作（PWA）。iPhone / Android 対応、インストール不要": [
+  "浏览器直接运行（PWA），支持 iPhone / Android，无需安装",
+  "브라우저에서 작동(PWA). iPhone / Android 지원, 설치 불필요",
+  "Runs in your browser (PWA). Works on iPhone & Android with no install required"
+ ],
+ "日本語、英語、中国語、韓国語": [
+  "日语、英语、简体中文、韩语",
+  "일본어, 영어, 중국어, 한국어",
+  "Japanese, English, Chinese, Korean"
+ ],
+ "対応エリア": [
+  "支持区域",
+  "지원 지역",
+  "Coverage Area"
+ ],
+ "神戸市内 観光スポット39箇所": [
+  "神户市内 观光景点 39 处",
+  "고베 시내 관광 명소 39곳",
+  "39 sightseeing spots in Kobe"
+ ],
+ "ブラウザからホーム画面へ追加すると、アプリのようにフルスクリーンですばやく起動できます。": [
+  "从浏览器添加到主屏幕后，即可像原生应用一样全屏快速启动。",
+  "브라우저에서 홈 화면에 추가하면 앱처럼 전체 화면으로 빠르게 실행할 수 있습니다.",
+  "Add this web app to your home screen to launch it quickly in full screen like a native app."
+ ],
+ "iPhone（Safari）の場合": [
+  "iPhone（Safari）操作步骤",
+  "iPhone(Safari)의 경우",
+  "On iPhone (Safari)"
+ ],
+ "画面下部の共有ボタン（四角から上矢印）をタップ": [
+  "轻点屏幕底部的“分享”按钮（方框带向上箭头）",
+  "화면 하단의 공유 버튼(네모 위 화살표)을 탭하세요",
+  "Tap the Share button (square with upward arrow) at the bottom"
+ ],
+ "メニューを下にスクロールして「ホーム画面に追加」を選択": [
+  "向下滑动菜单并选择“添加到主屏幕”",
+  "메뉴를 아래로 스크롤하여 ‘홈 화면에 추가’를 선택하세요",
+  "Scroll down the menu and select \"Add to Home Screen\""
+ ],
+ "右上の「追加」をタップして完了": [
+  "轻点右上角的“添加”即可完成",
+  "오른쪽 상단의 ‘추가’를 탭하면 완료됩니다",
+  "Tap \"Add\" in the top right to finish"
+ ],
+ "Android（Chrome）の場合": [
+  "Android（Chrome）操作步骤",
+  "Android(Chrome)의 경우",
+  "On Android (Chrome)"
+ ],
+ "画面右上のメニューボタン（⋮）をタップ": [
+  "轻点屏幕右上角的菜单按钮（⋮）",
+  "화면 오른쪽 상단의 메뉴 버튼(⋮)을 탭하세요",
+  "Tap the menu button (⋮) in the top right"
+ ],
+ "「アプリをインストール」または「ホーム画面に追加」を選択": [
+  "选择“安装应用”或“添加到主屏幕”",
+  "‘앱 설치’ 또는 ‘홈 화면에 추가’를 선택하세요",
+  "Select \"Install app\" or \"Add to Home screen\""
  ]
 };
