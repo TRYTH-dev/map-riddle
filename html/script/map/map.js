@@ -1446,8 +1446,8 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     "gap: 4px"
   ].join(";");
 
-  const STORAGE_KEY = "kobeMapSearchOnlyMode";
-  let isSearchOnly = localStorage.getItem(STORAGE_KEY) === "true";
+const STORAGE_KEY = "kobeMapSearchOnlyMode";
+let isSearchOnly = true;
 
   function applySearchOnlyState() {
     formEl.style.display = "";
