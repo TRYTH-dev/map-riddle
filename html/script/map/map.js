@@ -201,6 +201,7 @@ async function initAdminRadiusToggle() {
       updateRadiusStatusLabel(initialEnabled);
       syncRadiusCircleVisibility(initialEnabled);
       refreshKobeSpotPopups(currentUserPos);
+      updateChallengeableSpotDock();
       loadPlaces(false);
 
       checkbox.addEventListener("change", () => {
@@ -885,6 +886,8 @@ function updateUserLocation(lat, lng, centerMap = false) {
     firstGpsFix = false;
     loadPlaces(false);
   }
+   refreshKobeSpotPopups(currentUserPos);
+  updateChallengeableSpotDock();
 }
 
 if ("geolocation" in navigator) {
@@ -1281,6 +1284,7 @@ async function loadPlaces(isSearchSubmit = false) {
         kobeMarkerEntries,
         apiMarkerEntries.map((e) => e.marker)
       );
+       updateChallengeableSpotDock();
       if (selectedLatLng) {
         applyPinSizeToAllMarkers(selectedLatLng);
       }
@@ -1332,6 +1336,9 @@ document.addEventListener("change", (event) => {
   }
 });
 
+// =====================================
+// 近くの観光スポット一覧を更新
+// =====================================
 function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   const listEl = document.getElementById("nearby-list");
   if (!listEl) return;
@@ -1342,40 +1349,53 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
   const items = [];
 
+  // 神戸登録スポット
   kobeEntries.forEach(({ spot, marker }) => {
     const dist = baseLatLng.distanceTo([spot.lat, spot.lng]);
+
     items.push({
       name: spot.name,
       distance: dist,
-      marker: marker
+      marker
     });
   });
 
+  // API登録スポット
   apiMarkers.forEach((marker) => {
     const latLng = marker.getLatLng();
     const dist = baseLatLng.distanceTo(latLng);
+
     const popupEl = marker.getPopup()?.getContent();
-    const titleText = popupEl?.querySelector?.(".tourism-title")?.textContent || "観光スポット";
+    const titleText =
+      popupEl?.querySelector?.(".tourism-title")?.textContent ||
+      "観光スポット";
+
     items.push({
       name: titleText,
       distance: dist,
-      marker: marker
+      marker
     });
   });
 
+  // 距離が近い順
   items.sort((a, b) => a.distance - b.distance);
+
+  // 最大10件
   const topItems = items.slice(0, 10);
 
   listEl.innerHTML = "";
 
   if (topItems.length === 0) {
-    listEl.innerHTML = `<li class="py-2 text-slate-400 text-center">該当する観光地がありません</li>`;
+    listEl.innerHTML =
+      `<li class="py-2 text-slate-400 text-center">該当する観光地がありません</li>`;
     return;
   }
 
   topItems.forEach((item) => {
     const li = document.createElement("li");
-    li.className = "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
+
+    li.className =
+      "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
 
     const distText = item.distance >= 1000
       ? `${(item.distance / 1000).toFixed(1)}km`
@@ -1386,7 +1406,8 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     liName.textContent = localizeSpotName(item.name);
 
     const liDist = document.createElement("span");
-    liDist.className = "text-[11px] font-semibold text-blue-600 shrink-0";
+    liDist.className =
+      "text-[11px] font-semibold text-blue-600 shrink-0";
     liDist.textContent = distText;
 
     li.appendChild(liName);
@@ -1394,18 +1415,232 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
     li.addEventListener("click", () => {
       const targetLatLng = L.latLng(item.marker.getLatLng());
+
       selectedLatLng = targetLatLng;
 
       applyPinSizeToAllMarkers(targetLatLng);
       map.setView(targetLatLng, 17);
       item.marker.openPopup();
 
-      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 120);
-      setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 450);
+      setTimeout(
+        () => applyPinSizeToAllMarkers(targetLatLng),
+        120
+      );
+
+      setTimeout(
+        () => applyPinSizeToAllMarkers(targetLatLng),
+        450
+      );
     });
 
     listEl.appendChild(li);
   });
+}
+
+// =====================================
+// 現在地周辺：クイズ挑戦可能スポット表示
+// =====================================
+function updateChallengeableSpotDock() {
+    const dock = document.getElementById("challengeable-spot-dock");
+    if (!dock) return;
+
+    if (!currentUserPos) {
+        dock.style.display = "none";
+        return;
+    }
+
+    const allEntries = [
+        ...(kobeMarkerEntries || []),
+        ...(apiMarkerEntries || [])
+    ];
+
+    const spots = [];
+
+    allEntries.forEach(entry => {
+        const marker = entry.marker;
+        if (!marker || !marker.getLatLng) return;
+
+        const position = marker.getLatLng();
+
+        const distance = getDistanceMeters(
+            currentUserPos.lat,
+            currentUserPos.lng,
+            position.lat,
+            position.lng
+        );
+
+        const allowedRadius = isRadius50mEnabled
+            ? 50
+            : DEFAULT_ALLOWED_RADIUS_M;
+
+        if (distance <= allowedRadius) {
+            spots.push({ entry, distance });
+        }
+    });
+
+    spots.sort((a, b) => a.distance - b.distance);
+
+    const visibleSpots = spots.slice(0, 5);
+
+    if (visibleSpots.length === 0) {
+        dock.style.display = "none";
+        return;
+    }
+
+    let currentHeight = Number(
+        localStorage.getItem("challengeableSpotDockHeight")
+    ) || 180;
+
+    dock.style.cssText = `
+        position: fixed;
+        left: 50%;
+        bottom: 105px;
+        transform: translateX(-50%);
+        width: min(360px, calc(100% - 24px));
+        height: ${currentHeight}px;
+        max-height: 60vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-sizing: border-box;
+        z-index: 1000;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+        padding: 10px;
+    `;
+
+    dock.innerHTML = "";
+
+    // 上端のサイズ変更エリア
+    const resizeArea = document.createElement("div");
+
+    resizeArea.style.cssText = `
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 8px;
+        cursor: ns-resize;
+        z-index: 10;
+    `;
+
+    let startY = 0;
+    let startHeight = 0;
+
+    resizeArea.addEventListener("pointerdown", (event) => {
+        startY = event.clientY;
+        startHeight = dock.offsetHeight;
+
+        resizeArea.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    });
+
+    resizeArea.addEventListener("pointermove", (event) => {
+        if (!resizeArea.hasPointerCapture(event.pointerId)) return;
+
+        const difference = startY - event.clientY;
+
+        const newHeight = Math.max(
+            120,
+            Math.min(
+                Math.round(window.innerHeight * 0.6),
+                startHeight + difference
+            )
+        );
+
+        dock.style.height = `${newHeight}px`;
+
+        localStorage.setItem(
+            "challengeableSpotDockHeight",
+            String(newHeight)
+        );
+    });
+
+    dock.appendChild(resizeArea);
+
+    // 件数見出し（固定）
+    const heading = document.createElement("div");
+
+    heading.textContent =
+        `クイズに参加できるスポット（${spots.length}件）`;
+
+    heading.style.cssText = `
+        font-weight: bold;
+        font-size: 13px;
+        padding-bottom: 8px;
+        flex-shrink: 0;
+    `;
+
+    dock.appendChild(heading);
+
+    // 施設一覧だけスクロール
+   // 施設一覧だけスクロール
+const list = document.createElement("div");
+
+list.style.cssText = `
+    flex: 1 1 auto;
+    height: 0;
+    min-height: 0;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    pointer-events: auto;
+`;
+
+// Leaflet地図へのイベント伝播を防止
+L.DomEvent.disableScrollPropagation(list);
+L.DomEvent.disableClickPropagation(list);
+
+// マウスホイール操作
+list.addEventListener("wheel", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+
+// スマホのタッチ操作
+list.addEventListener("touchstart", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+
+list.addEventListener("touchmove", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+    visibleSpots.forEach(({ entry, distance }) => {
+        const item = document.createElement("div");
+
+        item.style.cssText = `
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 8px;
+            background: #f3f4f6;
+            cursor: pointer;
+            font-size: 13px;
+        `;
+
+        item.innerHTML = `
+            <div style="font-weight:bold;">
+              ${localizeSpotName(entry.spot.name)}
+            </div>
+            <div style="font-size:11px;color:#666;">
+                約${Math.round(distance)}m
+            </div>
+        `;
+
+        item.addEventListener("click", () => {
+            const marker = entry.marker;
+
+            if (marker && marker.getLatLng) {
+                map.setView(marker.getLatLng(), 17);
+                marker.openPopup();
+            }
+        });
+
+        list.appendChild(item);
+    });
+
+    dock.appendChild(list);
 }
 
 // =====================================
