@@ -57,6 +57,15 @@ CREATE TABLE IF NOT EXISTS quiz_logs (
     FOREIGN KEY (quiz_id) REFERENCES quizzes(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS qpp_reviews(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  author_name TEXT NOT NULL,
+  rating INTEGER NOT NULL CHECK(rating >= 1 AND rating <= 5),
+  title TEXT NOT NULL,
+  comment TEXT NOT NULL,
+  created_at TEXT DEFAULT (datatime('now', '+9 hours'))
+);
+
 -- 動作確認用テストユーザー＆スポット・クイズ初期データ（39スポット・78クイズ）
 INSERT INTO users (id, google_sub, name, email) VALUES
 (1, 'dummy-sub-001', 'テスト観光客', 'test@example.com');
