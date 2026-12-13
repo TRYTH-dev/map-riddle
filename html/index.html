@@ -9,6 +9,7 @@
     <link rel="apple-touch-icon" href="/ico/ico.png?v=1" />
     <link rel="manifest" href="/manifest.json" />
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script id="tailwind-config">
       tailwind.config = {
         darkMode: 'class',
@@ -272,14 +273,13 @@
         <!-- Divider -->
         <div class="mx-page-margin border-t border-light-outline-variant"></div>
 
-        <!-- 3. Preview Section (C:\TRYTH\map-riddle\html\indexdata のPNG画像を表示・枠なし) -->
+        <!-- 3. Preview Section -->
         <section id="preview" class="py-section flex flex-col gap-gutter-md">
           <div class="px-page-margin">
             <h2 class="font-headline text-headline-md text-light-on-surface">プレビュー</h2>
           </div>
 
           <div class="relative">
-            <!-- 左スライドボタン（無限ループ対応） -->
             <button
               type="button"
               id="btn-preview-prev"
@@ -291,7 +291,6 @@
               </svg>
             </button>
 
-            <!-- スライドコンテナ（画像間・左右余白・高さを均等化） -->
             <div
               id="preview-carousel"
               class="flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth px-page-margin pb-1 no-scrollbar"
@@ -302,7 +301,6 @@
               <img src="indexdata/mypage.png" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
             </div>
 
-            <!-- 右スライドボタン（無限ループ対応） -->
             <button
               type="button"
               id="btn-preview-next"
@@ -333,7 +331,6 @@
           </div>
 
           <div id="lp-updates-list" class="flex flex-col gap-gutter-md">
-            <!-- Fallback prior to JSON load -->
             <article class="flex flex-col gap-gutter-xs">
               <div class="flex items-center justify-between gap-gutter-sm">
                 <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 1.1</span>
@@ -357,7 +354,6 @@
             神戸の街を巡って、観光地クイズとスタンプを集めよう。マップで神戸の名所を探し、現地に近づいてクイズに挑戦。全問正解するとスポットごとのオリジナルバッジがスタンプ帳に記録されます。
           </p>
 
-          <!-- Feature Bullets -->
           <ul class="flex flex-col gap-gutter-md">
             <li class="flex items-start gap-gutter-md">
               <span class="w-8 h-8 shrink-0 rounded-md bg-light-primary-container text-light-primary flex items-center justify-center">
@@ -414,75 +410,80 @@
         <section id="lp-reviews-section" class="py-section flex flex-col gap-gutter-lg">
           <div class="px-page-margin flex items-baseline justify-between">
             <h2 class="font-headline text-headline-md text-light-on-surface">評価とレビュー</h2>
-            <span class="font-label text-label-sm text-light-on-surface-variant">参考プレビュー</span>
+            <span id="lp-review-count" class="font-label text-label-sm text-light-on-surface-variant">読み込み中...</span>
           </div>
 
-          <!-- Rating Summary + Bar Chart -->
+          <!-- Rating Summary + Pie Chart -->
           <div class="px-page-margin grid grid-cols-12 items-center gap-gutter-md">
             <div class="col-span-4 flex flex-col items-center">
               <span id="lp-rating-score" class="font-display text-display-lg-mobile text-light-on-surface tabular-nums">4.8</span>
               <span class="font-label text-label-sm text-light-on-surface-variant">5段階評価</span>
             </div>
 
-            <div id="lp-rating-bars" class="col-span-8 flex flex-col gap-gutter-xs">
-              <div class="flex items-center gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant w-3 text-right tabular-nums">5</span>
-                <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <div class="h-full w-4/5 rounded-full bg-light-on-surface"></div>
-                </div>
-              </div>
-              <div class="flex items-center gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant w-3 text-right tabular-nums">4</span>
-                <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <div class="h-full w-1/5 rounded-full bg-light-on-surface"></div>
-                </div>
-              </div>
-              <div class="flex items-center gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant w-3 text-right tabular-nums">3</span>
-                <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <div class="h-full w-1/12 rounded-full bg-light-on-surface"></div>
-                </div>
-              </div>
-              <div class="flex items-center gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant w-3 text-right tabular-nums">2</span>
-                <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <div class="h-full w-0 rounded-full bg-light-on-surface"></div>
-                </div>
-              </div>
-              <div class="flex items-center gap-gutter-sm">
-                <span class="font-label text-label-sm text-light-on-surface-variant w-3 text-right tabular-nums">1</span>
-                <div class="flex-1 h-1.5 rounded-full bg-light-surface-container overflow-hidden">
-                  <div class="h-full w-0 rounded-full bg-light-on-surface"></div>
-                </div>
+            <div class="col-span-8 flex items-center justify-center">
+              <div class="relative w-44 h-44 sm:w-48 sm:h-48">
+                <canvas id="lp-rating-pie" aria-label="評価別の割合円グラフ"></canvas>
               </div>
             </div>
           </div>
 
-          <!-- Sample Review Cards -->
+          <!-- DB保存レビュー一覧 -->
           <div id="lp-reviews-list" class="flex gap-gutter-md overflow-x-auto snap-x snap-mandatory px-page-margin pb-gutter-xs no-scrollbar">
-            <article class="snap-start shrink-0 w-[290px] md:w-[320px] rounded-lg bg-light-surface-container p-gutter-lg flex flex-col gap-gutter-sm">
-              <header class="flex flex-col gap-gutter-xs">
-                <div class="flex items-center justify-between gap-gutter-sm">
-                  <h3 class="font-title text-title-md text-light-on-surface">神戸の街歩きが10倍楽しくなった！</h3>
-                  <span class="font-label text-label-sm text-light-on-surface-variant shrink-0">12月5日</span>
+            <p class="font-body text-body-sm text-light-on-surface-variant">レビューを読み込んでいます...</p>
+          </div>
+
+          <!-- レビュー投稿フォーム -->
+          <div class="px-page-margin">
+            <form id="lp-review-form" class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h3 class="font-title text-title-md text-light-on-surface">レビューを書く</h3>
+                <div id="review-star-picker" class="flex items-center gap-1" role="radiogroup" aria-label="評価を選択">
+                  <button type="button" data-star="1" class="star-btn inline-flex items-center justify-center text-star p-1 cursor-pointer select-none" role="radio" aria-checked="false" aria-label="星1">★</button>
+                  <button type="button" data-star="2" class="star-btn inline-flex items-center justify-center text-star p-1 cursor-pointer select-none" role="radio" aria-checked="false" aria-label="星2">★</button>
+                  <button type="button" data-star="3" class="star-btn inline-flex items-center justify-center text-star p-1 cursor-pointer select-none" role="radio" aria-checked="false" aria-label="星3">★</button>
+                  <button type="button" data-star="4" class="star-btn inline-flex items-center justify-center text-star p-1 cursor-pointer select-none" role="radio" aria-checked="false" aria-label="星4">★</button>
+                  <button type="button" data-star="5" class="star-btn inline-flex items-center justify-center text-star p-1 cursor-pointer select-none" role="radio" aria-checked="true" aria-label="星5">★</button>
                 </div>
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-0.5 text-star" aria-label="5つ星中5">
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
-                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
-                  </div>
-                  <span class="font-label text-label-sm text-light-on-surface-variant">kobe_walker</span>
-                </div>
-              </header>
-              <div>
-                <p class="font-body text-body-sm text-light-on-surface text-pretty">
-                  ポートタワー周辺から北野異人館まで、クイズに答えながら歩くのが新鮮でした。スタンプ帳が埋まっていくのが嬉しいです。
-                </p>
+                <input type="hidden" id="review-rating" value="5" />
               </div>
-            </article>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+                <input
+                  type="text"
+                  id="review-author"
+                  maxlength="24"
+                  placeholder="ニックネーム（例: kobe_walker）"
+                  class="rounded-md bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary"
+                />
+                <input
+                  type="text"
+                  id="review-title"
+                  maxlength="40"
+                  required
+                  placeholder="タイトル（例: 街歩きが楽しくなった！）"
+                  class="rounded-md bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary"
+                />
+              </div>
+
+              <textarea
+                id="review-comment"
+                rows="3"
+                maxlength="300"
+                required
+                placeholder="観コレを使ってみた感想を書いてください"
+                class="rounded-md bg-light-surface border border-light-outline-variant px-gutter-md py-gutter-sm font-body text-body-sm text-light-on-surface focus:outline-none focus:ring-2 focus:ring-light-primary"
+              ></textarea>
+
+              <div class="flex justify-end">
+                <button
+                  type="submit"
+                  id="btn-submit-review"
+                  class="inline-flex items-center justify-center rounded-full bg-light-primary text-light-on-primary px-gutter-xl py-gutter-sm font-label text-label-md transition-opacity duration-state-change hover:opacity-90 active:scale-[0.98] cursor-pointer"
+                >
+                  投稿する
+                </button>
+              </div>
+            </form>
           </div>
         </section>
 
@@ -555,7 +556,7 @@
       </div>
     </div>
 
-    <!-- PWA Install Guide Modal (fallback for iOS Safari / browsers without prompt event) -->
+    <!-- PWA Install Guide Modal -->
     <div id="pwa-install-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" aria-hidden="true" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div data-modal-backdrop class="fixed inset-0 bg-black/40"></div>
       <div class="relative w-full max-w-[430px] sm:max-w-[480px] bg-light-surface rounded-t-xl sm:rounded-xl border border-light-outline-variant shadow-xl flex flex-col overflow-hidden">
@@ -623,7 +624,6 @@
         const baseItems = Array.from(carousel.querySelectorAll('img'));
         if (baseItems.length === 0) return;
 
-        // 無限ループ用に末尾へ複製を追加
         baseItems.forEach(function (item) {
           const clone = item.cloneNode(true);
           clone.setAttribute('aria-hidden', 'true');
@@ -687,6 +687,253 @@
           clearTimeout(scrollTimer);
           scrollTimer = setTimeout(normalizeInfiniteScroll, 140);
         }, { passive: true });
+      })();
+
+      (function () {
+        const API_URL = './api/reviews.php';
+        const listEl = document.getElementById('lp-reviews-list');
+        const countEl = document.getElementById('lp-review-count');
+        const scoreEl = document.getElementById('lp-rating-score');
+        const stripScoreEl = document.getElementById('lp-strip-rating-score');
+        const pieCanvas = document.getElementById('lp-rating-pie');
+        const pickerEl = document.getElementById('review-star-picker');
+        const formEl = document.getElementById('lp-review-form');
+        const ratingInput = document.getElementById('review-rating');
+        const starBtns = document.querySelectorAll('#review-star-picker .star-btn');
+        const toastEl = document.getElementById('lp-toast');
+
+        let ratingPieChart = null;
+        let selectedRating = Math.min(5, Math.max(1, Number(ratingInput?.value) || 5));
+
+        function showToast(msg) {
+          if (!toastEl) return;
+          toastEl.textContent = msg;
+          toastEl.classList.remove('opacity-0', 'translate-y-2', 'pointer-events-none');
+          setTimeout(() => {
+            toastEl.classList.add('opacity-0', 'translate-y-2', 'pointer-events-none');
+          }, 2500);
+        }
+
+        function escapeHtml(str) {
+          return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function renderStarsSvg(rating) {
+          let html = '';
+          for (let i = 1; i <= 5; i++) {
+            const colorClass = i <= rating ? 'text-star' : 'text-light-surface-container-highest';
+            html += `<svg class="w-3.5 h-3.5 ${colorClass}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>`;
+          }
+          return html;
+        }
+
+        function renderStarPicker(activeVal, checkedVal) {
+          if (ratingInput) ratingInput.value = String(checkedVal);
+          starBtns.forEach((btn) => {
+            const s = Number(btn.dataset.star);
+            btn.classList.toggle('text-star', s <= activeVal);
+            btn.classList.toggle('text-light-outline-variant', s > activeVal);
+            btn.setAttribute('aria-checked', String(s === checkedVal));
+          });
+        }
+
+        function applyPieChart(counts, total) {
+          if (!pieCanvas || typeof Chart === 'undefined') return;
+          const safeCounts = counts || {};
+          const series = [5, 4, 3, 2, 1].map((star) => Math.max(0, Number(safeCounts[star]) || 0));
+          const sum = series.reduce((acc, v) => acc + v, 0);
+
+          if (ratingPieChart) {
+            ratingPieChart.destroy();
+            ratingPieChart = null;
+          }
+
+          ratingPieChart = new Chart(pieCanvas, {
+            type: 'pie',
+            data: {
+              labels: ['星5', '星4', '星3', '星2', '星1'],
+              datasets: [{
+                data: sum > 0 ? series : [0, 0, 0, 0, 0],
+                backgroundColor: [
+                  '#E68A00',
+                  '#F59E0B',
+                  '#FBBF24',
+                  '#FDE68A',
+                  '#E5E5EA'
+                ],
+                borderColor: '#FFFFFF',
+                borderWidth: 1.5
+              }]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              plugins: {
+                legend: {
+                  display: false
+                },
+                tooltip: {
+                  callbacks: {
+                    label: (ctx) => {
+                      const val = Number(ctx.parsed || 0);
+                      const pct = sum > 0 ? Math.round((val / sum) * 100) : 0;
+                      return `${ctx.label}: ${val}件 (${pct}%)`;
+                    }
+                  }
+                }
+              }
+            }
+          });
+        }
+
+        starBtns.forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedRating = Number(btn.dataset.star);
+            renderStarPicker(selectedRating, selectedRating);
+          });
+          btn.addEventListener('mouseenter', () => {
+            renderStarPicker(Number(btn.dataset.star), selectedRating);
+          });
+        });
+
+        if (pickerEl) {
+          pickerEl.addEventListener('mouseleave', () => {
+            renderStarPicker(selectedRating, selectedRating);
+          });
+        }
+
+        async function deleteReview(id) {
+          if (!window.confirm('このコメントを削除しますか？')) return;
+          try {
+            const res = await fetch(`${API_URL}?id=${encodeURIComponent(id)}`, {
+              method: 'DELETE'
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+            showToast('コメントを削除しました');
+            await loadReviews();
+          } catch (err) {
+            console.error('レビュー削除エラー:', err);
+            showToast(err.message || '削除に失敗しました');
+          }
+        }
+
+        async function loadReviews() {
+          try {
+            const res = await fetch(API_URL, { cache: 'no-store' });
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || `HTTP ${res.status}`);
+            }
+
+            const total = Number(data.total || 0);
+            if (countEl) {
+              countEl.textContent = `${total}件のレビュー`;
+            }
+
+            applyPieChart(data.counts, total);
+
+            if (total > 0) {
+              const avgText = Number(data.average).toFixed(1);
+              if (scoreEl) scoreEl.textContent = avgText;
+              if (stripScoreEl) stripScoreEl.textContent = avgText;
+            } else {
+              if (scoreEl) scoreEl.textContent = '-';
+              if (stripScoreEl) stripScoreEl.textContent = '-';
+            }
+
+            if (listEl && Array.isArray(data.reviews)) {
+              if (data.reviews.length === 0) {
+                listEl.innerHTML = `<p class="font-body text-body-sm text-light-on-surface-variant">まだレビューがありません。最初の感想を投稿してみましょう！</p>`;
+                return;
+              }
+
+              listEl.innerHTML = data.reviews.map((r) => `
+                <article class="snap-start shrink-0 w-[290px] md:w-[320px] rounded-lg bg-light-surface-container p-gutter-lg flex flex-col gap-gutter-sm">
+                  <header class="flex flex-col gap-gutter-xs">
+                    <div class="flex items-center justify-between gap-gutter-sm">
+                      <h3 class="font-title text-title-md text-light-on-surface truncate">${escapeHtml(r.title)}</h3>
+                      <div class="flex items-center gap-2 shrink-0">
+                        <span class="font-label text-label-sm text-light-on-surface-variant">${escapeHtml(r.date_label || '')}</span>
+                        <button
+                          type="button"
+                          data-delete-id="${Number(r.id)}"
+                          class="text-label-sm text-light-on-surface-variant hover:text-light-error transition-colors cursor-pointer"
+                        >削除</button>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                      <div class="flex items-center gap-0.5" aria-label="5つ星中${r.rating}">
+                        ${renderStarsSvg(Number(r.rating))}
+                      </div>
+                      <span class="font-label text-label-sm text-light-on-surface-variant">${escapeHtml(r.author_name)}</span>
+                    </div>
+                  </header>
+                  <div>
+                    <p class="font-body text-body-sm text-light-on-surface text-pretty whitespace-pre-line">${escapeHtml(r.comment)}</p>
+                  </div>
+                </article>
+              `).join('');
+
+              listEl.querySelectorAll('[data-delete-id]').forEach((btn) => {
+                btn.addEventListener('click', () => deleteReview(btn.dataset.deleteId));
+              });
+            }
+          } catch (err) {
+            console.error('レビュー取得エラー:', err);
+            applyPieChart({}, 0);
+            if (countEl) countEl.textContent = '取得エラー';
+            if (listEl) {
+              listEl.innerHTML = `<p class="font-body text-body-sm text-light-on-surface-variant">レビューを読み込めませんでした（${escapeHtml(err.message)}）。</p>`;
+            }
+          }
+        }
+
+        if (formEl) {
+          formEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const submitBtn = document.getElementById('btn-submit-review');
+            submitBtn.disabled = true;
+
+            const payload = {
+              rating: Number(ratingInput.value),
+              author_name: document.getElementById('review-author').value.trim(),
+              title: document.getElementById('review-title').value.trim(),
+              comment: document.getElementById('review-comment').value.trim()
+            };
+
+            try {
+              const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+              });
+              const data = await res.json();
+              if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+              formEl.reset();
+              selectedRating = 5;
+              renderStarPicker(selectedRating, selectedRating);
+              showToast('レビューを投稿しました');
+              await loadReviews();
+            } catch (err) {
+              console.error('レビュー投稿エラー:', err);
+              showToast(err.message || '投稿に失敗しました');
+            } finally {
+              submitBtn.disabled = false;
+            }
+          });
+        }
+
+        renderStarPicker(selectedRating, selectedRating);
+        loadReviews();
+        window.addEventListener('load', loadReviews);
       })();
 
       if ('serviceWorker' in navigator) {
