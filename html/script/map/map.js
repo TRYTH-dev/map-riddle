@@ -832,7 +832,35 @@ const API_URL = "api/spots.php";
 const markers = L.layerGroup().addTo(map);
 const apiMarkerEntries = [];
 let requestNumber = 0;
+// =====================================
+// 検索前の地図位置・ズームを保存
+// =====================================
+let searchReturnView = null;
 
+function saveSearchReturnView() {
+  if (searchReturnView !== null) return;
+
+  const center = map.getCenter();
+
+  searchReturnView = {
+    center: L.latLng(center.lat, center.lng),
+    zoom: map.getZoom()
+  };
+}
+
+// =====================================
+// 検索前の地図位置・ズームに戻す
+// =====================================
+function restoreSearchReturnView() {
+  if (searchReturnView === null) return;
+
+  const savedView = searchReturnView;
+  searchReturnView = null;
+
+  map.setView(savedView.center, savedView.zoom, {
+    animate: true
+  });
+}
 const status = document.getElementById("status");
 const keyword = document.getElementById("keyword");
 const searchButton = document.getElementById("search-button");
@@ -1233,7 +1261,52 @@ async function loadPlaces(isSearchSubmit = false) {
         ...matchedKobeEntries.map((e) => e.marker),
         ...matchedApiEntries.map((e) => e.marker)
       ];
+      // =====================================
+// 検索結果が0件なら通常表示に戻す
+// =====================================
+if (allMatchedMarkers.length === 0) {
 
+  // 選択中ピンを解除
+  selectedLatLng = null;
+
+  // 検索キーワードを解除
+  if (keyword) {
+    keyword.value = "";
+  }
+
+  // 通常のピン表示に戻す
+  renderKobeSpots(null);
+  renderApiSpots(fetchedApiSpots, null);
+
+  // 現在地があれば現在地を中心に戻す
+  // なければ神戸中心部に戻す
+  if (currentUserPos) {
+    map.setView(
+      [currentUserPos.lat, currentUserPos.lng],
+      18
+    );
+  } else {
+    map.setView([34.7025, 135.1955], 15);
+  }
+
+  // 通常の近くのスポット一覧を再表示
+  updateNearbySpotsList(
+    kobeMarkerEntries,
+    apiMarkerEntries.map(e => e.marker)
+  );
+
+  // 通常表示のサイズに戻す
+  applyPinSizeToAllMarkers(null);
+
+  // ステータス表示
+  if (status) {
+    status.textContent = "検索結果が0件のため、通常の地図表示に戻しました。";
+  }
+
+  updateChallengeableSpotDock();
+
+  return;
+}
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
         const targetMarker = allMatchedMarkers[0];
         selectedLatLng = L.latLng(targetMarker.getLatLng());
@@ -1297,9 +1370,14 @@ async function loadPlaces(isSearchSubmit = false) {
 }
 
 const searchFormEl = document.getElementById("search-form");
+
 if (searchFormEl) {
   searchFormEl.addEventListener("submit", (event) => {
     event.preventDefault();
+
+    // 検索前の地図状態を保存
+    saveSearchReturnView();
+
     loadPlaces(true);
   });
 }
@@ -1647,12 +1725,14 @@ list.addEventListener("touchmove", (event) => {
 // 検索ボックスだけ表示する 表示/非表示 切り替え
 // =====================================
 (function initSearchCardToggle() {
+
   const formEl = document.getElementById("search-form");
   if (!formEl) return;
 
   const cardEl =
     formEl.closest(".search-card, .search-panel, [data-search-card]") ||
     formEl.parentElement;
+
   if (!cardEl) return;
 
   if (getComputedStyle(cardEl).position === "static") {
@@ -1660,12 +1740,16 @@ list.addEventListener("touchmove", (event) => {
   }
 
   const collapsibleTargets = Array.from(cardEl.children).filter(
-    (el) => el !== formEl && !el.classList.contains("card-collapse-toggle-btn")
+    (el) =>
+      el !== formEl &&
+      !el.classList.contains("card-collapse-toggle-btn")
   );
 
   const toggleBtn = document.createElement("button");
+
   toggleBtn.type = "button";
   toggleBtn.className = "card-collapse-toggle-btn";
+
   toggleBtn.style.cssText = [
     "margin-top: 8px",
     "padding: 4px 10px",
@@ -1681,61 +1765,88 @@ list.addEventListener("touchmove", (event) => {
     "gap: 4px"
   ].join(";");
 
-const STORAGE_KEY = "kobeMapSearchOnlyMode";
-let isSearchOnly = true;
+  const STORAGE_KEY = "kobeMapSearchOnlyMode";
 
+  let isSearchOnly = true;
+
+  // =====================================
+  // 検索欄が空になったとき
+  // =====================================
+  if (keyword) {
+    keyword.addEventListener("input", () => {
+
+      if (keyword.value.trim() === "") {
+
+        // 選択中のピンを解除
+        selectedLatLng = null;
+
+        // すべてのピンを通常サイズに戻す
+        applyPinSizeToAllMarkers(null);
+
+        // 検索前の地図位置に戻す
+        if (typeof restoreSearchReturnView === "function") {
+          restoreSearchReturnView();
+        }
+
+        // 一覧の表示状態は変更しない
+      }
+
+    });
+  }
+
+  // =====================================
+  // 一覧表示・非表示
+  // =====================================
   function applySearchOnlyState() {
+
     formEl.style.display = "";
 
     collapsibleTargets.forEach((el) => {
+
       if (isSearchOnly) {
+
         if (el.dataset.prevDisplay === undefined) {
           el.dataset.prevDisplay = el.style.display || "";
         }
+
         el.style.display = "none";
+
       } else {
+
         el.style.display = el.dataset.prevDisplay ?? "";
+
       }
+
     });
 
-    toggleBtn.textContent = isSearchOnly ? "一覧を表示" : "一覧を非表示";
-    localStorage.setItem(STORAGE_KEY, String(isSearchOnly));
+    toggleBtn.textContent = isSearchOnly
+      ? "一覧を表示"
+      : "一覧を非表示";
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      String(isSearchOnly)
+    );
 
     if (typeof map !== "undefined") {
       setTimeout(() => map.invalidateSize(), 150);
     }
+
   }
 
+  // =====================================
+  // ボタン操作
+  // =====================================
   toggleBtn.addEventListener("click", () => {
+
     isSearchOnly = !isSearchOnly;
+
     applySearchOnlyState();
+
   });
 
   cardEl.appendChild(toggleBtn);
+
   applySearchOnlyState();
-})();
 
-// 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
-(function initWelcomeGuideBanner() {
-  const banner = document.getElementById("welcome-guide-banner");
-  const closeBtn = document.getElementById("welcome-close-btn");
-  if (!banner) return;
-
-  const url = new URL(window.location.href);
-  if (url.searchParams.get("welcome") === "1") {
-    banner.style.display = "block";
-    url.searchParams.delete("welcome");
-    const nextUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "") + url.hash;
-    try {
-      window.history.replaceState(null, "", nextUrl);
-    } catch (_) {
-      // ignore replaceState error
-    }
-  }
-
-  if (closeBtn) {
-    closeBtn.addEventListener("click", () => {
-      banner.style.display = "none";
-    });
-  }
 })();
