@@ -15,6 +15,7 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://stage-map-riddle.zyuuuukak1n.dev/api/auth/google/callback.php}
+      KURO_OPINION_TOKEN: ${KURO_OPINION_TOKEN:-}
     depends_on:
       db:
         condition: service_healthy

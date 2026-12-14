@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/map/style.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=1">
   <link rel="stylesheet" href="script/i18n/language.css">
-  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/catalog.js?v=119"></script>
   <script src="script/i18n/language.js"></script>
   <script src="/script/auth-guard.js?v=7"></script>
 </head>
@@ -208,6 +208,14 @@
           </ul>
         </div>
         </div>
+        <div
+        id="challengeable-spot-dock"
+        style="display: none; z-index: 610;"
+        class="absolute left-3 right-3 bottom-4 md:left-auto md:right-4 md:w-96 flex flex-col gap-2 pointer-events-none"
+        aria-live="polite"
+      >
+        <!-- JSで挑戦可能なスポットカードが自動挿入されます -->
+      </div>
     </section>
 
     <!-- 下部メニュー -->
@@ -232,7 +240,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/map/map.js?v=8"></script>
+  <script src="script/map/map.js?v=119"></script>
 
 
   <footer style="display:none">

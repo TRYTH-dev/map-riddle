@@ -65,6 +65,10 @@
       }
     </style>
     <link rel="stylesheet" href="script/debug/debug.css?v=1" />
+    <link rel="stylesheet" href="script/debug/debug.css?v=1" />
+    <link rel="stylesheet" href="script/i18n/language.css" />
+    <script src="script/i18n/catalog.js"></script>
+    <script src="script/i18n/language.js"></script>
   </head>
   <body class="bg-surface-container-low font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed overflow-x-hidden">
     <!-- スマホはw-fullで画面幅いっぱい、PCはmax-w-5xl(1024px)で横長に表示 -->
@@ -87,13 +91,17 @@
             <p class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Privacy &amp; Data</p>
             <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">プライバシーポリシー</h1>
           </div>
-          <a
-            id="header-login-link"
-            href="index.html"
-            aria-label="ログイン画面へ"
-            class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0 whitespace-nowrap"
-          >
-            ログインへ
+          <div class="shrink-0">
+          <select id="lang-select" class="kobe-language bg-surface-container-lowest border border-slate-200/80 rounded-lg px-2 py-1.5 text-xs font-semibold text-on-surface shadow-sm cursor-pointer"
+            aria-label="言語" data-i18n-aria="terms_lang_aria" data-language>
+            <option lang="ja" value="ja">日本語</option>
+            <option lang="zh-CN" value="zh-CN">简体中文</option>
+            <option lang="ko" value="ko">한국어</option>
+            <option lang="en" value="en">English</option>
+          </select>
+        </div>
+          <a id="footer-login-link" href="index.html" class="text-secondary hover:text-on-surface transition-colors">
+            ログイン画面
           </a>
         </div>
 
@@ -345,18 +353,22 @@
     </main>
 
     <script src="script/debug/debug.js?v=1"></script>
-    <script>
-      document.getElementById('back-btn').addEventListener('click', function () {
-        if (window.history.length > 1) {
-          window.history.back();
-        } else {
-          window.location.href = 'index.html';
-        }
-      });
+   <script>
+    (function () {
+      var backBtn = document.getElementById('back-btn');
+      if (backBtn) {
+        backBtn.addEventListener('click', function () {
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.href = 'index.html';
+          }
+        });
+      }
 
-      (function () {
-        var headerLink = document.getElementById('header-login-link');
-        if (!headerLink) return;
+      var headerLink = document.getElementById('header-login-link');
+      var footerLink = document.getElementById('footer-login-link');
+      if (headerLink) {
         fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
           .then(function (res) { return res.ok ? res.json() : null; })
           .then(function (data) {
@@ -364,25 +376,28 @@
               headerLink.textContent = 'マップへ';
               headerLink.setAttribute('href', 'map.html');
               headerLink.setAttribute('aria-label', 'マップ画面へ');
+              if (footerLink) {
+                footerLink.textContent = 'マップ画面';
+                footerLink.setAttribute('href', 'map.html');
+              }
             }
           })
-          .catch(function () {
-            // 取得失敗時は現行表示（ログインへ）のまま維持
-          });
-      })();
-    </script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', function () {
-          try {
-            navigator.serviceWorker.register('/sw.js').catch(function (err) {
-              console.warn('ServiceWorker registration failed:', err);
-            });
-          } catch (err) {
-            console.warn('ServiceWorker registration error:', err);
-          }
-        });
+          .catch(function () {});
       }
-    </script>
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
   </body>
 </html>

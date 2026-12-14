@@ -1,0 +1,172 @@
+{
+  "announcement": {
+    "enabled": false,
+    "type": "info",
+    "date": "",
+    "title": {
+      "ja": "",
+      "en": "",
+      "zh-CN": "",
+      "ko": ""
+    },
+    "body": {
+      "ja": "",
+      "en": "",
+      "zh-CN": "",
+      "ko": ""
+    },
+    "linkUrl": "",
+    "linkLabel": {
+      "ja": "詳しく見る",
+      "en": "Learn more",
+      "zh-CN": "查看详情",
+      "ko": "자세히 보기"
+    }
+  },
+  "meta": {
+    "spotCount": 39,
+    "provider": {
+      "ja": "観光地コレクション運営事務局",
+      "en": "Landmark Collection Team",
+      "zh-CN": "観光地コレクション運営事務局",
+      "ko": "観光地コレクション運営事務局"
+    },
+    "rating": {
+      "enabled": true,
+      "score": "4.8",
+      "isPreview": true,
+      "bars": [80, 16, 4, 0, 0]
+    }
+  },
+  "updates": [
+    {
+      "version": "1.1",
+      "date": {
+        "ja": "2026年12月10日",
+        "en": "Dec 10, 2026",
+        "zh-CN": "2026年12月10日",
+        "ko": "2026년 12월 10일"
+      },
+      "isNew": true,
+      "summary": {
+        "ja": "ログイン画面をリニューアルし、更新情報やメンテナンスのお知らせを配信できるようになりました。",
+        "en": "Redesigned the login screen with dynamic release notes and announcements.",
+        "zh-CN": "全新改版登录页面，支持实时查看版本更新与公告通知。",
+        "ko": "로그인 화면을 새롭게 개편하고 업데이트 소식 및 공지사항을 확인할 수 있게 되었습니다."
+      },
+      "highlights": [
+        {
+          "ja": "アプリ名称を「観コレ（観光地コレクション）」へ統一しました",
+          "en": "Unified the app name as Landmark Collection",
+          "zh-CN": "将应用名称统一为「観コレ（観光地コレクション）」",
+          "ko": "앱 이름을 「観コレ(観光地コレクション)」으로 통일했습니다"
+        },
+        {
+          "ja": "新着機能・バージョン履歴の確認に対応しました",
+          "en": "Added What's New and version history viewer",
+          "zh-CN": "新增更新内容与版本历史查看功能",
+          "ko": "새 기능 및 버전 기록 확인 기능을 추가했습니다"
+        },
+        {
+          "ja": "ホーム画面への追加手順ガイドとアプリ共有ボタンを追加しました",
+          "en": "Added home screen install guide and share button",
+          "zh-CN": "新增添加到主屏幕指南与分享按钮",
+          "ko": "홈 화면 추가 안내와 공유 버튼을 추가했습니다"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "date": {
+        "ja": "2026年12月9日",
+        "en": "Dec 9, 2026",
+        "zh-CN": "2026年12月9日",
+        "ko": "2026년 12월 9일"
+      },
+      "isNew": false,
+      "summary": {
+        "ja": "観コレ（観光地コレクション）を公開しました。神戸市内39スポットの観光地クイズとスタンプ収集が楽しめます。",
+        "en": "Released Landmark Collection featuring sightseeing quizzes and stamp collection across 39 Kobe spots.",
+        "zh-CN": "正式上线観コレ（観光地コレクション），畅玩神户市内39个景点的观光问答与印章收集。",
+        "ko": "観コレ(観光地コレクション)을 공개했습니다. 고베 시내 39개 명소의 관광 퀴즈와 스탬프 수집을 즐길 수 있습니다."
+      },
+      "highlights": [
+        {
+          "ja": "神戸市内39箇所のスポットマップと半径50m GPSチェックインに対応",
+          "en": "Added 39 Kobe spot pins with 50m GPS check-in",
+          "zh-CN": "支持神户市内39个景点地图与50米内GPS签到",
+          "ko": "고베 시내 39개 명소 지도 및 반경 50m GPS 체크인 지원"
+        },
+        {
+          "ja": "利用規約・プライバシーポリシーページおよびスタンプ詳細表示を追加",
+          "en": "Added Terms of Use, Privacy Policy, and stamp detail modal",
+          "zh-CN": "新增使用条款、隐私政策页面及印章详情弹窗",
+          "ko": "이용약관·개인정보 처리방침 페이지 및 스탬프 상세 보기를 추가했습니다"
+        }
+      ]
+    },
+    {
+      "version": "0.9",
+      "date": {
+        "ja": "2026年12月",
+        "en": "Dec 2026",
+        "zh-CN": "2026年12月",
+        "ko": "2026년 12월"
+      },
+      "isNew": false,
+      "summary": {
+        "ja": "MVP版をリリースしました。",
+        "en": "Released the MVP version.",
+        "zh-CN": "发布了 MVP 测试版。",
+        "ko": "MVP 버전을 출시했습니다."
+      },
+      "highlights": []
+    }
+  ],
+  "reviews": [
+    {
+      "title": {
+        "ja": "神戸の街歩きが10倍楽しくなった！",
+        "en": "Made walking around Kobe 10x more fun!",
+        "zh-CN": "让神户漫步变得有趣十倍！",
+        "ko": "고베 거리 산책이 10배 더 즐거워졌어요!"
+      },
+      "dateLabel": {
+        "ja": "12月5日",
+        "en": "Dec 5",
+        "zh-CN": "12月5日",
+        "ko": "12월 5일"
+      },
+      "rating": 5,
+      "author": "kobe_walker",
+      "body": {
+        "ja": "ポートタワー周辺から北野異人館まで、クイズに答えながら歩くのが新鮮でした。スタンプ帳が埋まっていくのが嬉しいです。",
+        "en": "Walking from Kobe Port Tower to Kitano Ijinkan while answering quizzes felt super fresh. Filling up the stamp book is so rewarding.",
+        "zh-CN": "从神户港塔走到北野异人馆，边答题边观光非常新鲜，看着印章册一点点集满特别开心。",
+        "ko": "고베 포트타워 주변부터 기타노 이진칸까지 퀴즈를 풀며 걷는 경험이 새로웠어요. 스탬프북이 채워지는 재미가 있습니다."
+      }
+    },
+    {
+      "title": {
+        "ja": "インストール不要でサクッと遊べる",
+        "en": "Quick to start with no app install needed",
+        "zh-CN": "无需下载安装，打开浏览器就能玩",
+        "ko": "설치 없이 바로 간편하게 즐길 수 있어요"
+      },
+      "dateLabel": {
+        "ja": "12月7日",
+        "en": "Dec 7",
+        "zh-CN": "12月7日",
+        "ko": "12월 7일"
+      },
+      "rating": 5,
+      "author": "minato_trip",
+      "body": {
+        "ja": "観光中にそのままブラウザで開けて便利。解説も勉強になるので、地元の人にもおすすめしたいです！",
+        "en": "Super convenient to open right in the browser while sightseeing. The quiz explanations are informative even for locals!",
+        "zh-CN": "观光途中直接在浏览器里打开就能玩，非常方便。题目解析也很长知识，当地人也值得一试！",
+        "ko": "여행 중에 브라우저에서 바로 열 수 있어 편리해요. 해설도 유익해서 현지 분들께도 추천하고 싶습니다!"
+      }
+    }
+  ]
+}

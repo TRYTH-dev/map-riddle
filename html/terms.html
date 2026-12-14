@@ -4,12 +4,12 @@
 <head>
   <meta charset="utf-8" />
   <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
-  <title>利用規約 - 観コレ</title>
+  <title data-i18n="terms_doc_title">利用規約 - 観コレ</title>
   <link rel="icon" type="image/png" href="ico/ico.png?v=1" />
   <link rel="apple-touch-icon" href="ico/ico.png?v=1" />
   <link rel="manifest" href="/manifest.json" />
   <link
-    href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script id="tailwind-config">
@@ -33,7 +33,7 @@
             "outline-variant": "#c6c6cf"
           },
           fontFamily: {
-            sans: ["Plus Jakarta Sans", "Noto Sans JP", "sans-serif"]
+            sans: ["Plus Jakarta Sans", "Noto Sans JP", "Noto Sans SC", "Noto Sans KR", "sans-serif"]
           }
         }
       }
@@ -74,6 +74,9 @@
     }
   </style>
   <link rel="stylesheet" href="script/debug/debug.css?v=1" />
+  <link rel="stylesheet" href="script/i18n/language.css" />
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
 </head>
 
 <body
@@ -83,8 +86,8 @@
 
     <!-- Sticky Top Header -->
     <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-6 lg:px-8 pt-safe pb-3">
-      <div class="flex items-center gap-2.5 mb-3">
-        <button type="button" id="back-btn" aria-label="前の画面に戻る"
+      <div class="flex items-center gap-2 mb-3">
+        <button type="button" id="back-btn" data-i18n-aria="terms_back_aria" aria-label="前の画面に戻る"
           class="w-9 h-9 rounded-xl bg-surface-container-lowest border border-slate-200/80 flex items-center justify-center text-on-surface hover:bg-surface-container-low active:scale-95 transition-all cursor-pointer shrink-0 shadow-sm">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -92,17 +95,26 @@
           </svg>
         </button>
         <div class="min-w-0 flex-1">
-          <p class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Legal &amp; Terms</p>
-          <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">利用規約</h1>
+          <p data-i18n="terms_header_eyebrow" class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Legal & Terms</p>
+          <h1 data-i18n="terms_header_title" class="text-lg md:text-xl font-bold text-on-surface leading-tight truncate">利用規約</h1>
         </div>
-        <a id="header-login-link" href="index.html" aria-label="ログイン画面へ"
+        <div class="shrink-0">
+          <select id="lang-select" class="kobe-language bg-surface-container-lowest border border-slate-200/80 rounded-lg px-2 py-1.5 text-xs font-semibold text-on-surface shadow-sm cursor-pointer"
+            aria-label="言語" data-i18n-aria="terms_lang_aria" data-language>
+            <option lang="ja" value="ja">日本語</option>
+            <option lang="zh-CN" value="zh-CN">简体中文</option>
+            <option lang="ko" value="ko">한국어</option>
+            <option lang="en" value="en">English</option>
+          </select>
+        </div>
+        <a id="header-login-link" href="index.html" data-i18n="terms_nav_login" data-i18n-aria="terms_nav_login_aria" aria-label="ログイン画面へ"
           class="text-xs font-semibold text-on-surface-variant hover:text-secondary px-2.5 py-1.5 rounded-lg hover:bg-surface-container-low transition-colors shrink-0 whitespace-nowrap">
           ログインへ
         </a>
       </div>
 
       <!-- Document Switcher Tabs -->
-      <nav aria-label="法的文書ナビゲーション"
+      <nav data-i18n-aria="terms_doc_nav_aria" aria-label="法的文書ナビゲーション"
         class="grid grid-cols-2 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-slate-200/60">
         <a href="terms.html" aria-current="page"
           class="flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg bg-surface-container-lowest text-secondary font-semibold text-[11px] sm:text-xs shadow-sm whitespace-nowrap">
@@ -113,7 +125,7 @@
             <line x1="16" y1="13" x2="8" y2="13" />
             <line x1="16" y1="17" x2="8" y2="17" />
           </svg>
-          <span>利用規約</span>
+          <span data-i18n="terms_tab_terms">利用規約</span>
         </a>
         <a href="privacy.html"
           class="flex items-center justify-center gap-1.5 py-2 px-2 sm:px-3 rounded-lg text-on-surface-variant hover:text-on-surface font-medium text-[11px] sm:text-xs transition-colors whitespace-nowrap">
@@ -122,7 +134,7 @@
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
             <path d="m9 12 2 2 4-4" />
           </svg>
-          <span>プライバシーポリシー</span>
+          <span data-i18n="terms_tab_privacy">プライバシーポリシー</span>
         </a>
       </nav>
     </header>
@@ -145,10 +157,10 @@
               <line x1="12" y1="16" x2="12" y2="12" />
               <line x1="12" y1="8" x2="12.01" y2="8" />
             </svg>
-            <span>制定日：2026年12月4日</span>
+            <span data-i18n="terms_effective_date">制定日：2026年12月4日</span>
           </div>
-          <h2 class="text-base md:text-lg font-bold text-on-surface mb-2">観光地コレクション 利用規約</h2>
-          <p class="text-[13px] md:text-sm text-on-surface-variant leading-relaxed">
+          <h2 data-i18n="terms_intro_title" class="text-base md:text-lg font-bold text-on-surface mb-2">観光地コレクション 利用規約</h2>
+          <p data-i18n="terms_intro_body" class="text-[13px] md:text-sm text-on-surface-variant leading-relaxed">
             この利用規約（以下「本規約」といいます）は、観光地コレクション運営事務局（以下「当運営」といいます）が提供する観光クイズ・スタンプラリーWebサービス「観光地コレクション」（略称「観コレ」、以下「本サービス」といいます）の利用条件を定めるものです。ご利用にあたっては、本規約に同意いただく必要があります。
           </p>
         </div>
@@ -168,7 +180,7 @@
               <line x1="3" y1="12" x2="3.01" y2="12" />
               <line x1="3" y1="18" x2="3.01" y2="18" />
             </svg>
-            目次を開く
+            <span data-i18n="terms_toc_toggle">目次を開く</span>
           </span>
           <svg class="w-4 h-4 text-outline transition-transform duration-200 group-open:rotate-180 shrink-0" viewBox="0 0 24 24"
             fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
@@ -178,15 +190,15 @@
         </summary>
         <!-- PCの横幅に合わせて3列表示 -->
         <div class="px-4 md:px-6 pb-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs md:text-[13px]">
-          <a href="#art-1" class="text-secondary hover:underline py-0.5">第1条（適用）</a>
-          <a href="#art-2" class="text-secondary hover:underline py-0.5">第2条（アカウントおよびログイン）</a>
-          <a href="#art-3" class="text-secondary hover:underline py-0.5">第3条（位置情報の利用と安全上の注意）</a>
-          <a href="#art-4" class="text-secondary hover:underline py-0.5">第4条（禁止事項）</a>
-          <a href="#art-5" class="text-secondary hover:underline py-0.5">第5条（知的財産権および外部データ）</a>
-          <a href="#art-6" class="text-secondary hover:underline py-0.5">第6条（本サービスの変更・停止・終了）</a>
-          <a href="#art-7" class="text-secondary hover:underline py-0.5">第7条（免責事項）</a>
-          <a href="#art-8" class="text-secondary hover:underline py-0.5">第8条（利用規約の変更）</a>
-          <a href="#art-9" class="text-secondary hover:underline py-0.5">第9条（準拠法および裁判管轄）</a>
+          <a href="#art-1" data-i18n="terms_toc_1" class="text-secondary hover:underline py-0.5">第1条（適用）</a>
+          <a href="#art-2" data-i18n="terms_toc_2" class="text-secondary hover:underline py-0.5">第2条（アカウントおよびログイン）</a>
+          <a href="#art-3" data-i18n="terms_toc_3" class="text-secondary hover:underline py-0.5">第3条（位置情報の利用と安全上の注意）</a>
+          <a href="#art-4" data-i18n="terms_toc_4" class="text-secondary hover:underline py-0.5">第4条（禁止事項）</a>
+          <a href="#art-5" data-i18n="terms_toc_5" class="text-secondary hover:underline py-0.5">第5条（知的財産権および外部データ）</a>
+          <a href="#art-6" data-i18n="terms_toc_6" class="text-secondary hover:underline py-0.5">第6条（本サービスの変更・停止・終了）</a>
+          <a href="#art-7" data-i18n="terms_toc_7" class="text-secondary hover:underline py-0.5">第7条（免責事項）</a>
+          <a href="#art-8" data-i18n="terms_toc_8" class="text-secondary hover:underline py-0.5">第8条（利用規約の変更）</a>
+          <a href="#art-9" data-i18n="terms_toc_9" class="text-secondary hover:underline py-0.5">第9条（準拠法および裁判管轄）</a>
         </div>
       </details>
 
@@ -197,9 +209,9 @@
         <section id="art-1">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第1条（適用）
+            <span data-i18n="terms_art1_title">第1条（適用）</span>
           </h3>
-          <p>
+          <p data-i18n="terms_art1_body">
             本規約は、本サービスの提供条件および本サービスの利用に関する当運営と利用者（以下「ユーザー」といいます）との間の権利義務関係を定めることを目的とし、ユーザーと当運営との間の本サービスの利用に関わる一切の関係に適用されます。
           </p>
         </section>
@@ -209,12 +221,12 @@
         <section id="art-2">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第2条（アカウントおよびログイン）
+            <span data-i18n="terms_art2_title">第2条（アカウントおよびログイン）</span>
           </h3>
           <ol class="list-decimal pl-5 space-y-1.5">
-            <li>ユーザーは、Google LLCが提供する認証システム（Googleアカウント）を利用して本サービスにログインすることができます。</li>
-            <li>ユーザーは、自己の責任においてGoogleアカウントおよびログイン状態を適切に管理するものとし、第三者による不正利用等により生じた損害について、当運営は一切の責任を負いません。</li>
-            <li>ユーザーは、マイページからいつでもGoogleアカウントとの連携解除（ログアウト）を行うことができます。</li>
+            <li data-i18n="terms_art2_li1">ユーザーは、Google LLCが提供する認証システム（Googleアカウント）を利用して本サービスにログインすることができます。</li>
+            <li data-i18n="terms_art2_li2">ユーザーは、自己の責任においてGoogleアカウントおよびログイン状態を適切に管理するものとし、第三者による不正利用等により生じた損害について、当運営は一切の責任を負いません。</li>
+            <li data-i18n="terms_art2_li3">ユーザーは、マイページからいつでもGoogleアカウントとの連携解除（ログアウト）を行うことができます。</li>
           </ol>
         </section>
 
@@ -223,9 +235,9 @@
         <section id="art-3">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第3条（位置情報の利用と安全上の注意）
+            <span data-i18n="terms_art3_title">第3条（位置情報の利用と安全上の注意）</span>
           </h3>
-          <p class="mb-2">
+          <p data-i18n="terms_art3_body" class="mb-2">
             本サービスは、観光スポット周辺でのチェックイン判定およびクイズ挑戦可否の判定のため、端末の位置情報（GPS等）を利用します。
           </p>
           <div
@@ -237,11 +249,11 @@
                 <path d="M12 9v4" />
                 <path d="M12 17h.01" />
               </svg>
-              安全にご利用いただくために
+              <span data-i18n="terms_art3_notice_title">安全にご利用いただくために</span>
             </p>
             <ul class="list-disc pl-4 space-y-1 text-on-surface-variant">
-              <li>歩行中や車両・自転車等の運転中に画面を注視・操作する行為（いわゆる「歩きスマホ」やながら運転）は大変危険ですので絶対におやめください。必ず安全な場所に立ち止まって操作してください。</li>
-              <li>各観光施設、神社仏閣、公園、私有地等のルールやマナー、開館時間、立ち入り禁止区域を必ず遵守してください。</li>
+              <li data-i18n="terms_art3_notice_li1">歩行中や車両・自転車等の運転中に画面を注視・操作する行為（いわゆる「歩きスマホ」やながら運転）は大変危険ですので絶対におやめください。必ず安全な場所に立ち止まって操作してください。</li>
+              <li data-i18n="terms_art3_notice_li2">各観光施設、神社仏閣、公園、私有地等のルールやマナー、開館時間、立ち入り禁止区域を必ず遵守してください。</li>
             </ul>
           </div>
         </section>
@@ -251,16 +263,16 @@
         <section id="art-4">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第4条（禁止事項）
+            <span data-i18n="terms_art4_title">第4条（禁止事項）</span>
           </h3>
-          <p class="mb-2">ユーザーは、本サービスの利用にあたり、以下の行為をしてはなりません。</p>
+          <p data-i18n="terms_art4_lead" class="mb-2">ユーザーは、本サービスの利用にあたり、以下の行為をしてはなりません。</p>
           <ul class="list-disc pl-5 space-y-1">
-            <li>法令または公序良俗に違反する行為</li>
-            <li>位置情報の偽装（GPSスプーフィング等）や自動化ツール等を用いた不正なチェックインまたはクイズ解答</li>
-            <li>本サービスのサーバーやネットワークに過度な負荷をかける行為、リバースエンジニアリング、スクレイピング、不正アクセス</li>
-            <li>他のユーザーまたは第三者の権利・利益・プライバシーを侵害する行為</li>
-            <li>本サービスを商業目的で無断利用・転載・再配布する行為</li>
-            <li>その他、当運営が不適切と判断する行為</li>
+            <li data-i18n="terms_art4_li1">法令または公序良俗に違反する行為</li>
+            <li data-i18n="terms_art4_li2">位置情報の偽装（GPSスプーフィング等）や自動化ツール等を用いた不正なチェックインまたはクイズ解答</li>
+            <li data-i18n="terms_art4_li3">本サービスのサーバーやネットワークに過度な負荷をかける行為、リバースエンジニアリング、スクレイピング、不正アクセス</li>
+            <li data-i18n="terms_art4_li4">他のユーザーまたは第三者の権利・利益・プライバシーを侵害する行為</li>
+            <li data-i18n="terms_art4_li5">本サービスを商業目的で無断利用・転載・再配布する行為</li>
+            <li data-i18n="terms_art4_li6">その他、当運営が不適切と判断する行為</li>
           </ul>
         </section>
 
@@ -269,11 +281,11 @@
         <section id="art-5">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第5条（知的財産権および外部データ）
+            <span data-i18n="terms_art5_title">第5条（知的財産権および外部データ）</span>
           </h3>
           <ol class="list-decimal pl-5 space-y-1.5">
-            <li>本サービスに含まれるクイズ問題、解説文、スタンプ・バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。</li>
-            <li>本サービスの地図表示には <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
+            <li data-i18n="terms_art5_li1">本サービスに含まれるクイズ問題、解説文、スタンプ・バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。</li>
+            <li id="art5-li2" data-i18n-html="terms_art5_li2_html">本サービスの地図表示には <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer"
                 class="text-secondary underline break-all">OpenStreetMap</a> の地図データを利用しており、地図データの著作権は OpenStreetMap contributors
               に帰属します。</li>
           </ol>
@@ -284,9 +296,9 @@
         <section id="art-6">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第6条（本サービスの変更・停止・終了）
+            <span data-i18n="terms_art6_title">第6条（本サービスの変更・停止・終了）</span>
           </h3>
-          <p>
+          <p data-i18n="terms_art6_body">
             当運営は、システムの保守点検、天災・通信障害等の不可抗力、外部連携サービス（Google認証や地図タイル提供等）の仕様変更・障害、その他やむを得ない事由がある場合、ユーザーへ事前の通知なく本サービスの全部または一部を変更、停止または終了することができるものとします。
           </p>
         </section>
@@ -296,12 +308,12 @@
         <section id="art-7">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第7条（免責事項）
+            <span data-i18n="terms_art7_title">第7条（免責事項）</span>
           </h3>
           <ol class="list-decimal pl-5 space-y-1.5">
-            <li>当運営は、本サービスに掲載される観光スポットの位置・営業時間・施設状況およびクイズ内容の正確性、完全性、最新性について保証するものではありません。</li>
-            <li>GPS等の測位誤差や通信環境により、スポット圏内にいる場合でもクイズに挑戦できない場合や、地図表示が遅延する場合があります。</li>
-            <li>本サービスの利用（現地への移動を含む）に伴いユーザーまたは第三者に生じた事故、怪我、損害、トラブルおよび通信料金について、当運営に故意または重過失がある場合を除き、一切の責任を負いません。</li>
+            <li data-i18n="terms_art7_li1">当運営は、本サービスに掲載される観光スポットの位置・営業時間・施設状況およびクイズ内容の正確性、完全性、最新性について保証するものではありません。</li>
+            <li data-i18n="terms_art7_li2">GPS等の測位誤差や通信環境により、スポット圏内にいる場合でもクイズに挑戦できない場合や、地図表示が遅延する場合があります。</li>
+            <li data-i18n="terms_art7_li3">本サービスの利用（現地への移動を含む）に伴いユーザーまたは第三者に生じた事故、怪我、損害、トラブルおよび通信料金について、当運営に故意または重過失がある場合を除き、一切の責任を負いません。</li>
           </ol>
         </section>
 
@@ -310,9 +322,9 @@
         <section id="art-8">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第8条（利用規約の変更）
+            <span data-i18n="terms_art8_title">第8条（利用規約の変更）</span>
           </h3>
-          <p>
+          <p data-i18n="terms_art8_body">
             当運営は、必要と判断した場合には、本規約をいつでも変更できるものとします。変更後の利用規約は、本サービス上に掲載した時点から効力を生じるものとし、変更後にユーザーが本サービスを利用した場合は、変更後の規約に同意したものとみなします。
           </p>
         </section>
@@ -322,9 +334,9 @@
         <section id="art-9">
           <h3 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
             <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
-            第9条（準拠法および裁判管轄）
+            <span data-i18n="terms_art9_title">第9条（準拠法および裁判管轄）</span>
           </h3>
-          <p>
+          <p data-i18n="terms_art9_body">
             本規約の解釈にあたっては日本法を準拠法とし、本サービスに関して紛争が生じた場合には、当運営の所在地または神戸市を管轄する神戸地方裁判所を第一審の専属的合意管轄裁判所とします。
           </p>
         </section>
@@ -340,8 +352,8 @@
           <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
         </svg>
         <div class="min-w-0">
-          <p class="font-semibold text-on-surface mb-0.5">お問い合わせ窓口</p>
-          <p class="leading-relaxed">
+          <p data-i18n="terms_contact_title" class="font-semibold text-on-surface mb-0.5">お問い合わせ窓口</p>
+          <p data-i18n="terms_contact_body" class="leading-relaxed">
             本規約に関するお問い合わせは、観光地コレクション運営事務局までご連絡ください。
           </p>
         </div>
@@ -351,11 +363,11 @@
     <!-- Footer -->
     <footer class="w-full flex flex-col items-center text-center gap-2 px-4 pt-2 pb-safe">
       <div class="flex items-center justify-center gap-4 text-[13px] font-medium">
-        <a href="privacy.html" class="text-secondary hover:text-on-surface transition-colors">
+        <a href="privacy.html" data-i18n="terms_footer_privacy" class="text-secondary hover:text-on-surface transition-colors">
           プライバシーポリシー
         </a>
         <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
-        <a href="index.html" class="text-secondary hover:text-on-surface transition-colors">
+        <a id="footer-login-link" href="index.html" data-i18n="terms_footer_login" class="text-secondary hover:text-on-surface transition-colors">
           ログイン画面
         </a>
       </div>
@@ -366,30 +378,38 @@
   </main>
 
   <script src="script/debug/debug.js?v=1"></script>
+ <script src="script/debug/debug.js?v=1"></script>
   <script>
-    document.getElementById('back-btn').addEventListener('click', function () {
-      if (window.history.length > 1) {
-        window.history.back();
-      } else {
-        window.location.href = 'index.html';
-      }
-    });
-
     (function () {
-      var headerLink = document.getElementById('header-login-link');
-      if (!headerLink) return;
-      fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
-        .then(function (res) { return res.ok ? res.json() : null; })
-        .then(function (data) {
-          if (data && data.isLinked) {
-            headerLink.textContent = 'マップへ';
-            headerLink.setAttribute('href', 'map.html');
-            headerLink.setAttribute('aria-label', 'マップ画面へ');
+      var backBtn = document.getElementById('back-btn');
+      if (backBtn) {
+        backBtn.addEventListener('click', function () {
+          if (window.history.length > 1) {
+            window.history.back();
+          } else {
+            window.location.href = 'index.html';
           }
-        })
-        .catch(function () {
-          // 取得失敗時は現行表示（ログインへ）のまま維持
         });
+      }
+
+      var headerLink = document.getElementById('header-login-link');
+      var footerLink = document.getElementById('footer-login-link');
+      if (headerLink) {
+        fetch('/api/retarn.php', { credentials: 'include', cache: 'no-store' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (data) {
+            if (data && data.isLinked) {
+              headerLink.textContent = 'マップへ';
+              headerLink.setAttribute('href', 'map.html');
+              headerLink.setAttribute('aria-label', 'マップ画面へ');
+              if (footerLink) {
+                footerLink.textContent = 'マップ画面';
+                footerLink.setAttribute('href', 'map.html');
+              }
+            }
+          })
+          .catch(function () {});
+      }
     })();
   </script>
   <script>

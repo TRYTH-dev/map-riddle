@@ -187,11 +187,11 @@ async function initAdminRadiusToggle() {
   }
 
   try {
-    const res = await fetch("api/retarn.php", { credentials: "include" });
+    const res = await fetch("api/retarn.php", { credentials: "include", cache: "no-store" });
     const data = await res.json();
 
     const email = (data?.user?.email || "").trim().toLowerCase();
-    if (data?.isLinked && email === "tryth.dev@gmail.com") {
+    if ((data?.isLinked || data?.logged_in) && email === "tryth.dev@gmail.com") {
       controlBox.style.display = "flex";
 
       const saved = localStorage.getItem("admin_radius_50m");
@@ -201,6 +201,7 @@ async function initAdminRadiusToggle() {
       updateRadiusStatusLabel(initialEnabled);
       syncRadiusCircleVisibility(initialEnabled);
       refreshKobeSpotPopups(currentUserPos);
+      updateChallengeableSpotDock();
       loadPlaces(false);
 
       checkbox.addEventListener("change", () => {
@@ -475,14 +476,83 @@ const defaultPinIcon = L.icon({
   popupAnchor: [0, -28]
 });
 
-// 検索ヒット時に使う赤いピンアイコン
-const searchPinIcon = L.icon({
-  iconUrl: "assets/pins/pin-search.svg",
-  className: "custom-search-pin",
-  iconSize: [28, 28],
-  iconAnchor: [14, 28],
-  popupAnchor: [0, -28]
+// 検索ヒット・一覧選択時に使う「青のまま2倍サイズ（56×56）」のピンアイコン
+const defaultPinLargeIcon = L.divIcon({
+  className: "custom-default-pin-large",
+  html: `
+    <div style="width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; pointer-events: none;">
+      <img
+        src="assets/pins/pin-default.svg"
+        alt=""
+        style="width: 56px !important; height: 56px !important; max-width: none !important; max-height: none !important; display: block;"
+      />
+    </div>
+  `,
+  iconSize: [56, 56],
+  iconAnchor: [28, 56],
+  popupAnchor: [0, -56]
 });
+
+// 選択中ピンの座標（再描画や移動後でも確実に2倍サイズを維持するための状態）
+let selectedLatLng = null;
+
+function isSameSpotLatLng(latLngA, latLngB) {
+  if (!latLngA || !latLngB) return false;
+  return L.latLng(latLngA).distanceTo(L.latLng(latLngB)) < 1;
+}
+
+function forceMarkerDomSize(marker, isLarge) {
+  if (!marker) return;
+  const el = marker.getElement();
+  if (!el) return;
+
+  const size = isLarge ? 56 : 28;
+  el.style.setProperty("width", `${size}px`, "important");
+  el.style.setProperty("height", `${size}px`, "important");
+  el.style.setProperty("margin-left", `-${size / 2}px`, "important");
+  el.style.setProperty("margin-top", `-${size}px`, "important");
+  el.style.setProperty("z-index", isLarge ? "1000" : "", "important");
+
+  const wrapper = el.querySelector("div");
+  if (wrapper) {
+    wrapper.style.setProperty("width", `${size}px`, "important");
+    wrapper.style.setProperty("height", `${size}px`, "important");
+  }
+
+  const img = el.tagName === "IMG" ? el : el.querySelector("img");
+  if (img) {
+    img.style.setProperty("width", `${size}px`, "important");
+    img.style.setProperty("height", `${size}px`, "important");
+    img.style.setProperty("max-width", "none", "important");
+    img.style.setProperty("max-height", "none", "important");
+  }
+}
+
+function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
+  const allMarkers = [
+    ...kobeMarkerEntries.map((e) => e.marker),
+    ...apiMarkerEntries.map((e) => e.marker)
+  ];
+
+  allMarkers.forEach((m) => {
+    const meta = m._pinMeta || {};
+    const shouldBeLarge = Boolean(targetLatLng && isSameSpotLatLng(m.getLatLng(), targetLatLng));
+
+    if (meta.isAcquired) {
+      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge));
+    } else {
+      m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
+      requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
+      setTimeout(() => forceMarkerDomSize(m, shouldBeLarge), 80);
+    }
+
+    if (shouldBeLarge && typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(1000);
+    } else if (typeof m.setZIndexOffset === "function") {
+      m.setZIndexOffset(0);
+    }
+  });
+}
 
 // =====================================
 // 獲得済みスポット用：バッジ画像ピン生成 & アカウント別同期
@@ -572,21 +642,24 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
     return badgeIconCache.get(cacheKey);
   }
 
+  const circleSize = isHighlighted ? 64 : 40;
+  const totalWidth = isHighlighted ? 68 : 42;
+  const totalHeight = isHighlighted ? 76 : 48;
   const borderColor = isHighlighted ? "#ef4444" : "#10b981";
   const ringShadow = isHighlighted
-    ? "0 0 0 3px rgba(239,68,68,0.35), 0 4px 10px rgba(0,0,0,0.35)"
+    ? "0 0 0 4px rgba(239,68,68,0.35), 0 6px 14px rgba(0,0,0,0.4)"
     : "0 3px 8px rgba(0,0,0,0.35)";
 
   const icon = L.divIcon({
     className: "custom-badge-pin",
     html: `
-      <div style="position: relative; width: 42px; height: 48px; display: flex; flex-direction: column; align-items: center;">
+      <div style="position: relative; width: ${totalWidth}px; height: ${totalHeight}px; display: flex; flex-direction: column; align-items: center;">
         <div style="
-          width: 40px;
-          height: 40px;
+          width: ${circleSize}px;
+          height: ${circleSize}px;
           border-radius: 9999px;
           background: #ffffff;
-          border: 2.5px solid ${borderColor};
+          border: 3px solid ${borderColor};
           box-shadow: ${ringShadow};
           overflow: hidden;
           display: flex;
@@ -600,21 +673,21 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
             style="width: 100%; height: 100%; object-fit: contain; display: block;"
             onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
           />
-          <span style="display: none; font-size: 20px; line-height: 1;">🏅</span>
+          <span style="display: none; font-size: ${isHighlighted ? 28 : 20}px; line-height: 1;">🏅</span>
         </div>
         <div style="
           width: 0;
           height: 0;
-          border-left: 6px solid transparent;
-          border-right: 6px solid transparent;
-          border-top: 8px solid ${borderColor};
+          border-left: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-right: ${isHighlighted ? 8 : 6}px solid transparent;
+          border-top: ${isHighlighted ? 11 : 8}px solid ${borderColor};
           margin-top: -1px;
         "></div>
       </div>
     `,
-    iconSize: [42, 48],
-    iconAnchor: [21, 48],
-    popupAnchor: [0, -46]
+    iconSize: [totalWidth, totalHeight],
+    iconAnchor: [totalWidth / 2, totalHeight],
+    popupAnchor: [0, -(totalHeight - 2)]
   });
 
   badgeIconCache.set(cacheKey, icon);
@@ -623,7 +696,10 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
 
 async function loadAcquiredSpotIds() {
   try {
-    const res = await fetch("api/get_user_badges.php", { credentials: "include" });
+    const res = await fetch("api/get_user_badges.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
     if (!res.ok) return;
     const data = await res.json();
     if (data?.status !== "ok") return;
@@ -687,37 +763,42 @@ function refreshKobeSpotPopups(userPos = null) {
   });
 }
 
-function renderKobeSpots(filterKeyword = "") {
+function renderKobeSpots(highlightedKeys = null) {
   kobeMarkers.clearLayers();
   kobeMarkerEntries.length = 0;
-
-  const words = filterKeyword
-    .toLowerCase()
-    .split(/[\s ]+/)
-    .filter(Boolean);
-
-  const isSearching = words.length > 0;
-  const matchedEntries = [];
 
   kobeSpots.forEach((spot) => {
     if (activeAreaFilter !== "all" && spot.area !== activeAreaFilter) {
       return;
     }
 
-    const targetText = `${spot.name} ${spot.tags || ""}`.toLowerCase();
-    const isMatched = isSearching && words.every((w) => targetText.includes(w));
+    const key = `kobe_${spot.id}_${spot.name}`;
+    const spotLatLng = L.latLng(spot.lat, spot.lng);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.id));
 
     let markerOptions;
     if (isAcquired) {
       markerOptions = { icon: getAcquiredBadgeIcon(spot.id, spot.name, isMatched) };
     } else if (isMatched) {
-      markerOptions = { icon: searchPinIcon };
+      markerOptions = { icon: defaultPinLargeIcon };
     } else {
       markerOptions = { icon: defaultPinIcon };
     }
 
     const marker = L.marker([spot.lat, spot.lng], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.id,
+      spotName: spot.name,
+      isAcquired
+    };
+
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
 
     const popupEl = buildSpotPopupElement({
       spotId: spot.id,
@@ -734,15 +815,14 @@ function renderKobeSpots(filterKeyword = "") {
     });
     marker.addTo(kobeMarkers);
 
-    const entry = { spot, marker };
-    kobeMarkerEntries.push(entry);
-
-    if (isMatched) {
-      matchedEntries.push(entry);
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
     }
+
+    kobeMarkerEntries.push({ spot, marker, key });
   });
 
-  return isSearching ? matchedEntries : kobeMarkerEntries;
+  return kobeMarkerEntries;
 }
 
 // =====================================
@@ -806,6 +886,8 @@ function updateUserLocation(lat, lng, centerMap = false) {
     firstGpsFix = false;
     loadPlaces(false);
   }
+   refreshKobeSpotPopups(currentUserPos);
+  updateChallengeableSpotDock();
 }
 
 if ("geolocation" in navigator) {
@@ -858,8 +940,201 @@ if (locateButton) {
 }
 
 // =====================================
-// 3. 施設検索（登録済みの観光スポットのみ検索）
+// 3. 施設検索（外部検索API利用・ピンに紐づく場所のみヒット）
 // =====================================
+const EXTERNAL_SEARCH_URL = "https://nominatim.openstreetmap.org/search";
+const PIN_MATCH_MAX_DISTANCE_M = 150;
+
+function normalizePlaceName(str = "") {
+  return String(str).normalize("NFKC")
+    .toLowerCase()
+    .replace(/[\s\p{P}]+/gu, "")
+    .trim();
+}
+
+// 登録名と各言語の表示名を、画面の言語に関係なく検索する。
+function findRegisteredPins(query, targets) {
+  const term = normalizePlaceName(query);
+  if (!term) return [];
+  const exact = [];
+  const partial = [];
+  for (const target of targets) {
+    const names = [target.name, ...(window.KobeMessages?.[target.name] || [])];
+    if (target.name === "神戸ポートタワー") names.push("神户港口塔", "神戶港塔");
+    const normalized = names.map(normalizePlaceName);
+    if (normalized.includes(term)) exact.push(target);
+    else if (normalized.some(name => name.includes(term))) partial.push(target);
+  }
+  return exact.length ? exact : partial;
+}
+
+function getAllRegisteredPinTargets(apiSpotsList = []) {
+  const targets = [];
+
+  kobeSpots.forEach((spot) => {
+    targets.push({
+      source: "kobe",
+      key: `kobe_${spot.id}_${spot.name}`,
+      id: spot.id,
+      name: spot.name,
+      area: spot.area || "",
+      lat: Number(spot.lat),
+      lng: Number(spot.lng)
+    });
+  });
+
+  apiSpotsList.forEach((spot) => {
+    targets.push({
+      source: "api",
+      key: `api_${spot.spot_id}_${spot.name || ""}`,
+      id: spot.spot_id,
+      name: spot.name || "",
+      area: spot.category || "",
+      lat: Number(spot.latitude),
+      lng: Number(spot.longitude)
+    });
+  });
+
+  return targets;
+}
+
+function matchPinFromExternalResult(extItem, pinTargets) {
+  const extNameNorm = normalizePlaceName(extItem.display_name || extItem.name || "");
+  const extLat = Number(extItem.lat);
+  const extLng = Number(extItem.lon);
+  const hasCoords = !Number.isNaN(extLat) && !Number.isNaN(extLng);
+
+  let bestMatch = null;
+  let bestDistance = Infinity;
+
+  for (const pin of pinTargets) {
+    const pinNameNorm = normalizePlaceName(pin.name);
+    const nameMatched =
+      pinNameNorm.length > 0 &&
+      (extNameNorm.includes(pinNameNorm) || pinNameNorm.includes(extNameNorm));
+
+    const dist = hasCoords
+      ? getDistanceMeters(extLat, extLng, pin.lat, pin.lng)
+      : Infinity;
+
+    const nearMatched = dist <= PIN_MATCH_MAX_DISTANCE_M;
+
+    if (nameMatched || nearMatched) {
+      if (dist < bestDistance) {
+        bestDistance = dist;
+        bestMatch = pin;
+      }
+    }
+  }
+
+  return bestMatch;
+}
+
+async function searchExternalPlaces(queryText) {
+  const url = new URL(EXTERNAL_SEARCH_URL);
+  url.searchParams.set("q", queryText);
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("limit", "15");
+  url.searchParams.set("accept-language", "ja");
+  url.searchParams.set("viewbox", "135.02,34.88,135.35,34.60");
+  url.searchParams.set("bounded", "1");
+
+  const res = await fetch(url.toString(), {
+    headers: {
+      Accept: "application/json"
+    }
+  });
+
+  if (!res.ok) {
+    throw new Error(`外部検索APIエラー: ${res.status}`);
+  }
+  return await res.json();
+}
+
+function renderApiSpots(spots = [], highlightedKeys = null) {
+  markers.clearLayers();
+  apiMarkerEntries.length = 0;
+
+  for (const spot of spots) {
+    const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
+    if (spotCategory) {
+      knownApiCategories.add(spotCategory);
+    }
+  }
+  renderAreaFilterChips();
+
+  const visibleEntries = [];
+
+  for (const spot of spots) {
+    const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
+    if (activeAreaFilter !== "all" && spotCategory !== activeAreaFilter) {
+      continue;
+    }
+
+    const key = `api_${spot.spot_id}_${spot.name || ""}`;
+    const spotLatLng = L.latLng(spot.latitude, spot.longitude);
+    const isMatched =
+      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
+      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
+    const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
+
+    let markerOptions;
+    if (isAcquired) {
+      markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched) };
+    } else if (isMatched) {
+      markerOptions = { icon: defaultPinLargeIcon };
+    } else {
+      markerOptions = { icon: defaultPinIcon };
+    }
+
+    const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
+    marker._pinMeta = {
+      key,
+      spotId: spot.spot_id,
+      spotName: spot.name,
+      isAcquired
+    };
+
+    if (isMatched && typeof marker.setZIndexOffset === "function") {
+      marker.setZIndexOffset(1000);
+    }
+
+    const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
+    const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
+      ? Number(spot.distance_m)
+      : null;
+
+    const popupContent = buildSpotPopupElement({
+      spotId: spot.spot_id,
+      name: spot.name,
+      lat: spot.latitude,
+      lng: spot.longitude,
+      allowedRadiusM,
+      presetDistanceM,
+      userPos: currentUserPos
+    });
+
+    marker.bindPopup(popupContent, {
+      maxWidth: 400,
+      closeButton: true,
+      autoPan: true
+    });
+
+    marker.addTo(markers);
+
+    if (!isAcquired && isMatched) {
+      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
+    }
+
+    const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
+    apiMarkerEntries.push(entry);
+    visibleEntries.push(entry);
+  }
+
+  return visibleEntries;
+}
+
 async function loadPlaces(isSearchSubmit = false) {
   const thisRequest = ++requestNumber;
   const rawKeyword = keyword ? keyword.value.trim() : "";
@@ -867,8 +1142,6 @@ async function loadPlaces(isSearchSubmit = false) {
   const searchQ = rawKeyword
     ? (typeof KobeLanguage !== "undefined" ? KobeLanguage.searchTerm(rawKeyword) : rawKeyword)
     : "";
-
-  const matchedKobeEntries = renderKobeSpots(rawKeyword);
 
   const bounds = map.getBounds();
   const bbox = [
@@ -878,14 +1151,10 @@ async function loadPlaces(isSearchSubmit = false) {
     bounds.getNorth()
   ].join(",");
 
-  const params = new URLSearchParams({
-    q: "" // 周囲の青ピンも残すため全件取得
-  });
-
+  const params = new URLSearchParams({ q: "" });
   if (!rawKeyword && activeAreaFilter === "all") {
     params.append("bbox", bbox);
   }
-
   if (currentUserPos) {
     params.append("user_lat", currentUserPos.lat);
     params.append("user_lng", currentUserPos.lng);
@@ -893,123 +1162,132 @@ async function loadPlaces(isSearchSubmit = false) {
 
   if (status) {
     status.textContent = rawKeyword
-      ? `「${rawKeyword}」を検索しています…`
-      : "施設を検索しています…";
+      ? `「${rawKeyword}」を検索中…`
+      : "施設を読み込んでいます…";
   }
   if (searchButton) searchButton.disabled = true;
 
-  let apiMarkers = [];
-  const searchWords = searchQ.toLowerCase().split(/[\s ]+/).filter(Boolean);
+  let fetchedApiSpots = [];
 
   try {
     try {
-      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include" });
-    if (response.ok) {
-      const data = await response.json();
+      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include", cache: "no-store" });
+      if (response.ok) {
+        const data = await response.json();
+        if (thisRequest !== requestNumber) return;
+        fetchedApiSpots = Array.isArray(data.spots) ? data.spots : [];
+      }
+    } catch (error) {
       if (thisRequest !== requestNumber) return;
-
-      markers.clearLayers();
-      apiMarkerEntries.length = 0;
-      const spots = data.spots || [];
-
-      for (const spot of spots) {
-        const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
-        if (spotCategory) {
-          knownApiCategories.add(spotCategory);
-        }
-      }
-      renderAreaFilterChips();
-
-      for (const spot of spots) {
-        const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
-        if (activeAreaFilter !== "all" && spotCategory !== activeAreaFilter) {
-          continue;
-        }
-
-        const isMatched = searchWords.length > 0 &&
-          searchWords.every((w) => (spot.name || "").toLowerCase().includes(w));
-        const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
-
-        let markerOptions;
-        if (isAcquired) {
-          markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched) };
-        } else if (isMatched) {
-          markerOptions = { icon: searchPinIcon };
-        } else {
-          markerOptions = { icon: defaultPinIcon };
-        }
-
-        const marker = L.marker([spot.latitude, spot.longitude], markerOptions);
-
-        const allowedRadiusM = Number(spot.allowed_radius_m) || DEFAULT_ALLOWED_RADIUS_M;
-        const presetDistanceM = spot.distance_m !== null && spot.distance_m !== undefined
-          ? Number(spot.distance_m)
-          : null;
-
-        const popupContent = buildSpotPopupElement({
-          spotId: spot.spot_id,
-          name: spot.name,
-          lat: spot.latitude,
-          lng: spot.longitude,
-          allowedRadiusM,
-          presetDistanceM,
-          userPos: currentUserPos
-        });
-
-        marker.bindPopup(popupContent, {
-          maxWidth: 400,
-          closeButton: true,
-          autoPan: true
-        });
-
-        marker.addTo(markers);
-        apiMarkerEntries.push({ spot, allowedRadiusM, presetDistanceM, marker });
-
-        if (searchWords.length === 0 || isMatched) {
-          apiMarkers.push(marker);
-        }
-      }
+      console.error("API取得エラー:", error);
     }
-  } catch (error) {
+
     if (thisRequest !== requestNumber) return;
-    console.error("API取得エラー:", error);
-  }
 
-  const allMatchedMarkers = [
-    ...matchedKobeEntries.map((e) => e.marker),
-    ...apiMarkers
-  ];
+    // キーワードがある場合：まず登録ピンから照合し、見つからなければ外部検索APIで照合
+    if (rawKeyword) {
+      if (isSearchSubmit) {
+        selectedLatLng = null;
+      }
 
-  // 検索ボタン送信時：ヒットした観光スポットへ移動＆ポップアップを開く
-  if (isSearchSubmit && rawKeyword && allMatchedMarkers.length > 0) {
-    if (allMatchedMarkers.length === 1) {
-      const targetMarker = allMatchedMarkers[0];
-      map.setView(targetMarker.getLatLng(), 16);
-      targetMarker.openPopup();
-    } else {
-      const group = L.featureGroup(allMatchedMarkers);
-      map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
-      allMatchedMarkers[0].openPopup();
+      const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
+        pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
+      );
+      const matches = findRegisteredPins(rawKeyword, pinTargets);
+      const matchedKeys = new Set(matches.map(pin => pin.key));
+
+      if (!matchedKeys.size) {
+        try {
+          const externalResults = await searchExternalPlaces(searchQ || rawKeyword);
+          if (thisRequest !== requestNumber) return;
+
+          for (const extItem of externalResults) {
+            const matchedPin = matchPinFromExternalResult(extItem, pinTargets);
+            if (matchedPin) {
+              matchedKeys.add(matchedPin.key);
+            }
+          }
+        } catch (extError) {
+          if (thisRequest !== requestNumber) return;
+          console.error("外部検索エラー:", extError);
+          renderKobeSpots(new Set());
+          renderApiSpots(fetchedApiSpots, new Set());
+          if (status) {
+            status.textContent = "外部検索の取得に失敗しました。";
+          }
+          updateNearbySpotsList([], []);
+          return;
+        }
+      }
+
+      renderKobeSpots(matchedKeys);
+      renderApiSpots(fetchedApiSpots, matchedKeys);
+
+      const matchedKobeEntries = kobeMarkerEntries.filter(({ spot }) =>
+        matchedKeys.has(`kobe_${spot.id}_${spot.name}`)
+      );
+      const matchedApiEntries = apiMarkerEntries.filter((e) =>
+        matchedKeys.has(e.key)
+      );
+      const allMatchedMarkers = [
+        ...matchedKobeEntries.map((e) => e.marker),
+        ...matchedApiEntries.map((e) => e.marker)
+      ];
+
+      if (isSearchSubmit && allMatchedMarkers.length > 0) {
+        const targetMarker = allMatchedMarkers[0];
+        selectedLatLng = L.latLng(targetMarker.getLatLng());
+        applyPinSizeToAllMarkers(selectedLatLng);
+
+        if (allMatchedMarkers.length === 1) {
+          map.setView(selectedLatLng, 16);
+          targetMarker.openPopup();
+        } else {
+          const group = L.featureGroup(allMatchedMarkers);
+          map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
+          targetMarker.openPopup();
+        }
+
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
+        setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 450);
+      }
+
+      if (thisRequest === requestNumber) {
+        if (status) {
+          status.textContent =
+            allMatchedMarkers.length > 0
+              ? `「${rawKeyword}」に${allMatchedMarkers.length}件ヒットしました（登録ピン対象）`
+              : "登録されているピンの中に該当する場所はありません。";
+        }
+        updateNearbySpotsList(
+          matchedKobeEntries,
+          matchedApiEntries.map((e) => e.marker)
+        );
+        if (selectedLatLng) {
+          applyPinSizeToAllMarkers(selectedLatLng);
+        }
+      }
+      return;
     }
-  }
+
+    // キーワードなしの場合：通常表示（selectedLatLng は維持）
+    renderKobeSpots(null);
+    renderApiSpots(fetchedApiSpots, null);
 
     if (thisRequest === requestNumber) {
-      const totalVisible = allMatchedMarkers.length;
+      const totalVisible = kobeMarkerEntries.length + apiMarkerEntries.length;
       if (status) {
-        if (rawKeyword) {
-          status.textContent =
-            totalVisible > 0
-              ? `「${rawKeyword}」に${totalVisible}件ヒットしました`
-              : "該当する観光スポットが見つかりません。";
-        } else {
-          status.textContent =
-            totalVisible > 0
-              ? `${totalVisible}件の施設を表示中`
-              : "施設が見つかりません。";
-        }
+        status.textContent =
+          totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。";
       }
-
-      updateNearbySpotsList(matchedKobeEntries, apiMarkers);
+      updateNearbySpotsList(
+        kobeMarkerEntries,
+        apiMarkerEntries.map((e) => e.marker)
+      );
+       updateChallengeableSpotDock();
+      if (selectedLatLng) {
+        applyPinSizeToAllMarkers(selectedLatLng);
+      }
     }
   } finally {
     if (thisRequest === requestNumber && searchButton) {
@@ -1029,6 +1307,8 @@ if (searchFormEl) {
 let moveTimer;
 map.on("moveend", () => {
   clearTimeout(moveTimer);
+  // A named search already covers all registered pins, independent of map bounds.
+  if (keyword && keyword.value.trim()) return;
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
@@ -1038,14 +1318,27 @@ loadPlaces(false);
 loadAcquiredSpotIds();
 initAdminRadiusToggle();
 
+// 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
+window.addEventListener("pageshow", loadAcquiredSpotIds);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    loadAcquiredSpotIds();
+  }
+});
+
 document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
     setTimeout(() => {
       renderAreaFilterChips();
+      refreshKobeSpotPopups(currentUserPos);
+      loadPlaces(false);
     }, 0);
   }
 });
 
+// =====================================
+// 近くの観光スポット一覧を更新
+// =====================================
 function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   const listEl = document.getElementById("nearby-list");
   if (!listEl) return;
@@ -1056,40 +1349,53 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
   const items = [];
 
+  // 神戸登録スポット
   kobeEntries.forEach(({ spot, marker }) => {
     const dist = baseLatLng.distanceTo([spot.lat, spot.lng]);
+
     items.push({
       name: spot.name,
       distance: dist,
-      marker: marker
+      marker
     });
   });
 
+  // API登録スポット
   apiMarkers.forEach((marker) => {
     const latLng = marker.getLatLng();
     const dist = baseLatLng.distanceTo(latLng);
+
     const popupEl = marker.getPopup()?.getContent();
-    const titleText = popupEl?.querySelector?.(".tourism-title")?.textContent || "観光スポット";
+    const titleText =
+      popupEl?.querySelector?.(".tourism-title")?.textContent ||
+      "観光スポット";
+
     items.push({
       name: titleText,
       distance: dist,
-      marker: marker
+      marker
     });
   });
 
+  // 距離が近い順
   items.sort((a, b) => a.distance - b.distance);
+
+  // 最大10件
   const topItems = items.slice(0, 10);
 
   listEl.innerHTML = "";
 
   if (topItems.length === 0) {
-    listEl.innerHTML = `<li class="py-2 text-slate-400 text-center">該当する観光地がありません</li>`;
+    listEl.innerHTML =
+      `<li class="py-2 text-slate-400 text-center">該当する観光地がありません</li>`;
     return;
   }
 
   topItems.forEach((item) => {
     const li = document.createElement("li");
-    li.className = "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
+
+    li.className =
+      "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
 
     const distText = item.distance >= 1000
       ? `${(item.distance / 1000).toFixed(1)}km`
@@ -1100,19 +1406,241 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     liName.textContent = localizeSpotName(item.name);
 
     const liDist = document.createElement("span");
-    liDist.className = "text-[11px] font-semibold text-blue-600 shrink-0";
+    liDist.className =
+      "text-[11px] font-semibold text-blue-600 shrink-0";
     liDist.textContent = distText;
 
     li.appendChild(liName);
     li.appendChild(liDist);
 
     li.addEventListener("click", () => {
-      map.setView(item.marker.getLatLng(), 17);
+      const targetLatLng = L.latLng(item.marker.getLatLng());
+
+      selectedLatLng = targetLatLng;
+
+      applyPinSizeToAllMarkers(targetLatLng);
+      map.setView(targetLatLng, 17);
       item.marker.openPopup();
+
+      setTimeout(
+        () => applyPinSizeToAllMarkers(targetLatLng),
+        120
+      );
+
+      setTimeout(
+        () => applyPinSizeToAllMarkers(targetLatLng),
+        450
+      );
     });
 
     listEl.appendChild(li);
   });
+}
+
+// =====================================
+// 現在地周辺：クイズ挑戦可能スポット表示
+// =====================================
+function updateChallengeableSpotDock() {
+    const dock = document.getElementById("challengeable-spot-dock");
+    if (!dock) return;
+
+    if (!currentUserPos) {
+        dock.style.display = "none";
+        return;
+    }
+
+    const allEntries = [
+        ...(kobeMarkerEntries || []),
+        ...(apiMarkerEntries || [])
+    ];
+
+    const spots = [];
+
+    allEntries.forEach(entry => {
+        const marker = entry.marker;
+        if (!marker || !marker.getLatLng) return;
+
+        const position = marker.getLatLng();
+
+        const distance = getDistanceMeters(
+            currentUserPos.lat,
+            currentUserPos.lng,
+            position.lat,
+            position.lng
+        );
+
+        const allowedRadius = isRadius50mEnabled
+            ? 50
+            : DEFAULT_ALLOWED_RADIUS_M;
+
+        if (distance <= allowedRadius) {
+            spots.push({ entry, distance });
+        }
+    });
+
+    spots.sort((a, b) => a.distance - b.distance);
+
+    const visibleSpots = spots.slice(0, 5);
+
+    if (visibleSpots.length === 0) {
+        dock.style.display = "none";
+        return;
+    }
+
+    let currentHeight = Number(
+        localStorage.getItem("challengeableSpotDockHeight")
+    ) || 180;
+
+    dock.style.cssText = `
+        position: fixed;
+        left: 50%;
+        bottom: 105px;
+        transform: translateX(-50%);
+        width: min(360px, calc(100% - 24px));
+        height: ${currentHeight}px;
+        max-height: 60vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        box-sizing: border-box;
+        z-index: 1000;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 3px 12px rgba(0,0,0,0.2);
+        padding: 10px;
+    `;
+
+    dock.innerHTML = "";
+
+    // 上端のサイズ変更エリア
+    const resizeArea = document.createElement("div");
+
+    resizeArea.style.cssText = `
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 8px;
+        cursor: ns-resize;
+        z-index: 10;
+    `;
+
+    let startY = 0;
+    let startHeight = 0;
+
+    resizeArea.addEventListener("pointerdown", (event) => {
+        startY = event.clientY;
+        startHeight = dock.offsetHeight;
+
+        resizeArea.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    });
+
+    resizeArea.addEventListener("pointermove", (event) => {
+        if (!resizeArea.hasPointerCapture(event.pointerId)) return;
+
+        const difference = startY - event.clientY;
+
+        const newHeight = Math.max(
+            120,
+            Math.min(
+                Math.round(window.innerHeight * 0.6),
+                startHeight + difference
+            )
+        );
+
+        dock.style.height = `${newHeight}px`;
+
+        localStorage.setItem(
+            "challengeableSpotDockHeight",
+            String(newHeight)
+        );
+    });
+
+    dock.appendChild(resizeArea);
+
+    // 件数見出し（固定）
+    const heading = document.createElement("div");
+
+    heading.textContent =
+        `クイズに参加できるスポット（${spots.length}件）`;
+
+    heading.style.cssText = `
+        font-weight: bold;
+        font-size: 13px;
+        padding-bottom: 8px;
+        flex-shrink: 0;
+    `;
+
+    dock.appendChild(heading);
+
+    // 施設一覧だけスクロール
+   // 施設一覧だけスクロール
+const list = document.createElement("div");
+
+list.style.cssText = `
+    flex: 1 1 auto;
+    height: 0;
+    min-height: 0;
+    overflow-y: scroll;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    pointer-events: auto;
+`;
+
+// Leaflet地図へのイベント伝播を防止
+L.DomEvent.disableScrollPropagation(list);
+L.DomEvent.disableClickPropagation(list);
+
+// マウスホイール操作
+list.addEventListener("wheel", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+
+// スマホのタッチ操作
+list.addEventListener("touchstart", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+
+list.addEventListener("touchmove", (event) => {
+    event.stopPropagation();
+}, { passive: true });
+    visibleSpots.forEach(({ entry, distance }) => {
+        const item = document.createElement("div");
+
+        item.style.cssText = `
+            padding: 8px;
+            margin-bottom: 6px;
+            border-radius: 8px;
+            background: #f3f4f6;
+            cursor: pointer;
+            font-size: 13px;
+        `;
+
+        item.innerHTML = `
+            <div style="font-weight:bold;">
+              ${localizeSpotName(entry.spot.name)}
+            </div>
+            <div style="font-size:11px;color:#666;">
+                約${Math.round(distance)}m
+            </div>
+        `;
+
+        item.addEventListener("click", () => {
+            const marker = entry.marker;
+
+            if (marker && marker.getLatLng) {
+                map.setView(marker.getLatLng(), 17);
+                marker.openPopup();
+            }
+        });
+
+        list.appendChild(item);
+    });
+
+    dock.appendChild(list);
 }
 
 // =====================================
@@ -1153,8 +1681,8 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     "gap: 4px"
   ].join(";");
 
-  const STORAGE_KEY = "kobeMapSearchOnlyMode";
-  let isSearchOnly = localStorage.getItem(STORAGE_KEY) === "true";
+const STORAGE_KEY = "kobeMapSearchOnlyMode";
+let isSearchOnly = true;
 
   function applySearchOnlyState() {
     formEl.style.display = "";
@@ -1186,15 +1714,6 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   cardEl.appendChild(toggleBtn);
   applySearchOnlyState();
 })();
-
-document.addEventListener("change", (event) => {
-  if (event.target && event.target.matches("[data-language]")) {
-    setTimeout(() => {
-      refreshKobeSpotPopups(currentUserPos);
-      loadPlaces(false);
-    }, 0);
-  }
-});
 
 // 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
 (function initWelcomeGuideBanner() {

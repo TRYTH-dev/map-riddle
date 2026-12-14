@@ -84,20 +84,27 @@
         >
           ログアウト
         </button>
-
-        <button
-          type="button"
-          id="deleteAccountBtn"
-          class="account-btn delete-account-btn"
-          style="display: none;"
-        >
-          アカウントを削除
-        </button>
       </div>
     </section>
 
-    <!-- アカウント削除 2段階確認ボックス -->
-    <section id="deleteAccountConfirmBox" class="card delete-confirm-card" style="display: none;" aria-live="polite">
+    
+
+    <!-- エリア別達成状況リスト（DBから取得した履歴をJSがここに描画） -->
+    <section class="card area-list-card" id="areaListCard">
+      <div class="loading-message" style="padding: 24px; text-align: center; color: #64748b;" data-i18n="loading">
+        読み込み中...
+      </div>
+    </section>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 16px; width: 100%;">
+  <!-- 元々のボタン（初期表示されるように display: none; は外しています） -->
+  <button
+    type="button"
+    id="deleteAccountBtn"
+    class="account-btn delete-account-btn"
+  >
+    アカウントを削除
+  </button>
+  <section id="deleteAccountConfirmBox" class="card delete-confirm-card" style="display: none;" aria-live="polite">
       <p id="deleteAccountWarningText" class="delete-confirm-warning">
         解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。
       </p>
@@ -107,13 +114,7 @@
         <button type="button" id="cancelDeleteAccountBtn" class="cancel-delete-btn">キャンセル</button>
       </div>
     </section>
-
-    <!-- エリア別達成状況リスト（DBから取得した履歴をJSがここに描画） -->
-    <section class="card area-list-card" id="areaListCard">
-      <div class="loading-message" style="padding: 24px; text-align: center; color: #64748b;" data-i18n="loading">
-        読み込み中...
-      </div>
-    </section>
+</div>
 
     <footer style="display: flex; justify-content: center; align-items: center; gap: 14px; padding: 12px 0 8px; font-size: 13px;">
       <a href="terms.html" data-i18n="terms_of_service" style="color: #0051d5; text-decoration: none; font-weight: 500;">利用規約</a>

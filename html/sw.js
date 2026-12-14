@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v3';
+const CACHE_NAME = 'map-riddle-v4';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -7,7 +7,8 @@ const PRECACHE_URLS = [
   '/mypage.html',
   '/quiz.html',
   '/manifest.json',
-  '/ico/ico.png'
+  '/ico/ico.png',
+  '/data/lp-updates.json'
 ];
 
 self.addEventListener('install', (event) => {
@@ -71,6 +72,26 @@ self.addEventListener('fetch', (event) => {
           const cached = (await caches.match(req)) || (await caches.match(url.pathname));
           if (cached) return cached;
           throw new Error('Network unavailable and page not cached');
+        })
+    );
+    return;
+  }
+
+  // 更新情報・お知らせJSON（/data/）は network-first（オフライン時はキャッシュへフォールバック）
+  if (url.pathname.startsWith('/data/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match(url.pathname));
+          if (cached) return cached;
+          throw new Error('Network unavailable and data not cached');
         })
     );
     return;
