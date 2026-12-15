@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v4';
+const CACHE_NAME = 'map-riddle-v5';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -97,7 +97,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // それ以外の同一オリジン GET（CSS・JS・画像・SQL等）は cache-first
+  // JS は network-first（デプロイした更新を既存ブラウザへ確実に届けるため。
+  // オフライン時のみキャッシュへフォールバックする）
+  if (url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          throw new Error('Network unavailable and script not cached');
+        })
+    );
+    return;
+  }
+
+  // それ以外の同一オリジン GET（CSS・画像・SQL等）は cache-first
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
