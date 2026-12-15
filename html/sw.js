@@ -122,7 +122,7 @@ self.addEventListener('fetch', (event) => {
   // 確実に届けるため。オフライン時のみキャッシュへフォールバックする）
   if (url.pathname.startsWith('/indexdata/')) {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
