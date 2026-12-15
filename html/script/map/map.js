@@ -1532,6 +1532,10 @@ function updateNearbySpotsList(entries = []) {
 
     li.addEventListener("click", () => {
       cancelInitialView();
+      // 一覧パネルがポップアップに重なって隠れないよう、先にパネルを閉じる（Issue #199）
+      if (typeof window.setSearchListPanelOpen === "function") {
+        window.setSearchListPanelOpen(false);
+      }
       const targetLatLng = L.latLng(item.marker.getLatLng());
 
       selectedLatLng = targetLatLng;
@@ -1902,13 +1906,28 @@ if (keyword) {
   // =====================================
   toggleBtn.addEventListener("click", () => {
 
+    // 「一覧を非表示」は一覧だけを閉じ、開いている詳細ポップアップは残す（Issue #199）
+    const popupKeyBeforeToggle = openPopupMarkerKey;
+
     isSearchOnly = !isSearchOnly;
 
     applySearchOnlyState();
 
+    if (popupKeyBeforeToggle && !openPopupMarkerKey) {
+      setTimeout(() => reopenPopupByKey(popupKeyBeforeToggle), 250);
+    }
+
   });
 
   cardEl.appendChild(toggleBtn);
+
+  // 他の処理（一覧アイテム選択時）からパネルの開閉を制御するための公開関数
+  window.setSearchListPanelOpen = (open) => {
+    const nextIsSearchOnly = !open;
+    if (isSearchOnly === nextIsSearchOnly) return;
+    isSearchOnly = nextIsSearchOnly;
+    applySearchOnlyState();
+  };
 
   applySearchOnlyState();
 
