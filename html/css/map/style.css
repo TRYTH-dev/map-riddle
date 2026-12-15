@@ -200,7 +200,9 @@
       right: var(--ui-inset-x);
       bottom: 100px; /* ズームボタンの上に適切な余白を空けて配置 */
       z-index: 500;
-      width: 34px;   /* Leafletのズームボタンと同じ幅に統一 */
+      width: auto;   /* 「現在地」ラベル併記のため可変幅（高さはズームボタンと統一） */
+      padding: 0 8px;
+      gap: 3px;
       height: 34px;  /* Leafletのズームボタンと同じ高さに統一 */
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 4px; /* 角丸もLeafletと揃える */
@@ -212,6 +214,11 @@
       justify-content: center;
       cursor: pointer;
       box-shadow: none; /* Leaflet標準の枠線スタイルと統一 */
+    }
+
+    #locate-button .locate-button-label {
+      font-size: 12px;
+      font-weight: 600;
     }
 
     #locate-button:hover {
