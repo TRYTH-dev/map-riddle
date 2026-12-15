@@ -304,7 +304,9 @@ function buildSpotPopupElement({
       : "当たり判定OFF中（どこからでも挑戦可能）";
   } else if (distanceM === null) {
     distBadge.style.color = "#64748b";
-    distBadge.textContent = "現在地を取得中…（圏内で挑戦可能）";
+    distBadge.textContent = gpsStatusMessage
+      ? `現在地を取得できませんでした。${gpsStatusMessage}`
+      : "現在地を取得中…（圏内で挑戦可能）";
   } else if (isWithinRange) {
     distBadge.style.color = "#15803d";
     distBadge.style.fontWeight = "bold";
@@ -901,12 +903,33 @@ function restoreSearchReturnView() {
     animate: true
   });
 }
+// 再描画（loadPlaces）でマーカーが作り直されても、開いているポップアップを
+// 同じスポットで開き直すための追跡状態
+let openPopupMarkerKey = null;
+map.on("popupopen", (e) => {
+  const src = e.popup && e.popup._source;
+  openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
+});
+map.on("popupclose", () => {
+  openPopupMarkerKey = null;
+});
+
+function reopenPopupByKey(key) {
+  if (!key) return;
+  const allEntries = [...kobeMarkerEntries, ...apiMarkerEntries];
+  const found = allEntries.find((e) => e.key === key);
+  if (found) {
+    found.marker.openPopup();
+  }
+}
+
 const status = document.getElementById("status");
 const keyword = document.getElementById("keyword");
 const searchButton = document.getElementById("search-button");
 const locateButton = document.getElementById("locate-button");
 
 let currentUserPos = null;
+let gpsStatusMessage = null;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
@@ -915,6 +938,7 @@ renderKobeSpots();
 
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
+  gpsStatusMessage = null;
 
   if (!userMarker) {
     userMarker = L.circleMarker([lat, lng], {
@@ -965,6 +989,16 @@ if ("geolocation" in navigator) {
     },
     (err) => {
       console.warn("GPSエラー:", err);
+      const gpsMessages = {
+        1: "位置情報の利用が許可されていません。ブラウザの設定で位置情報を許可してください。",
+        2: "現在地を特定できませんでした。電波の届く場所で再度お試しください。",
+        3: "現在地の取得がタイムアウトしました。しばらくして再度お試しください。"
+      };
+      gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
+      if (!currentUserPos) {
+        // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
+        refreshKobeSpotPopups(null);
+      }
     },
     {
       enableHighAccuracy: true,
@@ -1205,6 +1239,9 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
 
 async function loadPlaces(isSearchSubmit = false) {
   const thisRequest = ++requestNumber;
+  // 再描画で閉じてしまうポップアップの復元用に、開いているスポットを控える
+  const popupKeyToRestore = openPopupMarkerKey;
+  let suppressPopupRestore = false;
   const rawKeyword = keyword ? keyword.value.trim() : "";
 
   const searchQ = rawKeyword
@@ -1277,6 +1314,7 @@ async function loadPlaces(isSearchSubmit = false) {
           }
         } catch (extError) {
           if (thisRequest !== requestNumber) return;
+          suppressPopupRestore = true;
           console.error("外部検索エラー:", extError);
           renderKobeSpots(new Set());
           renderApiSpots(fetchedApiSpots, new Set());
@@ -1305,6 +1343,9 @@ async function loadPlaces(isSearchSubmit = false) {
 // 検索結果が0件なら通常表示に戻す
 // =====================================
 if (allMatchedMarkers.length === 0) {
+
+  // 検索結果0件のときはポップアップを復元しない（閉じたままにする）
+  suppressPopupRestore = true;
 
   // 選択中ピンを解除
   selectedLatLng = null;
@@ -1405,6 +1446,16 @@ if (allMatchedMarkers.length === 0) {
   } finally {
     if (thisRequest === requestNumber && searchButton) {
       searchButton.disabled = false;
+    }
+    // 再描画でポップアップが閉じた場合のみ、同じスポットで開き直す
+    // （検索で別スポットのポップアップが開いている場合はそちらを優先する）
+    if (
+      thisRequest === requestNumber &&
+      popupKeyToRestore &&
+      !suppressPopupRestore &&
+      !openPopupMarkerKey
+    ) {
+      reopenPopupByKey(popupKeyToRestore);
     }
   }
 }
