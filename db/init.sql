@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS spots (
     category VARCHAR(50) NOT NULL,
     latitude DECIMAL(10, 7) NOT NULL,
     longitude DECIMAL(10, 7) NOT NULL,
-    checkin_radius_m INT NOT NULL DEFAULT 150,
+    checkin_radius_m INT NOT NULL DEFAULT 50,
     badge_name VARCHAR(100) NOT NULL,
     badge_image_url VARCHAR(255) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
