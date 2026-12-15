@@ -465,9 +465,11 @@ function renderStampCard(stamp) {
     return `
       <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
         <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${safeShortArea}</span>
-        <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
-          <img src="${escapeHtml(stamp.badgeImg)}" alt="${safeName} バッジ"
-               onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+        <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1 animate-pulse">
+          <img src="${escapeHtml(stamp.badgeImg)}" alt="${safeName} バッジ" loading="eager" decoding="async"
+               onload="this.parentElement.classList.remove('animate-pulse'); this.style.opacity='1';"
+               onerror="this.style.display='none'; this.parentElement.classList.remove('animate-pulse'); this.nextElementSibling.style.display='inline';"
+               style="opacity:0; transition: opacity .3s;"
                class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
           <span style="display:none;" class="text-xl">${escapeHtml(stamp.icon || "🏅")}</span>
           <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
@@ -786,10 +788,19 @@ function openBadgeModal(stampId) {
   if (stamp.isCollected && stamp.badgeImg) {
     visualEl.className = "w-24 h-24 rounded-full bg-emerald-50/70 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner mb-3 overflow-hidden p-2";
     const img = document.createElement("img");
+    // 読み込み中はスケルトン（脈動）で「読み込んでいる」ことを示す（Issue #203）
+    visualEl.classList.add("animate-pulse");
+    img.style.opacity = "0";
+    img.style.transition = "opacity .3s";
+    img.onload = () => {
+      visualEl.classList.remove("animate-pulse");
+      img.style.opacity = "1";
+    };
     img.src = stamp.badgeImg;
     img.alt = `${stamp.name} バッジ`;
     img.className = "w-full h-full object-contain";
     img.onerror = () => {
+      visualEl.classList.remove("animate-pulse");
       visualEl.innerHTML = `<span class="text-4xl">${stamp.icon || "🏅"}</span>`;
     };
     visualEl.appendChild(img);
