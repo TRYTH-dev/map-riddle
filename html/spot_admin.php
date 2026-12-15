@@ -9,7 +9,8 @@ require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
 
 $pdo = getDbConnection();
-$adminUser = requireSpotAdminUser($pdo);
+// ブラウザ向けページのため、許可外時は JSON ではなくデザイン済み 404 ページを返す
+$adminUser = requireSpotAdminUser($pdo, true);
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');

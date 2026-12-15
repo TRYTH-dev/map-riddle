@@ -25,6 +25,7 @@ function spotAdminConfig(): array
 
 /**
  * 許可外アクセスに対して存在を匂わせない 404 JSON を返して終了する。
+ * API 向けはこちらを使う。
  */
 function spotAdminNotFound(): void
 {
@@ -37,12 +38,41 @@ function spotAdminNotFound(): void
 }
 
 /**
+ * 許可外アクセスに対してデザイン済み 404 ページ（html/404.html）を返して終了する。
+ * 管理画面のようなブラウザ向けページ用。存在を匂わせない点は JSON 版と同じ。
+ */
+function spotAdminNotFoundPage(): void
+{
+    http_response_code(404);
+    if (!headers_sent()) {
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+    }
+    $notFoundFile = dirname(__DIR__, 2) . '/404.html';
+    if (is_file($notFoundFile)) {
+        readfile($notFoundFile);
+    } else {
+        echo '404 Not Found';
+    }
+    exit;
+}
+
+/**
  * セッションと DB からログインユーザーを検証し、管理許可リストに含まれるユーザー行を返す。
  *
+ * @param bool $htmlNotFound true の場合は許可外時にデザイン済み 404 ページを返す（ブラウザ向けページ用）。
+ *                           false（既定）の場合は従来どおり 404 JSON を返す（API 用）。
  * @return array{id: int, name: string, email: string}
  */
-function requireSpotAdminUser(PDO $pdo): array
+function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
 {
+    $notFound = static function () use ($htmlNotFound): void {
+        if ($htmlNotFound) {
+            spotAdminNotFoundPage();
+        }
+        spotAdminNotFound();
+    };
+
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
@@ -80,7 +110,7 @@ function requireSpotAdminUser(PDO $pdo): array
     }
 
     if ($email === '') {
-        spotAdminNotFound();
+        $notFound();
     }
 
     // DB 上のメールアドレスを正として再検索
@@ -88,12 +118,12 @@ function requireSpotAdminUser(PDO $pdo): array
     $stmtUser->execute([':email' => $email]);
     $userRow = $stmtUser->fetch();
     if (!$userRow || !isset($userRow['id'], $userRow['email'])) {
-        spotAdminNotFound();
+        $notFound();
     }
 
     $dbEmail = strtolower(trim((string)$userRow['email']));
     if ($dbEmail === '') {
-        spotAdminNotFound();
+        $notFound();
     }
 
     $config = spotAdminConfig();
@@ -108,7 +138,7 @@ function requireSpotAdminUser(PDO $pdo): array
     }
 
     if (!in_array($dbEmail, $allowedEmails, true)) {
-        spotAdminNotFound();
+        $notFound();
     }
 
     return [
