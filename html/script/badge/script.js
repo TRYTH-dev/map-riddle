@@ -236,7 +236,7 @@ async function loadData() {
         const badgeImgPath =
           sqlBadge?.imagePath ||
           hit.imagePath ||
-          `badgepng/${paddedId}_${stamp.name}.png`;
+          `assets/badges/spot_${paddedId}.png`;
 
         return {
           ...stamp,

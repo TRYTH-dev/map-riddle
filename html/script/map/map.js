@@ -614,7 +614,7 @@ const acquiredPinIcon = L.icon({
 });
 
 const acquiredSpotIds = new Set();
-const badgeImageMap = {}; // { "1": "badgepng/01_神戸ポートタワー.png", ... }
+const badgeImageMap = {}; // { "1": "assets/badges/spot_01.png", ... }
 const badgeIconCache = new Map();
 
 function splitSqlValuesSimple(str) {
@@ -677,7 +677,7 @@ function resolveBadgeImageUrl(spotId, spotName = "") {
   const foundSpot = kobeSpots.find(s => Number(s.id) === numId);
   const resolvedName = spotName || foundSpot?.name || "";
   const paddedId = String(numId).padStart(2, "0");
-  return `badgepng/${paddedId}_${resolvedName}.png`;
+  return `assets/badges/spot_${paddedId}.png`;
 }
 
 function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
