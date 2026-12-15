@@ -1886,27 +1886,36 @@ list.addEventListener("touchmove", (event) => {
   // =====================================
   // 検索欄が空になったとき
   // =====================================
-  if (keyword) {
-    keyword.addEventListener("input", () => {
+ 
+if (keyword) {
+  keyword.addEventListener("input", () => {
 
-      if (keyword.value.trim() === "") {
+    if (keyword.value.trim() === "") {
 
-        // 選択中のピンを解除
-        selectedLatLng = null;
+      // ① 選択中のピンを解除
+      selectedLatLng = null;
 
-        // すべてのピンを通常サイズに戻す
-        applyPinSizeToAllMarkers(null);
+      // ② 開いているポップアップを閉じる
+      map.closePopup();
 
-        // 検索前の地図位置に戻す
-        if (typeof restoreSearchReturnView === "function") {
-          restoreSearchReturnView();
-        }
+      // ③ すべてのピンを通常サイズに戻す
+      applyPinSizeToAllMarkers(null);
 
-        // 一覧の表示状態は変更しない
+      // ④ 検索前の地図位置に戻す
+      if (typeof restoreSearchReturnView === "function") {
+        restoreSearchReturnView();
       }
 
-    });
-  }
+      // ⑤ 検索結果を解除して通常のピンを再読み込み
+      loadPlaces(false);
+
+      // ⑥ 挑戦可能スポット一覧も更新
+      updateChallengeableSpotDock();
+
+    }
+  });
+}
+
 
   // =====================================
   // 一覧表示・非表示
