@@ -90,6 +90,11 @@
       html, body {
         -webkit-tap-highlight-color: transparent;
       }
+      .lp-top-bar {
+        /* #176: ヘッダーを独立したコンポジットレイヤーで描画し、iOS PWA で
+           画面上部の帯が曇って描画される現象を防ぐ（レイアウトは変えない） */
+        transform: translateZ(0);
+      }
       .pt-safe {
         padding-top: max(env(safe-area-inset-top, 12px), 12px);
       }
@@ -112,13 +117,13 @@
     </style>
     <script src="script/i18n/catalog.js"></script>
     <script src="script/i18n/language.js"></script>
-    <link rel="stylesheet" href="script/debug/debug.css?v=1" />
+    <link rel="stylesheet" href="script/debug/debug.css?v=2" />
   </head>
   <body class="bg-light-surface md:bg-light-surface-container text-light-on-surface font-body antialiased md:py-8 md:px-4">
     <div class="min-h-screen md:min-h-0 w-full max-w-[430px] md:max-w-[740px] mx-auto bg-light-surface md:rounded-xl md:border md:border-light-outline-variant md:shadow-sm flex flex-col overflow-x-hidden">
 
       <!-- Top Utility Bar -->
-      <header class="px-page-margin pt-safe pb-gutter-sm flex items-center justify-between gap-gutter-md">
+      <header class="lp-top-bar px-page-margin pt-safe pb-gutter-sm flex items-center justify-between gap-gutter-md">
         <div class="flex items-center gap-gutter-xs text-light-on-surface-variant min-w-0">
           <svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
