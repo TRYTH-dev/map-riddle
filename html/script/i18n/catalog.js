@@ -6,9 +6,9 @@ window.KobeMessages = {
   "Sign in"
  ],
  "観光客サイトログインへ": [
-  "登录神户观光平台",
-  "고베 관광 서비스 로그인",
-  "Sign in to explore Kobe"
+  "登录观光平台",
+  "관광 서비스 로그인",
+  "Sign in to explore landmarks"
  ],
  "Googleアカウントで安全にログインしてください": [
   "请使用 Google 账号安全登录",
@@ -58,7 +58,7 @@ window.KobeMessages = {
  "観光クイズマップ": [
   "观光答题地图",
   "관광 퀴즈 지도",
-  "Kobe Quiz Map"
+  "Sightseeing Quiz Map"
  ],
  "画面位置・サイズを調整": [
   "调整界面位置和大小",
@@ -165,15 +165,15 @@ window.KobeMessages = {
   "마이페이지",
   "My profile"
  ],
- "神戸市観光スタンプ帳": [
-  "神户观光徽章册",
-  "고베 관광 스탬프북",
-  "Kobe Stamp Book"
+ "観コレ スタンプ帳": [
+  "观光印章册",
+  "관광 스탬프북",
+  "Landmark Collection Stamp Book"
  ],
- "KOBE COLLECTION": [
-  "神户集章册",
-  "고베 컬렉션",
-  "KOBE COLLECTION"
+ "Landmark Collection": [
+  "地标收藏",
+  "랜드마크 컬렉션",
+  "Landmark Collection"
  ],
  "戻る": [
   "返回",
@@ -435,10 +435,10 @@ window.KobeMessages = {
   "획득 완료",
   "Collected"
  ],
- "🎉 神戸完全制覇達成！": [
-  "🎉 已集齐所有神户徽章！",
-  "🎉 고베의 모든 배지를 모았어요!",
-  "🎉 You’ve collected every Kobe badge!"
+ "🎉 全国完全制覇達成！": [
+  "🎉 已集齐日本全国的徽章！",
+  "🎉 전국의 모든 배지를 모았어요!",
+  "🎉 You’ve collected every badge across Japan!"
  ],
  "未獲得": [
   "未获得",
@@ -3550,10 +3550,10 @@ window.KobeMessages = {
   "観コレ 앱 아이콘",
   "Landmark Collection app icon"
  ],
- "神戸の観光地クイズ＆スタンプ収集": [
-  "神户观光地问答与印章收集",
-  "고베 관광지 퀴즈 & 스탬프 수집",
-  "Kobe Sightseeing Quiz & Stamp Collection"
+ "全国の観光地クイズ＆スタンプ収集": [
+  "全国观光地问答与印章收集",
+  "전국 관광지 퀴즈 & 스탬프 수집",
+  "Sightseeing Quiz & Stamp Collection across Japan"
  ],
  "ホーム画面に追加": [
   "添加到主屏幕",

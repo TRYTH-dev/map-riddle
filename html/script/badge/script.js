@@ -287,8 +287,8 @@ function renderSummary() {
   document.getElementById("summary-progress-bar").style.width = `${percent}%`;
 
   document.getElementById("summary-remaining").innerText = remaining > 0
-    ? `神戸完全制覇まであと ${remaining} 箇所`
-    : `🎉 神戸完全制覇達成！`;
+    ? `全国完全制覇まであと ${remaining} 箇所`
+    : `🎉 全国完全制覇達成！`;
 }
 
 // 4. フィルタータブの生成

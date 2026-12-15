@@ -56,7 +56,7 @@
       // スタンプ履歴・バッジ画面（badge.html）
       page_title_badge: "スタンプ履歴 - 観コレ",
       badge_title: "スタンプ履歴",
-      stamp_book_title: "神戸市観光スタンプ帳",
+      stamp_book_title: "観コレ スタンプ帳",
       stamp_hero_sub: "スポットを訪れて全問正解するとスタンプ（バッジ）が貯まります",
       stamp_locked: "未獲得",
       stamp_unlocked: "獲得済み",
@@ -120,7 +120,7 @@
       // Stamp / Badge Page
       page_title_badge: "Stamp History - Landmark Collection",
       badge_title: "Stamp History",
-      stamp_book_title: "Kobe Sightseeing Stamp Book",
+      stamp_book_title: "Landmark Collection Stamp Book",
       stamp_hero_sub: "Answer all quiz questions correctly at each spot to earn stamps",
       stamp_locked: "Locked",
       stamp_unlocked: "Collected",
@@ -185,7 +185,7 @@
       // 印章记录页面
       page_title_badge: "印章记录 - 観コレ",
       badge_title: "印章记录",
-      stamp_book_title: "神户观光印章册",
+      stamp_book_title: "观光印章册",
       stamp_hero_sub: "在各景点全部答对问答即可获得印章（徽章）",
       stamp_locked: "未获得",
       stamp_unlocked: "已获得",
