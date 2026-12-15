@@ -3415,11 +3415,6 @@ window.KobeMessages = {
   "쇼핑",
   "Shopping"
  ],
- "神戸観光エリア": [
-  "神户观光区域",
-  "고베 관광 지역",
-  "Kobe Sightseeing Area"
- ],
  "観光地コレクション": [
   "観光地コレクション",
   "観光地コレクション",
@@ -3620,11 +3615,6 @@ window.KobeMessages = {
   "미리보기",
   "Preview"
  ],
- "神戸市内 39スポット": [
-  "神户市内 39个景点",
-  "고베 시내 39개 명소",
-  "39 Spots in Kobe"
- ],
  "現在地から 32m・挑戦可能": [
   "距当前位置 32m・可挑战",
   "현재 위치에서 32m · 도전 가능",
@@ -3750,11 +3740,6 @@ window.KobeMessages = {
   "설명",
   "Description"
  ],
- "神戸の街を巡って、観光地クイズとスタンプを集めよう。マップで神戸の名所を探し、現地に近づいてクイズに挑戦。全問正解するとスポットごとのオリジナルバッジがスタンプ帳に記録されます。": [
-  "漫步神户街头，挑战观光问答并收集印章吧！在地图上寻找神户名胜，靠近现场即可挑战问答。全部答对后，各景点的专属徽章将记录在你的印章册中。",
-  "고베 거리를 누비며 관광지 퀴즈와 스탬프를 모아보세요. 지도에서 고베 명소를 찾고 현장에 다가가 퀴즈에 도전하면, 전 문항 정답 시 명소별 오리지널 배지가 스탬프북에 기록됩니다.",
-  "Explore Kobe, answer sightseeing quizzes, and collect stamps. Find landmarks on the map, walk within range to unlock the quiz, and answer every question correctly to earn each spot's original badge."
- ],
  "GPSチェックイン": [
   "GPS 签到",
   "GPS 체크인",
@@ -3834,11 +3819,6 @@ window.KobeMessages = {
   "支持区域",
   "지원 지역",
   "Coverage Area"
- ],
- "神戸市内 観光スポット39箇所": [
-  "神户市内 观光景点 39 处",
-  "고베 시내 관광 명소 39곳",
-  "39 sightseeing spots in Kobe"
  ],
  "ブラウザからホーム画面へ追加すると、アプリのようにフルスクリーンですばやく起動できます。": [
   "从浏览器添加到主屏幕后，即可像原生应用一样全屏快速启动。",
