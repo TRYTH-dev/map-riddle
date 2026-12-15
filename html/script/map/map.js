@@ -1555,9 +1555,19 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
   const listEl = document.getElementById("nearby-list");
   if (!listEl) return;
 
-  const baseLatLng = currentUserPos
+  const hasUserPos = Boolean(currentUserPos);
+  const baseLatLng = hasUserPos
     ? L.latLng(currentUserPos.lat, currentUserPos.lng)
     : map.getCenter();
+
+  // 距離の基準を文言で明示する（Issue #147 A案）
+  // GPS取得時: 現在地が基準。未取得時: 地図の中心が基準であり、現在地ではない。
+  const noteEl = document.getElementById("nearby-list-note");
+  if (noteEl) {
+    noteEl.textContent = hasUserPos
+      ? "現在地から近い順"
+      : "地図の中心から近い順";
+  }
 
   const items = [];
 
