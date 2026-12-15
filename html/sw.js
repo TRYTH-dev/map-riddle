@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v5';
+const CACHE_NAME = 'map-riddle-v6';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -113,6 +113,27 @@ self.addEventListener('fetch', (event) => {
           const cached = await caches.match(req);
           if (cached) return cached;
           throw new Error('Network unavailable and script not cached');
+        })
+    );
+    return;
+  }
+
+  // LPプレビュー画像（/indexdata/）は network-first（差し替えを既存ブラウザへ
+  // 確実に届けるため。オフライン時のみキャッシュへフォールバックする）
+  if (url.pathname.startsWith('/indexdata/')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match(url.pathname));
+          if (cached) return cached;
+          throw new Error('Network unavailable and image not cached');
         })
     );
     return;
