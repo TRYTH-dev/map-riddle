@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v6';
+const CACHE_NAME = 'map-riddle-v7';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -97,9 +97,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // JS は network-first（デプロイした更新を既存ブラウザへ確実に届けるため。
+  // JS・CSS は network-first（デプロイした更新を既存ブラウザへ確実に届けるため。
   // オフライン時のみキャッシュへフォールバックする）
-  if (url.pathname.endsWith('.js')) {
+  // ※ CSS を cache-first にしていたため、インストール済み PWA に CSS 修正が
+  //    届かない問題があった（Issue #176）。CSS も network-first に統一する。
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -139,7 +141,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // それ以外の同一オリジン GET（CSS・画像・SQL等）は cache-first
+  // それ以外の同一オリジン GET（画像・SQL等）は cache-first
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
