@@ -18,10 +18,10 @@
       ko: '최신'
     },
     spotArea: {
-      ja: (n) => `神戸市内 観光スポット${n}箇所`,
-      en: (n) => `${n} sightseeing spots in Kobe`,
-      'zh-CN': (n) => `神户市内 观光景点 ${n} 处`,
-      ko: (n) => `고베 시내 관광 명소 ${n}곳`
+      ja: (n) => `全国 観光スポット${n}箇所`,
+      en: (n) => `${n} sightseeing spots across Japan`,
+      'zh-CN': (n) => `日本全国 观光景点 ${n} 处`,
+      ko: (n) => `전국 관광 명소 ${n}곳`
     },
     installedLabel: {
       ja: 'ホーム画面に追加済み',
@@ -42,10 +42,10 @@
       ko: '観コレ(観光地コレクション)'
     },
     shareText: {
-      ja: '神戸の街を巡って観光地クイズとスタンプを集めよう！',
-      en: 'Explore Kobe landmarks, take quizzes, and collect stamps!',
-      'zh-CN': '漫步神户街头，挑战景点问答并收集印章！',
-      ko: '고베 거리를 둘러보며 관광지 퀴즈와 스탬프를 모아보세요!'
+      ja: '全国の観光地を巡ってクイズとスタンプを集めよう！',
+      en: 'Explore landmarks across Japan, take quizzes, and collect stamps!',
+      'zh-CN': '漫步日本街头，挑战景点问答并收集印章！',
+      ko: '전국을 둘러보며 관광지 퀴즈와 스탬프를 모아보세요!'
     },
     shareCopied: {
       ja: 'アプリのURLをコピーしました',
@@ -74,6 +74,7 @@
   };
 
   let cachedFeed = null;
+  let liveSpotCount = null;
   let deferredInstallPrompt = null;
   let activeModal = null;
   let lastFocusedElement = null;
@@ -390,16 +391,8 @@
   function renderMeta(meta, lang) {
     if (!meta || typeof meta !== 'object') return;
 
-    const spotCount = Number(meta.spotCount);
-    if (Number.isFinite(spotCount) && spotCount > 0) {
-      document.querySelectorAll('[data-lp-spot-count]').forEach((el) => {
-        el.textContent = String(spotCount);
-      });
-      document.querySelectorAll('[data-lp-spot-area]').forEach((el) => {
-        const formatter = UI_LABELS.spotArea[lang] || UI_LABELS.spotArea.ja;
-        el.textContent = formatter(spotCount);
-      });
-    }
+    const spotCount = liveSpotCount !== null ? liveSpotCount : Number(meta.spotCount);
+    applySpotCount(spotCount, lang);
 
     const providerText = pickLocalized(meta.provider, lang);
     if (providerText) {
@@ -540,6 +533,39 @@
     renderMeta(feed.meta, lang);
     renderUpdates(feed.updates, lang);
     renderReviews(feed.reviews, lang);
+  }
+
+  function applySpotCount(spotCount, lang) {
+    if (!Number.isFinite(spotCount) || spotCount <= 0) return;
+    document.querySelectorAll('[data-lp-spot-count]').forEach((el) => {
+      el.textContent = String(spotCount);
+    });
+    document.querySelectorAll('[data-lp-spot-area]').forEach((el) => {
+      const formatter = UI_LABELS.spotArea[lang] || UI_LABELS.spotArea.ja;
+      el.textContent = formatter(spotCount);
+    });
+  }
+
+  function loadLiveSpotCount() {
+    fetch('/api/health.php', {
+      method: 'GET',
+      cache: 'no-cache',
+      headers: {
+        Accept: 'application/json'
+      }
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return;
+        const count = Number(data.spot_count);
+        if (Number.isFinite(count) && count > 0) {
+          liveSpotCount = count;
+          applySpotCount(count, getCurrentLang());
+        }
+      })
+      .catch(() => {
+        // 取得できない場合は lp-updates.json のスポット数を維持
+      });
   }
 
   function loadUpdatesFeed() {
@@ -756,5 +782,6 @@
     initPwaAndShare();
     initLanguageSync();
     loadUpdatesFeed();
+    loadLiveSpotCount();
   });
 })();

@@ -81,7 +81,7 @@ try {
     // 4. エリア・スポット単位にグルーピング
     $areasMap = [];
     foreach ($rows as $row) {
-        $areaName = $row['area_name'] ?: '神戸観光エリア';
+        $areaName = $row['area_name'] ?: '観光エリア';
         $spotId   = (int)$row['spot_id'];
 
         if (!isset($areasMap[$areaName])) {
