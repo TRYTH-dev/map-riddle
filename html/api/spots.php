@@ -5,6 +5,7 @@ session_start();
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/lib/spot_master.php';
 
 function haversineMeters(float $lat1, float $lng1, float $lat2, float $lng2): float {
     $earthRadiusM = 6371000.0;
@@ -24,8 +25,7 @@ try {
     $userLng = filter_input(INPUT_GET, 'user_lng', FILTER_VALIDATE_FLOAT);
     $hasUserPos = ($userLat !== false && $userLat !== null && $userLng !== false && $userLng !== null);
 
-    // map.js 側は id 1〜39 を kobeSpots として既に描画しているため、二重ピンを防ぐ目的で id > 39 のみ返す
-    $conditions = ['id > 39'];
+    $conditions = [];
     $params = [];
 
     if ($bboxRaw !== '') {
@@ -40,17 +40,20 @@ try {
         }
     }
 
-    if ($q !== '') {
-        $conditions[] = 'name LIKE :q';
-        $params[':q'] = '%' . $q . '%';
-    }
+    $hasGeo = spotMasterHasGeoColumns($pdo);
+    $geoSelect = $hasGeo ? ', prefecture, city' : '';
+    $whereSql = count($conditions) > 0 ? ' WHERE ' . implode(' AND ', $conditions) : '';
 
-    $sql = 'SELECT id, name, category, latitude, longitude, checkin_radius_m FROM spots WHERE '
-        . implode(' AND ', $conditions)
+    $sql = 'SELECT id, name, description, category, latitude, longitude, checkin_radius_m, badge_name, badge_image_url'
+        . $geoSelect
+        . ' FROM spots'
+        . $whereSql
         . ' ORDER BY id ASC';
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
+
+    $metaMap = spotMasterLoadMeta();
 
     // ログインユーザーの獲得済みバッジ（spot_id）を取得
     $acquiredSpotIds = [];
@@ -67,22 +70,40 @@ try {
 
     $spots = [];
     foreach ($rows as $row) {
-        $spotId = (int)$row['id'];
-        $lat = (float)$row['latitude'];
-        $lng = (float)$row['longitude'];
+        $merged = spotMasterMergeRow($row, $metaMap, $hasGeo);
+
+        if ($q !== '') {
+            $haystack = $merged['name'] . ' ' . $merged['prefecture'] . ' ' . $merged['city'] . ' ' . $merged['tags'];
+            $matched = function_exists('mb_stripos')
+                ? (mb_stripos($haystack, $q, 0, 'UTF-8') !== false)
+                : (stripos($haystack, $q) !== false);
+            if (!$matched) {
+                continue;
+            }
+        }
+
+        $spotId = $merged['id'];
+        $lat = $merged['latitude'];
+        $lng = $merged['longitude'];
         $distanceM = $hasUserPos
             ? round(haversineMeters((float)$userLat, (float)$userLng, $lat, $lng), 1)
             : null;
 
         $spots[] = [
-            'spot_id' => $spotId,
-            'name' => $row['name'],
-            'category' => (string)($row['category'] ?? ''),
-            'latitude' => $lat,
-            'longitude' => $lng,
-            'allowed_radius_m' => (int)($row['checkin_radius_m'] ?? 50),
-            'distance_m' => $distanceM,
-            'is_acquired' => isset($acquiredSpotIds[$spotId]),
+            'spot_id'          => $spotId,
+            'name'             => $merged['name'],
+            'description'      => $merged['description'],
+            'category'         => $merged['category'],
+            'latitude'         => $lat,
+            'longitude'        => $lng,
+            'allowed_radius_m' => $merged['checkin_radius_m'],
+            'distance_m'       => $distanceM,
+            'is_acquired'      => isset($acquiredSpotIds[$spotId]),
+            'badge_name'       => $merged['badge_name'],
+            'badge_image_path' => $merged['badge_image_path'],
+            'prefecture'       => $merged['prefecture'],
+            'city'             => $merged['city'],
+            'tags'             => $merged['tags'],
         ];
     }
 

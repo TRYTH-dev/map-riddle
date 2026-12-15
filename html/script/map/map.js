@@ -200,7 +200,7 @@ async function initAdminRadiusToggle() {
       isRadius50mEnabled = initialEnabled;
       updateRadiusStatusLabel(initialEnabled);
       syncRadiusCircleVisibility(initialEnabled);
-      refreshKobeSpotPopups(currentUserPos);
+      refreshSpotPopups(currentUserPos);
       updateChallengeableSpotDock();
       loadPlaces(false);
 
@@ -211,7 +211,7 @@ async function initAdminRadiusToggle() {
         updateRadiusStatusLabel(enabled);
         syncRadiusCircleVisibility(enabled);
 
-        refreshKobeSpotPopups(currentUserPos);
+        refreshSpotPopups(currentUserPos);
         loadPlaces(false);
       });
     } else {
@@ -370,90 +370,9 @@ function buildSpotPopupElement({
 }
 
 // =====================================
-// 1-2. 神戸の観光地にピンを表示
+// 1-2. DB由来スポットデータの管理 & ピン描画
 // =====================================
-const kobeSpots = [
-    { id: "01", name: "神戸ポートタワー", area: "ベイエリア", lat: 34.6826, lng: 135.1867, tags: "ハーバーランド メリケンパーク ポートタワー" },
-    { id: "02", name: "メリケンパーク", area: "ベイエリア", lat: 34.6820137, lng: 135.1884238, tags: "ハーバーランド 海" },
-    { id: "03", name: "神戸ハーバーランド umie", area: "ベイエリア", lat: 34.6795, lng: 135.1825, tags: "ハーバーランド ショッピング" },
-    { id: "04", name: "南京町", area: "グルメ・街並み", lat: 34.6882, lng: 135.1890, tags: "中華街 元町" },
-    { id: "05", name: "神戸旧居留地", area: "歴史・街並み", lat: 34.6872, lng: 135.1920, tags: "元町 三宮" },
-    { id: "06", name: "生田神社", area: "神社仏閣", lat: 34.6949, lng: 135.1907, tags: "三宮 神社" },
-    { id: "07", name: "風見鶏の館", area: "歴史・建築", lat: 34.7014, lng: 135.1895, tags: "北野異人館 異人館 北野" },
-    { id: "08", name: "神戸布引ハーブ園", area: "庭園・自然", lat: 34.71740, lng: 135.1912, tags: "新神戸 ロープウェイ" },
-    { id: "09", name: "神戸どうぶつ王国", area: "動物園", lat: 34.6545, lng: 135.2223, tags: "ポートアイランド 動物園" },
-    { id: "10", name: "摩耶山 掬星台", area: "展望・自然", lat: 34.7339, lng: 135.2067, tags: "夜景 六甲 摩耶" },
-    { id: "11", name: "六甲ガーデンテラス", area: "展望・自然", lat: 34.7634, lng: 135.2464, tags: "六甲山 夜景" },
-    { id: "12", name: "有馬温泉", area: "温泉", lat: 34.7973, lng: 135.2478, tags: "温泉" },
-    { id: "13", name: "神戸須磨シーワールド", area: "水族館", lat: 34.6439, lng: 135.1282, tags: "須磨 水族館" },
-    { id: "14", name: "王子動物園", area: "動物園", lat: 34.71000, lng: 135.21444, tags: "王子公園 動物園" },
-    { id: "15", name: "灘浜サイエンススクエア", area: "科学館・学習", lat: 34.701983, lng: 135.236542, tags: "灘 科学館" },
-    { id: "16", name: "神戸海洋博物館", area: "博物館・展示", lat: 34.68278, lng: 135.18833, tags: "メリケンパーク カワサキワールド" },
-    { id: "17", name: "萌黄の館", area: "歴史・建築", lat: 34.700908, lng: 135.189228, tags: "北野異人館 異人館 北野" },
-    { id: "18", name: "ラインの館", area: "歴史・建築", lat: 34.701111, lng: 135.191183, tags: "北野異人館 異人館 北野" },
-    { id: "19", name: "うろこの家・展望ギャラリー", area: "歴史・建築", lat: 34.702944, lng: 135.190635, tags: "北野異人館 異人館 北野" },
-    { id: "20", name: "英国館", area: "歴史・建築", lat: 34.700727, lng: 135.191164, tags: "北野異人館 異人館 北野" },
-    { id: "21", name: "ベンの家", area: "歴史・建築", lat: 34.700935, lng: 135.191532, tags: "北野異人館 異人館 北野" },
-    { id: "22", name: "洋館長屋（仏蘭西館）", area: "歴史・建築", lat: 34.700850, lng: 135.191386, tags: "北野異人館 異人館 北野" },
-    { id: "23", name: "山手八番館", area: "歴史・建築", lat: 34.703030, lng: 135.191023, tags: "北野異人館 異人館 北野" },
-    { id: "24", name: "北野外国人倶楽部", area: "歴史・建築", lat: 34.703078, lng: 135.191351, tags: "北野異人館 異人館 北野" },
-    { id: "25", name: "坂の上の異人館", area: "歴史・建築", lat: 34.703165, lng: 135.191680, tags: "北野異人館 異人館 北野" },
-    { id: "26", name: "神戸トリックアート 不思議な領事館", area: "ミュージアム", lat: 34.700882, lng: 135.190862, tags: "北野異人館 異人館 北野" },
-    { id: "27", name: "神戸北野美術館", area: "美術館", lat: 34.701279, lng: 135.191461, tags: "北野異人館 異人館 北野 美術館" },
-    { id: "28", name: "香りの家オランダ館", area: "歴史・建築", lat: 34.702143, lng: 135.190590, tags: "北野異人館 異人館 北野" },
-    { id: "29", name: "デンマーク館", area: "歴史・建築", lat: 34.702298, lng: 135.190489, tags: "北野異人館 異人館 北野" },
-    { id: "30", name: "ウィーン・オーストリアの家", area: "歴史・建築", lat: 34.702390, lng: 135.190761, tags: "北野異人館 異人館 北野" },
-    { id: "31", name: "KOTO no HAKO KOBE", area: "ショッピング", lat: 34.704376, lng: 135.195169, tags: "新神戸" },
-    { id: "32", name: "アトア（átoa）", area: "水族館", lat: 34.683174, lng: 135.193628, tags: "新港突堤 水族館" },
-    { id: "33", name: "市章山", area: "展望・自然", lat: 34.703278, lng: 135.180389, tags: "山 夜景" },
-    { id: "34", name: "錨山", area: "展望・自然", lat: 34.701826, lng: 135.179722, tags: "山 夜景" },
-    { id: "35", name: "堂徳山", area: "展望・自然", lat: 34.706198, lng: 135.182869, tags: "山" },
-    { id: "36", name: "バンドー神戸青少年科学館", area: "科学館・学習", lat: 34.666111, lng: 135.218611, tags: "ポートアイランド 科学館" },
-    { id: "37", name: "モザイク (mosaic)", area: "ベイエリア", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
-    { id: "38", name: "ハーバーセンター", area: "ショッピング", lat: 34.67833, lng: 135.18028, tags: "ハーバーランド" },
-    { id: "39", name: "プロメナ神戸", area: "ショッピング", lat: 34.679785, lng: 135.181007, tags: "ハーバーランド" },
-    { id: "40", name: "兵庫県立舞子公園", area: "展望・自然", lat: 34.631350, lng: 135.036650, tags: "公園・橋" },
-    { id: "41", name: "西宮神社", area: "歴史・文化", lat: 34.735680, lng: 135.334620, tags: "神社" },
-    { id: "42", name: "海遊館", area: "港・ウォーターフロント", lat: 34.654510, lng: 135.428990, tags: "水族館" },
-    { id: "43", name: "大阪城天守閣", area: "歴史・文化", lat: 34.687257, lng: 135.525855, tags: "城" },
-    { id: "44", name: "通天閣", area: "街歩き・展望", lat: 34.652499, lng: 135.506306, tags: "展望台" },
-    { id: "45", name: "戎橋（えびすばし）", area: "街歩き・グルメ", lat: 34.668725, lng: 135.501297, tags: "繁華街" },
-    { id: "46", name: "梅田スカイビル 空中庭園展望台", area: "展望・夜景", lat: 34.705505, lng: 135.489614, tags: "展望台" },
-    { id: "47", name: "ハルカス300（展望台）", area: "展望・夜景", lat: 34.646523, lng: 135.513577, tags: "展望台" },
-    { id: "48", name: "ユニバーサル・スタジオ・ジャパン", area: "テーマパーク", lat: 34.665442, lng: 135.432338, tags: "エンタメ" },
-    { id: "49", name: "兵庫県立公園あわじ花さじき", area: "展望・自然", lat: 34.597380, lng: 134.974680, tags: "花畑・展望" },
-    { id: "50", name: "伊弉諾神宮", area: "歴史・文化", lat: 34.455780, lng: 134.863420, tags: "神社・歴史" },
-    { id: "51", name: "洲本城跡", area: "歴史・文化", lat: 34.337280, lng: 134.906120, tags: "城跡・展望" },
-    { id: "52", name: "淡路ファームパーク イングランドの丘", area: "展望・自然", lat: 34.287420, lng: 134.787840, tags: "動物・公園" },
-    { id: "53", name: "うずしおクルーズ", area: "港・ウォーターフロント", lat: 34.244950, lng: 134.716320, tags: "クルーズ・海" },
-    { id: "54", name: "大阪市中央公会堂", area: "歴史・建築", lat: 34.694129, lng: 135.504635, tags: "中之島 建築 歴史" },
-    { id: "55", name: "中之島公園", area: "庭園・自然", lat: 34.694078, lng: 135.509495, tags: "中之島 公園 夜景" },
-    { id: "56", name: "大阪中之島美術館", area: "美術館", lat: 34.693221, lng: 135.492286, tags: "中之島 美術館" },
-    { id: "57", name: "大阪天満宮", area: "神社仏閣", lat: 34.696726, lng: 135.513031, tags: "南森町 神社" },
-    { id: "58", name: "天神橋筋商店街", area: "グルメ・街並み", lat: 34.700167, lng: 135.510644, tags: "天満 商店街 食べ歩き" },
-    { id: "59", name: "道頓堀", area: "グルメ・街並み", lat: 34.668706, lng: 135.501319, tags: "難波 ミナミ 繁華街" },
-    { id: "60", name: "なんばパークス", area: "ショッピング", lat: 34.661693, lng: 135.501577, tags: "難波 ショッピング 庭園" },
-    { id: "61", name: "新世界", area: "グルメ・街並み", lat: 34.651594, lng: 135.506214, tags: "天王寺 繁華街 食べ歩き" },
-    { id: "62", name: "天王寺動物園", area: "動物園", lat: 34.651205, lng: 135.509080, tags: "天王寺 動物園" },
-    { id: "63", name: "天保山ハーバービレッジ", area: "ベイエリア", lat: 34.655644, lng: 135.432693, tags: "大阪港 ベイエリア 観覧車" },
-    { id: "64", name: "万博記念公園", area: "庭園・自然", lat: 34.808733, lng: 135.532265, tags: "吹田 太陽の塔 公園" },
-    { id: "65", name: "国立民族学博物館", area: "博物館・展示", lat: 34.812422, lng: 135.535998, tags: "吹田 博物館" },
-    { id: "66", name: "百舌鳥古墳群", area: "歴史・文化", lat: 34.564681, lng: 135.487234, tags: "堺 古墳 世界遺産" },
-    { id: "67", name: "尼崎城", area: "歴史・建築", lat: 34.7155, lng: 135.4235, tags: "尼崎 城 歴史" },
-    { id: "68", name: "尼崎中央商店街", area: "グルメ・街並み", lat: 34.7183, lng: 135.4178, tags: "尼崎 商店街 食べ歩き" },
-    { id: "69", name: "尼崎えびす神社", area: "神社仏閣", lat: 34.7212, lng: 135.4165, tags: "尼崎 神社 えびす" },
-    { id: "70", name: "阪急西宮ガーデンズ 本館", area: "ショッピング", lat: 34.7458, lng: 135.3618, tags: "西宮北口 ショッピング 庭園" },
-    { id: "71", name: "甲子園歴史館", area: "博物館・展示", lat: 34.7212, lng: 135.3616, tags: "甲子園 野球 歴史館" },
-    { id: "72", name: "北山緑化植物園", area: "庭園・自然", lat: 34.7695, lng: 135.3312, tags: "西宮 植物園 自然" },
-    { id: "73", name: "夙川公園", area: "庭園・自然", lat: 34.7405, lng: 135.3422, tags: "夙川 公園 桜 散歩" },
-    { id: "74", name: "兵庫県立甲山森林公園", area: "展望・自然", lat: 34.7698, lng: 135.3448, tags: "甲山 森林公園 ハイキング" },
-    { id: "75", name: "魚の棚商店街（うおんたな）", area: "グルメ・街並み", lat: 34.6476, lng: 134.9912, tags: "明石 商店街 食べ歩き" },
-    { id: "76", name: "高砂海浜公園", area: "展望・自然", lat: 34.7397, lng: 134.7963, tags: "高砂 公園 海" },
-    { id: "77", name: "姫路市立水族館", area: "水族館", lat: 34.8194, lng: 134.6776, tags: "姫路 手柄山 水族館" },
-    { id: "78", name: "的形海水浴場・潮干狩場", area: "展望・自然", lat: 34.7779, lng: 134.7365, tags: "姫路 海水浴場 海" },
-    { id: "79", name: "家島（いえしま）", area: "展望・自然", lat: 34.6736, lng: 134.5269, tags: "姫路 離島 クルーズ 海" },
-    { id: "80", name: "赤穂御崎（きらきら坂）", area: "展望・自然", lat: 34.7254, lng: 134.4052, tags: "赤穂 岬 カフェ 海" }
-  ];
+let allSpots = [];
 let activeAreaFilter = "all";
 // エリア絞り込みを切り替えた直後の loadPlaces でだけ、結果が画面内に入るよう地図を合わせる
 let pendingAreaFit = false;
@@ -462,10 +381,11 @@ const knownApiCategories = new Set();
 function getAreaFilterOptions() {
   const seen = new Set();
   const options = [];
-  kobeSpots.forEach((s) => {
-    if (s.area && !seen.has(s.area)) {
-      seen.add(s.area);
-      options.push(s.area);
+  allSpots.forEach((s) => {
+    const cat = typeof s.category === "string" ? s.category.trim() : "";
+    if (cat && !seen.has(cat)) {
+      seen.add(cat);
+      options.push(cat);
     }
   });
   knownApiCategories.forEach((cat) => {
@@ -508,9 +428,6 @@ function renderAreaFilterChips() {
     container.appendChild(createChip(cat, localizeSpotName(cat)));
   });
 }
-
-const kobeMarkers = L.layerGroup().addTo(map);
-const kobeMarkerEntries = [];
 
 // 通常スポットに使う青いピンアイコン
 const defaultPinIcon = L.icon({
@@ -574,17 +491,14 @@ function forceMarkerDomSize(marker, isLarge) {
 }
 
 function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
-  const allMarkers = [
-    ...kobeMarkerEntries.map((e) => e.marker),
-    ...apiMarkerEntries.map((e) => e.marker)
-  ];
+  const allMarkers = spotMarkerEntries.map((e) => e.marker);
 
   allMarkers.forEach((m) => {
     const meta = m._pinMeta || {};
     const shouldBeLarge = Boolean(targetLatLng && isSameSpotLatLng(m.getLatLng(), targetLatLng));
 
     if (meta.isAcquired) {
-      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge));
+      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge, meta.badgeImagePath || ""));
     } else {
       m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
       requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
@@ -614,74 +528,24 @@ const acquiredPinIcon = L.icon({
 });
 
 const acquiredSpotIds = new Set();
-const badgeImageMap = {}; // { "1": "assets/badges/spot_01.png", ... }
+const badgeImageMap = {}; // { "1": "assets/badges/spot_01.png", ... } (APIから取得)
 const badgeIconCache = new Map();
 
-function splitSqlValuesSimple(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
-    }
-    return v === "NULL" ? null : v;
-  });
-}
-
-async function loadBadgeSqlMap() {
-  try {
-    const res = await fetch("badge.sql");
-    if (!res.ok) return;
-    const sql = await res.text();
-    const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-
-    const registerRow = (cols) => {
-      const id = Number(cols[0]);
-      if (!id || id < 1) return;
-      const col3 = cols[3] || "";
-      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/")) {
-        badgeImageMap[String(id)] = col3;
-      }
-    };
-
-    const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-    let vMatch;
-    while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-      const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
-      for (const rowStr of rowMatches) {
-        registerRow(splitSqlValuesSimple(rowStr.slice(1, -1)));
-      }
-    }
-
-    const selectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-    let sMatch;
-    while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
-      registerRow(splitSqlValuesSimple(sMatch[1]));
-    }
-
-    badgeIconCache.clear();
-    if (acquiredSpotIds.size > 0) {
-      loadPlaces(false);
-    }
-  } catch (err) {
-    console.warn("badge.sql 読み込みスキップ:", err);
+function resolveBadgeImageUrl(spotId, badgeImagePath = "") {
+  if (badgeImagePath && String(badgeImagePath).trim() !== "") {
+    return String(badgeImagePath).trim();
   }
-}
-
-function resolveBadgeImageUrl(spotId, spotName = "") {
   const numId = Number(spotId);
   const key = String(numId);
   if (badgeImageMap[key]) {
     return badgeImageMap[key];
   }
-  const foundSpot = kobeSpots.find(s => Number(s.id) === numId);
-  const resolvedName = spotName || foundSpot?.name || "";
   const paddedId = String(numId).padStart(2, "0");
   return `assets/badges/spot_${paddedId}.png`;
 }
 
-function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
-  const imgUrl = resolveBadgeImageUrl(spotId, spotName);
+function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false, badgeImagePath = "") {
+  const imgUrl = resolveBadgeImageUrl(spotId, badgeImagePath);
   const cacheKey = `${Number(spotId)}_${imgUrl}_${isHighlighted ? "1" : "0"}`;
   if (badgeIconCache.has(cacheKey)) {
     return badgeIconCache.get(cacheKey);
@@ -781,20 +645,8 @@ async function loadAcquiredSpotIds() {
   }
 }
 
-function refreshKobeSpotPopups(userPos = null) {
-  kobeMarkerEntries.forEach(({ spot, marker }) => {
-    const popupEl = buildSpotPopupElement({
-      spotId: spot.id,
-      name: spot.name,
-      lat: spot.lat,
-      lng: spot.lng,
-      allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
-      userPos
-    });
-    marker.setPopupContent(popupEl);
-  });
-
-  apiMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
+function refreshSpotPopups(userPos = null) {
+  spotMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
     const popupEl = buildSpotPopupElement({
       spotId: spot.spot_id,
       name: spot.name,
@@ -808,74 +660,12 @@ function refreshKobeSpotPopups(userPos = null) {
   });
 }
 
-function renderKobeSpots(highlightedKeys = null) {
-  kobeMarkers.clearLayers();
-  kobeMarkerEntries.length = 0;
-
-  kobeSpots.forEach((spot) => {
-    if (activeAreaFilter !== "all" && spot.area !== activeAreaFilter) {
-      return;
-    }
-
-    const key = `kobe_${spot.id}_${spot.name}`;
-    const spotLatLng = L.latLng(spot.lat, spot.lng);
-    const isMatched =
-      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
-      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
-    const isAcquired = acquiredSpotIds.has(Number(spot.id));
-
-    let markerOptions;
-    if (isAcquired) {
-      markerOptions = { icon: getAcquiredBadgeIcon(spot.id, spot.name, isMatched) };
-    } else if (isMatched) {
-      markerOptions = { icon: defaultPinLargeIcon };
-    } else {
-      markerOptions = { icon: defaultPinIcon };
-    }
-
-    const marker = L.marker([spot.lat, spot.lng], markerOptions);
-    marker._pinMeta = {
-      key,
-      spotId: spot.id,
-      spotName: spot.name,
-      isAcquired
-    };
-
-    if (isMatched && typeof marker.setZIndexOffset === "function") {
-      marker.setZIndexOffset(1000);
-    }
-
-    const popupEl = buildSpotPopupElement({
-      spotId: spot.id,
-      name: spot.name,
-      lat: spot.lat,
-      lng: spot.lng,
-      allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
-      userPos: currentUserPos
-    });
-    marker.bindPopup(popupEl, {
-      maxWidth: 400,
-      closeButton: true,
-      autoPan: true
-    });
-    marker.addTo(kobeMarkers);
-
-    if (!isAcquired && isMatched) {
-      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
-    }
-
-    kobeMarkerEntries.push({ spot, marker, key });
-  });
-
-  return kobeMarkerEntries;
-}
-
 // =====================================
 // 2. PHP API設定 & 現在地（GPS）追跡
 // =====================================
 const API_URL = "api/spots.php";
 const markers = L.layerGroup().addTo(map);
-const apiMarkerEntries = [];
+const spotMarkerEntries = [];
 let requestNumber = 0;
 // =====================================
 // 検索前の地図位置・ズームを保存
@@ -927,8 +717,7 @@ map.on("popupclose", () => {
 
 function reopenPopupByKey(key) {
   if (!key) return;
-  const allEntries = [...kobeMarkerEntries, ...apiMarkerEntries];
-  const found = allEntries.find((e) => e.key === key);
+  const found = spotMarkerEntries.find((e) => e.key === key);
   if (found) {
     found.marker.openPopup();
   }
@@ -944,8 +733,6 @@ let gpsStatusMessage = null;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
-
-renderKobeSpots();
 
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
@@ -982,14 +769,14 @@ function updateUserLocation(lat, lng, centerMap = false) {
     }
   }
 
-  refreshKobeSpotPopups(currentUserPos);
+  refreshSpotPopups(currentUserPos);
 
   if (firstGpsFix || centerMap) {
     map.setView([lat, lng], 18);
     firstGpsFix = false;
     loadPlaces(false);
   }
-   refreshKobeSpotPopups(currentUserPos);
+  refreshSpotPopups(currentUserPos);
   updateChallengeableSpotDock();
 }
 
@@ -1008,7 +795,7 @@ if ("geolocation" in navigator) {
       gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
       if (!currentUserPos) {
         // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
-        refreshKobeSpotPopups(null);
+        refreshSpotPopups(null);
       }
     },
     {
@@ -1065,50 +852,63 @@ function normalizePlaceName(str = "") {
     .trim();
 }
 
-// 登録名と各言語の表示名を、画面の言語に関係なく検索する。
+// 登録名と各言語の表示名・都道府県・市区町村・タグを、画面の言語に関係なく検索する。
 function findRegisteredPins(query, targets) {
   const term = normalizePlaceName(query);
   if (!term) return [];
   const exact = [];
   const partial = [];
+  const tokens = String(query || "")
+    .trim()
+    .split(/\s+/)
+    .map(normalizePlaceName)
+    .filter(Boolean);
+
   for (const target of targets) {
     const names = [target.name, ...(window.KobeMessages?.[target.name] || [])];
     if (target.name === "神戸ポートタワー") names.push("神户港口塔", "神戶港塔");
-    const normalized = names.map(normalizePlaceName);
-    if (normalized.includes(term)) exact.push(target);
-    else if (normalized.some(name => name.includes(term))) partial.push(target);
+    const normalizedNames = names.map(normalizePlaceName).filter(Boolean);
+
+    const geoAndTagFields = [
+      target.prefecture,
+      target.city,
+      `${target.prefecture || ""}${target.city || ""}`,
+      target.tags,
+      ...String(target.tags || "").split(/\s+/)
+    ]
+      .map(normalizePlaceName)
+      .filter(Boolean);
+
+    if (normalizedNames.includes(term)) {
+      exact.push(target);
+      continue;
+    }
+
+    const allHaystacks = [...normalizedNames, ...geoAndTagFields];
+    if (allHaystacks.some((val) => val.includes(term))) {
+      partial.push(target);
+    } else if (
+      tokens.length > 1 &&
+      tokens.every((tok) => allHaystacks.some((val) => val.includes(tok)))
+    ) {
+      partial.push(target);
+    }
   }
   return exact.length ? exact : partial;
 }
 
-function getAllRegisteredPinTargets(apiSpotsList = []) {
-  const targets = [];
-
-  kobeSpots.forEach((spot) => {
-    targets.push({
-      source: "kobe",
-      key: `kobe_${spot.id}_${spot.name}`,
-      id: spot.id,
-      name: spot.name,
-      area: spot.area || "",
-      lat: Number(spot.lat),
-      lng: Number(spot.lng)
-    });
-  });
-
-  apiSpotsList.forEach((spot) => {
-    targets.push({
-      source: "api",
-      key: `api_${spot.spot_id}_${spot.name || ""}`,
-      id: spot.spot_id,
-      name: spot.name || "",
-      area: spot.category || "",
-      lat: Number(spot.latitude),
-      lng: Number(spot.longitude)
-    });
-  });
-
-  return targets;
+function getAllRegisteredPinTargets(spotsList = []) {
+  return spotsList.map((spot) => ({
+    key: `spot_${spot.spot_id}`,
+    id: spot.spot_id,
+    name: spot.name || "",
+    area: typeof spot.category === "string" ? spot.category.trim() : "",
+    prefecture: spot.prefecture || "",
+    city: spot.city || "",
+    tags: spot.tags || "",
+    lat: Number(spot.latitude),
+    lng: Number(spot.longitude)
+  }));
 }
 
 function matchPinFromExternalResult(extItem, pinTargets) {
@@ -1165,11 +965,15 @@ async function searchExternalPlaces(queryText) {
   return await res.json();
 }
 
-function renderApiSpots(spots = [], highlightedKeys = null) {
+function renderSpots(spots = [], highlightedKeys = null) {
   markers.clearLayers();
-  apiMarkerEntries.length = 0;
+  spotMarkerEntries.length = 0;
 
   for (const spot of spots) {
+    const spotIdNum = Number(spot.spot_id);
+    if (spotIdNum > 0 && typeof spot.badge_image_path === "string" && spot.badge_image_path.trim() !== "") {
+      badgeImageMap[String(spotIdNum)] = spot.badge_image_path.trim();
+    }
     const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
     if (spotCategory) {
       knownApiCategories.add(spotCategory);
@@ -1185,16 +989,17 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       continue;
     }
 
-    const key = `api_${spot.spot_id}_${spot.name || ""}`;
+    const key = `spot_${spot.spot_id}`;
     const spotLatLng = L.latLng(spot.latitude, spot.longitude);
     const isMatched =
       (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
       (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
+    const badgeImagePath = typeof spot.badge_image_path === "string" ? spot.badge_image_path.trim() : "";
 
     let markerOptions;
     if (isAcquired) {
-      markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched) };
+      markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched, badgeImagePath) };
     } else if (isMatched) {
       markerOptions = { icon: defaultPinLargeIcon };
     } else {
@@ -1206,6 +1011,8 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       key,
       spotId: spot.spot_id,
       spotName: spot.name,
+      badgeName: spot.badge_name || "",
+      badgeImagePath,
       isAcquired
     };
 
@@ -1241,7 +1048,7 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
     }
 
     const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
-    apiMarkerEntries.push(entry);
+    spotMarkerEntries.push(entry);
     visibleEntries.push(entry);
   }
 
@@ -1265,18 +1072,7 @@ async function loadPlaces(isSearchSubmit = false) {
     searchNoResultMessage = null;
   }
 
-  const bounds = map.getBounds();
-  const bbox = [
-    bounds.getWest(),
-    bounds.getSouth(),
-    bounds.getEast(),
-    bounds.getNorth()
-  ].join(",");
-
   const params = new URLSearchParams({ q: "" });
-  if (!rawKeyword && activeAreaFilter === "all") {
-    params.append("bbox", bbox);
-  }
   if (currentUserPos) {
     params.append("user_lat", currentUserPos.lat);
     params.append("user_lng", currentUserPos.lng);
@@ -1289,7 +1085,7 @@ async function loadPlaces(isSearchSubmit = false) {
   }
   if (searchButton) searchButton.disabled = true;
 
-  let fetchedApiSpots = [];
+  let fetchedApiSpots = null;
 
   try {
     try {
@@ -1297,7 +1093,10 @@ async function loadPlaces(isSearchSubmit = false) {
       if (response.ok) {
         const data = await response.json();
         if (thisRequest !== requestNumber) return;
-        fetchedApiSpots = Array.isArray(data.spots) ? data.spots : [];
+        if (Array.isArray(data.spots)) {
+          fetchedApiSpots = data.spots;
+          allSpots = data.spots;
+        }
       }
     } catch (error) {
       if (thisRequest !== requestNumber) return;
@@ -1306,16 +1105,21 @@ async function loadPlaces(isSearchSubmit = false) {
 
     if (thisRequest !== requestNumber) return;
 
+    const activeSpots = fetchedApiSpots !== null ? fetchedApiSpots : allSpots;
+
     // キーワードがある場合：まず登録ピンから照合し、見つからなければ外部検索APIで照合
     if (rawKeyword) {
       if (isSearchSubmit) {
         selectedLatLng = null;
       }
 
-      const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
+      const pinTargets = getAllRegisteredPinTargets(activeSpots).filter(
         pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
       );
-      const matches = findRegisteredPins(rawKeyword, pinTargets);
+      let matches = findRegisteredPins(rawKeyword, pinTargets);
+      if (!matches.length && searchQ && searchQ !== rawKeyword) {
+        matches = findRegisteredPins(searchQ, pinTargets);
+      }
       const matchedKeys = new Set(matches.map(pin => pin.key));
 
       if (!matchedKeys.size) {
@@ -1333,29 +1137,21 @@ async function loadPlaces(isSearchSubmit = false) {
           if (thisRequest !== requestNumber) return;
           suppressPopupRestore = true;
           console.error("外部検索エラー:", extError);
-          renderKobeSpots(new Set());
-          renderApiSpots(fetchedApiSpots, new Set());
+          renderSpots(activeSpots, new Set());
           if (status) {
             status.textContent = "外部検索の取得に失敗しました。";
           }
-          updateNearbySpotsList([], []);
+          updateNearbySpotsList([]);
           return;
         }
       }
 
-      renderKobeSpots(matchedKeys);
-      renderApiSpots(fetchedApiSpots, matchedKeys);
+      renderSpots(activeSpots, matchedKeys);
 
-      const matchedKobeEntries = kobeMarkerEntries.filter(({ spot }) =>
-        matchedKeys.has(`kobe_${spot.id}_${spot.name}`)
-      );
-      const matchedApiEntries = apiMarkerEntries.filter((e) =>
+      const matchedEntries = spotMarkerEntries.filter((e) =>
         matchedKeys.has(e.key)
       );
-      const allMatchedMarkers = [
-        ...matchedKobeEntries.map((e) => e.marker),
-        ...matchedApiEntries.map((e) => e.marker)
-      ];
+      const allMatchedMarkers = matchedEntries.map((e) => e.marker);
       // =====================================
 // 検索結果が0件なら通常表示に戻す
 // =====================================
@@ -1373,8 +1169,7 @@ if (allMatchedMarkers.length === 0) {
   }
 
   // 通常のピン表示に戻す
-  renderKobeSpots(null);
-  renderApiSpots(fetchedApiSpots, null);
+  renderSpots(activeSpots, null);
 
   // 現在地があれば現在地を中心に戻す
   // なければ神戸中心部に戻す
@@ -1388,10 +1183,7 @@ if (allMatchedMarkers.length === 0) {
   }
 
   // 通常の近くのスポット一覧を再表示
-  updateNearbySpotsList(
-    kobeMarkerEntries,
-    apiMarkerEntries.map(e => e.marker)
-  );
+  updateNearbySpotsList(spotMarkerEntries);
 
   // 通常表示のサイズに戻す
   applyPinSizeToAllMarkers(null);
@@ -1432,10 +1224,7 @@ if (allMatchedMarkers.length === 0) {
               ? `「${rawKeyword}」に${allMatchedMarkers.length}件ヒットしました（登録ピン対象）`
               : "登録されているピンの中に該当する場所はありません。";
         }
-        updateNearbySpotsList(
-          matchedKobeEntries,
-          matchedApiEntries.map((e) => e.marker)
-        );
+        updateNearbySpotsList(matchedEntries);
         if (selectedLatLng) {
           applyPinSizeToAllMarkers(selectedLatLng);
         }
@@ -1444,18 +1233,14 @@ if (allMatchedMarkers.length === 0) {
     }
 
     // キーワードなしの場合：通常表示（selectedLatLng は維持）
-    renderKobeSpots(null);
-    renderApiSpots(fetchedApiSpots, null);
+    renderSpots(activeSpots, null);
 
     // エリア絞り込み直後のみ、絞り込み結果が画面内に入るよう地図を移動する
     // （地図の移動・拡大のたびに呼ばれる通常の再描画では行わない）
     if (pendingAreaFit) {
       pendingAreaFit = false;
       if (activeAreaFilter !== "all") {
-        const visibleMarkers = [
-          ...kobeMarkerEntries.map((e) => e.marker),
-          ...apiMarkerEntries.map((e) => e.marker)
-        ];
+        const visibleMarkers = spotMarkerEntries.map((e) => e.marker);
         if (visibleMarkers.length === 1) {
           map.setView(visibleMarkers[0].getLatLng(), 16);
         } else if (visibleMarkers.length > 1) {
@@ -1468,17 +1253,14 @@ if (allMatchedMarkers.length === 0) {
     }
 
     if (thisRequest === requestNumber) {
-      const totalVisible = kobeMarkerEntries.length + apiMarkerEntries.length;
+      const totalVisible = spotMarkerEntries.length;
       if (status) {
         status.textContent =
           searchNoResultMessage ??
           (totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。");
       }
-      updateNearbySpotsList(
-        kobeMarkerEntries,
-        apiMarkerEntries.map((e) => e.marker)
-      );
-       updateChallengeableSpotDock();
+      updateNearbySpotsList(spotMarkerEntries);
+      updateChallengeableSpotDock();
       if (selectedLatLng) {
         applyPinSizeToAllMarkers(selectedLatLng);
       }
@@ -1524,7 +1306,6 @@ map.on("moveend", () => {
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
-loadBadgeSqlMap();
 renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
@@ -1542,7 +1323,7 @@ document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
     setTimeout(() => {
       renderAreaFilterChips();
-      refreshKobeSpotPopups(currentUserPos);
+      refreshSpotPopups(currentUserPos);
       loadPlaces(false);
     }, 0);
   }
@@ -1551,7 +1332,7 @@ document.addEventListener("change", (event) => {
 // =====================================
 // 近くの観光スポット一覧を更新
 // =====================================
-function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
+function updateNearbySpotsList(entries = []) {
   const listEl = document.getElementById("nearby-list");
   if (!listEl) return;
 
@@ -1571,29 +1352,11 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
 
   const items = [];
 
-  // 神戸登録スポット
-  kobeEntries.forEach(({ spot, marker }) => {
-    const dist = baseLatLng.distanceTo([spot.lat, spot.lng]);
+  entries.forEach(({ spot, marker }) => {
+    const dist = baseLatLng.distanceTo([spot.latitude, spot.longitude]);
 
     items.push({
-      name: spot.name,
-      distance: dist,
-      marker
-    });
-  });
-
-  // API登録スポット
-  apiMarkers.forEach((marker) => {
-    const latLng = marker.getLatLng();
-    const dist = baseLatLng.distanceTo(latLng);
-
-    const popupEl = marker.getPopup()?.getContent();
-    const titleText =
-      popupEl?.querySelector?.(".tourism-title")?.textContent ||
-      "観光スポット";
-
-    items.push({
-      name: titleText,
+      name: spot.name || "観光スポット",
       distance: dist,
       marker
     });
@@ -1671,10 +1434,7 @@ function updateChallengeableSpotDock() {
         return;
     }
 
-    const allEntries = [
-        ...(kobeMarkerEntries || []),
-        ...(apiMarkerEntries || [])
-    ];
+    const allEntries = spotMarkerEntries || [];
 
     const spots = [];
 

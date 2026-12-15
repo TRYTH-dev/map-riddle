@@ -256,7 +256,7 @@
       }
     }
 
-    // 共通 SQL 行分割＆spots パース（D3/D5/D6 用）
+    // 共通 距離計算＆API経由spots取得（D3/D5/D6 用）
     const calculateDistanceMeters = (lat1, lng1, lat2, lng2) => {
       const earthRadiusM = 6371000;
       const toRad = (deg) => (deg * Math.PI) / 180;
@@ -268,45 +268,11 @@
       return earthRadiusM * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
     };
 
-    const splitSqlValues = (str) =>
-      (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map((v) => {
-        const t = v.trim();
-        if ((t.startsWith("'") && t.endsWith("'")) || (t.startsWith('"') && t.endsWith('"'))) {
-          const q = t[0];
-          return t.slice(1, -1).replace(new RegExp(q + q, "g"), q);
-        }
-        return t === "NULL" ? null : t;
-      });
-
     let cachedSpotsPromise = null;
     const loadUnifiedSpots = () => {
       if (cachedSpotsPromise) return cachedSpotsPromise;
       cachedSpotsPromise = (async () => {
         const byId = new Map();
-        try {
-          const seedRes = await fetch("/seed_spots_quiz.sql", { cache: "no-store" });
-          if (seedRes.ok) {
-            const sql = await seedRes.text();
-            const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-            const spotsRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?spots[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-            let m;
-            while ((m = spotsRegex.exec(cleanSql)) !== null) {
-              const rows = m[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
-              for (const rowStr of rows) {
-                const cols = splitSqlValues(rowStr.slice(1, -1));
-                const id = Number(cols[0]);
-                const lat = Number(cols[4]);
-                const lng = Number(cols[5]);
-                if (id > 0 && Number.isFinite(lat) && Number.isFinite(lng)) {
-                  byId.set(id, { id, name: cols[1] || `Spot ${id}`, lat, lng, source: "seed" });
-                }
-              }
-            }
-          }
-        } catch (err) {
-          console.warn("Debug seed spots load failed:", err);
-        }
-
         try {
           const apiRes = await fetch("/api/spots.php", { credentials: "include", cache: "no-store" });
           if (apiRes.ok) {
