@@ -391,8 +391,11 @@
   function renderMeta(meta, lang) {
     if (!meta || typeof meta !== 'object') return;
 
-    const spotCount = liveSpotCount !== null ? liveSpotCount : Number(meta.spotCount);
-    applySpotCount(spotCount, lang);
+    // スポット数は health 取得後にのみ表示する。
+    // 取得前・取得失敗時は初期表示の「—」を維持し、古い件数を表示しない。
+    if (liveSpotCount !== null) {
+      applySpotCount(liveSpotCount, lang);
+    }
 
     const providerText = pickLocalized(meta.provider, lang);
     if (providerText) {
@@ -564,7 +567,7 @@
         }
       })
       .catch(() => {
-        // 取得できない場合は lp-updates.json のスポット数を維持
+        // 取得できない場合は初期表示の「—」を維持（誤った件数を表示しない）
       });
   }
 
