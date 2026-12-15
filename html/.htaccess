@@ -12,3 +12,12 @@ RewriteRule ^ - [L]
 
 # 3. それ以外（.html や存在しないパスへのアクセス）は router.php に流す
 RewriteRule ^ router.php [L]
+
+# 4. Service Worker と Web App Manifest はキャッシュさせず、毎回再検証させる
+#    sw.js 自体がキャッシュされると SW の更新が既存ブラウザに届かなくなるため。
+#    manifest.json も PWA の更新検知の対象になるため、あわせて対象にする。
+<IfModule mod_headers.c>
+<FilesMatch "^(sw\.js|manifest\.json)$">
+    Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
