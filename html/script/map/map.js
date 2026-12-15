@@ -909,6 +909,9 @@ function restoreSearchReturnView() {
 // 再描画（loadPlaces）でマーカーが作り直されても、開いているポップアップを
 // 同じスポットで開き直すための追跡状態
 let openPopupMarkerKey = null;
+// 検索クリアなど「意図的にポップアップを閉じた」直後の loadPlaces で
+// 復元が走らないようにするためのフラグ（loadPlaces の開始時に消費される）
+let suppressNextPopupRestore = false;
 map.on("popupopen", (e) => {
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
@@ -1244,7 +1247,8 @@ async function loadPlaces(isSearchSubmit = false) {
   const thisRequest = ++requestNumber;
   // 再描画で閉じてしまうポップアップの復元用に、開いているスポットを控える
   const popupKeyToRestore = openPopupMarkerKey;
-  let suppressPopupRestore = false;
+  let suppressPopupRestore = suppressNextPopupRestore;
+  suppressNextPopupRestore = false;
   const rawKeyword = keyword ? keyword.value.trim() : "";
 
   const searchQ = rawKeyword
@@ -1472,10 +1476,13 @@ if (allMatchedMarkers.length === 0) {
     }
     // 再描画でポップアップが閉じた場合のみ、同じスポットで開き直す
     // （検索で別スポットのポップアップが開いている場合はそちらを優先する）
+    // 検索欄が空のときは復元しない（検索クリア後に開き直さないための保険）
+    const keywordIsEmpty = !keyword || keyword.value.trim() === "";
     if (
       thisRequest === requestNumber &&
       popupKeyToRestore &&
       !suppressPopupRestore &&
+      !keywordIsEmpty &&
       !openPopupMarkerKey
     ) {
       reopenPopupByKey(popupKeyToRestore);
@@ -1896,6 +1903,10 @@ if (keyword) {
       selectedLatLng = null;
 
       // ② 開いているポップアップを閉じる
+      //    closePopup() の副作用（popupclose イベントで追跡キーが消えること）だけに頼らず、
+      //    追跡キーを明示的に消し、次の loadPlaces で復元が走らないようにする
+      suppressNextPopupRestore = true;
+      openPopupMarkerKey = null;
       map.closePopup();
 
       // ③ すべてのピンを通常サイズに戻す
