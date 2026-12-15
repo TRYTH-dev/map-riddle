@@ -106,6 +106,8 @@ function resolveBadgeImagePath(int $spotId, ?string $dbImageUrl): string
     return $defaultMap[$spotId] ?? sprintf('assets/badges/spot_%02d.png', $spotId);
 }
 
+require_once __DIR__ . '/lib/spot_master.php';
+
 /**
  * テーブル存在チェック（未作成テーブルがあってもエラーで落とさないため）
  */
@@ -416,11 +418,22 @@ try {
             ], JSON_UNESCAPED_UNICODE);
             break;
 
+        // -----------------------------------------------------------------
+        // 5. スタンプ帳向け全スポット＋分類メタデータ一覧を取得（クイズ・正答除外）
+        // GET /api/app_get_data.php?type=stamps
+        // -----------------------------------------------------------------
+        case 'stamps':
+            echo json_encode([
+                'status' => 'success',
+                'data'   => fetchSpotsMaster($pdo),
+            ], JSON_UNESCAPED_UNICODE);
+            break;
+
         default:
             http_response_code(400);
             echo json_encode([
                 'status'  => 'error',
-                'message' => '不正な type パラメータです（spots / spot / user_progress / areas）',
+                'message' => '不正な type パラメータです（spots / spot / stamps / user_progress / areas）',
             ], JSON_UNESCAPED_UNICODE);
             break;
     }
