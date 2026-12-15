@@ -1863,6 +1863,17 @@ list.addEventListener("touchmove", (event) => {
     });
 
     dock.appendChild(list);
+
+    // 件数が少なく内容が収まる場合は、内容の高さに合わせて縮めて下部の余白を残さない
+    // （高さは保存値か既定180pxで固定されるため、そのままだと余った分が空白になる）
+    const itemsHeight = Array.from(list.children).reduce(
+        (sum, el) => sum + el.offsetHeight + 6,
+        0
+    );
+    const contentHeight = 20 + heading.offsetHeight + itemsHeight;
+    if (contentHeight < currentHeight) {
+        dock.style.height = `${contentHeight}px`;
+    }
 }
 
 // =====================================
