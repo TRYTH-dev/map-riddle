@@ -1,5 +1,56 @@
 let appData = null;
-let activeCategoryId = "all";
+
+// 地方（9区分）と47都道府県（JISコード順）の定義
+const REGION_PREFECTURES = [
+  { region: "北海道", prefectures: ["北海道"] },
+  { region: "東北", prefectures: ["青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県"] },
+  { region: "関東", prefectures: ["茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県"] },
+  { region: "中部", prefectures: ["新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県", "静岡県", "愛知県"] },
+  { region: "近畿", prefectures: ["三重県", "滋賀県", "京都府", "大阪府", "兵庫県", "奈良県", "和歌山県"] },
+  { region: "中国", prefectures: ["鳥取県", "島根県", "岡山県", "広島県", "山口県"] },
+  { region: "四国", prefectures: ["徳島県", "香川県", "愛媛県", "高知県"] },
+  { region: "九州", prefectures: ["福岡県", "佐賀県", "長崎県", "熊本県", "大分県", "宮崎県", "鹿児島県"] },
+  { region: "沖縄", prefectures: ["沖縄県"] }
+];
+
+const PREFECTURE_META = (() => {
+  const map = new Map();
+  let jisCode = 1;
+  REGION_PREFECTURES.forEach((group, regionIndex) => {
+    group.prefectures.forEach((pref) => {
+      map.set(pref, {
+        region: group.region,
+        regionIndex,
+        jisCode: jisCode++
+      });
+    });
+  });
+  return map;
+})();
+
+const viewState = {
+  browseMode: "prefectures", // "prefectures" | "prefecture" | "all"
+  selectedPrefecture: null,
+  searchQuery: "",
+  statusFilter: "all" // "all" | "collected" | "uncollected"
+};
+
+function isFilterActive() {
+  return viewState.searchQuery.trim() !== "" || viewState.statusFilter !== "all";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function normalizeSearchText(value) {
+  return String(value || "").normalize("NFKC").toLowerCase();
+}
 
 function localizeBadgeText(primaryText, fallbackText = "") {
   if (typeof KobeLanguage === "undefined" || typeof KobeLanguage.text !== "function") {
@@ -40,68 +91,12 @@ function mergeUserBadgesToLocalStorage(data, spotById) {
 }
 
 function renderBadgeLoadError(message, showRetry = true) {
-  const grid = document.getElementById("stamp-grid");
-  if (!grid) return;
+  const container = document.getElementById("stamp-view");
+  if (!container) return;
   const retryHtml = showRetry
     ? `<button type="button" onclick="window.location.reload()" class="mt-3 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 cursor-pointer">再読み込み</button>`
     : "";
-  grid.innerHTML = `<div class="col-span-full py-10 px-4 text-center bg-white rounded-xl border border-red-200 text-red-600 text-sm font-medium">${message}${retryHtml ? `<div>${retryHtml}</div>` : ""}</div>`;
-}
-
-// スポット定義からフィルタータブ用カテゴリを構築
-function buildStampCategories(stampsData) {
-  const namedCategoryMap = new Map();
-  let maxCategoryId = 0;
-
-  stampsData.forEach((spot) => {
-    const rawCat = typeof spot.stamp_category === "string" ? spot.stamp_category.trim() : "";
-    const catId = spot.stamp_category_id !== null && spot.stamp_category_id !== undefined
-      ? Number(spot.stamp_category_id)
-      : NaN;
-
-    if (rawCat && Number.isFinite(catId) && catId > 0) {
-      if (!namedCategoryMap.has(catId)) {
-        namedCategoryMap.set(catId, { id: catId, name: rawCat });
-      }
-      if (catId > maxCategoryId) {
-        maxCategoryId = catId;
-      }
-    }
-  });
-
-  const numberedCategories = Array.from(namedCategoryMap.values()).sort((a, b) => a.id - b.id);
-
-  const prefectureCategoryMap = new Map();
-  let nextPrefCategoryId = maxCategoryId + 1;
-
-  stampsData.forEach((spot) => {
-    const rawCat = typeof spot.stamp_category === "string" ? spot.stamp_category.trim() : "";
-    const catId = spot.stamp_category_id !== null && spot.stamp_category_id !== undefined
-      ? Number(spot.stamp_category_id)
-      : NaN;
-
-    if (!rawCat || !Number.isFinite(catId) || catId <= 0) {
-      const prefName = (typeof spot.prefecture === "string" ? spot.prefecture.trim() : "") || "その他";
-      if (!prefectureCategoryMap.has(prefName)) {
-        prefectureCategoryMap.set(prefName, { id: nextPrefCategoryId++, name: prefName });
-      }
-    }
-  });
-
-  return {
-    categories: [...numberedCategories, ...Array.from(prefectureCategoryMap.values())],
-    resolveCategoryId(spot) {
-      const rawCat = typeof spot.stamp_category === "string" ? spot.stamp_category.trim() : "";
-      const catId = spot.stamp_category_id !== null && spot.stamp_category_id !== undefined
-        ? Number(spot.stamp_category_id)
-        : NaN;
-      if (rawCat && Number.isFinite(catId) && catId > 0) {
-        return catId;
-      }
-      const prefName = (typeof spot.prefecture === "string" ? spot.prefecture.trim() : "") || "その他";
-      return prefectureCategoryMap.get(prefName)?.id ?? 0;
-    }
-  };
+  container.innerHTML = `<div class="py-10 px-4 text-center bg-white rounded-xl border border-red-200 text-red-600 text-sm font-medium">${escapeHtml(message)}${retryHtml ? `<div>${retryHtml}</div>` : ""}</div>`;
 }
 
 // 1. データ取得（API のスポットマスターと DB 獲得状況を並列取得）
@@ -160,30 +155,37 @@ async function loadData() {
     saved = {};
   }
 
-  const { categories, resolveCategoryId } = buildStampCategories(stampsData);
-
   appData = {
-    categories,
     stamps: stampsData.map((spot) => {
       const id = Number(spot.id);
       const idStr = String(id);
       const hit = saved[idStr];
       const paddedId = idStr.padStart(2, "0");
       const name = String(spot.name || "");
-      const city = String(spot.city || "");
-      const shortArea = String(spot.short_area || city || "");
+      const prefecture = String(spot.prefecture || "").trim();
+      const city = String(spot.city || "").trim();
+      const stampCategory = typeof spot.stamp_category === "string" ? spot.stamp_category.trim() : "";
+      const rawCatId = spot.stamp_category_id !== null && spot.stamp_category_id !== undefined
+        ? Number(spot.stamp_category_id)
+        : NaN;
+      const stampCategoryId = Number.isFinite(rawCatId) && rawCatId > 0 ? rawCatId : null;
+      const shortArea = String(spot.short_area || city || "").trim();
+      const subAreaKey = stampCategory || shortArea || city || "その他";
+
       const baseEntry = {
         id,
-        categoryId: resolveCategoryId(spot),
         name,
         canonicalName: name,
         description: String(spot.description || ""),
         shortArea,
+        stampCategory,
+        stampCategoryId,
+        subAreaKey,
         icon: String(spot.icon || "🏅"),
         lat: Number(spot.latitude),
         lng: Number(spot.longitude),
         tags: String(spot.tags || ""),
-        prefecture: String(spot.prefecture || ""),
+        prefecture,
         city
       };
 
@@ -205,25 +207,185 @@ async function loadData() {
   };
 
   renderApp();
-  if (dbApiError) {
-    const grid = document.getElementById("stamp-grid");
-    if (grid) {
-      grid.insertAdjacentHTML(
-        "afterbegin",
-        `<div id="badge-sync-error" class="col-span-full px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2"><span>サーバーから獲得情報を取得できませんでした。</span><button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded-md bg-amber-600 text-white font-semibold shrink-0 cursor-pointer">再読み込み</button></div>`
-      );
+  const errorSlot = document.getElementById("badge-sync-error-slot");
+  if (errorSlot) {
+    if (dbApiError) {
+      errorSlot.classList.remove("hidden");
+      errorSlot.innerHTML = `<div id="badge-sync-error" class="px-3 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs flex items-center justify-between gap-2"><span>サーバーから獲得情報を取得できませんでした。</span><button type="button" onclick="window.location.reload()" class="px-2.5 py-1 rounded-md bg-amber-600 text-white font-semibold shrink-0 cursor-pointer">再読み込み</button></div>`;
+    } else {
+      errorSlot.classList.add("hidden");
+      errorSlot.innerHTML = "";
     }
   }
 }
 
-// 2. 画面全体の描画更新
-function renderApp() {
-  renderSummary();
-  renderFilters();
-  renderStamps();
+// 2. グルーピング・フィルタの純粋関数群
+function buildPrefectureStats(prefectureName, stamps) {
+  const total = stamps.length;
+  const collected = stamps.filter(s => s.isCollected).length;
+  const remaining = total - collected;
+  const percent = total > 0 ? Math.round((collected / total) * 100) : 0;
+  return {
+    prefecture: prefectureName,
+    stamps,
+    total,
+    collected,
+    remaining,
+    percent,
+    isCompleted: total > 0 && remaining === 0
+  };
 }
 
-// 3. サマリー（一番上のカード）の更新
+function groupStampsByRegionAndPrefecture(stamps) {
+  const byPref = new Map();
+  stamps.forEach((stamp) => {
+    const pref = stamp.prefecture && PREFECTURE_META.has(stamp.prefecture)
+      ? stamp.prefecture
+      : "その他";
+    if (!byPref.has(pref)) {
+      byPref.set(pref, []);
+    }
+    byPref.get(pref).push(stamp);
+  });
+
+  const regions = [];
+  REGION_PREFECTURES.forEach((regionDef) => {
+    const activePrefs = [];
+    regionDef.prefectures.forEach((prefName) => {
+      const list = byPref.get(prefName);
+      if (list && list.length > 0) {
+        activePrefs.push(buildPrefectureStats(prefName, list));
+      }
+    });
+    if (activePrefs.length > 0) {
+      const total = activePrefs.reduce((sum, p) => sum + p.total, 0);
+      const collected = activePrefs.reduce((sum, p) => sum + p.collected, 0);
+      regions.push({
+        region: regionDef.region,
+        prefectures: activePrefs,
+        total,
+        collected
+      });
+    }
+  });
+
+  if (byPref.has("その他")) {
+    const list = byPref.get("その他");
+    const stats = buildPrefectureStats("その他", list);
+    regions.push({
+      region: "その他",
+      prefectures: [stats],
+      total: stats.total,
+      collected: stats.collected
+    });
+  }
+
+  return regions;
+}
+
+function groupPrefectureStampsBySubArea(stamps) {
+  const map = new Map();
+  stamps.forEach((stamp) => {
+    const key = stamp.subAreaKey || stamp.stampCategory || stamp.shortArea || stamp.city || "その他";
+    if (!map.has(key)) {
+      map.set(key, {
+        name: key,
+        stampCategoryId: stamp.stampCategoryId ?? null,
+        minSpotId: stamp.id,
+        stamps: []
+      });
+    }
+    const group = map.get(key);
+    group.stamps.push(stamp);
+    if (stamp.id < group.minSpotId) {
+      group.minSpotId = stamp.id;
+    }
+    if (stamp.stampCategoryId !== null && (group.stampCategoryId === null || stamp.stampCategoryId < group.stampCategoryId)) {
+      group.stampCategoryId = stamp.stampCategoryId;
+    }
+  });
+
+  const groups = Array.from(map.values()).map((group) => {
+    const total = group.stamps.length;
+    const collected = group.stamps.filter(s => s.isCollected).length;
+    return {
+      ...group,
+      total,
+      collected
+    };
+  });
+
+  groups.sort((a, b) => {
+    const aHasCat = a.stampCategoryId !== null;
+    const bHasCat = b.stampCategoryId !== null;
+    if (aHasCat && bHasCat) return a.stampCategoryId - b.stampCategoryId;
+    if (aHasCat) return -1;
+    if (bHasCat) return 1;
+    if (b.total !== a.total) return b.total - a.total;
+    return a.minSpotId - b.minSpotId;
+  });
+
+  return groups;
+}
+
+function filterStamps(stamps, searchQuery, statusFilter) {
+  const normalizedQuery = normalizeSearchText(searchQuery).trim();
+  const tokens = normalizedQuery ? normalizedQuery.split(/[\s\u3000]+/).filter(Boolean) : [];
+
+  return stamps.filter((stamp) => {
+    if (statusFilter === "collected" && !stamp.isCollected) return false;
+    if (statusFilter === "uncollected" && stamp.isCollected) return false;
+
+    if (tokens.length === 0) return true;
+
+    const localizedName = localizeBadgeText(stamp.name, stamp.canonicalName);
+    const haystack = normalizeSearchText([
+      stamp.name,
+      localizedName,
+      stamp.prefecture,
+      stamp.city,
+      stamp.shortArea,
+      stamp.stampCategory,
+      stamp.tags
+    ].join(" "));
+
+    return tokens.every(token => haystack.includes(token));
+  });
+}
+
+function groupStampsByPrefectureFlat(stamps) {
+  const map = new Map();
+  stamps.forEach((stamp) => {
+    const pref = stamp.prefecture && PREFECTURE_META.has(stamp.prefecture)
+      ? stamp.prefecture
+      : "その他";
+    if (!map.has(pref)) {
+      map.set(pref, []);
+    }
+    map.get(pref).push(stamp);
+  });
+
+  const groups = Array.from(map.entries()).map(([prefecture, list]) => ({
+    prefecture,
+    jisCode: PREFECTURE_META.get(prefecture)?.jisCode ?? 999,
+    stamps: list,
+    total: list.length,
+    collected: list.filter(s => s.isCollected).length
+  }));
+
+  groups.sort((a, b) => a.jisCode - b.jisCode);
+  return groups;
+}
+
+// 3. 画面全体の描画更新
+function renderApp() {
+  if (!appData) return;
+  renderSummary();
+  renderFilterControls();
+  renderCurrentView();
+}
+
+// 4. サマリー（一番上のカード）の更新
 function renderSummary() {
   const total = appData.stamps.length;
   const collected = appData.stamps.filter(s => s.isCollected).length;
@@ -240,84 +402,367 @@ function renderSummary() {
     : `🎉 全国完全制覇達成！`;
 }
 
-// 4. フィルタータブの生成
-function renderFilters() {
-  const container = document.getElementById("filter-container");
-  const activeClass = "px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-600 text-white shrink-0 shadow-xs";
-  const inactiveClass = "px-3 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 shrink-0 hover:bg-slate-50 transition";
+// 5. 検索・獲得状態フィルタバーの状態同期
+function renderFilterControls() {
+  const searchInput = document.getElementById("stamp-search-input");
+  const clearSearchBtn = document.getElementById("stamp-search-clear");
+  const statusButtons = document.querySelectorAll("#status-filter-group [data-status-filter]");
+  const banner = document.getElementById("active-filter-banner");
+  const bannerSummary = document.getElementById("active-filter-summary");
 
-  const allTotal = appData.stamps.length;
-  let html = `<button onclick="changeFilter('all')" class="${activeCategoryId === "all" ? activeClass : inactiveClass}">すべて (${allTotal})</button>`;
+  if (searchInput && searchInput.value !== viewState.searchQuery) {
+    searchInput.value = viewState.searchQuery;
+  }
 
-  appData.categories.forEach(cat => {
-    const catStamps = appData.stamps.filter(s => s.categoryId === cat.id);
-    const catCollected = catStamps.filter(s => s.isCollected).length;
-    const isActive = activeCategoryId === cat.id;
-
-    html += `<button onclick="changeFilter(${cat.id})" class="${isActive ? activeClass : inactiveClass}">
-              ${cat.name} (${catCollected}/${catStamps.length})
-             </button>`;
-  });
-
-  container.innerHTML = html;
-}
-
-// 5. スタンプの生成
-function renderStamps() {
-  const container = document.getElementById("stamp-grid");
-  let html = "";
-
-  const displayStamps = activeCategoryId === "all"
-    ? appData.stamps
-    : appData.stamps.filter(s => s.categoryId === activeCategoryId);
-
-  displayStamps.forEach(stamp => {
-    const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
-    if (stamp.isCollected && stamp.badgeImg) {
-      
-      html += `
-        <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
-          <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
-          <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
-            <img src="${stamp.badgeImg}" alt="${displayName} バッジ"
-                 onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
-                 class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
-            <span style="display:none;" class="text-xl">${stamp.icon || "🏅"}</span>
-            <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
-          </div>
-          <div class="mt-1.5 w-full">
-            <span class="text-xs font-bold text-slate-800 block truncate">${displayName}</span>
-            <span class="text-[10px] text-emerald-600 font-medium scale-90 block mt-0.5">${stamp.date}</span>
-          </div>
-        </div>`;
+  if (clearSearchBtn) {
+    if (viewState.searchQuery.length > 0) {
+      clearSearchBtn.classList.remove("hidden");
+      clearSearchBtn.classList.add("flex");
     } else {
-      html += `
-        <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-slate-100/70 border-2 border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between text-center min-h-[110px] relative hover:border-slate-400 transition animate-fade-in">
-          <span class="absolute top-1.5 right-1.5 text-[10px] font-medium px-1 py-0.5 rounded bg-slate-200/60 text-slate-500">${stamp.shortArea}</span>
-          <div class="w-11 h-11 rounded-full bg-slate-200/70 flex items-center justify-center text-slate-400 mt-1">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-              <rect height="10" rx="2" width="14" x="5" y="11"></rect><circle cx="12" cy="16" r="1.5"></circle><path d="M8 11V7a4 4 0 018 0v4"></path>
-            </svg>
-          </div>
-          <div class="mt-1 w-full">
-            <span class="text-xs font-medium text-slate-600 block truncate">${displayName}</span>
-            <span class="text-[10px] text-slate-400 block mt-0.5">未獲得・接近で解放</span>
-          </div>
-        </div>`;
+      clearSearchBtn.classList.add("hidden");
+      clearSearchBtn.classList.remove("flex");
     }
+  }
+
+  const activeBtnClass = "py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition cursor-pointer";
+  const inactiveBtnClass = "py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer";
+  statusButtons.forEach((btn) => {
+    const isActive = btn.dataset.statusFilter === viewState.statusFilter;
+    btn.className = isActive ? activeBtnClass : inactiveBtnClass;
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+
+  if (banner && bannerSummary) {
+    if (isFilterActive()) {
+      const matchedCount = filterStamps(appData.stamps, viewState.searchQuery, viewState.statusFilter).length;
+      const parts = [];
+      if (viewState.searchQuery.trim() !== "") {
+        parts.push(`「${viewState.searchQuery.trim()}」`);
+      }
+      if (viewState.statusFilter === "collected") {
+        parts.push("獲得済み");
+      } else if (viewState.statusFilter === "uncollected") {
+        parts.push("未獲得");
+      }
+      bannerSummary.textContent = `絞り込み中：${parts.join(" ・ ")}（${matchedCount}件）`;
+      banner.classList.remove("hidden");
+      banner.classList.add("flex");
+    } else {
+      bannerSummary.textContent = "";
+      banner.classList.add("hidden");
+      banner.classList.remove("flex");
+    }
+  }
+}
+
+// 6. スポットカードの共通描画
+function renderStampCard(stamp) {
+  const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
+  const safeName = escapeHtml(displayName);
+  const safeShortArea = escapeHtml(stamp.shortArea);
+
+  if (stamp.isCollected && stamp.badgeImg) {
+    return `
+      <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
+        <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${safeShortArea}</span>
+        <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1">
+          <img src="${escapeHtml(stamp.badgeImg)}" alt="${safeName} バッジ"
+               onerror="this.style.display='none'; this.nextElementSibling.style.display='inline';"
+               class="w-full h-full object-contain select-none group-hover:scale-110 transition-transform" />
+          <span style="display:none;" class="text-xl">${escapeHtml(stamp.icon || "🏅")}</span>
+          <div class="absolute inset-0 rounded-full stamp-shine pointer-events-none"></div>
+        </div>
+        <div class="mt-1.5 w-full">
+          <span class="text-xs font-bold text-slate-800 block truncate">${safeName}</span>
+          <span class="text-[10px] text-emerald-600 font-medium scale-90 block mt-0.5">${escapeHtml(stamp.date)}</span>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-slate-100/70 border-2 border-dashed border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-between text-center min-h-[110px] relative hover:border-slate-400 transition animate-fade-in">
+      <span class="absolute top-1.5 right-1.5 text-[10px] font-medium px-1 py-0.5 rounded bg-slate-200/60 text-slate-500">${safeShortArea}</span>
+      <div class="w-11 h-11 rounded-full bg-slate-200/70 flex items-center justify-center text-slate-400 mt-1">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <rect height="10" rx="2" width="14" x="5" y="11"></rect><circle cx="12" cy="16" r="1.5"></circle><path d="M8 11V7a4 4 0 018 0v4"></path>
+        </svg>
+      </div>
+      <div class="mt-1 w-full">
+        <span class="text-xs font-medium text-slate-600 block truncate">${safeName}</span>
+        <span class="text-[10px] text-slate-400 block mt-0.5">未獲得・接近で解放</span>
+      </div>
+    </div>`;
+}
+
+// 7. ビュー別レンダリング制御
+function renderCurrentView() {
+  const container = document.getElementById("stamp-view");
+  if (!container) return;
+
+  if (isFilterActive()) {
+    renderFilteredResultView(container);
+    return;
+  }
+
+  if (viewState.browseMode === "prefecture" && viewState.selectedPrefecture) {
+    renderPrefectureDetailView(container, viewState.selectedPrefecture);
+    return;
+  }
+
+  if (viewState.browseMode === "all") {
+    renderAllSpotsView(container);
+    return;
+  }
+
+  renderPrefectureListView(container);
+}
+
+// 第1層：地方・都道府県一覧ビュー
+function renderPrefectureListView(container) {
+  const regions = groupStampsByRegionAndPrefecture(appData.stamps);
+
+  let html = `
+    <div class="flex items-center justify-between gap-2">
+      <h3 class="text-sm font-bold text-slate-800">都道府県から探す</h3>
+      <button type="button" data-action="open-all" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 shadow-xs transition active:scale-95 cursor-pointer">
+        <span>すべてのスポットを見る</span>
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </button>
+    </div>`;
+
+  regions.forEach((regionGroup) => {
+    html += `
+      <section class="space-y-2.5">
+        <div class="flex items-center justify-between px-0.5">
+          <div class="flex items-center gap-2">
+            <span class="w-1 h-4 rounded-full bg-emerald-600 inline-block"></span>
+            <h4 class="text-sm font-bold text-slate-800">${escapeHtml(regionGroup.region)}</h4>
+          </div>
+          <span class="text-xs font-semibold text-slate-500">${regionGroup.collected} / ${regionGroup.total}</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">`;
+
+    regionGroup.prefectures.forEach((pref) => {
+      const cardClass = pref.isCompleted
+        ? "bg-gradient-to-br from-amber-50/80 to-emerald-50/50 border-amber-300 hover:border-amber-400"
+        : "bg-white border-slate-200/90 hover:border-emerald-300";
+      const barColorClass = pref.isCompleted ? "bg-amber-400" : "bg-emerald-500";
+      const statusHtml = pref.isCompleted
+        ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">★ 制覇済み</span>`
+        : `<span class="text-[11px] text-slate-500 font-medium">${escapeHtml(pref.prefecture)}制覇まであと${pref.remaining}件</span>`;
+
+      html += `
+        <button type="button" data-action="open-prefecture" data-prefecture="${escapeHtml(pref.prefecture)}" class="w-full text-left rounded-2xl p-3.5 border shadow-xs hover:shadow-md transition active:scale-[0.99] cursor-pointer animate-fade-in ${cardClass}">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base font-bold text-slate-900">${escapeHtml(pref.prefecture)}</span>
+              ${pref.isCompleted ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">制覇</span>` : ""}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-sm font-extrabold text-slate-800">${pref.collected} <span class="text-xs font-medium text-slate-400">/ ${pref.total}</span></span>
+              <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 5l7 7-7 7" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </div>
+          </div>
+          <div class="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden mb-2">
+            <div class="${barColorClass} h-full rounded-full transition-all duration-500" style="width: ${pref.percent}%"></div>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            ${statusHtml}
+            <span class="text-[11px] font-bold ${pref.isCompleted ? "text-amber-700" : "text-emerald-700"}">${pref.percent}%</span>
+          </div>
+        </button>`;
+    });
+
+    html += `
+        </div>
+      </section>`;
   });
 
   container.innerHTML = html;
 }
 
-// 6. フィルター切り替え処理
-function changeFilter(categoryId) {
-  activeCategoryId = categoryId;
-  renderFilters();
-  renderStamps();
+// 第2層：都道府県内のスポット一覧ビュー（小エリア見出し付き）
+function renderPrefectureDetailView(container, prefName) {
+  const prefStamps = appData.stamps.filter((s) => {
+    const resolved = s.prefecture && PREFECTURE_META.has(s.prefecture) ? s.prefecture : "その他";
+    return resolved === prefName;
+  });
+
+  if (prefStamps.length === 0) {
+    viewState.browseMode = "prefectures";
+    viewState.selectedPrefecture = null;
+    renderPrefectureListView(container);
+    return;
+  }
+
+  const stats = buildPrefectureStats(prefName, prefStamps);
+  const subAreas = groupPrefectureStampsBySubArea(prefStamps);
+  const barColorClass = stats.isCompleted ? "bg-amber-400" : "bg-emerald-500";
+  const statusBadge = stats.isCompleted
+    ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">★ 制覇済み</span>`
+    : `<span class="text-xs font-medium text-slate-500">${escapeHtml(prefName)}制覇まであと${stats.remaining}件</span>`;
+
+  let html = `
+    <div class="space-y-3">
+      <button type="button" data-action="back-prefectures" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-xs transition active:scale-95 cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+        <span>都道府県一覧に戻る</span>
+      </button>
+
+      <section class="bg-white rounded-2xl p-4 border ${stats.isCompleted ? "border-amber-300" : "border-slate-200/90"} shadow-xs space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-lg font-bold text-slate-900">${escapeHtml(prefName)}</h3>
+          <div class="text-right">
+            <span class="text-base font-extrabold text-slate-900">${stats.collected}</span>
+            <span class="text-xs text-slate-500 font-medium">/ ${stats.total} 箇所</span>
+          </div>
+        </div>
+        <div class="w-full bg-slate-200/70 rounded-full h-2 overflow-hidden">
+          <div class="${barColorClass} h-full rounded-full transition-all duration-500" style="width: ${stats.percent}%"></div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          ${statusBadge}
+          <span class="text-xs font-bold ${stats.isCompleted ? "text-amber-700" : "text-emerald-700"}">${stats.percent}%</span>
+        </div>
+      </section>
+    </div>`;
+
+  subAreas.forEach((group) => {
+    html += `
+      <section class="space-y-2">
+        <div class="flex items-center justify-between px-0.5 pt-1">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-1 h-4 rounded-full bg-emerald-500 inline-block shrink-0"></span>
+            <h4 class="text-sm font-bold text-slate-800 truncate">${escapeHtml(localizeBadgeText(group.name))}</h4>
+          </div>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-700 shrink-0">${group.collected} / ${group.total}</span>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 stamp-card-grid">
+          ${group.stamps.map(renderStampCard).join("")}
+        </div>
+      </section>`;
+  });
+
+  container.innerHTML = html;
 }
 
-// 7. バッジ詳細モーダル制御
+// 副導線：全件表示ビュー（カテゴリタブなし）
+function renderAllSpotsView(container) {
+  const total = appData.stamps.length;
+  const collected = appData.stamps.filter(s => s.isCollected).length;
+
+  let html = `
+    <div class="space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <button type="button" data-action="back-prefectures" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 shadow-xs transition active:scale-95 cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          <span>都道府県一覧に戻る</span>
+        </button>
+        <span class="text-xs font-bold text-slate-600">すべてのスポット（${collected} / ${total}）</span>
+      </div>
+      <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 stamp-card-grid">
+        ${appData.stamps.map(renderStampCard).join("")}
+      </div>
+    </div>`;
+
+  container.innerHTML = html;
+}
+
+// U5：検索・獲得状態フィルタ適用中の結果ビュー（都道府県見出しでグルーピング）
+function renderFilteredResultView(container) {
+  const matched = filterStamps(appData.stamps, viewState.searchQuery, viewState.statusFilter);
+
+  if (matched.length === 0) {
+    container.innerHTML = `
+      <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
+        <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="M21 21l-4.35-4.35" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </div>
+        <div class="space-y-1">
+          <p class="text-sm font-bold text-slate-800">該当するスポットがありません</p>
+          <p class="text-xs text-slate-500">検索キーワードや獲得状態の条件を変更してお試しください。</p>
+        </div>
+        <button type="button" data-action="clear-filters" class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">条件を解除</button>
+      </div>`;
+    return;
+  }
+
+  const prefGroups = groupStampsByPrefectureFlat(matched);
+  let html = "";
+  prefGroups.forEach((group) => {
+    html += `
+      <section class="space-y-2">
+        <div class="flex items-center justify-between px-0.5">
+          <div class="flex items-center gap-2">
+            <span class="w-1 h-4 rounded-full bg-emerald-600 inline-block"></span>
+            <h3 class="text-sm font-bold text-slate-800">${escapeHtml(group.prefecture)}</h3>
+          </div>
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">${group.total}件</span>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 stamp-card-grid">
+          ${group.stamps.map(renderStampCard).join("")}
+        </div>
+      </section>`;
+  });
+
+  container.innerHTML = html;
+}
+
+// 8. 画面遷移・フィルタ操作
+function scrollStampViewToTop() {
+  const scrollContainer = document.querySelector(".badge-scroll");
+  if (scrollContainer && typeof scrollContainer.scrollTo === "function") {
+    scrollContainer.scrollTo({ top: 0, behavior: "smooth" });
+  } else if (scrollContainer) {
+    scrollContainer.scrollTop = 0;
+  }
+}
+
+function openPrefectureView(prefName) {
+  viewState.browseMode = "prefecture";
+  viewState.selectedPrefecture = prefName;
+  renderCurrentView();
+  scrollStampViewToTop();
+}
+
+function backToPrefectureList() {
+  viewState.browseMode = "prefectures";
+  viewState.selectedPrefecture = null;
+  renderCurrentView();
+  scrollStampViewToTop();
+}
+
+function openAllSpotsView() {
+  viewState.browseMode = "all";
+  viewState.selectedPrefecture = null;
+  renderCurrentView();
+  scrollStampViewToTop();
+}
+
+function clearFilters() {
+  viewState.searchQuery = "";
+  viewState.statusFilter = "all";
+  const searchInput = document.getElementById("stamp-search-input");
+  if (searchInput) {
+    searchInput.value = "";
+  }
+  if (!appData) return;
+  renderFilterControls();
+  renderCurrentView();
+}
+
+// 9. バッジ詳細モーダル制御
 function openBadgeModal(stampId) {
   if (!appData || !Array.isArray(appData.stamps)) return;
   const stamp = appData.stamps.find(s => s.id === Number(stampId));
@@ -402,6 +847,80 @@ function closeBadgeModal() {
   });
 })();
 
+(function initStampViewEvents() {
+  const searchInput = document.getElementById("stamp-search-input");
+  const clearSearchBtn = document.getElementById("stamp-search-clear");
+  const statusGroup = document.getElementById("status-filter-group");
+  const clearFiltersBtn = document.getElementById("clear-filters-btn");
+  const viewContainer = document.getElementById("stamp-view");
+
+  if (searchInput) {
+    searchInput.addEventListener("input", (e) => {
+      viewState.searchQuery = e.target.value || "";
+      if (!appData) return;
+      renderFilterControls();
+      renderCurrentView();
+    });
+  }
+
+  if (clearSearchBtn) {
+    clearSearchBtn.addEventListener("click", () => {
+      viewState.searchQuery = "";
+      if (searchInput) {
+        searchInput.value = "";
+        searchInput.focus();
+      }
+      if (!appData) return;
+      renderFilterControls();
+      renderCurrentView();
+    });
+  }
+
+  if (statusGroup) {
+    statusGroup.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-status-filter]");
+      if (!btn) return;
+      const nextFilter = btn.dataset.statusFilter;
+      if (!nextFilter || nextFilter === viewState.statusFilter) return;
+      viewState.statusFilter = nextFilter;
+      if (!appData) return;
+      renderFilterControls();
+      renderCurrentView();
+    });
+  }
+
+  if (clearFiltersBtn) {
+    clearFiltersBtn.addEventListener("click", clearFilters);
+  }
+
+  if (viewContainer) {
+    viewContainer.addEventListener("click", (e) => {
+      const actionEl = e.target.closest("[data-action]");
+      if (!actionEl) return;
+      const action = actionEl.dataset.action;
+      if (action === "open-prefecture") {
+        const pref = actionEl.dataset.prefecture;
+        if (pref) openPrefectureView(pref);
+      } else if (action === "back-prefectures") {
+        backToPrefectureList();
+      } else if (action === "open-all") {
+        openAllSpotsView();
+      } else if (action === "clear-filters") {
+        clearFilters();
+      }
+    });
+
+    viewContainer.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const card = e.target.closest('[role="button"][onclick]');
+      if (card) {
+        e.preventDefault();
+        card.click();
+      }
+    });
+  }
+})();
+
 document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]") && appData) {
     setTimeout(() => renderApp(), 0);
@@ -410,70 +929,3 @@ document.addEventListener("change", (event) => {
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
 loadData();
-
-(function () {
-  const filterContainer = document.getElementById('filter-container');
-  if (!filterContainer) return;
-
-  // 1. JSで後から生成されるボタンにも自動で shrink-0 whitespace-nowrap を付与
-  const observer = new MutationObserver(() => {
-    filterContainer.querySelectorAll('button').forEach((btn) => {
-      btn.classList.add('shrink-0', 'whitespace-nowrap');
-    });
-  });
-  observer.observe(filterContainer, { childList: true });
-
-  // 初期描画済みのボタンにも適用
-  filterContainer.querySelectorAll('button').forEach((btn) => {
-    btn.classList.add('shrink-0', 'whitespace-nowrap');
-  });
-
-  // 2. PCマウスホイールの上下操作で横スライド
-  filterContainer.addEventListener('wheel', (e) => {
-    if (e.deltaY !== 0) {
-      e.preventDefault();
-      filterContainer.scrollLeft += e.deltaY;
-    }
-  }, { passive: false });
-
-  // 3. PCマウスドラッグでの横スライド対応
-  let isDown = false;
-  let startX = 0;
-  let scrollLeft = 0;
-  let isDragged = false;
-
-  filterContainer.addEventListener('mousedown', (e) => {
-    isDown = true;
-    isDragged = false;
-    startX = e.pageX - filterContainer.offsetLeft;
-    scrollLeft = filterContainer.scrollLeft;
-  });
-
-  window.addEventListener('mouseup', () => {
-    isDown = false;
-  });
-
-  filterContainer.addEventListener('mousemove', (e) => {
-    if (!isDown) return;
-    const x = e.pageX - filterContainer.offsetLeft;
-    const walk = x - startX;
-    if (Math.abs(walk) > 5) isDragged = true;
-    if (isDragged) {
-      e.preventDefault();
-      filterContainer.scrollLeft = scrollLeft - walk;
-    }
-  });
-
-  // ドラッグ後の誤クリック防止 ＋ タップしたタブを中央へスライド
-  filterContainer.addEventListener('click', (e) => {
-    if (isDragged) {
-      e.stopImmediatePropagation();
-      isDragged = false;
-      return;
-    }
-    const btn = e.target.closest('button');
-    if (btn) {
-      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-  }, true);
-})();
