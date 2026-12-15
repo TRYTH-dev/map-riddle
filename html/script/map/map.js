@@ -758,6 +758,18 @@ function reopenPopupByKey(key) {
 const status = document.getElementById("status");
 const keyword = document.getElementById("keyword");
 const searchButton = document.getElementById("search-button");
+
+// 検索ボタンの有効・無効は「入力が空かどうか」だけで一貫して決める（Issue #201）
+// 初期表示・入力・検索完了・クリアなど全ての状態遷移でこの関数を通す
+function updateSearchButtonState() {
+  if (!searchButton) return;
+  const hasKeyword = Boolean(keyword && keyword.value.trim() !== "");
+  searchButton.disabled = !hasKeyword;
+}
+if (keyword) {
+  keyword.addEventListener("input", updateSearchButtonState);
+}
+updateSearchButtonState();
 const locateButton = document.getElementById("locate-button");
 
 let currentUserPos = null;
@@ -1404,8 +1416,9 @@ if (allMatchedMarkers.length === 0) {
       }
     }
   } finally {
-    if (thisRequest === requestNumber && searchButton) {
-      searchButton.disabled = false;
+    if (thisRequest === requestNumber) {
+      // 検索完了時も一律に有効化せず、入力の有無で状態をそろえる（Issue #201）
+      updateSearchButtonState();
     }
     // 再描画でポップアップが閉じた場合のみ、同じスポットで開き直す
     // （検索で別スポットのポップアップが開いている場合はそちらを優先する）
