@@ -261,15 +261,93 @@ async function logoutAccount() {
   }
 }
 
-async function loadMypageAreas(currentUser = null) {
-  const container = document.getElementById("areaListCard");
-  if (!container) return;
+const mypageProgressState = {
+  user: null,
+  summary: null,
+  openPrefectures: new Set(),
+  detailCache: new Map(),
+  detailInFlight: new Set(),
+  detailErrors: new Map(),
+  genreSectionOpen: false,
+  handlersInitialized: false,
+};
 
-  const lang = getMypageLang();
+function localizeMypageText(value) {
+  const str = String(value ?? "");
+  if (!str) return "";
+  if (typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function") {
+    return KobeLanguage.text(str);
+  }
+  return str;
+}
 
+function getRegionLabel(regionJa, lang) {
+  const regionMap = {
+    ja: {
+      "北海道": "北海道",
+      "東北": "東北",
+      "関東": "関東",
+      "中部": "中部",
+      "近畿": "近畿",
+      "中国": "中国",
+      "四国": "四国",
+      "九州": "九州",
+      "沖縄": "沖縄",
+      "その他": "その他",
+    },
+    en: {
+      "北海道": "Hokkaido",
+      "東北": "Tohoku",
+      "関東": "Kanto",
+      "中部": "Chubu",
+      "近畿": "Kinki",
+      "中国": "Chugoku",
+      "四国": "Shikoku",
+      "九州": "Kyushu",
+      "沖縄": "Okinawa",
+      "その他": "Other",
+    },
+    zh: {
+      "北海道": "北海道",
+      "東北": "东北",
+      "関東": "关东",
+      "中部": "中部",
+      "近畿": "近畿",
+      "中国": "中国",
+      "四国": "四国",
+      "九州": "九州",
+      "沖縄": "冲绳",
+      "その他": "其他",
+    },
+    ko: {
+      "北海道": "홋카이도",
+      "東北": "도호쿠",
+      "関東": "간토",
+      "中部": "주부",
+      "近畿": "긴키",
+      "中国": "주고쿠",
+      "四国": "시코쿠",
+      "九州": "규슈",
+      "沖縄": "오키나와",
+      "その他": "기타",
+    },
+  };
+  const dict = regionMap[lang] || regionMap.ja;
+  return dict[regionJa] || localizeMypageText(regionJa);
+}
+
+function getMypageProgressLabels(lang) {
   const labels = {
     ja: {
-      areaPrefix: (n) => `第${n}エリア`,
+      nationalTitle: "全国進捗サマリー",
+      earnedSpotsLabel: "獲得スポット",
+      correctQuizzesLabel: "達成クイズ",
+      overallProgressLabel: "全体進捗（クイズ達成率）",
+      prefListTitle: "都道府県別の進捗",
+      prefCount: (n) => `${n}都道府県`,
+      spotPill: (e, t) => `スポット ${e}/${t}`,
+      genreSectionTitle: "ジャンル別（補助表示）",
+      genreCountBadge: (n) => `${n}件`,
       open: "開く",
       close: "閉じる",
       pass: "合格",
@@ -283,11 +361,26 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得点：<span class="score-highlight">${s}点</span> / 100点`,
       achieved: (n) => `${n}回達成`,
       taken: (n) => `${n}回受験`,
-      headerInfo: (name, t, c) => `${name}観光スポットクイズ（全${t}問 / ${c}問達成）`,
+      prefHeaderInfo: (name, t, c) => `${name}のスポットクイズ（全${t}問 / ${c}問達成）`,
+      genreHeaderInfo: (name, t, c) => `${name}のクイズ（全${t}問 / ${c}問達成）`,
       empty: "スポット・クイズデータが登録されていません。",
+      emptyDetail: "この都道府県のスポットは登録されていません。",
+      loadingDetail: "スポット詳細を読み込み中…",
+      detailError: "詳細の読み込みに失敗しました。",
+      retryLoad: "再試行",
+      loadError: "データの読み込みに失敗しました",
+      reload: "再読み込み",
     },
     en: {
-      areaPrefix: (n) => `Area ${n}`,
+      nationalTitle: "National Progress Summary",
+      earnedSpotsLabel: "Earned Spots",
+      correctQuizzesLabel: "Completed Quizzes",
+      overallProgressLabel: "Overall Progress (Quiz Completion)",
+      prefListTitle: "Progress by Prefecture",
+      prefCount: (n) => `${n} prefectures`,
+      spotPill: (e, t) => `Spots ${e}/${t}`,
+      genreSectionTitle: "By Category (Reference)",
+      genreCountBadge: (n) => `${n}`,
       open: "Open",
       close: "Close",
       pass: "Passed",
@@ -301,11 +394,26 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `Score: <span class="score-highlight">${s} points</span> / 100 points`,
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
-      headerInfo: (name, t, c) => `${name} Sightseeing Quiz (${t} questions / ${c} completed)`,
+      prefHeaderInfo: (name, t, c) => `${name} Spot Quizzes (${t} questions / ${c} completed)`,
+      genreHeaderInfo: (name, t, c) => `${name} Quizzes (${t} questions / ${c} completed)`,
       empty: "No spots or quizzes found.",
+      emptyDetail: "No spots found for this prefecture.",
+      loadingDetail: "Loading spot details...",
+      detailError: "Failed to load details.",
+      retryLoad: "Retry",
+      loadError: "Failed to load data",
+      reload: "Reload",
     },
     zh: {
-      areaPrefix: (n) => `第${n}区域`,
+      nationalTitle: "全国进度概览",
+      earnedSpotsLabel: "已获景点",
+      correctQuizzesLabel: "已完成问答",
+      overallProgressLabel: "总体进度（问答完成率）",
+      prefListTitle: "各都道府县进度",
+      prefCount: (n) => `${n}个都道府县`,
+      spotPill: (e, t) => `景点 ${e}/${t}`,
+      genreSectionTitle: "按分类（辅助显示）",
+      genreCountBadge: (n) => `${n}项`,
       open: "展开",
       close: "关闭",
       pass: "合格",
@@ -319,11 +427,26 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `得分：<span class="score-highlight">${s}分</span> / 100分`,
       achieved: (n) => `达成${n}次`,
       taken: (n) => `答题${n}次`,
-      headerInfo: (name, t, c) => `${name}观光景点问答（共${t}题 / ${c}题达成）`,
+      prefHeaderInfo: (name, t, c) => `${name}的景点问答（共${t}题 / ${c}题达成）`,
+      genreHeaderInfo: (name, t, c) => `${name}的问答（共${t}题 / ${c}题达成）`,
       empty: "暂无景点或问答数据。",
+      emptyDetail: "该都道府县暂无景点数据。",
+      loadingDetail: "正在加载景点详情…",
+      detailError: "详情加载失败。",
+      retryLoad: "重试",
+      loadError: "数据加载失败",
+      reload: "重新加载",
     },
     ko: {
-      areaPrefix: (n) => `제${n}구역`,
+      nationalTitle: "전국 진행 요약",
+      earnedSpotsLabel: "획득 스팟",
+      correctQuizzesLabel: "달성 퀴즈",
+      overallProgressLabel: "전체 진행률 (퀴즈 달성률)",
+      prefListTitle: "도도부현별 진행 상황",
+      prefCount: (n) => `${n}개 도도부현`,
+      spotPill: (e, t) => `스팟 ${e}/${t}`,
+      genreSectionTitle: "카테고리별 (보조 표시)",
+      genreCountBadge: (n) => `${n}개`,
       open: "펼치기",
       close: "접기",
       pass: "통과",
@@ -337,104 +460,402 @@ async function loadMypageAreas(currentUser = null) {
       scoreDisplay: (s) => `점수: <span class="score-highlight">${s}점</span> / 100점`,
       achieved: (n) => `${n}회 달성`,
       taken: (n) => `${n}회 응시`,
-      headerInfo: (name, t, c) => `${name} 관광지 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
+      prefHeaderInfo: (name, t, c) => `${name} 스팟 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
+      genreHeaderInfo: (name, t, c) => `${name} 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
       empty: "등록된 관광지・퀴즈 데이터가 없습니다.",
+      emptyDetail: "이 도도부현에 등록된 스팟이 없습니다.",
+      loadingDetail: "스팟 상세 정보를 불러오는 중…",
+      detailError: "상세 정보를 불러오지 못했습니다.",
+      retryLoad: "다시 시도",
+      loadError: "데이터를 불러오지 못했습니다",
+      reload: "새로고침",
     },
   };
+  return labels[lang] || labels.ja;
+}
 
-  const t = labels[lang] || labels.ja;
+function clampProgressPercent(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return Math.max(0, Math.min(100, Math.round(num)));
+}
 
-  try {
-    const params = new URLSearchParams({ lang });
-    if (currentUser?.id) params.set("user_id", String(currentUser.id));
-    if (currentUser?.email) params.set("email", currentUser.email);
-
-    const res = await fetch(`/api/mypage_progress.php?${params.toString()}`, {
-      credentials: "include",
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    const areas = data.areas || [];
-
-    if (areas.length === 0) {
-      container.innerHTML = `<div style="padding:20px;text-align:center;color:#64748b;">${t.empty}</div>`;
-      return;
+function buildProgressApiUrl(mode, extraParams = {}) {
+  const lang = getMypageLang();
+  const params = new URLSearchParams({ mode, lang });
+  const user = mypageProgressState.user;
+  if (user?.id) params.set("user_id", String(user.id));
+  if (user?.email) params.set("email", user.email);
+  Object.entries(extraParams).forEach(([key, val]) => {
+    if (val !== undefined && val !== null && val !== "") {
+      params.set(key, String(val));
     }
+  });
+  return `/api/mypage_progress.php?${params.toString()}`;
+}
 
-    container.innerHTML = areas.map((area, idx) => {
-      const isOpen = idx === 0;
-      const localizedAreaName = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
-        ? KobeLanguage.text(area.area_name)
-        : area.area_name;
-      const spotsHtml = area.spots.map((spot) => {
-        const localizedSpotName = typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
-          ? KobeLanguage.text(spot.spot_name)
-          : spot.spot_name;
-        const badgeText = spot.passed ? t.pass : (spot.answered_count > 0 ? t.retry : t.unattempted);
-        const badgeStyle = spot.passed
-          ? ""
-          : (spot.answered_count > 0
-              ? 'style="background:#fef3c7;color:#b45309;"'
-              : 'style="background:#e2e8f0;color:#475569;"');
+function buildSpotCardsHtml(spots, t) {
+  return spots.map((spot) => {
+    const localizedSpotName = localizeMypageText(spot.spot_name);
+    const localizedCity = spot.city ? localizeMypageText(spot.city) : "";
+    const badgeText = spot.passed ? t.pass : (spot.answered_count > 0 ? t.retry : t.unattempted);
+    const badgeStyle = spot.passed
+      ? ""
+      : (spot.answered_count > 0
+          ? 'style="background:#fef3c7;color:#b45309;"'
+          : 'style="background:#e2e8f0;color:#475569;"');
 
-        const qBadgesHtml = spot.quizzes.map((q) => {
-          if (q.is_correct) {
-            return `<span class="q-badge">Q${q.question_order} ${t.correct}</span>`;
-          } else if (q.answered) {
-            return `<span class="q-badge" style="background:#fee2e2;color:#dc2626;border-color:#fca5a5;">Q${q.question_order} ${t.wrong}</span>`;
-          } else {
-            return `<span class="q-badge" style="background:#f1f5f9;color:#64748b;border-color:#cbd5e1;">Q${q.question_order} ${t.unanswered}</span>`;
-          }
-        }).join("");
+    const qBadgesHtml = (spot.quizzes || []).map((q) => {
+      if (q.is_correct) {
+        return `<span class="q-badge">Q${q.question_order} ${t.correct}</span>`;
+      } else if (q.answered) {
+        return `<span class="q-badge" style="background:#fee2e2;color:#dc2626;border-color:#fca5a5;">Q${q.question_order} ${t.wrong}</span>`;
+      } else {
+        return `<span class="q-badge" style="background:#f1f5f9;color:#64748b;border-color:#cbd5e1;">Q${q.question_order} ${t.unanswered}</span>`;
+      }
+    }).join("");
+
+    return `
+      <div class="spot-card">
+        <div class="spot-card-top">
+          <div class="spot-title-wrap">
+            <div class="spot-title">${escapeHtml(localizedSpotName)}</div>
+            ${localizedCity ? `<div class="spot-city">${escapeHtml(localizedCity)}</div>` : ""}
+          </div>
+          <span class="pass-badge" ${badgeStyle}>${badgeText}</span>
+        </div>
+        <div class="quiz-results-row">
+          ${qBadgesHtml}
+          <span class="q-summary">${t.summary(spot.correct_count, spot.total_count)}</span>
+        </div>
+        <div class="spot-card-footer">
+          <span>${t.scoreDisplay(spot.score)}</span>
+          <span>・</span>
+          <span>${t.achieved(spot.achieved_count)}</span>
+          <span>・</span>
+          <span>${t.taken(spot.taken_count)}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function buildPrefectureDetailHtml(prefName, t) {
+  if (mypageProgressState.detailInFlight.has(prefName)) {
+    return `<div class="detail-loading-box">${escapeHtml(t.loadingDetail)}</div>`;
+  }
+
+  if (mypageProgressState.detailErrors.has(prefName)) {
+    return `
+      <div class="mypage-error-box">
+        <span>${escapeHtml(t.detailError)}</span>
+        <button type="button" class="toggle-btn" data-pref-retry="${escapeHtml(prefName)}">${escapeHtml(t.retryLoad)}</button>
+      </div>
+    `;
+  }
+
+  if (!mypageProgressState.detailCache.has(prefName)) {
+    return `<div class="detail-loading-box">${escapeHtml(t.loadingDetail)}</div>`;
+  }
+
+  const detail = mypageProgressState.detailCache.get(prefName);
+  const spots = Array.isArray(detail?.spots) ? detail.spots : [];
+  if (spots.length === 0) {
+    return `<div class="detail-loading-box">${escapeHtml(t.emptyDetail)}</div>`;
+  }
+
+  const localizedPrefName = localizeMypageText(prefName);
+  return `
+    <div class="details-header">
+      <span>${t.prefHeaderInfo(escapeHtml(localizedPrefName), detail.total_quizzes ?? 0, detail.correct_quizzes ?? 0)}</span>
+    </div>
+    <div class="spot-grid">
+      ${buildSpotCardsHtml(spots, t)}
+    </div>
+  `;
+}
+
+function renderMypageProgress() {
+  const nationalCard = document.getElementById("nationalSummaryCard");
+  const prefCard = document.getElementById("prefectureProgressCard");
+  const genreCard = document.getElementById("genreSummaryCard");
+  if (!nationalCard || !prefCard || !genreCard) return;
+
+  const summary = mypageProgressState.summary;
+  if (!summary) return;
+
+  const lang = getMypageLang();
+  const t = getMypageProgressLabels(lang);
+  const national = summary.national || {};
+  const prefectures = Array.isArray(summary.prefectures) ? summary.prefectures : [];
+  const categories = Array.isArray(summary.categories) ? summary.categories : [];
+
+  if (prefectures.length === 0 && (national.total_spots || 0) === 0) {
+    nationalCard.innerHTML = `<div style="padding:20px;text-align:center;color:rgba(255,255,255,0.9);">${escapeHtml(t.empty)}</div>`;
+    prefCard.style.display = "none";
+    genreCard.style.display = "none";
+    return;
+  }
+
+  const spotRate = clampProgressPercent(national.spot_rate);
+  const quizRate = clampProgressPercent(national.quiz_rate);
+
+  nationalCard.innerHTML = `
+    <div class="national-summary-header">
+      <h2 class="national-summary-title">${escapeHtml(t.nationalTitle)}</h2>
+    </div>
+    <div class="national-kpi-grid">
+      <div class="national-kpi-box">
+        <div class="national-kpi-label">${escapeHtml(t.earnedSpotsLabel)}</div>
+        <div class="national-kpi-row">
+          <span class="national-kpi-value">${Number(national.earned_spots || 0)} / ${Number(national.total_spots || 0)}</span>
+          <span class="national-kpi-rate">${spotRate}%</span>
+        </div>
+      </div>
+      <div class="national-kpi-box">
+        <div class="national-kpi-label">${escapeHtml(t.correctQuizzesLabel)}</div>
+        <div class="national-kpi-row">
+          <span class="national-kpi-value">${Number(national.correct_quizzes || 0)} / ${Number(national.total_quizzes || 0)}</span>
+          <span class="national-kpi-rate">${quizRate}%</span>
+        </div>
+      </div>
+    </div>
+    <div class="national-progress-wrap">
+      <div class="national-progress-meta">
+        <span>${escapeHtml(t.overallProgressLabel)}</span>
+        <span>${quizRate}%</span>
+      </div>
+      <div class="national-progress-bar" role="progressbar" aria-valuenow="${quizRate}" aria-valuemin="0" aria-valuemax="100">
+        <div class="national-progress-fill" style="width: ${quizRate}%;"></div>
+      </div>
+    </div>
+  `;
+
+  if (prefectures.length > 0) {
+    const regionGroups = [];
+    const regionGroupMap = new Map();
+
+    prefectures.forEach((pref) => {
+      const regionKey = String(pref.region || "その他");
+      if (!regionGroupMap.has(regionKey)) {
+        const group = { region: regionKey, items: [] };
+        regionGroupMap.set(regionKey, group);
+        regionGroups.push(group);
+      }
+      regionGroupMap.get(regionKey).items.push(pref);
+    });
+
+    const groupsHtml = regionGroups.map((group) => {
+      const regionLabel = getRegionLabel(group.region, lang);
+      const rowsHtml = group.items.map((pref) => {
+        const prefName = String(pref.prefecture || "");
+        const localizedPrefName = localizeMypageText(prefName);
+        const isOpen = mypageProgressState.openPrefectures.has(prefName);
+        const prefQuizRate = clampProgressPercent(pref.quiz_rate);
 
         return `
-          <div class="spot-card">
-            <div class="spot-card-top">
-              <div class="spot-title">${escapeHtml(localizedSpotName)}</div>
-              <span class="pass-badge" ${badgeStyle}>${badgeText}</span>
-            </div>
-            <div class="quiz-results-row">
-              ${qBadgesHtml}
-              <span class="q-summary">${t.summary(spot.correct_count, spot.total_count)}</span>
-            </div>
-            <div class="spot-card-footer">
-              <span>${t.scoreDisplay(spot.score)}</span>
-              <span>・</span>
-              <span>${t.achieved(spot.achieved_count)}</span>
-              <span>・</span>
-              <span>${t.taken(spot.taken_count)}</span>
+          <div class="pref-item ${isOpen ? "is-open" : ""}" data-prefecture="${escapeHtml(prefName)}">
+            <button
+              type="button"
+              class="pref-row"
+              data-pref-toggle="${escapeHtml(prefName)}"
+              aria-expanded="${isOpen ? "true" : "false"}"
+            >
+              <div class="pref-row-top">
+                <div class="pref-title-group">
+                  <span class="pin-icon" aria-hidden="true">📍</span>
+                  <span class="pref-name">${escapeHtml(localizedPrefName)}</span>
+                </div>
+                <span class="pref-toggle-pill">${escapeHtml(isOpen ? t.close : t.open)}</span>
+              </div>
+              <div class="pref-stats-row">
+                <span class="pref-spot-pill">${escapeHtml(t.spotPill(pref.earned_spots ?? 0, pref.total_spots ?? 0))}</span>
+                <span class="rate-pill">${t.ratePill(pref.correct_quizzes ?? 0, pref.total_quizzes ?? 0, prefQuizRate)}</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width: ${prefQuizRate}%;"></div>
+              </div>
+            </button>
+            <div class="pref-details" style="${isOpen ? "" : "display: none;"}">
+              ${isOpen ? buildPrefectureDetailHtml(prefName, t) : ""}
             </div>
           </div>
         `;
       }).join("");
 
       return `
-        <div class="area-item ${isOpen ? "is-open" : ""}">
-          <div class="area-row">
-            <div class="area-title-group">
-              <span class="pin-icon">📍</span>
-              <span class="area-num">${t.areaPrefix(area.area_num)}</span>
-              <span class="area-name">${escapeHtml(localizedAreaName)}</span>
-            </div>
-            <div class="area-actions">
-              <span class="rate-pill">${t.ratePill(area.correct_quizzes, area.total_quizzes, area.rate)}</span>
-              <button class="toggle-btn" onclick="toggleArea(this)">${isOpen ? t.close : t.open}</button>
-            </div>
+        <div class="region-group">
+          <div class="region-group-header">
+            <span class="region-group-title">${escapeHtml(regionLabel)}</span>
+            <span class="region-group-count">${escapeHtml(t.prefCount(group.items.length))}</span>
           </div>
-          <div class="area-details" style="${isOpen ? "" : "display: none;"}">
-            <div class="details-header">
-              <span>${t.headerInfo(escapeHtml(localizedAreaName), area.total_quizzes, area.correct_quizzes)}</span>
-            </div>
-            <div class="spot-grid">
-              ${spotsHtml}
-            </div>
+          ${rowsHtml}
+        </div>
+      `;
+    }).join("");
+
+    prefCard.style.display = "";
+    prefCard.innerHTML = `
+      <div class="section-card-header">
+        <h2 class="section-card-title">${escapeHtml(t.prefListTitle)}</h2>
+      </div>
+      ${groupsHtml}
+    `;
+  } else {
+    prefCard.style.display = "none";
+    prefCard.innerHTML = "";
+  }
+
+  if (categories.length > 0) {
+    const isGenreOpen = mypageProgressState.genreSectionOpen;
+    const genreRowsHtml = categories.map((cat) => {
+      const catName = String(cat.category || "");
+      const localizedCatName = localizeMypageText(catName);
+      const catRate = clampProgressPercent(cat.rate);
+      return `
+        <div class="genre-item">
+          <div class="genre-item-top">
+            <span class="genre-item-title">${t.genreHeaderInfo(escapeHtml(localizedCatName), cat.total_quizzes ?? 0, cat.correct_quizzes ?? 0)}</span>
+            <span class="rate-pill">${t.ratePill(cat.correct_quizzes ?? 0, cat.total_quizzes ?? 0, catRate)}</span>
+          </div>
+          <div class="genre-progress-track">
+            <div class="genre-progress-fill" style="width: ${catRate}%;"></div>
           </div>
         </div>
       `;
     }).join("");
+
+    genreCard.style.display = "";
+    genreCard.innerHTML = `
+      <button
+        type="button"
+        class="genre-section-toggle"
+        id="genreSectionToggleBtn"
+        aria-expanded="${isGenreOpen ? "true" : "false"}"
+      >
+        <span class="genre-toggle-left">
+          <span class="section-card-title">${escapeHtml(t.genreSectionTitle)}</span>
+          <span class="genre-count-badge">${escapeHtml(t.genreCountBadge(categories.length))}</span>
+        </span>
+        <span class="pref-toggle-pill">${escapeHtml(isGenreOpen ? t.close : t.open)}</span>
+      </button>
+      <div class="genre-section-body" style="${isGenreOpen ? "" : "display: none;"}">
+        ${genreRowsHtml}
+      </div>
+    `;
+  } else {
+    genreCard.style.display = "none";
+    genreCard.innerHTML = "";
+  }
+}
+
+async function fetchPrefectureDetail(prefName) {
+  if (!prefName || mypageProgressState.detailInFlight.has(prefName)) return;
+
+  mypageProgressState.detailInFlight.add(prefName);
+  mypageProgressState.detailErrors.delete(prefName);
+  renderMypageProgress();
+
+  try {
+    const url = buildProgressApiUrl("detail", { prefecture: prefName });
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "ok" || !Array.isArray(data.spots)) {
+      throw new Error("Invalid detail response");
+    }
+    mypageProgressState.detailCache.set(prefName, data);
+  } catch (err) {
+    console.error("都道府県詳細の取得エラー:", prefName, err);
+    mypageProgressState.detailErrors.set(prefName, true);
+  } finally {
+    mypageProgressState.detailInFlight.delete(prefName);
+    renderMypageProgress();
+  }
+}
+
+async function togglePrefectureRow(prefName) {
+  if (!prefName) return;
+  if (mypageProgressState.openPrefectures.has(prefName)) {
+    mypageProgressState.openPrefectures.delete(prefName);
+    renderMypageProgress();
+    return;
+  }
+
+  mypageProgressState.openPrefectures.add(prefName);
+  renderMypageProgress();
+
+  if (!mypageProgressState.detailCache.has(prefName)) {
+    await fetchPrefectureDetail(prefName);
+  }
+}
+
+function initMypageProgressHandlers() {
+  if (mypageProgressState.handlersInitialized) return;
+  mypageProgressState.handlersInitialized = true;
+
+  const prefCard = document.getElementById("prefectureProgressCard");
+  if (prefCard) {
+    prefCard.addEventListener("click", (event) => {
+      const retryBtn = event.target.closest("[data-pref-retry]");
+      if (retryBtn) {
+        const prefName = retryBtn.getAttribute("data-pref-retry") || "";
+        fetchPrefectureDetail(prefName);
+        return;
+      }
+
+      const toggleBtn = event.target.closest("[data-pref-toggle]");
+      if (toggleBtn) {
+        const prefName = toggleBtn.getAttribute("data-pref-toggle") || "";
+        togglePrefectureRow(prefName);
+      }
+    });
+  }
+
+  const genreCard = document.getElementById("genreSummaryCard");
+  if (genreCard) {
+    genreCard.addEventListener("click", (event) => {
+      const toggleBtn = event.target.closest("#genreSectionToggleBtn");
+      if (!toggleBtn) return;
+      mypageProgressState.genreSectionOpen = !mypageProgressState.genreSectionOpen;
+      renderMypageProgress();
+    });
+  }
+}
+
+async function loadMypageSummary(currentUser = null) {
+  const nationalCard = document.getElementById("nationalSummaryCard");
+  const prefCard = document.getElementById("prefectureProgressCard");
+  const genreCard = document.getElementById("genreSummaryCard");
+  if (!nationalCard) return;
+
+  initMypageProgressHandlers();
+  mypageProgressState.user = currentUser || null;
+  mypageProgressState.summary = null;
+  mypageProgressState.openPrefectures.clear();
+  mypageProgressState.detailCache.clear();
+  mypageProgressState.detailInFlight.clear();
+  mypageProgressState.detailErrors.clear();
+
+  const t = getMypageProgressLabels(getMypageLang());
+
+  try {
+    const res = await fetch(buildProgressApiUrl("summary"), {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "ok") {
+      throw new Error("Invalid summary response");
+    }
+
+    mypageProgressState.summary = data;
+    renderMypageProgress();
   } catch (err) {
     console.error("マイページ達成状況の取得エラー:", err);
-    container.innerHTML = `<div style="padding:24px;text-align:center;color:#dc2626;display:flex;flex-direction:column;align-items:center;gap:10px;"><span>データの読み込みに失敗しました</span><button type="button" class="toggle-btn" onclick="window.location.reload()">再読み込み</button></div>`;
+    if (prefCard) prefCard.style.display = "none";
+    if (genreCard) genreCard.style.display = "none";
+    nationalCard.innerHTML = `<div class="mypage-error-box"><span>${escapeHtml(t.loadError)}</span><button type="button" class="toggle-btn" onclick="window.location.reload()">${escapeHtml(t.reload)}</button></div>`;
   }
 }
 
@@ -613,14 +1034,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   applyDeleteAccountLanguage();
   initProfileNameEditor(user);
   initDeleteAccountUI();
-  await loadMypageAreas(user);
+  await loadMypageSummary(user);
 
   document.addEventListener("change", (event) => {
     if (event.target && event.target.matches("[data-language]")) {
       setTimeout(() => {
         applyProfileEditLanguage();
         applyDeleteAccountLanguage();
-        loadMypageAreas(user);
+        renderMypageProgress();
       }, 0);
     }
   });
@@ -628,6 +1049,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("languageChanged", () => {
     applyProfileEditLanguage();
     applyDeleteAccountLanguage();
+    renderMypageProgress();
   });
 
   const switchBtn = document.getElementById("switchGoogleAccountBtn");
