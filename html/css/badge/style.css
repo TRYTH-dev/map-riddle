@@ -9,6 +9,12 @@
       user-select: none;
     }
 
+    input,
+    textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
     body {
       margin: 0;
       font-family: "Noto Sans JP", "Meiryo", sans-serif;
@@ -121,7 +127,8 @@
     }
 
     /* スタンプカード内の長いスポット名を省略せず改行して全文表示 */
-    #stamp-grid .truncate {
+    #stamp-grid .truncate,
+    .stamp-card-grid .truncate {
       white-space: normal;
       overflow: visible;
       text-overflow: clip;
