@@ -1,5 +1,12 @@
 RewriteEngine On
 
+# 本番環境ではステージング専用ファイルを公開しない（下記ルーティングより先に評価する）
+# 本番ドメイン（map-riddle.zyuuuukak1n.dev）でのみ、対象の4パスへのアクセスを 404 にする。
+# ステージング（stage-map-riddle.zyuuuukak1n.dev）はホスト名が一致しないため影響しない。
+# compose.prod.yaml のスタブマウントが稼働中コンテナで外れた場合でも公開されないようにするための保険。
+RewriteCond %{HTTP_HOST} ^map-riddle\.zyuuuukak1n\.dev(?::[0-9]+)?$ [NC]
+RewriteRule ^(dashboard\.html|dashboard-data\.json|share\.html|api/share_state\.php)$ - [R=404,L]
+
 # 1. CSS, JS, JSON, 画像などのデータファイルはそのまま通す
 RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|sql|woff2|mp3|wav|ogg|m4a)$ [NC]
 RewriteRule ^ - [L]
