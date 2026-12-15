@@ -317,6 +317,11 @@ function buildSpotPopupElement({
   }
   popupContent.appendChild(distBadge);
 
+  // 位置情報が未許可のときは、許可手順（ブラウザ別）と再取得ボタンを案内する（Issue #200）
+  if (isRadius50mEnabled && distanceM === null && gpsPermissionDenied) {
+    popupContent.appendChild(buildLocationGuideElement(false));
+  }
+
   const quizButton = document.createElement("button");
   quizButton.type = "button";
   quizButton.style.width = "100%";
@@ -774,6 +779,7 @@ const locateButton = document.getElementById("locate-button");
 
 let currentUserPos = null;
 let gpsStatusMessage = null;
+let gpsPermissionDenied = false;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
@@ -856,6 +862,7 @@ function applyInitialView() {
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
   gpsStatusMessage = null;
+  gpsPermissionDenied = false;
 
   if (!userMarker) {
     userMarker = L.circleMarker([lat, lng], {
@@ -924,6 +931,7 @@ if ("geolocation" in navigator) {
         3: "現在地の取得がタイムアウトしました。しばらくして再度お試しください。"
       };
       gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
+      gpsPermissionDenied = err.code === 1;
       if (!currentUserPos) {
         // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
         refreshSpotPopups(null);
@@ -940,37 +948,115 @@ if ("geolocation" in navigator) {
   );
 }
 
+// 位置情報が許可されていない場合の案内（Issue #200）
+// 許可手順はブラウザ・端末ごとに異なるため、利用中のブラウザに合った手順を返す
+function getLocationPermissionSteps() {
+  const ua = navigator.userAgent || "";
+  if (/Line\/|FBAN|FBAV|Instagram/.test(ua)) {
+    return "アプリ内ブラウザでは位置情報を許可できない場合があります。メニューから「ブラウザで開く」を選んで通常のブラウザで開き直し、そこで位置情報を許可してください。";
+  }
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    return "Safariの場合：アドレスバーの左端にあるアイコン（「ぁあ」や鍵マーク）をタップ→「Webサイトの設定」→「位置情報」を「許可」に変更してください。あわせて「設定」アプリ→「プライバシーとセキュリティ」→「位置情報サービス」で、使っているブラウザが許可されているか確認してください。";
+  }
+  if (/Android/.test(ua)) {
+    return "Chromeの場合：アドレスバーの左端にあるアイコンをタップ→「権限」→「位置情報」を「許可」に変更してください。";
+  }
+  if (/Firefox\//.test(ua)) {
+    return "Firefoxの場合：アドレスバーの鍵アイコン→「このサイトの権限」→「位置情報の取得」を「許可」に変更してください。";
+  }
+  if (/Edg\//.test(ua)) {
+    return "Edgeの場合：アドレスバーの鍵アイコン→「このサイトのアクセス許可」→「位置情報」を「許可」に変更してください。";
+  }
+  return "Chromeの場合：アドレスバーの左端にある鍵アイコン→「サイトの設定」→「位置情報」を「許可」に変更してください。";
+}
+
+function buildLocationGuideElement(centerMapOnRetry) {
+  const guide = document.createElement("div");
+  guide.style.fontSize = "12px";
+  guide.style.margin = "0 0 8px";
+  guide.style.padding = "8px";
+  guide.style.background = "#f8fafc";
+  guide.style.border = "1px solid #e2e8f0";
+  guide.style.borderRadius = "6px";
+  guide.style.color = "#334155";
+  guide.style.textAlign = "left";
+
+  const steps = document.createElement("div");
+  steps.textContent = `位置情報の許可手順：${getLocationPermissionSteps()}`;
+  guide.appendChild(steps);
+
+  const note = document.createElement("div");
+  note.style.marginTop = "4px";
+  note.textContent = "許可を変更したら「現在地を再取得」を押してください（変更していない場合は再度失敗します）。";
+  guide.appendChild(note);
+
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.style.width = "100%";
+  retryButton.style.marginTop = "6px";
+  retryButton.style.padding = "6px 10px";
+  retryButton.style.borderRadius = "6px";
+  retryButton.style.border = "1px solid #2563eb";
+  retryButton.style.background = "#ffffff";
+  retryButton.style.color = "#2563eb";
+  retryButton.style.fontWeight = "bold";
+  retryButton.style.cursor = "pointer";
+  retryButton.textContent = "現在地を再取得";
+  retryButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    requestCurrentLocation(centerMapOnRetry);
+  });
+  guide.appendChild(retryButton);
+
+  return guide;
+}
+
+function showLocateError(err) {
+  const messages = {
+    1: "位置情報の利用が許可されていません。",
+    2: "現在地を特定できませんでした。",
+    3: "現在地の取得がタイムアウトしました。"
+  };
+  status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
+  if (err.code === 1) {
+    // 未許可のときは、ステータス欄にも許可手順と再取得ボタンを出す（Issue #200）
+    status.appendChild(buildLocationGuideElement(true));
+  }
+}
+
+function requestCurrentLocation(centerMap = true) {
+  if (!("geolocation" in navigator)) {
+    status.textContent = "お使いのブラウザは位置情報に対応していません。";
+    return;
+  }
+
+  if (locateButton) locateButton.disabled = true;
+  status.textContent = "現在地を取得しています…";
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (locateButton) locateButton.disabled = false;
+      updateUserLocation(pos.coords.latitude, pos.coords.longitude, centerMap);
+    },
+    (err) => {
+      if (locateButton) locateButton.disabled = false;
+      gpsPermissionDenied = err.code === 1;
+      showLocateError(err);
+      // 開いているポップアップ内の案内も最新の状態にそろえる
+      refreshSpotPopups(currentUserPos);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 10000
+    }
+  );
+}
+
 if (locateButton) {
   locateButton.addEventListener("click", () => {
     cancelInitialView();
-    if (!("geolocation" in navigator)) {
-      status.textContent = "お使いのブラウザは位置情報に対応していません。";
-      return;
-    }
-
-    locateButton.disabled = true;
-    status.textContent = "現在地を取得しています…";
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        locateButton.disabled = false;
-        updateUserLocation(pos.coords.latitude, pos.coords.longitude, true);
-      },
-      (err) => {
-        locateButton.disabled = false;
-        const messages = {
-          1: "位置情報の利用が許可されていません。",
-          2: "現在地を特定できませんでした。",
-          3: "現在地の取得がタイムアウトしました。"
-        };
-        status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 10000
-      }
-    );
+    requestCurrentLocation(true);
   });
 }
 
