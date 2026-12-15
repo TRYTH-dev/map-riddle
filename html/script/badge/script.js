@@ -163,47 +163,47 @@ async function loadData() {
     { id: 37, categoryId: 1, name: "モザイク (mosaic)", shortArea: "港", icon: "🎡", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
     { id: 38, categoryId: 1, name: "ハーバーセンター", shortArea: "港", icon: "🛍️", lat: 34.67833, lng: 135.18028, tags: "ハーバーランド" },
     { id: 39, categoryId: 1, name: "プロメナ神戸", shortArea: "港", icon: "🛍️", lat: 34.679785, lng: 135.181007, tags: "ハーバーランド" },
-    { id: 40, categoryId: 3, name: "兵庫県立舞子公園", shortArea: "垂水・舞子", icon: "🌉", lat: 34.631350, lng: 135.036650, tags: "公園・橋" },
-    { id: 41, categoryId: 2, name: "西宮神社", shortArea: "西宮", icon: "⛩️", lat: 34.735680, lng: 135.334620, tags: "神社" },
-    { id: 42, categoryId: 4, name: "海遊館", shortArea: "大阪港", icon: "🦈", lat: 34.654510, lng: 135.428990, tags: "水族館" },
-    { id: 43, categoryId: 2, name: "大阪城天守閣", shortArea: "大阪城", icon: "🏯", lat: 34.687257, lng: 135.525855, tags: "城" },
-    { id: 44, categoryId: 3, name: "通天閣", shortArea: "新世界", icon: "🗼", lat: 34.652499, lng: 135.506306, tags: "展望台" },
-    { id: 45, categoryId: 1, name: "戎橋（えびすばし）", shortArea: "難波", icon: "🌉", lat: 34.668725, lng: 135.501297, tags: "繁華街" },
-    { id: 46, categoryId: 3, name: "梅田スカイビル 空中庭園展望台", shortArea: "梅田", icon: "🏙️", lat: 34.705505, lng: 135.489614, tags: "展望台" },
-    { id: 47, categoryId: 3, name: "ハルカス300（展望台）", shortArea: "天王寺", icon: "🏢", lat: 34.646523, lng: 135.513577, tags: "展望台" },
-    { id: 48, categoryId: 4, name: "ユニバーサル・スタジオ・ジャパン", shortArea: "此花", icon: "🎢", lat: 34.665442, lng: 135.432338, tags: "エンタメ" },
-    { id: 49, categoryId: 3, name: "兵庫県立公園あわじ花さじき", shortArea: "淡路島", icon: "🌼", lat: 34.597380, lng: 134.974680, tags: "花畑・展望" },
-    { id: 50, categoryId: 2, name: "伊弉諾神宮", shortArea: "淡路島", icon: "⛩️", lat: 34.455780, lng: 134.863420, tags: "神社・歴史" },
-    { id: 51, categoryId: 2, name: "洲本城跡", shortArea: "淡路島", icon: "🏯", lat: 34.337280, lng: 134.906120, tags: "城跡・展望" },
-    { id: 52, categoryId: 4, name: "淡路ファームパーク イングランドの丘", shortArea: "淡路島", icon: "🐨", lat: 34.287420, lng: 134.787840, tags: "動物・公園" },
-    { id: 53, categoryId: 4, name: "うずしおクルーズ", shortArea: "淡路島", icon: "🚢", lat: 34.244950, lng: 134.716320, tags: "クルーズ・海" },
-    { id: 54, categoryId: 2, name: "大阪市中央公会堂", shortArea: "中之島", icon: "🏛️", lat: 34.694129, lng: 135.504635, tags: "中之島 建築 歴史" },
-    { id: 55, categoryId: 3, name: "中之島公園", shortArea: "中之島", icon: "🌹", lat: 34.694078, lng: 135.509495, tags: "中之島 公園 夜景" },
-    { id: 56, categoryId: 2, name: "大阪中之島美術館", shortArea: "中之島", icon: "🖼️", lat: 34.693221, lng: 135.492286, tags: "中之島 美術館" },
-    { id: 57, categoryId: 2, name: "大阪天満宮", shortArea: "南森町", icon: "⛩️", lat: 34.696726, lng: 135.513031, tags: "南森町 神社" },
-    { id: 58, categoryId: 1, name: "天神橋筋商店街", shortArea: "天満", icon: "🏮", lat: 34.700167, lng: 135.510644, tags: "天満 商店街 食べ歩き" },
-    { id: 59, categoryId: 1, name: "道頓堀", shortArea: "難波", icon: "🐙", lat: 34.668706, lng: 135.501319, tags: "難波 ミナミ 繁華街" },
-    { id: 60, categoryId: 1, name: "なんばパークス", shortArea: "難波", icon: "🛍️", lat: 34.661693, lng: 135.501577, tags: "難波 ショッピング 庭園" },
-    { id: 61, categoryId: 1, name: "新世界", shortArea: "天王寺", icon: "🍢", lat: 34.651594, lng: 135.506214, tags: "天王寺 繁華街 食べ歩き" },
-    { id: 62, categoryId: 4, name: "天王寺動物園", shortArea: "天王寺", icon: "🦁", lat: 34.651205, lng: 135.509080, tags: "天王寺 動物園" },
-    { id: 63, categoryId: 1, name: "天保山ハーバービレッジ", shortArea: "大阪港", icon: "🎡", lat: 34.655644, lng: 135.432693, tags: "大阪港 ベイエリア 観覧車" },
-    { id: 64, categoryId: 3, name: "万博記念公園", shortArea: "吹田", icon: "🌞", lat: 34.808733, lng: 135.532265, tags: "吹田 太陽の塔 公園" },
-    { id: 65, categoryId: 4, name: "国立民族学博物館", shortArea: "吹田", icon: "🗿", lat: 34.812422, lng: 135.535998, tags: "吹田 博物館" },
-    { id: 66, categoryId: 2, name: "百舌鳥古墳群", shortArea: "堺", icon: "🌿", lat: 34.564681, lng: 135.487234, tags: "堺 古墳 世界遺産" },
-    { id: 67, categoryId: 2, name: "尼崎城", shortArea: "尼崎", icon: "🏯", lat: 34.7155, lng: 135.4235, tags: "尼崎 城 歴史" },
-    { id: 68, categoryId: 1, name: "尼崎中央商店街", shortArea: "尼崎", icon: "🍜", lat: 34.7183, lng: 135.4178, tags: "尼崎 商店街 食べ歩き" },
-    { id: 69, categoryId: 2, name: "尼崎えびす神社", shortArea: "尼崎", icon: "⛩️", lat: 34.7212, lng: 135.4165, tags: "尼崎 神社 えびす" },
-    { id: 70, categoryId: 1, name: "阪急西宮ガーデンズ 本館", shortArea: "西宮", icon: "🛍️", lat: 34.7458, lng: 135.3618, tags: "西宮北口 ショッピング 庭園" },
-    { id: 71, categoryId: 4, name: "甲子園歴史館", shortArea: "西宮", icon: "⚾", lat: 34.7212, lng: 135.3616, tags: "甲子園 野球 歴史館" },
-    { id: 72, categoryId: 3, name: "北山緑化植物園", shortArea: "西宮", icon: "🌿", lat: 34.7695, lng: 135.3312, tags: "西宮 植物園 自然" },
-    { id: 73, categoryId: 3, name: "夙川公園", shortArea: "西宮", icon: "🌸", lat: 34.7405, lng: 135.3422, tags: "夙川 公園 桜 散歩" },
-    { id: 74, categoryId: 3, name: "兵庫県立甲山森林公園", shortArea: "西宮", icon: "⛰️", lat: 34.7698, lng: 135.3448, tags: "甲山 森林公園 ハイキング" },
-    { id: 75, categoryId: 1, name: "魚の棚商店街（うおんたな）", shortArea: "明石", icon: "🐙", lat: 34.6476, lng: 134.9912, tags: "明石 商店街 食べ歩き" },
-    { id: 76, categoryId: 3, name: "高砂海浜公園", shortArea: "高砂", icon: "🏖️", lat: 34.7397, lng: 134.7963, tags: "高砂 公園 海" },
-    { id: 77, categoryId: 4, name: "姫路市立水族館", shortArea: "姫路", icon: "🐢", lat: 34.8194, lng: 134.6776, tags: "姫路 手柄山 水族館" },
-    { id: 78, categoryId: 3, name: "的形海水浴場・潮干狩場", shortArea: "姫路", icon: "🐚", lat: 34.7779, lng: 134.7365, tags: "姫路 海水浴場 海" },
-    { id: 79, categoryId: 3, name: "家島（いえしま）", shortArea: "姫路", icon: "🏝️", lat: 34.6736, lng: 134.5269, tags: "姫路 離島 クルーズ 海" },
-    { id: 80, categoryId: 3, name: "赤穂御崎（きらきら坂）", shortArea: "赤穂", icon: "🌊", lat: 34.7254, lng: 134.4052, tags: "赤穂 岬 カフェ 海" }
+    { id: 40, categoryId: 1, name: "兵庫県立舞子公園", shortArea: "垂水・舞子", icon: "🌉", lat: 34.631350, lng: 135.036650, tags: "公園・橋" },
+    { id: 41, categoryId: 9, name: "西宮神社", shortArea: "西宮", icon: "⛩️", lat: 34.735680, lng: 135.334620, tags: "神社" },
+    { id: 42, categoryId: 12, name: "海遊館", shortArea: "大阪港", icon: "🦈", lat: 34.654510, lng: 135.428990, tags: "水族館" },
+    { id: 43, categoryId: 10, name: "大阪城天守閣", shortArea: "大阪城", icon: "🏯", lat: 34.687257, lng: 135.525855, tags: "城" },
+    { id: 44, categoryId: 11, name: "通天閣", shortArea: "新世界", icon: "🗼", lat: 34.652499, lng: 135.506306, tags: "展望台" },
+    { id: 45, categoryId: 11, name: "戎橋（えびすばし）", shortArea: "難波", icon: "🌉", lat: 34.668725, lng: 135.501297, tags: "繁華街" },
+    { id: 46, categoryId: 5, name: "梅田スカイビル 空中庭園展望台", shortArea: "梅田", icon: "🏙️", lat: 34.705505, lng: 135.489614, tags: "展望台" },
+    { id: 47, categoryId: 11, name: "ハルカス300（展望台）", shortArea: "天王寺", icon: "🏢", lat: 34.646523, lng: 135.513577, tags: "展望台" },
+    { id: 48, categoryId: 12, name: "ユニバーサル・スタジオ・ジャパン", shortArea: "此花", icon: "🎢", lat: 34.665442, lng: 135.432338, tags: "エンタメ" },
+    { id: 49, categoryId: 13, name: "兵庫県立公園あわじ花さじき", shortArea: "淡路島", icon: "🌼", lat: 34.597380, lng: 134.974680, tags: "花畑・展望" },
+    { id: 50, categoryId: 13, name: "伊弉諾神宮", shortArea: "淡路島", icon: "⛩️", lat: 34.455780, lng: 134.863420, tags: "神社・歴史" },
+    { id: 51, categoryId: 13, name: "洲本城跡", shortArea: "淡路島", icon: "🏯", lat: 34.337280, lng: 134.906120, tags: "城跡・展望" },
+    { id: 52, categoryId: 13, name: "淡路ファームパーク イングランドの丘", shortArea: "淡路島", icon: "🐨", lat: 34.287420, lng: 134.787840, tags: "動物・公園" },
+    { id: 53, categoryId: 13, name: "うずしおクルーズ", shortArea: "淡路島", icon: "🚢", lat: 34.244950, lng: 134.716320, tags: "クルーズ・海" },
+    { id: 54, categoryId: 10, name: "大阪市中央公会堂", shortArea: "中之島", icon: "🏛️", lat: 34.694129, lng: 135.504635, tags: "中之島 建築 歴史" },
+    { id: 55, categoryId: 10, name: "中之島公園", shortArea: "中之島", icon: "🌹", lat: 34.694078, lng: 135.509495, tags: "中之島 公園 夜景" },
+    { id: 56, categoryId: 10, name: "大阪中之島美術館", shortArea: "中之島", icon: "🖼️", lat: 34.693221, lng: 135.492286, tags: "中之島 美術館" },
+    { id: 57, categoryId: 10, name: "大阪天満宮", shortArea: "南森町", icon: "⛩️", lat: 34.696726, lng: 135.513031, tags: "南森町 神社" },
+    { id: 58, categoryId: 10, name: "天神橋筋商店街", shortArea: "天満", icon: "🏮", lat: 34.700167, lng: 135.510644, tags: "天満 商店街 食べ歩き" },
+    { id: 59, categoryId: 11, name: "道頓堀", shortArea: "難波", icon: "🐙", lat: 34.668706, lng: 135.501319, tags: "難波 ミナミ 繁華街" },
+    { id: 60, categoryId: 11, name: "なんばパークス", shortArea: "難波", icon: "🛍️", lat: 34.661693, lng: 135.501577, tags: "難波 ショッピング 庭園" },
+    { id: 61, categoryId: 11, name: "新世界", shortArea: "天王寺", icon: "🍢", lat: 34.651594, lng: 135.506214, tags: "天王寺 繁華街 食べ歩き" },
+    { id: 62, categoryId: 11, name: "天王寺動物園", shortArea: "天王寺", icon: "🦁", lat: 34.651205, lng: 135.509080, tags: "天王寺 動物園" },
+    { id: 63, categoryId: 12, name: "天保山ハーバービレッジ", shortArea: "大阪港", icon: "🎡", lat: 34.655644, lng: 135.432693, tags: "大阪港 ベイエリア 観覧車" },
+    { id: 64, categoryId: 10, name: "万博記念公園", shortArea: "吹田", icon: "🌞", lat: 34.808733, lng: 135.532265, tags: "吹田 太陽の塔 公園" },
+    { id: 65, categoryId: 10, name: "国立民族学博物館", shortArea: "吹田", icon: "🗿", lat: 34.812422, lng: 135.535998, tags: "吹田 博物館" },
+    { id: 66, categoryId: 11, name: "百舌鳥古墳群", shortArea: "堺", icon: "🌿", lat: 34.564681, lng: 135.487234, tags: "堺 古墳 世界遺産" },
+    { id: 67, categoryId: 14, name: "尼崎城", shortArea: "尼崎", icon: "🏯", lat: 34.7155, lng: 135.4235, tags: "尼崎 城 歴史" },
+    { id: 68, categoryId: 14, name: "尼崎中央商店街", shortArea: "尼崎", icon: "🍜", lat: 34.7183, lng: 135.4178, tags: "尼崎 商店街 食べ歩き" },
+    { id: 69, categoryId: 14, name: "尼崎えびす神社", shortArea: "尼崎", icon: "⛩️", lat: 34.7212, lng: 135.4165, tags: "尼崎 神社 えびす" },
+    { id: 70, categoryId: 9, name: "阪急西宮ガーデンズ 本館", shortArea: "西宮", icon: "🛍️", lat: 34.7458, lng: 135.3618, tags: "西宮北口 ショッピング 庭園" },
+    { id: 71, categoryId: 9, name: "甲子園歴史館", shortArea: "西宮", icon: "⚾", lat: 34.7212, lng: 135.3616, tags: "甲子園 野球 歴史館" },
+    { id: 72, categoryId: 9, name: "北山緑化植物園", shortArea: "西宮", icon: "🌿", lat: 34.7695, lng: 135.3312, tags: "西宮 植物園 自然" },
+    { id: 73, categoryId: 9, name: "夙川公園", shortArea: "西宮", icon: "🌸", lat: 34.7405, lng: 135.3422, tags: "夙川 公園 桜 散歩" },
+    { id: 74, categoryId: 9, name: "兵庫県立甲山森林公園", shortArea: "西宮", icon: "⛰️", lat: 34.7698, lng: 135.3448, tags: "甲山 森林公園 ハイキング" },
+    { id: 75, categoryId: 6, name: "魚の棚商店街（うおんたな）", shortArea: "明石", icon: "🐙", lat: 34.6476, lng: 134.9912, tags: "明石 商店街 食べ歩き" },
+    { id: 76, categoryId: 15, name: "高砂海浜公園", shortArea: "高砂", icon: "🏖️", lat: 34.7397, lng: 134.7963, tags: "高砂 公園 海" },
+    { id: 77, categoryId: 7, name: "姫路市立水族館", shortArea: "姫路", icon: "🐢", lat: 34.8194, lng: 134.6776, tags: "姫路 手柄山 水族館" },
+    { id: 78, categoryId: 7, name: "的形海水浴場・潮干狩場", shortArea: "姫路", icon: "🐚", lat: 34.7779, lng: 134.7365, tags: "姫路 海水浴場 海" },
+    { id: 79, categoryId: 7, name: "家島（いえしま）", shortArea: "姫路", icon: "🏝️", lat: 34.6736, lng: 134.5269, tags: "姫路 離島 クルーズ 海" },
+    { id: 80, categoryId: 8, name: "赤穂御崎（きらきら坂）", shortArea: "赤穂", icon: "🌊", lat: 34.7254, lng: 134.4052, tags: "赤穂 岬 カフェ 海" }
 ];
 
   appData = {
@@ -214,12 +214,20 @@ async function loadData() {
       { id: 4, name: "灘・ベイエリア" },
       { id: 5, name: "梅田"},
       { id: 6, name: "明石"},
-      { id: 7, name: "姫路"}
+      { id: 7, name: "姫路"},
+      { id: 8, name: "赤穂"},
+      { id: 9, name: "西宮"},
+      { id: 10, name: "大阪キタ・中心部" },   
+      { id: 11, name: "大阪ミナミ・天王寺" }, 
+      { id: 12, name: "大阪ベイエリア" },     
+      { id: 13, name: "淡路島" },             
+      { id: 14, name: "尼崎" },
+      { id: 15, name: "高砂" }               
     ],
+    
     stamps: baseStamps.map(stamp => {
       const idStr = String(stamp.id);
       const hit = saved[idStr];
-      // ★【追加】badge.sql から該当IDの情報を取得
       const sqlBadge = badgeSqlMap[idStr];
 
       if (hit && hit.isCollected) {
@@ -317,7 +325,7 @@ function renderStamps() {
   displayStamps.forEach(stamp => {
     const displayName = localizeBadgeText(stamp.name, stamp.canonicalName);
     if (stamp.isCollected && stamp.badgeImg) {
-      // ★【修正】万が一 .png が見つからない場合でも絵文字アイコン（stamp.icon）を表示するフォールバックを追加
+      
       html += `
         <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
           <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${stamp.shortArea}</span>
@@ -453,3 +461,70 @@ document.addEventListener("change", (event) => {
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
 loadData();
+
+(function () {
+  const filterContainer = document.getElementById('filter-container');
+  if (!filterContainer) return;
+
+  // 1. JSで後から生成されるボタンにも自動で shrink-0 whitespace-nowrap を付与
+  const observer = new MutationObserver(() => {
+    filterContainer.querySelectorAll('button').forEach((btn) => {
+      btn.classList.add('shrink-0', 'whitespace-nowrap');
+    });
+  });
+  observer.observe(filterContainer, { childList: true });
+
+  // 初期描画済みのボタンにも適用
+  filterContainer.querySelectorAll('button').forEach((btn) => {
+    btn.classList.add('shrink-0', 'whitespace-nowrap');
+  });
+
+  // 2. PCマウスホイールの上下操作で横スライド
+  filterContainer.addEventListener('wheel', (e) => {
+    if (e.deltaY !== 0) {
+      e.preventDefault();
+      filterContainer.scrollLeft += e.deltaY;
+    }
+  }, { passive: false });
+
+  // 3. PCマウスドラッグでの横スライド対応
+  let isDown = false;
+  let startX = 0;
+  let scrollLeft = 0;
+  let isDragged = false;
+
+  filterContainer.addEventListener('mousedown', (e) => {
+    isDown = true;
+    isDragged = false;
+    startX = e.pageX - filterContainer.offsetLeft;
+    scrollLeft = filterContainer.scrollLeft;
+  });
+
+  window.addEventListener('mouseup', () => {
+    isDown = false;
+  });
+
+  filterContainer.addEventListener('mousemove', (e) => {
+    if (!isDown) return;
+    const x = e.pageX - filterContainer.offsetLeft;
+    const walk = x - startX;
+    if (Math.abs(walk) > 5) isDragged = true;
+    if (isDragged) {
+      e.preventDefault();
+      filterContainer.scrollLeft = scrollLeft - walk;
+    }
+  });
+
+  // ドラッグ後の誤クリック防止 ＋ タップしたタブを中央へスライド
+  filterContainer.addEventListener('click', (e) => {
+    if (isDragged) {
+      e.stopImmediatePropagation();
+      isDragged = false;
+      return;
+    }
+    const btn = e.target.closest('button');
+    if (btn) {
+      btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, true);
+})();
