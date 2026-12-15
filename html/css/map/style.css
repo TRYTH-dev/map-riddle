@@ -137,6 +137,14 @@
       white-space: nowrap;
     }
 
+    /* 空欄時（無効）の見た目を場面によらず統一する（Issue #201） */
+    #search-button:disabled {
+      background: #94a3b8;
+      color: #f1f5f9;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+
     #status {
       font-size: 12px;
       color: #475569;
