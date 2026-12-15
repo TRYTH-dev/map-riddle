@@ -416,6 +416,8 @@ function renderAreaFilterChips() {
     btn.textContent = labelText;
     btn.addEventListener("click", () => {
       cancelInitialView();
+      // 絞り込みが変わったら前回の検索0件メッセージは保持しない（Issue #198）
+      searchNoResultMessage = null;
       activeAreaFilter = value;
       pendingAreaFit = true;
       renderAreaFilterChips();
@@ -1322,6 +1324,11 @@ if (allMatchedMarkers.length === 0) {
   if (status) {
     status.textContent = searchNoResultMessage;
   }
+  // #status は一覧パネル内にあるため、パネルが閉じていると0件メッセージが
+  // 見えない。0件時はパネルを開いて結果なしを画面上で分かるようにする（Issue #198）
+  if (typeof window.setSearchListPanelOpen === "function") {
+    window.setSearchListPanelOpen(true);
+  }
 
   updateChallengeableSpotDock();
 
@@ -1921,7 +1928,7 @@ if (keyword) {
 
   cardEl.appendChild(toggleBtn);
 
-  // 他の処理（一覧アイテム選択時）からパネルの開閉を制御するための公開関数
+  // 他の処理（検索0件時・一覧アイテム選択時）からパネルの開閉を制御するための公開関数
   window.setSearchListPanelOpen = (open) => {
     const nextIsSearchOnly = !open;
     if (isSearchOnly === nextIsSearchOnly) return;
