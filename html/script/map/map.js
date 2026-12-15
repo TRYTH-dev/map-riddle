@@ -455,6 +455,8 @@ const kobeSpots = [
     { id: "80", name: "赤穂御崎（きらきら坂）", area: "展望・自然", lat: 34.7254, lng: 134.4052, tags: "赤穂 岬 カフェ 海" }
   ];
 let activeAreaFilter = "all";
+// エリア絞り込みを切り替えた直後の loadPlaces でだけ、結果が画面内に入るよう地図を合わせる
+let pendingAreaFit = false;
 const knownApiCategories = new Set();
 
 function getAreaFilterOptions() {
@@ -494,6 +496,7 @@ function renderAreaFilterChips() {
     btn.textContent = labelText;
     btn.addEventListener("click", () => {
       activeAreaFilter = value;
+      pendingAreaFit = true;
       renderAreaFilterChips();
       loadPlaces(false);
     });
@@ -1427,6 +1430,26 @@ if (allMatchedMarkers.length === 0) {
     // キーワードなしの場合：通常表示（selectedLatLng は維持）
     renderKobeSpots(null);
     renderApiSpots(fetchedApiSpots, null);
+
+    // エリア絞り込み直後のみ、絞り込み結果が画面内に入るよう地図を移動する
+    // （地図の移動・拡大のたびに呼ばれる通常の再描画では行わない）
+    if (pendingAreaFit) {
+      pendingAreaFit = false;
+      if (activeAreaFilter !== "all") {
+        const visibleMarkers = [
+          ...kobeMarkerEntries.map((e) => e.marker),
+          ...apiMarkerEntries.map((e) => e.marker)
+        ];
+        if (visibleMarkers.length === 1) {
+          map.setView(visibleMarkers[0].getLatLng(), 16);
+        } else if (visibleMarkers.length > 1) {
+          map.fitBounds(L.featureGroup(visibleMarkers).getBounds(), {
+            padding: [50, 50],
+            maxZoom: 16
+          });
+        }
+      }
+    }
 
     if (thisRequest === requestNumber) {
       const totalVisible = kobeMarkerEntries.length + apiMarkerEntries.length;
