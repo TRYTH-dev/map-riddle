@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS quizzes (
     choice_4 VARCHAR(255) NOT NULL,
     correct_choice TINYINT NOT NULL,
     explanation TEXT NOT NULL,
+    source_url VARCHAR(500) DEFAULT NULL COMMENT '出典URL',
     FOREIGN KEY (spot_id) REFERENCES spots(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
