@@ -415,6 +415,7 @@ function renderAreaFilterChips() {
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.textContent = labelText;
     btn.addEventListener("click", () => {
+      cancelInitialView();
       activeAreaFilter = value;
       pendingAreaFit = true;
       renderAreaFilterChips();
@@ -664,7 +665,19 @@ function refreshSpotPopups(userPos = null) {
 // 2. PHP API設定 & 現在地（GPS）追跡
 // =====================================
 const API_URL = "api/spots.php";
-const markers = L.layerGroup().addTo(map);
+const markers = typeof L.markerClusterGroup === "function"
+  ? L.markerClusterGroup({
+      maxClusterRadius: 60,
+      disableClusteringAtZoom: 16,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false
+    }).addTo(map)
+  : L.layerGroup().addTo(map);
+map.on("dragstart", cancelInitialView);
+map.on("zoomstart", cancelInitialView);
+if (typeof markers.on === "function") {
+  markers.on("clusterclick", cancelInitialView);
+}
 const spotMarkerEntries = [];
 let requestNumber = 0;
 // =====================================
@@ -708,6 +721,7 @@ let suppressNextPopupRestore = false;
 // 次の検索が始まるまで通常表示の再描画でもこの文言を表示し続ける。
 let searchNoResultMessage = null;
 map.on("popupopen", (e) => {
+  cancelInitialView();
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
 });
@@ -715,11 +729,27 @@ map.on("popupclose", () => {
   openPopupMarkerKey = null;
 });
 
+function openSpotMarkerPopup(marker, onShown = null) {
+  if (!marker) return;
+  const openAfterShown = () => {
+    if (!markers.hasLayer(marker)) return;
+    if (typeof onShown === "function") {
+      onShown(marker);
+    }
+    marker.openPopup();
+  };
+  if (typeof markers.zoomToShowLayer === "function" && markers.hasLayer(marker)) {
+    markers.zoomToShowLayer(marker, openAfterShown);
+  } else {
+    openAfterShown();
+  }
+}
+
 function reopenPopupByKey(key) {
   if (!key) return;
   const found = spotMarkerEntries.find((e) => e.key === key);
   if (found) {
-    found.marker.openPopup();
+    openSpotMarkerPopup(found.marker);
   }
 }
 
@@ -733,6 +763,81 @@ let gpsStatusMessage = null;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
+
+const INITIAL_USER_ZOOM = 15;
+const INITIAL_FALLBACK_MAX_ZOOM = 8;
+const INITIAL_GEO_WAIT_MS = 3000;
+
+let initialViewApplied = false;
+let initialViewCancelledByUser = false;
+let initialSpotsLoaded = false;
+let initialGeoResolved = !("geolocation" in navigator);
+let initialGeoTimerId = null;
+
+function clearInitialGeoTimer() {
+  if (initialGeoTimerId !== null) {
+    clearTimeout(initialGeoTimerId);
+    initialGeoTimerId = null;
+  }
+}
+
+function cancelInitialView() {
+  if (initialViewApplied) return;
+  initialViewCancelledByUser = true;
+  initialViewApplied = true;
+  clearInitialGeoTimer();
+}
+
+function fitBoundsToAllSpots(spots = allSpots) {
+  const latLngs = (spots || [])
+    .map((s) => [Number(s.latitude), Number(s.longitude)])
+    .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+  if (latLngs.length === 0) return false;
+  const bounds = L.latLngBounds(latLngs);
+  if (!bounds.isValid()) return false;
+  map.fitBounds(bounds, {
+    padding: [40, 40],
+    maxZoom: INITIAL_FALLBACK_MAX_ZOOM
+  });
+  return true;
+}
+
+function applyInitialView() {
+  if (initialViewApplied || initialViewCancelledByUser) return false;
+  if (!initialSpotsLoaded) return false;
+
+  // 1. 検索・クイズからの復帰ビュー（searchReturnView）が成立する場合は最優先
+  if (searchReturnView !== null) {
+    initialViewApplied = true;
+    clearInitialGeoTimer();
+    if (!keyword || keyword.value.trim() === "") {
+      restoreSearchReturnView();
+    }
+    return true;
+  }
+
+  // 2. 現在地（デバッグ位置モック含む）が取得できている場合は現在地中心（zoom 15）
+  if (currentUserPos) {
+    initialViewApplied = true;
+    clearInitialGeoTimer();
+    map.setView([currentUserPos.lat, currentUserPos.lng], INITIAL_USER_ZOOM);
+    updateNearbySpotsList(spotMarkerEntries);
+    return true;
+  }
+
+  // 現在地取得待ち中（タイムアウト前・エラー未確定）なら待機
+  if (!initialGeoResolved) {
+    return false;
+  }
+
+  // 3. 現在地が取れない／拒否／3秒タイムアウト時は全スポットの全国俯瞰
+  initialViewApplied = true;
+  clearInitialGeoTimer();
+  if (fitBoundsToAllSpots(allSpots)) {
+    updateNearbySpotsList(spotMarkerEntries);
+  }
+  return true;
+}
 
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
@@ -769,18 +874,30 @@ function updateUserLocation(lat, lng, centerMap = false) {
     }
   }
 
-  refreshSpotPopups(currentUserPos);
+  initialGeoResolved = true;
+  clearInitialGeoTimer();
 
-  if (firstGpsFix || centerMap) {
-    map.setView([lat, lng], 18);
+  if (centerMap) {
+    cancelInitialView();
     firstGpsFix = false;
+    map.setView([lat, lng], 18);
     loadPlaces(false);
+  } else if (firstGpsFix) {
+    firstGpsFix = false;
+    applyInitialView();
   }
   refreshSpotPopups(currentUserPos);
+  updateNearbySpotsList(spotMarkerEntries);
   updateChallengeableSpotDock();
 }
 
 if ("geolocation" in navigator) {
+  initialGeoTimerId = setTimeout(() => {
+    initialGeoTimerId = null;
+    initialGeoResolved = true;
+    applyInitialView();
+  }, INITIAL_GEO_WAIT_MS);
+
   navigator.geolocation.watchPosition(
     (pos) => {
       updateUserLocation(pos.coords.latitude, pos.coords.longitude, false);
@@ -796,6 +913,9 @@ if ("geolocation" in navigator) {
       if (!currentUserPos) {
         // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
         refreshSpotPopups(null);
+        initialGeoResolved = true;
+        clearInitialGeoTimer();
+        applyInitialView();
       }
     },
     {
@@ -808,6 +928,7 @@ if ("geolocation" in navigator) {
 
 if (locateButton) {
   locateButton.addEventListener("click", () => {
+    cancelInitialView();
     if (!("geolocation" in navigator)) {
       status.textContent = "お使いのブラウザは位置情報に対応していません。";
       return;
@@ -982,6 +1103,7 @@ function renderSpots(spots = [], highlightedKeys = null) {
   renderAreaFilterChips();
 
   const visibleEntries = [];
+  const newMarkers = [];
 
   for (const spot of spots) {
     const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
@@ -1041,7 +1163,7 @@ function renderSpots(spots = [], highlightedKeys = null) {
       autoPan: true
     });
 
-    marker.addTo(markers);
+    newMarkers.push(marker);
 
     if (!isAcquired && isMatched) {
       requestAnimationFrame(() => forceMarkerDomSize(marker, true));
@@ -1050,6 +1172,12 @@ function renderSpots(spots = [], highlightedKeys = null) {
     const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
     spotMarkerEntries.push(entry);
     visibleEntries.push(entry);
+  }
+
+  if (typeof markers.addLayers === "function") {
+    markers.addLayers(newMarkers);
+  } else {
+    newMarkers.forEach((m) => m.addTo(markers));
   }
 
   return visibleEntries;
@@ -1202,15 +1330,14 @@ if (allMatchedMarkers.length === 0) {
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
         const targetMarker = allMatchedMarkers[0];
         selectedLatLng = L.latLng(targetMarker.getLatLng());
-        applyPinSizeToAllMarkers(selectedLatLng);
 
         if (allMatchedMarkers.length === 1) {
-          map.setView(selectedLatLng, 16);
-          targetMarker.openPopup();
+          map.setView(selectedLatLng, 16, { animate: false });
+          openSpotMarkerPopup(targetMarker, () => applyPinSizeToAllMarkers(selectedLatLng));
         } else {
           const group = L.featureGroup(allMatchedMarkers);
-          map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
-          targetMarker.openPopup();
+          map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16, animate: false });
+          openSpotMarkerPopup(targetMarker, () => applyPinSizeToAllMarkers(selectedLatLng));
         }
 
         setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
@@ -1253,6 +1380,10 @@ if (allMatchedMarkers.length === 0) {
     }
 
     if (thisRequest === requestNumber) {
+      if (!initialSpotsLoaded) {
+        initialSpotsLoaded = true;
+        applyInitialView();
+      }
       const totalVisible = spotMarkerEntries.length;
       if (status) {
         status.textContent =
@@ -1290,6 +1421,7 @@ const searchFormEl = document.getElementById("search-form");
 if (searchFormEl) {
   searchFormEl.addEventListener("submit", (event) => {
     event.preventDefault();
+    cancelInitialView();
 
     // 検索前の地図状態を保存
     saveSearchReturnView();
@@ -1399,13 +1531,15 @@ function updateNearbySpotsList(entries = []) {
     li.appendChild(liDist);
 
     li.addEventListener("click", () => {
+      cancelInitialView();
       const targetLatLng = L.latLng(item.marker.getLatLng());
 
       selectedLatLng = targetLatLng;
 
-      applyPinSizeToAllMarkers(targetLatLng);
-      map.setView(targetLatLng, 17);
-      item.marker.openPopup();
+      map.setView(targetLatLng, 17, { animate: false });
+      openSpotMarkerPopup(item.marker, () => {
+        applyPinSizeToAllMarkers(targetLatLng);
+      });
 
       setTimeout(
         () => applyPinSizeToAllMarkers(targetLatLng),
@@ -1611,11 +1745,12 @@ list.addEventListener("touchmove", (event) => {
         `;
 
         item.addEventListener("click", () => {
+            cancelInitialView();
             const marker = entry.marker;
 
             if (marker && marker.getLatLng) {
-                map.setView(marker.getLatLng(), 17);
-                marker.openPopup();
+                map.setView(marker.getLatLng(), 17, { animate: false });
+                openSpotMarkerPopup(marker);
             }
         });
 
