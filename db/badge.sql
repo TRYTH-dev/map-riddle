@@ -44,7 +44,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (36, '青少年科学館', 'spot_36.png', 'assets/badges/spot_36.png'),
   (37, 'モザイク (mosaic)', 'spot_37.png', 'assets/badges/spot_37.png'),
   (38, 'ハーバーセンター', 'spot_38.png', 'assets/badges/spot_38.png'),
-  (39, 'プロメナ神戸', 'spot_39.png', 'assets/badges/spot_39.png',
+  (39, 'プロメナ神戸', 'spot_39.png', 'assets/badges/spot_39.png'),
   (40, '兵庫県立舞子公園', 'spot_40.png', 'assets/badges/spot_40.png'),
   (41, '西宮神社', 'spot_41.png', 'assets/badges/spot_41.png'),
   (42, '海遊館', 'spot_42.png', 'assets/badges/spot_42.png'),
