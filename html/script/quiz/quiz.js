@@ -363,6 +363,7 @@ function renderBadgeAnimation(targetEl, badge, spotTitle) {
     const img = document.createElement("img");
     img.src = imgSrc;
     img.alt = name;
+    img.decoding = "async";
     img.className = "badge-pop-img";
     img.onerror = () => {
       imgWrap.innerHTML = `<span class="badge-fallback-icon">${badge?.icon || "🏅"}</span>`;

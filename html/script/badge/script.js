@@ -28,12 +28,18 @@ const PREFECTURE_META = (() => {
   return map;
 })();
 
+const ALL_SPOTS_INITIAL_COUNT = 30;
+const ALL_SPOTS_BATCH_SIZE = 30;
+
 const viewState = {
   browseMode: "prefectures", // "prefectures" | "prefecture" | "all"
   selectedPrefecture: null,
   searchQuery: "",
-  statusFilter: "all" // "all" | "collected" | "uncollected"
+  statusFilter: "all", // "all" | "collected" | "uncollected"
+  allSpotsRenderedCount: 0
 };
+
+let allSpotsObserver = null;
 
 function isFilterActive() {
   return viewState.searchQuery.trim() !== "" || viewState.statusFilter !== "all";
@@ -466,7 +472,7 @@ function renderStampCard(stamp) {
       <div onclick="openBadgeModal(${stamp.id})" role="button" tabindex="0" class="cursor-pointer bg-white rounded-xl p-2.5 flex flex-col items-center justify-between text-center shadow-sm border border-emerald-100/90 relative overflow-hidden group hover:shadow-md transition active:scale-95 animate-fade-in">
         <span class="absolute top-1.5 right-1.5 text-[10px] font-semibold px-1 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/50">${safeShortArea}</span>
         <div class="w-12 h-12 rounded-full bg-emerald-50/60 border-2 border-emerald-500/80 flex items-center justify-center shadow-inner relative mt-1 overflow-hidden p-1 animate-pulse">
-          <img src="${escapeHtml(stamp.badgeImg)}" alt="${safeName} バッジ" loading="eager" decoding="async"
+          <img src="${escapeHtml(stamp.badgeImg)}" alt="${safeName} バッジ" loading="lazy" decoding="async"
                onload="this.parentElement.classList.remove('animate-pulse'); this.style.opacity='1';"
                onerror="this.style.display='none'; this.parentElement.classList.remove('animate-pulse'); this.nextElementSibling.style.display='inline';"
                style="opacity:0; transition: opacity .3s;"
@@ -496,8 +502,16 @@ function renderStampCard(stamp) {
     </div>`;
 }
 
+function disconnectAllSpotsObserver() {
+  if (allSpotsObserver) {
+    allSpotsObserver.disconnect();
+    allSpotsObserver = null;
+  }
+}
+
 // 7. ビュー別レンダリング制御
 function renderCurrentView() {
+  disconnectAllSpotsObserver();
   const container = document.getElementById("stamp-view");
   if (!container) return;
 
@@ -654,10 +668,87 @@ function renderPrefectureDetailView(container, prefName) {
   container.innerHTML = html;
 }
 
-// 副導線：全件表示ビュー（カテゴリタブなし）
+function setupAllSpotsObserver() {
+  disconnectAllSpotsObserver();
+  if (typeof IntersectionObserver !== "function") return;
+  const sentinel = document.getElementById("all-spots-sentinel");
+  if (!sentinel) return;
+
+  const scrollRoot = document.querySelector(".badge-scroll") || null;
+  allSpotsObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        appendMoreAllSpots();
+      }
+    },
+    {
+      root: scrollRoot,
+      rootMargin: "200px 0px"
+    }
+  );
+  allSpotsObserver.observe(sentinel);
+}
+
+function appendMoreAllSpots() {
+  if (!appData || !Array.isArray(appData.stamps)) return;
+  if (viewState.browseMode !== "all" || isFilterActive()) return;
+
+  const grid = document.getElementById("all-spots-grid");
+  if (!grid) {
+    disconnectAllSpotsObserver();
+    return;
+  }
+
+  const total = appData.stamps.length;
+  const start = viewState.allSpotsRenderedCount;
+  const end = Math.min(start + ALL_SPOTS_BATCH_SIZE, total);
+
+  if (start < end) {
+    const chunkHtml = appData.stamps.slice(start, end).map(renderStampCard).join("");
+    grid.insertAdjacentHTML("beforeend", chunkHtml);
+    viewState.allSpotsRenderedCount = end;
+  }
+
+  const loadMoreWrap = document.getElementById("all-spots-load-more-wrap");
+  if (viewState.allSpotsRenderedCount >= total) {
+    disconnectAllSpotsObserver();
+    if (loadMoreWrap) {
+      loadMoreWrap.remove();
+    }
+    return;
+  }
+
+  const remaining = total - viewState.allSpotsRenderedCount;
+  const progressText = document.getElementById("all-spots-progress-text");
+  if (progressText) {
+    progressText.textContent = `${viewState.allSpotsRenderedCount} / ${total} 件を表示中`;
+  }
+  const loadMoreBtnSpan = loadMoreWrap ? loadMoreWrap.querySelector('[data-action="load-more-all"] span') : null;
+  if (loadMoreBtnSpan) {
+    loadMoreBtnSpan.textContent = `もっと見る（残り${remaining}件）`;
+  }
+}
+
+// 副導線：全件表示ビュー（カテゴリタブなし・段階描画）
 function renderAllSpotsView(container) {
   const total = appData.stamps.length;
   const collected = appData.stamps.filter(s => s.isCollected).length;
+  const initialCount = viewState.allSpotsRenderedCount > 0
+    ? Math.min(viewState.allSpotsRenderedCount, total)
+    : Math.min(ALL_SPOTS_INITIAL_COUNT, total);
+  viewState.allSpotsRenderedCount = initialCount;
+  const remaining = total - initialCount;
+
+  const loadMoreHtml = remaining > 0
+    ? `
+      <div id="all-spots-load-more-wrap" class="pt-2 pb-1 flex flex-col items-center gap-2">
+        <p id="all-spots-progress-text" class="text-xs font-medium text-slate-500">${initialCount} / ${total} 件を表示中</p>
+        <button type="button" data-action="load-more-all" class="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-full text-xs font-bold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 shadow-xs transition active:scale-95 cursor-pointer">
+          <span>もっと見る（残り${remaining}件）</span>
+        </button>
+        <div id="all-spots-sentinel" class="h-1 w-full" aria-hidden="true"></div>
+      </div>`
+    : "";
 
   let html = `
     <div class="space-y-3">
@@ -670,12 +761,16 @@ function renderAllSpotsView(container) {
         </button>
         <span class="text-xs font-bold text-slate-600">すべてのスポット（${collected} / ${total}）</span>
       </div>
-      <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 stamp-card-grid">
-        ${appData.stamps.map(renderStampCard).join("")}
+      <div id="all-spots-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 stamp-card-grid">
+        ${appData.stamps.slice(0, initialCount).map(renderStampCard).join("")}
       </div>
+      ${loadMoreHtml}
     </div>`;
 
   container.innerHTML = html;
+  if (remaining > 0) {
+    setupAllSpotsObserver();
+  }
 }
 
 // U5：検索・獲得状態フィルタ適用中の結果ビュー（都道府県見出しでグルーピング）
@@ -734,6 +829,7 @@ function scrollStampViewToTop() {
 function openPrefectureView(prefName) {
   viewState.browseMode = "prefecture";
   viewState.selectedPrefecture = prefName;
+  viewState.allSpotsRenderedCount = 0;
   renderCurrentView();
   scrollStampViewToTop();
 }
@@ -741,6 +837,7 @@ function openPrefectureView(prefName) {
 function backToPrefectureList() {
   viewState.browseMode = "prefectures";
   viewState.selectedPrefecture = null;
+  viewState.allSpotsRenderedCount = 0;
   renderCurrentView();
   scrollStampViewToTop();
 }
@@ -748,6 +845,7 @@ function backToPrefectureList() {
 function openAllSpotsView() {
   viewState.browseMode = "all";
   viewState.selectedPrefecture = null;
+  viewState.allSpotsRenderedCount = 0;
   renderCurrentView();
   scrollStampViewToTop();
 }
@@ -798,6 +896,7 @@ function openBadgeModal(stampId) {
     };
     img.src = stamp.badgeImg;
     img.alt = `${stamp.name} バッジ`;
+    img.decoding = "async";
     img.className = "w-full h-full object-contain";
     img.onerror = () => {
       visualEl.classList.remove("animate-pulse");
@@ -916,6 +1015,8 @@ function closeBadgeModal() {
         backToPrefectureList();
       } else if (action === "open-all") {
         openAllSpotsView();
+      } else if (action === "load-more-all") {
+        appendMoreAllSpots();
       } else if (action === "clear-filters") {
         clearFilters();
       }
