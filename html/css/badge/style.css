@@ -15,6 +15,19 @@
       -webkit-user-select: text;
     }
 
+    /* type=search のブラウザ標準クリア（×）を隠し、独自のクリアボタンだけを
+       表示する（×が2つ並ぶ問題の解消。Issue #202） */
+    input[type="search"]::-webkit-search-cancel-button,
+    input[type="search"]::-webkit-search-decoration {
+      -webkit-appearance: none;
+      appearance: none;
+      display: none;
+    }
+    input[type="search"] {
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
     body {
       margin: 0;
       font-family: "Noto Sans JP", "Meiryo", sans-serif;
