@@ -912,6 +912,11 @@ let openPopupMarkerKey = null;
 // 検索クリアなど「意図的にポップアップを閉じた」直後の loadPlaces で
 // 復元が走らないようにするためのフラグ（loadPlaces の開始時に消費される）
 let suppressNextPopupRestore = false;
+// 検索結果0件のときに表示するメッセージ。0件分岐では通常表示へ戻すため
+// 検索語がクリアされ、その後の再描画（地図移動に伴う loadPlaces）で
+// ステータスが通常表示の文言に上書きされてしまう。メッセージを保持し、
+// 次の検索が始まるまで通常表示の再描画でもこの文言を表示し続ける。
+let searchNoResultMessage = null;
 map.on("popupopen", (e) => {
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
@@ -1255,6 +1260,11 @@ async function loadPlaces(isSearchSubmit = false) {
     ? (typeof KobeLanguage !== "undefined" ? KobeLanguage.searchTerm(rawKeyword) : rawKeyword)
     : "";
 
+  // 新しい検索が始まったら、前回の0件メッセージは保持しない
+  if (rawKeyword) {
+    searchNoResultMessage = null;
+  }
+
   const bounds = map.getBounds();
   const bbox = [
     bounds.getWest(),
@@ -1386,9 +1396,11 @@ if (allMatchedMarkers.length === 0) {
   // 通常表示のサイズに戻す
   applyPinSizeToAllMarkers(null);
 
-  // ステータス表示
+  // ステータス表示（検索語を含む0件メッセージを保持し、通常表示への
+  // 復帰後に再描画されても上書きされずに残るようにする）
+  searchNoResultMessage = `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
   if (status) {
-    status.textContent = "検索結果が0件のため、通常の地図表示に戻しました。";
+    status.textContent = searchNoResultMessage;
   }
 
   updateChallengeableSpotDock();
@@ -1459,7 +1471,8 @@ if (allMatchedMarkers.length === 0) {
       const totalVisible = kobeMarkerEntries.length + apiMarkerEntries.length;
       if (status) {
         status.textContent =
-          totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。";
+          searchNoResultMessage ??
+          (totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。");
       }
       updateNearbySpotsList(
         kobeMarkerEntries,
