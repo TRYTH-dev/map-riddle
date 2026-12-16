@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=11">
+  <link rel="stylesheet" href="css/mypage/style.css?v=12">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -150,7 +150,21 @@
       </div>
     </section>
 
-    
+    <!-- ガチャセクション（ログイン時のみ表示） -->
+    <section class="card gacha-section" id="gachaSection" style="display: none;">
+      <div class="section-card-header">
+        <h2 class="section-card-title">ガチャ</h2>
+      </div>
+      <div class="gacha-summary-row">
+        <span class="gacha-coin-label">所持コイン</span>
+        <span class="gacha-coin-balance" id="gachaCoinBalance">0 コイン</span>
+      </div>
+      <div class="gacha-actions">
+        <button type="button" class="gacha-draw-btn" id="gachaDrawBtn" disabled>ガチャを引く（100コイン）</button>
+        <button type="button" class="gacha-rates-btn" id="gachaRatesBtn">提供割合</button>
+      </div>
+      <div class="gacha-feedback" id="gachaFeedback" role="status" aria-live="polite" style="display: none;"></div>
+    </section>
 
     <!-- 全国サマリーカード（JSが描画） -->
     <section class="card national-summary-card" id="nationalSummaryCard" aria-live="polite">
@@ -211,9 +225,31 @@
     </a>
   </nav>
 
+  <!-- ガチャ結果モーダル -->
+  <div class="gacha-modal-backdrop" id="gachaResultModal" role="dialog" aria-modal="true" aria-labelledby="gachaResultTitle" style="display: none;">
+    <div class="gacha-modal-dialog">
+      <h3 class="gacha-modal-title" id="gachaResultTitle">ガチャ結果</h3>
+      <div class="gacha-result-body" id="gachaResultBody"></div>
+      <div class="gacha-modal-actions">
+        <button type="button" class="gacha-modal-close-btn" id="gachaResultCloseBtn">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 提供割合モーダル -->
+  <div class="gacha-modal-backdrop" id="gachaRatesModal" role="dialog" aria-modal="true" aria-labelledby="gachaRatesTitle" style="display: none;">
+    <div class="gacha-modal-dialog">
+      <h3 class="gacha-modal-title" id="gachaRatesTitle">提供割合</h3>
+      <div class="gacha-rates-body" id="gachaRatesBody"></div>
+      <div class="gacha-modal-actions">
+        <button type="button" class="gacha-modal-close-btn" id="gachaRatesCloseBtn">閉じる</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/mypage/script.js?v=16"></script>
+  <script src="script/mypage/script.js?v=17"></script>
   <script src="script/mypage/lang.js?v=7"></script>
   <script>
     if ('serviceWorker' in navigator) {
