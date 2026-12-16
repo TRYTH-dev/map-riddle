@@ -3600,17 +3600,31 @@ if (keyword) {
   const originalApplyPinSize = applyPinSizeToAllMarkers;
   applyPinSizeToAllMarkers = function (targetLatLng = selectedLatLng) {
     originalApplyPinSize(targetLatLng);
-    syncLargePinTooltips(targetLatLng);
+    try {
+      syncLargePinTooltips(targetLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
   };
 
   const originalRenderSpots = renderSpots;
   renderSpots = function (spots = [], highlightedKeys = null) {
     const result = originalRenderSpots(spots, highlightedKeys);
-    syncLargePinTooltips(selectedLatLng);
+    try {
+      syncLargePinTooltips(selectedLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
     return result;
   };
 
-  setTimeout(() => syncLargePinTooltips(selectedLatLng), 200);
+  setTimeout(() => {
+    try {
+      syncLargePinTooltips(selectedLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
+  }, 200);
 })();
 
 // =====================================
@@ -4215,8 +4229,12 @@ updateUserLocation = function(...args) {
 
   const result = originalUpdateUserLocationFor3D(...args);
 
-  if (is3D && map3D && map3D.loaded()) {
-    sync3DUserLocation();
+  try {
+    if (is3D && map3D && map3D.loaded()) {
+      sync3DUserLocation();
+    }
+  } catch (error) {
+    console.warn("3D現在地の同期に失敗しました:", error);
   }
 
   return result;
@@ -4230,8 +4248,12 @@ updateUserLocation = function(...args) {
 
     const result = await originalLoadPlacesFor3D(...args);
 
-    if (is3D && map3D) {
-      sync3DPins();
+    try {
+      if (is3D && map3D) {
+        sync3DPins();
+      }
+    } catch (error) {
+      console.warn("3Dピンの同期に失敗しました:", error);
     }
 
     return result;
