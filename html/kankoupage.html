@@ -137,8 +137,9 @@
 
         <!-- 観光地情報カード一覧 -->
         <div id="spot-list-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div class="col-span-full py-12 text-center text-sm font-medium text-slate-500">
-            観光スポットデータを読み込み中...
+          <div class="col-span-full py-12 flex flex-col items-center justify-center gap-3 text-center text-sm font-medium text-slate-500">
+            <span class="app-spinner" aria-hidden="true"></span>
+            <span>観光情報を確認中...</span>
           </div>
         </div>
 
@@ -154,6 +155,10 @@
       <a href="badge.html" class="nav-item active">
         <span class="nav-icon">▤</span>
         <span>スタンプ帳</span>
+      </a>
+      <a href="avatar.html" class="nav-item">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
+        <span>アバター</span>
       </a>
       <a href="mypage.html" class="nav-item">
         <span class="nav-icon">♙</span>
@@ -656,42 +661,29 @@
         const unlockedIds = getUnlockedIds();
         const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
 
-        if (listGrid) {
-          listGrid.innerHTML = `
-            <div class="col-span-full py-12 text-center">
-              <div class="app-spinner" style="margin: 0 auto 12px;" aria-hidden="true"></div>
-              <p class="text-sm font-medium text-slate-500">観光情報を確認中...</p>
-              <div id="kanko-loading-retry"></div>
-            </div>
-          `;
+        function isTemplateDescription(desc) {
+          return !desc || /^.{1,15}の観光スポット。$/.test(desc);
         }
 
-        let loadingRetryTimer = setTimeout(() => {
-          const retryEl = document.getElementById("kanko-loading-retry");
-          if (retryEl) {
-            retryEl.innerHTML = `
-              <p class="text-xs text-slate-400 mt-3">読み込みに時間がかかっています</p>
-              <button type="button" onclick="location.reload()" class="mt-3 px-4 py-2 rounded-xl bg-[#13805B] text-white text-xs font-extrabold">再読み込み</button>
-            `;
-          }
-        }, 10000);
-
-        const infoEntries = await Promise.all(
-          rawStamps.map(async (spot) => {
-            const catName = categoryNameMap.get(spot.categoryId) || "";
-            const info = await fetchWebSummary(spot, catName);
-            return { spot, info };
-          })
-        );
+        function buildInitialInfo(spot, catName) {
+          const areaLabel = spot.shortArea || catName || "";
+          const fallbackExtract = areaLabel
+            ? `${areaLabel}の観光スポット。`
+            : "観光スポットです。";
+          return {
+            hasInfo: true,
+            extract: spot.sqlDescription || fallbackExtract,
+            thumbnail: spot.imagePath || null
+          };
+        }
 
         const infoMap = new Map();
         const stamps = [];
-        for (const { spot, info } of infoEntries) {
+        for (const spot of rawStamps) {
           if (isExcludedSpotName(spot.name)) continue;
-          infoMap.set(spot.id, info);
-          if (info && info.hasInfo && info.extract) {
-            stamps.push(spot);
-          }
+          const catName = categoryNameMap.get(spot.categoryId) || "";
+          infoMap.set(spot.id, buildInitialInfo(spot, catName));
+          stamps.push(spot);
         }
 
         let activeCategoryId = 0;
@@ -897,11 +889,88 @@
           });
         }
 
+        function updateSpotCardDom(spot, info) {
+          if (!listGrid || !info) return;
+          const spotIdSelector =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(String(spot.id))
+              : String(spot.id);
+          const card = listGrid.querySelector(`article[data-spot-id="${spotIdSelector}"]`);
+          if (!card) return;
+
+          const descEl = card.querySelector(".spot-desc");
+          if (descEl && info.extract && descEl.textContent.trim() !== info.extract) {
+            descEl.textContent = info.extract;
+          }
+
+          if (info.thumbnail) {
+            const thumbBox = card.querySelector(".spot-thumb-box");
+            if (thumbBox) {
+              const existingImg = thumbBox.querySelector("img");
+              if (existingImg) {
+                if (existingImg.getAttribute("src") !== info.thumbnail) {
+                  existingImg.src = info.thumbnail;
+                }
+              } else {
+                const placeholder = thumbBox.querySelector("span.text-4xl");
+                if (placeholder) placeholder.remove();
+                const img = document.createElement("img");
+                img.src = info.thumbnail;
+                img.alt = spot.name;
+                img.className = "w-full h-full object-cover";
+                img.loading = "lazy";
+                img.onerror = function () {
+                  this.remove();
+                };
+                thumbBox.insertBefore(img, thumbBox.firstChild);
+              }
+            }
+          }
+        }
+
+        const spotsToEnrich = stamps.filter((spot) => isTemplateDescription(spot.sqlDescription));
+
+        function startBackgroundEnrichment() {
+          if (spotsToEnrich.length === 0) return;
+
+          const ENRICH_CONCURRENCY = 4;
+          let nextIndex = 0;
+
+          async function worker() {
+            while (nextIndex < spotsToEnrich.length) {
+              const spot = spotsToEnrich[nextIndex++];
+              const catName = categoryNameMap.get(spot.categoryId) || "";
+              try {
+                const fetched = await fetchWebSummary(spot, catName);
+                if (!fetched || !fetched.hasInfo) continue;
+
+                const prev = infoMap.get(spot.id);
+                const updated = {
+                  hasInfo: true,
+                  extract: fetched.extract || (prev && prev.extract) || "",
+                  thumbnail: fetched.thumbnail || (prev && prev.thumbnail) || null
+                };
+                infoMap.set(spot.id, updated);
+                updateSpotCardDom(spot, updated);
+              } catch (err) {
+                console.warn("観光情報の遅延取得に失敗しました:", spot.name, err);
+              }
+            }
+          }
+
+          const workerCount = Math.min(ENRICH_CONCURRENCY, spotsToEnrich.length);
+          for (let i = 0; i < workerCount; i++) {
+            worker();
+          }
+        }
+
         renderCategoryTabs();
         renderSpotCards();
-        if (loadingRetryTimer) {
-          clearTimeout(loadingRetryTimer);
-          loadingRetryTimer = null;
+
+        if (typeof window.requestIdleCallback === "function") {
+          window.requestIdleCallback(() => startBackgroundEnrichment());
+        } else {
+          setTimeout(startBackgroundEnrichment, 0);
         }
       });
     })();

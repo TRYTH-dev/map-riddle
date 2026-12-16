@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="css/map/style.css?v=5">
-  <link rel="stylesheet" href="script/debug/debug.css?v=2">
+  <link rel="stylesheet" href="css/map/style.css?v=6">
+  <link rel="stylesheet" href="script/debug/debug.css?v=3">
   <link rel="stylesheet" href="script/i18n/language.css">
   <script src="script/i18n/catalog.js?v=120"></script>
   <script src="script/i18n/language.js"></script>
@@ -78,6 +78,14 @@
 
     <!-- 地図検索エリア -->
     <section class="relative flex-1 flex flex-col min-h-0">
+
+      <!-- プレイヤーHUD（Lv・XP・コイン常時表示） -->
+      <div id="player-hud" role="region" aria-label="プレイヤー情報">
+        <span id="hud-level" class="hud-level">Lv -</span>
+        <div class="hud-xp"><div id="hud-xp-bar" class="hud-xp-bar"></div></div>
+        <span id="hud-xp-text" class="hud-xp-text"></span>
+        <span class="hud-coins"><span class="hud-coin-dot" aria-hidden="true"></span><span id="hud-coins-value">-</span></span>
+      </div>
 
       <div id="map"></div>
 
@@ -166,17 +174,15 @@
         </div>
       </div>
 
-      <!-- 現在地取得ボタン -->
-      <button
-        id="locate-button"
-        type="button"
-        title="現在地を取得して移動"
-        aria-label="現在地を取得して移動"
-        data-i18n-title="map_locate_btn_title"
-        data-i18n-aria="map_locate_btn_title"
-      >
-        ⌖ <span class="locate-button-label">現在地</span>
-      </button>
+      <!-- 右下コントロールスタック（配置ルール：ボタンはこの1列にのみ置く） -->
+      <div id="map-control-stack" aria-label="マップ操作">
+        <button id="locate-button" type="button" title="現在地を取得して移動" aria-label="現在地を取得して移動" data-i18n-title="map_locate_btn_title" data-i18n-aria="map_locate_btn_title">
+          ⌖ <span class="locate-button-label">現在地</span>
+        </button>
+        <button id="zoom-in-btn" class="ctrl-btn" type="button" title="拡大" aria-label="拡大">+</button>
+        <button id="zoom-out-btn" class="ctrl-btn" type="button" title="縮小" aria-label="縮小">−</button>
+        <button id="nav-reset-btn" class="ctrl-btn" type="button" title="3Dの向きと傾きをリセット" aria-label="3Dの向きと傾きをリセット" style="display: none;">N</button>
+      </div>
 
       <!-- 現在地エラーの専用バナー（Issue #222）: #status は一覧パネル内（既定で非表示）かつ他の表示更新で上書きされるため、独立した常時可視の要素で案内する -->
       <div id="locate-error" role="alert" aria-live="assertive" style="display: none;"></div>
@@ -234,6 +240,11 @@
       <a href="badge.html" class="nav-item">
         <span class="nav-icon">▤</span>
         <span data-i18n="nav_stamp_history">スタンプ帳</span>
+      </a>
+
+      <a href="avatar.html" class="nav-item">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
+        <span>アバター</span>
       </a>
 
       <a href="mypage.html" class="nav-item">
