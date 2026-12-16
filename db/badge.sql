@@ -68,7 +68,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (60, 'なんばパークス', 'spot_60.png', 'assets/badges/spot_60.png'),
   (61, '新世界', 'spot_61.png', 'assets/badges/spot_61.png'),
   (62, '天王寺動物園', 'spot_62.png', 'assets/badges/spot_62.png'),
-  (63, '天保山ハーバービレッジ', 'spot_63.png', 'assets/badges/spot_63.png'),
+  (63, '天保山大観覧車', 'spot_63.png', 'assets/badges/spot_63.png'),
   (64, '万博記念公園', 'spot_64.png', 'assets/badges/spot_64.png'),
   (65, '国立民族学博物館', 'spot_65.png', 'assets/badges/spot_65.png'),
   (66, '百舌鳥古墳群', 'spot_66.png', 'assets/badges/spot_66.png'),
@@ -121,8 +121,8 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (113, '和歌山城', 'spot_113.png', 'assets/badges/spot_113.png'),
   (114, '彦根城', 'spot_114.png', 'assets/badges/spot_114.png'),
   (115, '白鬚神社', 'spot_115.png', 'assets/badges/spot_115.png'),
-  (116, '比叡山延暦寺', 'spot_116.png', 'assets/badges/spot_116.png'),
-  (117, '近江八幡の水郷・八幡堀', 'spot_117.png', 'assets/badges/spot_117.png'),
+  (116, '比叡山延暦寺 東塔', 'spot_116.png', 'assets/badges/spot_116.png'),
+  (117, '八幡堀', 'spot_117.png', 'assets/badges/spot_117.png'),
   (118, '黒壁スクエア', 'spot_118.png', 'assets/badges/spot_118.png'),
   (119, '石山寺', 'spot_119.png', 'assets/badges/spot_119.png'),
   (120, '伊勢神宮 内宮', 'spot_120.png', 'assets/badges/spot_120.png'),
@@ -135,6 +135,9 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (127, '宝塚大劇場', 'spot_127.png', 'assets/badges/spot_127.png'),
   (128, '出石城下町（辰鼓楼周辺）', 'spot_128.png', 'assets/badges/spot_128.png'),
   (129, '伊勢神宮 外宮', 'spot_129.png', 'assets/badges/spot_129.png'),
-  (130, '高野山 奥之院', 'spot_130.png', 'assets/badges/spot_130.png');
+  (130, '高野山 奥之院', 'spot_130.png', 'assets/badges/spot_130.png'),
+  (131, '比叡山延暦寺 西塔', 'spot_131.png', 'assets/badges/spot_131.png'),
+  (132, '比叡山延暦寺 横川', 'spot_132.png', 'assets/badges/spot_132.png'),
+  (133, '近江八幡の水郷', 'spot_133.png', 'assets/badges/spot_133.png');
 
   
