@@ -1342,6 +1342,22 @@ CREATE TABLE IF NOT EXISTS gacha_logs (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS app_login_codes (
+    token_hash CHAR(64) NOT NULL PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    email VARCHAR(320) NOT NULL,
+    display_name VARCHAR(255) NOT NULL,
+    picture_url TEXT NULL,
+    language VARCHAR(10) NOT NULL DEFAULT 'ja',
+    attempt_id VARCHAR(64) NULL,
+    attempt_secret_hash CHAR(64) NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL,
+    KEY idx_app_login_codes_expiry (expires_at),
+    KEY idx_app_login_codes_user (user_id),
+    KEY idx_app_login_codes_attempt (attempt_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT INTO avatars (code, name, image_path, unlock_type, unlock_value)
 VALUES
     ('base_default',   'たびびとの服',     'assets/avatars/base_default.png',   'initial',     0),
