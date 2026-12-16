@@ -28,9 +28,14 @@
       appearance: none;
     }
 
+    html {
+      font-size: 15px;
+    }
+
     body {
       margin: 0;
       font-family: "Noto Sans JP", "Meiryo", sans-serif;
+      line-break: strict;
       background: #e2e8f0;
       height: 100dvh;
       overflow: hidden;
@@ -137,6 +142,10 @@
     .nav-icon {
       font-size: 20px;
       line-height: 1;
+    }
+
+    .bottom-nav .nav-item span {
+      white-space: nowrap;
     }
 
     /* スタンプカード内の長いスポット名を省略せず改行して全文表示 */

@@ -1,8 +1,12 @@
+html {
+  font-size: 15px;
+}
 body {
   margin: 0;
   padding: 0;
   background-color: #e8f8ed;
   font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+  line-break: strict;
   color: #222;
 }
 header {
@@ -87,6 +91,7 @@ header h1 {
   font-weight: bold;
   cursor: pointer;
   text-decoration: none;
+  white-space: nowrap;
 }
 .action-btn:hover {
   background: #084d35;
@@ -297,6 +302,7 @@ header h1 {
   font-size: 0.9rem;
   font-weight: bold;
   cursor: pointer;
+  white-space: nowrap;
   transition: 0.2s;
 }
 

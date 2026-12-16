@@ -46,6 +46,7 @@
 
 /* PC・スマホともに縦スクロールを確実に有効化 */
 html {
+  font-size: 15px;
   width: 100%;
   min-height: 100%;
   overflow-x: clip;
@@ -57,6 +58,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  line-break: strict;
   background-color: var(--bg-page);
   color: var(--text-main);
   padding-bottom: calc(116px + env(safe-area-inset-bottom, 0px));
@@ -973,6 +975,10 @@ body {
   line-height: 1;
 }
 
+.bottom-nav .nav-item span {
+  white-space: nowrap;
+}
+
 /* PC全画面時は下部ナビを画面下中央のフローティングドックに */
 @media (min-width: 768px) {
   .bottom-nav {
@@ -1565,6 +1571,7 @@ body {
   color: #ffffff;
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .progress-coins-pill {
@@ -1577,6 +1584,7 @@ body {
   border: 1px solid #fde68a;
   font-size: 12px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .progress-xp-bar-wrap {
