@@ -1744,12 +1744,61 @@ let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
 
-const DEFAULT_AVATAR_IMAGE = "assets/avatars/base_default.png";
+const AVATAR_CANVAS_WIDTH = 864;
+const AVATAR_CANVAS_HEIGHT = 1152;
+const AVATAR_ICON_WIDTH = 82.5;
+const AVATAR_ICON_HEIGHT = 110;
+const AVATAR_ICON_ANCHOR = [41, 110];
+const AVATAR_POPUP_ANCHOR = [0, -110];
+const AVATAR_TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const AVATAR_SECTOR_CENTERS = {
+  back: 0,
+  right: 90,
+  front: 180,
+  left: 270
+};
+const AVATAR_SECTOR_HYSTERESIS_DEG = 10;
+const AVATAR_WALK_DISTANCE_M = 3;
+const AVATAR_WALK_STOP_DELAY_MS = 2500;
+
+function createDefaultAvatarLayers() {
+  const defaultPartFrontPaths = [
+    "assets/avatar_parts/bottoms_tabi_front.png",
+    "assets/avatar_parts/shoes_tabi_front.png",
+    "assets/avatar_parts/tops_tabi_front.png",
+    "assets/avatar_parts/acc_backpack_front.png"
+  ];
+  return {
+    front: ["assets/avatar_parts/base_front.png", ...defaultPartFrontPaths],
+    right: ["assets/avatar_parts/base_right.png", ...defaultPartFrontPaths],
+    back: ["assets/avatar_parts/base_back.png", ...defaultPartFrontPaths],
+    left: ["assets/avatar_parts/base_left.png", ...defaultPartFrontPaths]
+  };
+}
+
 const userAvatarState = {
   loaded: false,
-  imageUrl: DEFAULT_AVATAR_IMAGE,
   name: "",
-  level: null
+  level: null,
+  layers: createDefaultAvatarLayers(),
+  currentSector: "front",
+  hasHeadingSector: false,
+  compositeCache: {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  },
+  compositePromises: {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  },
+  compositeVersion: 0,
+  isWalking: false,
+  walkTimerId: null
 };
 
 let headingListenerActive = false;
@@ -1765,7 +1814,7 @@ function resolveAvatarImageUrl(imagePath = "") {
   if (typeof imagePath === "string" && imagePath.trim() !== "") {
     return imagePath.trim().replace(/^\/+/, "");
   }
-  return DEFAULT_AVATAR_IMAGE;
+  return "";
 }
 
 function escapeAvatarAttr(value) {
@@ -1783,14 +1832,98 @@ function getUserMarkerPopupText() {
   return "あなたの現在地";
 }
 
-function createUserAvatarIcon() {
-  const safeSrc = escapeAvatarAttr(userAvatarState.imageUrl || DEFAULT_AVATAR_IMAGE);
+function resetAvatarCompositeCache() {
+  userAvatarState.compositeVersion += 1;
+  userAvatarState.compositeCache = {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  };
+  userAvatarState.compositePromises = {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  };
+}
+
+function loadAvatarLayerImage(src) {
+  return new Promise((resolve) => {
+    const resolvedSrc = resolveAvatarImageUrl(src);
+    if (!resolvedSrc) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = resolvedSrc;
+  });
+}
+
+function composeAvatarSectorDataUrl(sector) {
+  const safeSector = Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, sector)
+    ? sector
+    : "front";
+
+  if (userAvatarState.compositeCache[safeSector]) {
+    return Promise.resolve(userAvatarState.compositeCache[safeSector]);
+  }
+  if (userAvatarState.compositePromises[safeSector]) {
+    return userAvatarState.compositePromises[safeSector];
+  }
+
+  const version = userAvatarState.compositeVersion;
+  const rawLayers = Array.isArray(userAvatarState.layers?.[safeSector])
+    ? userAvatarState.layers[safeSector]
+    : (Array.isArray(userAvatarState.layers?.front) ? userAvatarState.layers.front : []);
+
+  const promise = Promise.all(rawLayers.map((path) => loadAvatarLayerImage(path)))
+    .then((loadedImages) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = AVATAR_CANVAS_WIDTH;
+      canvas.height = AVATAR_CANVAS_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        loadedImages.forEach((img) => {
+          if (!img) return;
+          try {
+            ctx.drawImage(img, 0, 0, AVATAR_CANVAS_WIDTH, AVATAR_CANVAS_HEIGHT);
+          } catch (_) {
+            // 読み込み失敗レイヤーはスキップして続行
+          }
+        });
+      }
+      const dataUrl = canvas.toDataURL("image/png");
+      if (version === userAvatarState.compositeVersion) {
+        userAvatarState.compositeCache[safeSector] = dataUrl;
+        userAvatarState.compositePromises[safeSector] = null;
+      }
+      return dataUrl;
+    })
+    .catch(() => {
+      if (version === userAvatarState.compositeVersion) {
+        userAvatarState.compositePromises[safeSector] = null;
+      }
+      return AVATAR_TRANSPARENT_PIXEL;
+    });
+
+  userAvatarState.compositePromises[safeSector] = promise;
+  return promise;
+}
+
+function createUserAvatarIcon(dataUrl = null) {
+  const sector = userAvatarState.currentSector || "front";
+  const resolvedUrl = dataUrl || userAvatarState.compositeCache[sector] || AVATAR_TRANSPARENT_PIXEL;
+  const safeSrc = escapeAvatarAttr(resolvedUrl);
+  const walkingClass = userAvatarState.isWalking ? " avatar-walking" : "";
   return L.divIcon({
     className: "user-avatar-marker-icon",
-    html: `<div class="user-avatar-marker"><img class="user-avatar-img" src="${safeSrc}" alt=""></div>`,
-    iconSize: [48, 48],
-    iconAnchor: [24, 24],
-    popupAnchor: [0, -24]
+    html: `<div class="user-avatar-marker${walkingClass}"><img class="user-avatar-img" src="${safeSrc}" alt=""></div>`,
+    iconSize: [AVATAR_ICON_WIDTH, AVATAR_ICON_HEIGHT],
+    iconAnchor: AVATAR_ICON_ANCHOR,
+    popupAnchor: AVATAR_POPUP_ANCHOR
   });
 }
 
@@ -1800,25 +1933,117 @@ function createUserMarkerPopupNode() {
   return span;
 }
 
-function applyUserAvatarRotation() {
-  if (displayedHeadingDeg === null || !userMarker) return;
+function applyAvatarWalkingClass() {
+  if (!userMarker) return;
   const markerEl = userMarker.getElement();
   if (!markerEl) return;
-  const imgEl = markerEl.querySelector(".user-avatar-img");
-  if (!imgEl) return;
-  imgEl.style.transform = `rotate(${displayedHeadingDeg.toFixed(1)}deg)`;
+  const avatarEl = markerEl.querySelector(".user-avatar-marker");
+  if (!avatarEl) return;
+  avatarEl.classList.toggle("avatar-walking", userAvatarState.isWalking);
+}
+
+function triggerUserAvatarWalking() {
+  userAvatarState.isWalking = true;
+  applyAvatarWalkingClass();
+
+  if (userAvatarState.walkTimerId !== null) {
+    clearTimeout(userAvatarState.walkTimerId);
+  }
+  userAvatarState.walkTimerId = setTimeout(() => {
+    userAvatarState.walkTimerId = null;
+    userAvatarState.isWalking = false;
+    applyAvatarWalkingClass();
+  }, AVATAR_WALK_STOP_DELAY_MS);
+}
+
+function resolveAvatarSector(headingDeg, currentSector) {
+  if (headingDeg === null || !Number.isFinite(headingDeg)) {
+    return "front";
+  }
+  const normalized = ((headingDeg % 360) + 360) % 360;
+  if (currentSector && Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, currentSector)) {
+    const center = AVATAR_SECTOR_CENTERS[currentSector];
+    if (shortestAngleDiffDeg(normalized, center) <= 45 + AVATAR_SECTOR_HYSTERESIS_DEG) {
+      return currentSector;
+    }
+  }
+  if (normalized >= 315 || normalized < 45) return "back";
+  if (normalized >= 45 && normalized < 135) return "right";
+  if (normalized >= 135 && normalized < 225) return "front";
+  return "left";
+}
+
+function updateUserAvatarMarkerForSector(sector, forceRecompose = false) {
+  if (!userMarker) return;
+  const safeSector = Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, sector)
+    ? sector
+    : "front";
+  const version = userAvatarState.compositeVersion;
+
+  if (!forceRecompose && userAvatarState.compositeCache[safeSector]) {
+    userMarker.setIcon(createUserAvatarIcon(userAvatarState.compositeCache[safeSector]));
+    applyAvatarWalkingClass();
+    return;
+  }
+
+  composeAvatarSectorDataUrl(safeSector).then((dataUrl) => {
+    if (!userMarker) return;
+    if (version !== userAvatarState.compositeVersion) return;
+    if (userAvatarState.currentSector !== safeSector) return;
+    userMarker.setIcon(createUserAvatarIcon(dataUrl));
+    applyAvatarWalkingClass();
+  });
+}
+
+function applyUserAvatarRotation() {
+  const hasHeading = displayedHeadingDeg !== null && Number.isFinite(displayedHeadingDeg);
+  const nextSector = resolveAvatarSector(
+    displayedHeadingDeg,
+    userAvatarState.hasHeadingSector ? userAvatarState.currentSector : null
+  );
+  userAvatarState.hasHeadingSector = hasHeading;
+
+  const sectorChanged = nextSector !== userAvatarState.currentSector;
+  if (sectorChanged) {
+    userAvatarState.currentSector = nextSector;
+    updateUserAvatarMarkerForSector(nextSector);
+    return;
+  }
+
+  if (userMarker && !userAvatarState.compositeCache[nextSector]) {
+    updateUserAvatarMarkerForSector(nextSector);
+  }
 }
 
 function refreshUserAvatarMarker() {
   if (!userMarker) return;
-  userMarker.setIcon(createUserAvatarIcon());
   userMarker.setPopupContent(createUserMarkerPopupNode());
-  applyUserAvatarRotation();
+  updateUserAvatarMarkerForSector(userAvatarState.currentSector || "front", true);
+}
+
+function normalizeStateLayers(layers) {
+  const fallback = createDefaultAvatarLayers();
+  if (!layers || typeof layers !== "object") {
+    return fallback;
+  }
+  const normalizeDir = (dir) => {
+    const arr = Array.isArray(layers[dir]) ? layers[dir] : null;
+    if (!arr || arr.length === 0) return fallback[dir];
+    return arr
+      .map((item) => resolveAvatarImageUrl(item))
+      .filter((item) => item !== "");
+  };
+  return {
+    front: normalizeDir("front"),
+    right: normalizeDir("right"),
+    back: normalizeDir("back"),
+    left: normalizeDir("left")
+  };
 }
 
 async function loadUserAvatarProfile() {
   try {
-    const res = await fetch("api/profile_summary.php", {
+    const res = await fetch("api/avatar/state.php", {
       credentials: "include",
       cache: "no-store"
     });
@@ -1827,17 +2052,18 @@ async function loadUserAvatarProfile() {
     if (data?.status === "success" && data?.logged_in) {
       const levelNum = Number(data.level);
       userAvatarState.loaded = true;
-      userAvatarState.imageUrl = resolveAvatarImageUrl(data?.avatar?.image_path || "");
-      userAvatarState.name = typeof data?.avatar?.name === "string" && data.avatar.name.trim() !== ""
-        ? data.avatar.name.trim()
-        : "たびびとの服";
+      userAvatarState.name = typeof data?.display_name === "string" && data.display_name.trim() !== ""
+        ? data.display_name.trim()
+        : "たびびと";
       userAvatarState.level = Number.isFinite(levelNum) && levelNum >= 1 ? Math.floor(levelNum) : 1;
+      userAvatarState.layers = normalizeStateLayers(data.layers);
     } else {
       userAvatarState.loaded = false;
-      userAvatarState.imageUrl = DEFAULT_AVATAR_IMAGE;
       userAvatarState.name = "";
       userAvatarState.level = null;
+      userAvatarState.layers = createDefaultAvatarLayers();
     }
+    resetAvatarCompositeCache();
     refreshUserAvatarMarker();
   } catch (err) {
     console.warn("アバター情報取得スキップ:", err);
@@ -2024,6 +2250,7 @@ function applyInitialView() {
 }
 
 function updateUserLocation(lat, lng, centerMap = false) {
+  const prevUserPos = currentUserPos;
   currentUserPos = { lat, lng };
   hideLocateError();
   gpsStatusMessage = null;
@@ -2054,6 +2281,13 @@ function updateUserLocation(lat, lng, centerMap = false) {
       userRangeCircle.addTo(map);
     } else if (!isRadius50mEnabled && map.hasLayer(userRangeCircle)) {
       map.removeLayer(userRangeCircle);
+    }
+  }
+
+  if (prevUserPos) {
+    const movedMeters = getDistanceMeters(prevUserPos.lat, prevUserPos.lng, lat, lng);
+    if (Number.isFinite(movedMeters) && movedMeters >= AVATAR_WALK_DISTANCE_M) {
+      triggerUserAvatarWalking();
     }
   }
 

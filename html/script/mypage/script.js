@@ -272,13 +272,61 @@ const mypageProgressState = {
   handlersInitialized: false,
 };
 
-const DEFAULT_MYPAGE_AVATAR_IMAGE = "assets/avatars/base_default.png";
+const AVATAR_BASE_FRONT_IMAGE = "assets/avatar_parts/base_front.png";
+const AVATAR_THUMB_CANVAS_WIDTH = 180;
+const AVATAR_THUMB_CANVAS_HEIGHT = 240;
+const AVATAR_TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const AVATAR_SLOT_DEFINITIONS = [
+  { key: "tops", label: "トップス", nullable: false },
+  { key: "bottoms", label: "ボトムス", nullable: false },
+  { key: "shoes", label: "靴", nullable: false },
+  { key: "hat", label: "帽子", nullable: true },
+  { key: "accessory", label: "アクセサリー", nullable: true },
+  { key: "hair", label: "髪型", nullable: false },
+];
+const AVATAR_LAYER_ORDER = ["bottoms", "shoes", "tops", "hair", "hat", "accessory"];
+const AVATAR_LAYER_Z_INDEX = {
+  base: 0,
+  bottoms: 1,
+  shoes: 2,
+  tops: 3,
+  hair: 4,
+  hat: 5,
+  accessory: 6,
+};
+
 const mypageAvatarState = {
-  avatars: [],
-  appliedCode: "base_default",
-  previewCode: "base_default",
+  slots: {
+    tops: [],
+    bottoms: [],
+    shoes: [],
+    hat: [],
+    accessory: [],
+    hair: [],
+  },
+  appliedEquipped: {
+    tops: null,
+    bottoms: null,
+    shoes: null,
+    hat: null,
+    accessory: null,
+    hair: null,
+  },
+  previewEquipped: {
+    tops: null,
+    bottoms: null,
+    shoes: null,
+    hat: null,
+    accessory: null,
+    hair: null,
+  },
+  activeSlot: "tops",
   saving: false,
   handlersInitialized: false,
+  thumbCache: new Map(),
+  thumbPromises: new Map(),
+  imagePromiseCache: new Map(),
 };
 
 const mypageItemState = {
@@ -1080,12 +1128,12 @@ function resolveMypageAvatarImageUrl(imagePath = "") {
   if (typeof imagePath === "string" && imagePath.trim() !== "") {
     return imagePath.trim().replace(/^\/+/, "");
   }
-  return DEFAULT_MYPAGE_AVATAR_IMAGE;
+  return "";
 }
 
-function formatAvatarUnlockCondition(avatar) {
-  const type = String(avatar?.unlock_type || "");
-  const val = Number(avatar?.unlock_value || 0);
+function formatAvatarUnlockCondition(part) {
+  const type = String(part?.unlock_type || "");
+  const val = Number(part?.unlock_value || 0);
   if (type === "level") {
     return `Lv${val}で解放`;
   }
@@ -1114,9 +1162,198 @@ function hideAvatarFeedback() {
   feedbackEl.textContent = "";
 }
 
+function loadMypageAvatarImage(src) {
+  const resolved = resolveMypageAvatarImageUrl(src);
+  if (!resolved) return Promise.resolve(null);
+  if (mypageAvatarState.imagePromiseCache.has(resolved)) {
+    return mypageAvatarState.imagePromiseCache.get(resolved);
+  }
+  const promise = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = resolved;
+  });
+  mypageAvatarState.imagePromiseCache.set(resolved, promise);
+  return promise;
+}
+
+function composePartThumbnail(partImagePath) {
+  const resolvedPart = resolveMypageAvatarImageUrl(partImagePath || "");
+  const cacheKey = resolvedPart || "__base_only__";
+
+  if (mypageAvatarState.thumbCache.has(cacheKey)) {
+    return Promise.resolve(mypageAvatarState.thumbCache.get(cacheKey));
+  }
+  if (mypageAvatarState.thumbPromises.has(cacheKey)) {
+    return mypageAvatarState.thumbPromises.get(cacheKey);
+  }
+
+  const srcs = resolvedPart
+    ? [AVATAR_BASE_FRONT_IMAGE, resolvedPart]
+    : [AVATAR_BASE_FRONT_IMAGE];
+
+  const promise = Promise.all(srcs.map((s) => loadMypageAvatarImage(s)))
+    .then((images) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = AVATAR_THUMB_CANVAS_WIDTH;
+      canvas.height = AVATAR_THUMB_CANVAS_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        images.forEach((img) => {
+          if (!img) return;
+          try {
+            ctx.drawImage(img, 0, 0, AVATAR_THUMB_CANVAS_WIDTH, AVATAR_THUMB_CANVAS_HEIGHT);
+          } catch (_) {
+            // 読み込み失敗画像はスキップ
+          }
+        });
+      }
+      const dataUrl = canvas.toDataURL("image/png");
+      mypageAvatarState.thumbCache.set(cacheKey, dataUrl);
+      mypageAvatarState.thumbPromises.delete(cacheKey);
+      return dataUrl;
+    })
+    .catch(() => {
+      mypageAvatarState.thumbPromises.delete(cacheKey);
+      return AVATAR_TRANSPARENT_PIXEL;
+    });
+
+  mypageAvatarState.thumbPromises.set(cacheKey, promise);
+  return promise;
+}
+
+function findPartBySlotAndCode(slotKey, code) {
+  if (!code) return null;
+  const list = Array.isArray(mypageAvatarState.slots?.[slotKey])
+    ? mypageAvatarState.slots[slotKey]
+    : [];
+  return list.find((item) => item.code === code) || null;
+}
+
+function buildFrontLayersForEquipped(equippedMap) {
+  const layers = [AVATAR_BASE_FRONT_IMAGE];
+  AVATAR_LAYER_ORDER.forEach((slotKey) => {
+    const code = equippedMap ? equippedMap[slotKey] : null;
+    if (!code) return;
+    const part = findPartBySlotAndCode(slotKey, code);
+    const imgPath = resolveMypageAvatarImageUrl(part?.image_path || "");
+    if (imgPath) {
+      layers.push(imgPath);
+    }
+  });
+  return layers;
+}
+
+function createAvatarLayerImgElement(src, slotKey) {
+  const img = document.createElement("img");
+  img.className = "avatar-layer-img";
+  img.alt = "";
+  img.src = src;
+  if (slotKey) {
+    img.dataset.layerSlot = slotKey;
+    const zIndex = Object.prototype.hasOwnProperty.call(AVATAR_LAYER_Z_INDEX, slotKey)
+      ? AVATAR_LAYER_Z_INDEX[slotKey]
+      : 0;
+    img.style.zIndex = String(zIndex);
+  }
+  img.addEventListener("error", () => {
+    img.style.display = "none";
+  });
+  return img;
+}
+
+function renderLayerStackFromList(containerEl, layerPaths) {
+  if (!containerEl) return;
+  const safePaths = Array.isArray(layerPaths) && layerPaths.length > 0
+    ? layerPaths.map((p) => resolveMypageAvatarImageUrl(p)).filter(Boolean)
+    : [AVATAR_BASE_FRONT_IMAGE];
+
+  containerEl.innerHTML = "";
+  safePaths.forEach((src, index) => {
+    const img = createAvatarLayerImgElement(src, index === 0 ? "base" : null);
+    img.style.zIndex = String(index);
+    containerEl.appendChild(img);
+  });
+}
+
+function renderSlotAwarePreviewStack(containerEl, equippedMap) {
+  if (!containerEl) return;
+  containerEl.innerHTML = "";
+  containerEl.appendChild(createAvatarLayerImgElement(AVATAR_BASE_FRONT_IMAGE, "base"));
+
+  AVATAR_LAYER_ORDER.forEach((slotKey) => {
+    const code = equippedMap ? equippedMap[slotKey] : null;
+    if (!code) return;
+    const part = findPartBySlotAndCode(slotKey, code);
+    const imgPath = resolveMypageAvatarImageUrl(part?.image_path || "");
+    if (imgPath) {
+      containerEl.appendChild(createAvatarLayerImgElement(imgPath, slotKey));
+    }
+  });
+}
+
+function updatePreviewSlotLayer(slotKey, code) {
+  const containerEl = document.getElementById("avatarPreviewLayers");
+  if (!containerEl) return;
+
+  if (!containerEl.querySelector('img[data-layer-slot="base"]')) {
+    renderSlotAwarePreviewStack(containerEl, mypageAvatarState.previewEquipped);
+    return;
+  }
+
+  const existingEl = containerEl.querySelector(`img[data-layer-slot="${slotKey}"]`);
+  const part = findPartBySlotAndCode(slotKey, code);
+  const imgPath = resolveMypageAvatarImageUrl(part?.image_path || "");
+
+  if (!imgPath) {
+    if (existingEl) {
+      existingEl.remove();
+    }
+    return;
+  }
+
+  if (existingEl) {
+    existingEl.style.display = "";
+    if (existingEl.getAttribute("src") !== imgPath) {
+      existingEl.src = imgPath;
+    }
+    return;
+  }
+
+  const newImg = createAvatarLayerImgElement(imgPath, slotKey);
+  const targetZ = AVATAR_LAYER_Z_INDEX[slotKey] ?? 0;
+  const siblings = Array.from(containerEl.querySelectorAll("img[data-layer-slot]"));
+  const insertBeforeEl = siblings.find((el) => {
+    const siblingZ = AVATAR_LAYER_Z_INDEX[el.dataset.layerSlot] ?? 0;
+    return siblingZ > targetZ;
+  });
+
+  if (insertBeforeEl) {
+    containerEl.insertBefore(newImg, insertBeforeEl);
+  } else {
+    containerEl.appendChild(newImg);
+  }
+}
+
+function hasPendingAvatarChanges() {
+  return AVATAR_SLOT_DEFINITIONS.some(
+    (slotDef) => (mypageAvatarState.previewEquipped[slotDef.key] ?? null) !== (mypageAvatarState.appliedEquipped[slotDef.key] ?? null)
+  );
+}
+
+function updateProfileCardAvatarPreview(layerPaths = null) {
+  const gameAvatarEl = document.getElementById("gameAvatarPreview");
+  if (!gameAvatarEl) return;
+  if (Array.isArray(layerPaths) && layerPaths.length > 0) {
+    renderLayerStackFromList(gameAvatarEl, layerPaths);
+    return;
+  }
+  renderLayerStackFromList(gameAvatarEl, buildFrontLayersForEquipped(mypageAvatarState.appliedEquipped));
+}
+
 async function loadProfileProgress(currentUser = null) {
   const blockEl = document.getElementById("profileProgressBlock");
-  const avatarImgEl = document.getElementById("gameAvatarImg");
   const levelEl = document.getElementById("progressLevel");
   const coinsEl = document.getElementById("progressCoins");
   const barWrapEl = document.getElementById("progressXpBarWrap");
@@ -1160,9 +1397,9 @@ async function loadProfileProgress(currentUser = null) {
       percent = Math.max(0, Math.min(100, ((xpTotal - levelXpBase) / (nextLevelXp - levelXpBase)) * 100));
     }
 
-    if (avatarImgEl) {
-      avatarImgEl.src = resolveMypageAvatarImageUrl(data?.avatar?.image_path || "");
-      avatarImgEl.alt = data?.avatar?.name ? String(data.avatar.name) : "現在のアバター";
+    const gameAvatarEl = document.getElementById("gameAvatarPreview");
+    if (gameAvatarEl && gameAvatarEl.childElementCount === 0) {
+      renderLayerStackFromList(gameAvatarEl, [AVATAR_BASE_FRONT_IMAGE]);
     }
     if (levelEl) levelEl.textContent = `Lv ${level}`;
     if (coinsEl) coinsEl.textContent = `観コレコイン：${coins.toLocaleString("ja-JP")}`;
@@ -1181,144 +1418,294 @@ async function loadProfileProgress(currentUser = null) {
   }
 }
 
-function renderAvatarSection() {
-  const previewImgEl = document.getElementById("avatarPreviewImg");
-  const previewNameEl = document.getElementById("avatarPreviewName");
+function renderAvatarSlotTabs() {
+  const tabsEl = document.getElementById("avatarSlotTabs");
+  if (!tabsEl) return;
+
+  tabsEl.innerHTML = AVATAR_SLOT_DEFINITIONS.map((slotDef) => {
+    const isActive = mypageAvatarState.activeSlot === slotDef.key;
+    const isModified =
+      (mypageAvatarState.previewEquipped[slotDef.key] ?? null) !==
+      (mypageAvatarState.appliedEquipped[slotDef.key] ?? null);
+    return `
+      <button
+        type="button"
+        role="tab"
+        class="avatar-slot-tab ${isActive ? "is-active" : ""}"
+        data-avatar-slot-tab="${escapeHtml(slotDef.key)}"
+        aria-selected="${isActive ? "true" : "false"}"
+      >
+        <span>${escapeHtml(slotDef.label)}</span>
+        ${isModified ? '<span class="avatar-slot-dot" aria-hidden="true"></span>' : ""}
+      </button>
+    `;
+  }).join("");
+}
+
+function updateAvatarPreviewSummaryAndButton() {
+  const summaryEl = document.getElementById("avatarPreviewSummary");
   const applyBtn = document.getElementById("avatarApplyBtn");
-  const gridEl = document.getElementById("avatarGrid");
-  if (!gridEl) return;
+  const activeSlotDef =
+    AVATAR_SLOT_DEFINITIONS.find((s) => s.key === mypageAvatarState.activeSlot) ||
+    AVATAR_SLOT_DEFINITIONS[0];
 
-  const avatars = mypageAvatarState.avatars || [];
-  const previewAvatar =
-    avatars.find((a) => a.code === mypageAvatarState.previewCode) ||
-    avatars.find((a) => a.code === mypageAvatarState.appliedCode) ||
-    avatars[0] ||
-    null;
-
-  if (previewAvatar) {
-    if (previewImgEl) {
-      previewImgEl.src = resolveMypageAvatarImageUrl(previewAvatar.image_path);
-      previewImgEl.alt = previewAvatar.name || "";
-    }
-    if (previewNameEl) {
-      previewNameEl.textContent = previewAvatar.name || "";
-    }
+  if (summaryEl && activeSlotDef) {
+    const previewCode = mypageAvatarState.previewEquipped[activeSlotDef.key] ?? null;
+    const part = findPartBySlotAndCode(activeSlotDef.key, previewCode);
+    const itemName = part ? part.name : "なし";
+    summaryEl.textContent = `${activeSlotDef.label}：${itemName}`;
   }
 
   if (applyBtn) {
-    const canApply = Boolean(
-      !mypageAvatarState.saving &&
-      previewAvatar &&
-      previewAvatar.unlocked &&
-      previewAvatar.code !== mypageAvatarState.appliedCode
-    );
-    applyBtn.disabled = !canApply;
+    const changed = hasPendingAvatarChanges();
+    applyBtn.disabled = mypageAvatarState.saving || !changed;
     applyBtn.textContent = mypageAvatarState.saving ? "保存中…" : "決定";
   }
+}
 
-  gridEl.innerHTML = avatars.map((avatar) => {
-    const imgUrl = resolveMypageAvatarImageUrl(avatar.image_path);
-    const isUnlocked = Boolean(avatar.unlocked);
-    const isApplied = avatar.code === mypageAvatarState.appliedCode;
-    const isPreview = avatar.code === mypageAvatarState.previewCode;
+function hydrateAvatarGridThumbnails(gridEl) {
+  if (!gridEl) return;
+  const imgNodes = gridEl.querySelectorAll("img[data-thumb-src]");
+  imgNodes.forEach((imgEl) => {
+    const rawPath = imgEl.getAttribute("data-thumb-src") || "";
+    const cacheKey = rawPath || "__base_only__";
+    const cached = mypageAvatarState.thumbCache.get(cacheKey);
+    if (cached) {
+      imgEl.src = cached;
+      return;
+    }
+    composePartThumbnail(rawPath || null).then((dataUrl) => {
+      if (imgEl.isConnected) {
+        imgEl.src = dataUrl;
+      }
+    });
+  });
+}
+
+function renderAvatarGrid() {
+  const gridEl = document.getElementById("avatarGrid");
+  if (!gridEl) return;
+
+  const activeSlotKey = mypageAvatarState.activeSlot;
+  const slotDef =
+    AVATAR_SLOT_DEFINITIONS.find((s) => s.key === activeSlotKey) ||
+    AVATAR_SLOT_DEFINITIONS[0];
+  const parts = Array.isArray(mypageAvatarState.slots?.[activeSlotKey])
+    ? mypageAvatarState.slots[activeSlotKey]
+    : [];
+  const appliedCode = mypageAvatarState.appliedEquipped[activeSlotKey] ?? null;
+  const previewCode = mypageAvatarState.previewEquipped[activeSlotKey] ?? null;
+
+  const cardsHtml = [];
+
+  if (slotDef.nullable) {
+    const isAppliedNone = appliedCode === null;
+    const isPreviewNone = previewCode === null;
+    const cachedBaseThumb = mypageAvatarState.thumbCache.get("__base_only__") || AVATAR_TRANSPARENT_PIXEL;
+    cardsHtml.push(`
+      <button
+        type="button"
+        class="avatar-card is-unlocked ${isPreviewNone ? "is-selected" : ""}"
+        data-part-slot="${escapeHtml(activeSlotKey)}"
+        data-part-none="true"
+        aria-pressed="${isPreviewNone ? "true" : "false"}"
+      >
+        ${isAppliedNone ? '<span class="avatar-equipped-badge">着用中</span>' : ""}
+        <div class="avatar-card-thumb">
+          <img
+            class="avatar-card-img"
+            src="${escapeHtml(cachedBaseThumb)}"
+            data-thumb-src=""
+            alt="なし"
+          />
+        </div>
+        <span class="avatar-card-name">なし</span>
+      </button>
+    `);
+  }
+
+  parts.forEach((part) => {
+    const isUnlocked = Boolean(part.unlocked);
+    const isApplied = appliedCode === part.code;
+    const isPreview = previewCode === part.code;
+    const thumbPath = resolveMypageAvatarImageUrl(part.image_path || "");
+    const cacheKey = thumbPath || "__base_only__";
+    const cachedThumb = mypageAvatarState.thumbCache.get(cacheKey) || AVATAR_TRANSPARENT_PIXEL;
 
     if (isUnlocked) {
-      return `
+      cardsHtml.push(`
         <button
           type="button"
           class="avatar-card is-unlocked ${isPreview ? "is-selected" : ""}"
-          data-avatar-code="${escapeHtml(avatar.code)}"
+          data-part-slot="${escapeHtml(activeSlotKey)}"
+          data-part-code="${escapeHtml(part.code)}"
           aria-pressed="${isPreview ? "true" : "false"}"
         >
           ${isApplied ? '<span class="avatar-equipped-badge">着用中</span>' : ""}
           <div class="avatar-card-thumb">
-            <img class="avatar-card-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(avatar.name)}" />
+            <img
+              class="avatar-card-img"
+              src="${escapeHtml(cachedThumb)}"
+              data-thumb-src="${escapeHtml(thumbPath)}"
+              alt="${escapeHtml(part.name)}"
+            />
           </div>
-          <span class="avatar-card-name">${escapeHtml(avatar.name)}</span>
+          <span class="avatar-card-name">${escapeHtml(part.name)}</span>
         </button>
-      `;
-    }
-
-    const condText = formatAvatarUnlockCondition(avatar);
-    return `
-      <div class="avatar-card is-locked" aria-disabled="true">
-        <div class="avatar-card-thumb">
-          <img class="avatar-card-img is-locked-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(avatar.name)}" />
+      `);
+    } else {
+      const condText = formatAvatarUnlockCondition(part);
+      cardsHtml.push(`
+        <div class="avatar-card is-locked" aria-disabled="true">
+          <div class="avatar-card-thumb">
+            <img
+              class="avatar-card-img is-locked-img"
+              src="${escapeHtml(cachedThumb)}"
+              data-thumb-src="${escapeHtml(thumbPath)}"
+              alt="${escapeHtml(part.name)}"
+            />
+          </div>
+          <span class="avatar-card-name">${escapeHtml(part.name)}</span>
+          ${condText ? `<span class="avatar-unlock-cond">${escapeHtml(condText)}</span>` : ""}
         </div>
-        <span class="avatar-card-name">${escapeHtml(avatar.name)}</span>
-        ${condText ? `<span class="avatar-unlock-cond">${escapeHtml(condText)}</span>` : ""}
-      </div>
-    `;
-  }).join("");
+      `);
+    }
+  });
+
+  gridEl.innerHTML = cardsHtml.join("");
+  hydrateAvatarGridThumbnails(gridEl);
+}
+
+function renderAvatarSection(rebuildPreview = false) {
+  if (rebuildPreview) {
+    renderSlotAwarePreviewStack(
+      document.getElementById("avatarPreviewLayers"),
+      mypageAvatarState.previewEquipped
+    );
+  }
+  renderAvatarSlotTabs();
+  updateAvatarPreviewSummaryAndButton();
+  renderAvatarGrid();
 }
 
 function initAvatarSectionHandlers() {
   if (mypageAvatarState.handlersInitialized) return;
   mypageAvatarState.handlersInitialized = true;
 
+  const tabsEl = document.getElementById("avatarSlotTabs");
   const gridEl = document.getElementById("avatarGrid");
   const applyBtn = document.getElementById("avatarApplyBtn");
 
+  if (tabsEl) {
+    tabsEl.addEventListener("click", (event) => {
+      const tabBtn = event.target.closest("button[data-avatar-slot-tab]");
+      if (!tabBtn || mypageAvatarState.saving) return;
+      const nextSlot = tabBtn.getAttribute("data-avatar-slot-tab") || "";
+      if (!AVATAR_SLOT_DEFINITIONS.some((s) => s.key === nextSlot)) return;
+      if (mypageAvatarState.activeSlot === nextSlot) return;
+
+      mypageAvatarState.activeSlot = nextSlot;
+      renderAvatarSection(false);
+    });
+  }
+
   if (gridEl) {
     gridEl.addEventListener("click", (event) => {
-      const cardBtn = event.target.closest("button[data-avatar-code]");
+      const cardBtn = event.target.closest("button.avatar-card.is-unlocked");
       if (!cardBtn || mypageAvatarState.saving) return;
-      const code = cardBtn.getAttribute("data-avatar-code") || "";
-      const target = mypageAvatarState.avatars.find((a) => a.code === code && a.unlocked);
-      if (!target) return;
 
-      mypageAvatarState.previewCode = target.code;
+      const slotKey = cardBtn.getAttribute("data-part-slot") || mypageAvatarState.activeSlot;
+      const slotDef = AVATAR_SLOT_DEFINITIONS.find((s) => s.key === slotKey);
+      if (!slotDef) return;
+
+      const isNone = cardBtn.getAttribute("data-part-none") === "true";
+      if (isNone) {
+        if (!slotDef.nullable) return;
+        mypageAvatarState.previewEquipped[slotKey] = null;
+        updatePreviewSlotLayer(slotKey, null);
+        hideAvatarFeedback();
+        renderAvatarSection(false);
+        return;
+      }
+
+      const code = cardBtn.getAttribute("data-part-code") || "";
+      const target = findPartBySlotAndCode(slotKey, code);
+      if (!target || !target.unlocked) return;
+
+      mypageAvatarState.previewEquipped[slotKey] = target.code;
+      updatePreviewSlotLayer(slotKey, target.code);
       hideAvatarFeedback();
-      renderAvatarSection();
+      renderAvatarSection(false);
     });
   }
 
   if (applyBtn) {
     applyBtn.addEventListener("click", async () => {
-      if (mypageAvatarState.saving) return;
-      const code = mypageAvatarState.previewCode;
-      if (!code || code === mypageAvatarState.appliedCode) return;
+      if (mypageAvatarState.saving || !hasPendingAvatarChanges()) return;
 
       mypageAvatarState.saving = true;
       hideAvatarFeedback();
-      renderAvatarSection();
+      updateAvatarPreviewSummaryAndButton();
+
+      let failedCount = 0;
+      let firstErrorMessage = "";
 
       try {
-        const res = await fetch("api/avatar/select.php", {
-          method: "POST",
-          credentials: "include",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ code }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || data.status !== "success" || !data.avatar) {
-          showAvatarFeedback(data.message || "衣装の変更に失敗しました", true);
-          return;
+        for (const slotDef of AVATAR_SLOT_DEFINITIONS) {
+          const slotKey = slotDef.key;
+          const desiredCode = mypageAvatarState.previewEquipped[slotKey] ?? null;
+
+          try {
+            const res = await fetch("api/avatar/select.php", {
+              method: "POST",
+              credentials: "include",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                slot: slotKey,
+                code: desiredCode,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || data.status !== "success" || !data.equipped) {
+              failedCount += 1;
+              if (!firstErrorMessage) {
+                firstErrorMessage = data.message || `${slotDef.label}の保存に失敗しました`;
+              }
+              continue;
+            }
+
+            const confirmedCode = Object.prototype.hasOwnProperty.call(data.equipped, slotKey)
+              ? data.equipped[slotKey]
+              : desiredCode;
+            mypageAvatarState.appliedEquipped[slotKey] = confirmedCode ?? null;
+            if (Array.isArray(mypageAvatarState.slots[slotKey])) {
+              mypageAvatarState.slots[slotKey] = mypageAvatarState.slots[slotKey].map((item) => ({
+                ...item,
+                equipped: item.code === (confirmedCode ?? null),
+              }));
+            }
+          } catch (err) {
+            console.error(`アバター変更エラー (${slotKey}):`, err);
+            failedCount += 1;
+            if (!firstErrorMessage) {
+              firstErrorMessage = "通信エラーにより一部の装備を保存できませんでした";
+            }
+          }
         }
 
-        const updatedCode = String(data.avatar.code || code);
-        mypageAvatarState.appliedCode = updatedCode;
-        mypageAvatarState.previewCode = updatedCode;
-        mypageAvatarState.avatars = mypageAvatarState.avatars.map((a) => ({
-          ...a,
-          selected: a.code === updatedCode,
-        }));
+        updateProfileCardAvatarPreview();
 
-        const gameAvatarImgEl = document.getElementById("gameAvatarImg");
-        if (gameAvatarImgEl) {
-          gameAvatarImgEl.src = resolveMypageAvatarImageUrl(data.avatar.image_path);
-          gameAvatarImgEl.alt = data.avatar.name || "現在のアバター";
+        if (failedCount > 0) {
+          showAvatarFeedback(firstErrorMessage || "一部の装備の保存に失敗しました", true);
+        } else {
+          mypageAvatarState.previewEquipped = { ...mypageAvatarState.appliedEquipped };
+          showAvatarFeedback("着せ替えを保存しました", false);
         }
-
-        showAvatarFeedback(`「${data.avatar.name || ""}」に着替えました`, false);
-      } catch (err) {
-        console.error("アバター変更エラー:", err);
-        showAvatarFeedback("通信エラーにより衣装を変更できませんでした", true);
       } finally {
         mypageAvatarState.saving = false;
-        renderAvatarSection();
+        renderAvatarSection(false);
       }
     });
   }
@@ -1340,19 +1727,30 @@ async function loadAvatarList(currentUser = null) {
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (!data || data.status !== "success" || !data.logged_in || !Array.isArray(data.avatars)) {
+    if (!data || data.status !== "success" || !data.logged_in || !data.slots || typeof data.slots !== "object") {
       sectionEl.style.display = "none";
       return;
     }
 
-    mypageAvatarState.avatars = data.avatars;
-    const selected = data.avatars.find((a) => a.selected) || data.avatars.find((a) => a.code === "base_default") || data.avatars[0];
-    mypageAvatarState.appliedCode = selected ? selected.code : "base_default";
-    mypageAvatarState.previewCode = mypageAvatarState.appliedCode;
+    const nextSlots = {};
+    const nextEquipped = {};
+    AVATAR_SLOT_DEFINITIONS.forEach((slotDef) => {
+      const list = Array.isArray(data.slots[slotDef.key]) ? data.slots[slotDef.key] : [];
+      nextSlots[slotDef.key] = list;
+      const eq = data.equipped && Object.prototype.hasOwnProperty.call(data.equipped, slotDef.key)
+        ? data.equipped[slotDef.key]
+        : null;
+      nextEquipped[slotDef.key] = eq ?? null;
+    });
+
+    mypageAvatarState.slots = nextSlots;
+    mypageAvatarState.appliedEquipped = { ...nextEquipped };
+    mypageAvatarState.previewEquipped = { ...nextEquipped };
 
     sectionEl.style.display = "flex";
     initAvatarSectionHandlers();
-    renderAvatarSection();
+    renderAvatarSection(true);
+    updateProfileCardAvatarPreview(Array.isArray(data.preview_layers) ? data.preview_layers : null);
   } catch (err) {
     console.warn("アバター一覧取得スキップ:", err);
     sectionEl.style.display = "none";
@@ -1632,7 +2030,7 @@ function openGachaResultModal(result) {
   const bodyEl = document.getElementById("gachaResultBody");
   if (!modalEl || !bodyEl || !result) return;
 
-  const isAvatar = result.type === "avatar";
+  const isAvatar = result.type === "avatar" || result.type === "avatar_part";
   const nameHtml = `<div class="gacha-result-name">${escapeHtml(result.name || result.code || "")}</div>`;
   const convertedCoin = Math.max(0, Number(result.converted_coin || 0));
 
@@ -1642,11 +2040,13 @@ function openGachaResultModal(result) {
 
   if (isAvatar) {
     const imgUrl = resolveMypageAvatarImageUrl(result.image_path || "");
-    mediaHtml = `
-      <div class="gacha-result-thumb">
-        <img class="gacha-result-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(result.name || "")}" />
-      </div>
-    `;
+    if (imgUrl) {
+      mediaHtml = `
+        <div class="gacha-result-thumb">
+          <img class="gacha-result-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(result.name || "")}" />
+        </div>
+      `;
+    }
     if (result.duplicate === true) {
       noteHtml = `<p class="gacha-result-note">既に持っている衣装のため、${convertedCoin || 50}コインに変換されました</p>`;
     }
@@ -1772,7 +2172,7 @@ function initGachaSectionHandlers() {
           loadProfileProgress(mypageGachaState.user),
           loadItemSection(mypageGachaState.user),
         ];
-        if (data.result.type === "avatar" && !data.result.duplicate) {
+        if ((data.result.type === "avatar" || data.result.type === "avatar_part") && !data.result.duplicate) {
           refreshTasks.push(loadAvatarList(mypageGachaState.user));
         }
         await Promise.all(refreshTasks);
