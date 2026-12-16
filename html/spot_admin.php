@@ -42,7 +42,7 @@ $prefectures = [
   <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="css/admin/spot_admin.css">
+  <link rel="stylesheet" href="css/admin/spot_admin.css?v=2">
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
@@ -639,6 +639,6 @@ $prefectures = [
 
   </main>
 
-  <script src="script/admin/spot_admin.js"></script>
+  <script src="script/admin/spot_admin.js?v=2"></script>
 </body>
 </html>
