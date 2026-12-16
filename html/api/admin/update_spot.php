@@ -47,6 +47,42 @@ function updateSpotUtf8Substr(string $value, int $start, int $length): string
 }
 
 /**
+ * DB上の現在値が「もともと空」（NULL または trim 後が空文字）か判定する。
+ */
+function updateSpotIsEmptyValue(mixed $value): bool
+{
+    return $value === null || trim((string)$value) === '';
+}
+
+/**
+ * テキスト項目の入力検証と既存値フォールバックを解決する。
+ *
+ * @param array<int, string> $errors
+ */
+function updateSpotResolveTextField(
+    string $input,
+    bool $allowEmptyIfOriginallyEmpty,
+    mixed $existingValue,
+    ?int $maxLen,
+    string $errorMessage,
+    array &$errors
+): ?string {
+    if ($input === '') {
+        if ($allowEmptyIfOriginallyEmpty && updateSpotIsEmptyValue($existingValue)) {
+            return $existingValue === null ? null : (string)$existingValue;
+        }
+        $errors[] = $errorMessage;
+        return $input;
+    }
+
+    if ($maxLen !== null && updateSpotUtf8Len($input) > $maxLen) {
+        $errors[] = $errorMessage;
+    }
+
+    return $input;
+}
+
+/**
  * information_schema.columns で必要カラムが存在するか確認する。
  */
 function updateSpotVerifySchema(PDO $pdo): bool
@@ -102,39 +138,92 @@ if ($spotId <= 0 || $spotId >= 2147483647) {
     spotAdminNotFound();
 }
 
-$stmtExisting = $pdo->prepare('SELECT id, badge_image_url FROM spots WHERE id = :id LIMIT 1');
+if (!updateSpotVerifySchema($pdo)) {
+    updateSpotRespondJson([
+        'status'  => 'error',
+        'message' => 'データベーススキーマが最新ではありません。管理者にお問い合わせください。',
+    ], 500);
+}
+
+$stmtExisting = $pdo->prepare('
+    SELECT id, name, description, category, latitude, longitude, prefecture, city, badge_image_url
+    FROM spots
+    WHERE id = :id
+    LIMIT 1
+');
 $stmtExisting->execute([':id' => $spotId]);
 $existingSpot = $stmtExisting->fetch();
 if (!$existingSpot) {
     spotAdminNotFound();
 }
 
+$stmtExistingQuizzes = $pdo->prepare('
+    SELECT id, question_order, question_text, choice_1, choice_2, choice_3, choice_4, correct_choice, explanation, source_url
+    FROM quizzes
+    WHERE spot_id = :spot_id
+    ORDER BY question_order ASC, id ASC
+');
+$stmtExistingQuizzes->execute([':spot_id' => $spotId]);
+$existingQuizRows = $stmtExistingQuizzes->fetchAll();
+$existingQuizzesByOrder = [];
+foreach ($existingQuizRows as $qRow) {
+    $order = (int)$qRow['question_order'];
+    if (!isset($existingQuizzesByOrder[$order])) {
+        $existingQuizzesByOrder[$order] = $qRow;
+    }
+}
+
 $errors = [];
 
-$name = isset($_POST['name']) && is_string($_POST['name']) ? trim($_POST['name']) : '';
-$description = isset($_POST['description']) && is_string($_POST['description']) ? trim($_POST['description']) : '';
-$category = isset($_POST['category']) && is_string($_POST['category']) ? trim($_POST['category']) : '';
-$prefecture = isset($_POST['prefecture']) && is_string($_POST['prefecture']) ? trim($_POST['prefecture']) : '';
-$city = isset($_POST['city']) && is_string($_POST['city']) ? trim($_POST['city']) : '';
+$nameInput = isset($_POST['name']) && is_string($_POST['name']) ? trim($_POST['name']) : '';
+$descriptionInput = isset($_POST['description']) && is_string($_POST['description']) ? trim($_POST['description']) : '';
+$categoryInput = isset($_POST['category']) && is_string($_POST['category']) ? trim($_POST['category']) : '';
+$prefectureInput = isset($_POST['prefecture']) && is_string($_POST['prefecture']) ? trim($_POST['prefecture']) : '';
+$cityInput = isset($_POST['city']) && is_string($_POST['city']) ? trim($_POST['city']) : '';
 $latRaw = isset($_POST['latitude']) && is_string($_POST['latitude']) ? trim($_POST['latitude']) : '';
 $lngRaw = isset($_POST['longitude']) && is_string($_POST['longitude']) ? trim($_POST['longitude']) : '';
 $quizzesRaw = isset($_POST['quizzes']) && is_string($_POST['quizzes']) ? $_POST['quizzes'] : '';
 
-if ($name === '' || updateSpotUtf8Len($name) > 100) {
-    $errors[] = 'スポット名称は1〜100文字で入力してください。';
-}
-if ($category === '' || updateSpotUtf8Len($category) > 50) {
-    $errors[] = 'カテゴリは1〜50文字で入力してください。';
-}
-if ($prefecture === '' || updateSpotUtf8Len($prefecture) > 20) {
-    $errors[] = '都道府県は1〜20文字で入力してください。';
-}
-if ($city === '' || updateSpotUtf8Len($city) > 50) {
-    $errors[] = '市区町村は1〜50文字で入力してください。';
-}
-if ($description === '') {
-    $errors[] = '紹介文を入力してください。';
-}
+$name = updateSpotResolveTextField(
+    $nameInput,
+    true,
+    $existingSpot['name'] ?? null,
+    100,
+    'スポット名称は1〜100文字で入力してください。',
+    $errors
+);
+$category = updateSpotResolveTextField(
+    $categoryInput,
+    true,
+    $existingSpot['category'] ?? null,
+    50,
+    'カテゴリは1〜50文字で入力してください。',
+    $errors
+);
+$prefecture = updateSpotResolveTextField(
+    $prefectureInput,
+    true,
+    $existingSpot['prefecture'] ?? null,
+    20,
+    '都道府県は1〜20文字で入力してください。',
+    $errors
+);
+$city = updateSpotResolveTextField(
+    $cityInput,
+    true,
+    $existingSpot['city'] ?? null,
+    50,
+    '市区町村は1〜50文字で入力してください。',
+    $errors
+);
+$description = updateSpotResolveTextField(
+    $descriptionInput,
+    true,
+    $existingSpot['description'] ?? null,
+    null,
+    '紹介文を入力してください。',
+    $errors
+);
 
 $lat = null;
 if ($latRaw === '' || !is_numeric($latRaw)) {
@@ -172,55 +261,91 @@ if (!is_array($decodedQuizzes) || !array_is_list($decodedQuizzes) || count($deco
             continue;
         }
 
-        $qText = isset($quizItem['question_text']) && is_string($quizItem['question_text'])
+        $existingQuiz = $existingQuizzesByOrder[$qNum] ?? null;
+        $hasExistingQuiz = is_array($existingQuiz);
+
+        $qTextInput = isset($quizItem['question_text']) && is_string($quizItem['question_text'])
             ? trim($quizItem['question_text'])
             : '';
-        if ($qText === '') {
-            $errors[] = "クイズ{$qNum}の問題文を入力してください。";
-        }
+        $qText = updateSpotResolveTextField(
+            $qTextInput,
+            $hasExistingQuiz,
+            $hasExistingQuiz ? ($existingQuiz['question_text'] ?? null) : null,
+            null,
+            "クイズ{$qNum}の問題文を入力してください。",
+            $errors
+        );
 
         $choices = [];
         for ($c = 1; $c <= 4; $c++) {
             $key = "choice_{$c}";
-            $cVal = isset($quizItem[$key]) && is_string($quizItem[$key]) ? trim($quizItem[$key]) : '';
-            if ($cVal === '' || updateSpotUtf8Len($cVal) > 255) {
-                $errors[] = "クイズ{$qNum}の選択肢{$c}は1〜255文字で入力してください。";
-            }
-            $choices[$key] = $cVal;
+            $cValInput = isset($quizItem[$key]) && is_string($quizItem[$key]) ? trim($quizItem[$key]) : '';
+            $choices[$key] = updateSpotResolveTextField(
+                $cValInput,
+                $hasExistingQuiz,
+                $hasExistingQuiz ? ($existingQuiz[$key] ?? null) : null,
+                255,
+                "クイズ{$qNum}の選択肢{$c}は1〜255文字で入力してください。",
+                $errors
+            );
         }
 
         $rawCorrect = $quizItem['correct_choice'] ?? null;
+        $isEmptyCorrectInput = ($rawCorrect === null || (is_string($rawCorrect) && trim($rawCorrect) === ''));
         $correctChoice = null;
-        if (is_int($rawCorrect)) {
-            $correctChoice = $rawCorrect;
-        } elseif (is_string($rawCorrect) && ctype_digit(trim($rawCorrect))) {
-            $correctChoice = (int)trim($rawCorrect);
-        }
-        if ($correctChoice === null || $correctChoice < 1 || $correctChoice > 4) {
-            $errors[] = "クイズ{$qNum}の正解番号は1〜4の整数で指定してください。";
+        if ($isEmptyCorrectInput) {
+            if ($hasExistingQuiz && updateSpotIsEmptyValue($existingQuiz['correct_choice'] ?? null)) {
+                $correctChoice = $existingQuiz['correct_choice'] ?? null;
+            } else {
+                $errors[] = "クイズ{$qNum}の正解番号は1〜4の整数で指定してください。";
+            }
+        } else {
+            if (is_int($rawCorrect)) {
+                $correctChoice = $rawCorrect;
+            } elseif (is_string($rawCorrect) && ctype_digit(trim($rawCorrect))) {
+                $correctChoice = (int)trim($rawCorrect);
+            }
+            if ($correctChoice === null || $correctChoice < 1 || $correctChoice > 4) {
+                $errors[] = "クイズ{$qNum}の正解番号は1〜4の整数で指定してください。";
+            }
         }
 
-        $explanation = isset($quizItem['explanation']) && is_string($quizItem['explanation'])
+        $explanationInput = isset($quizItem['explanation']) && is_string($quizItem['explanation'])
             ? trim($quizItem['explanation'])
             : '';
-        if ($explanation === '') {
-            $errors[] = "クイズ{$qNum}の解説を入力してください。";
-        }
+        $explanation = updateSpotResolveTextField(
+            $explanationInput,
+            $hasExistingQuiz,
+            $hasExistingQuiz ? ($existingQuiz['explanation'] ?? null) : null,
+            null,
+            "クイズ{$qNum}の解説を入力してください。",
+            $errors
+        );
 
-        $sourceUrl = isset($quizItem['source_url']) && is_string($quizItem['source_url'])
+        $sourceUrlInput = isset($quizItem['source_url']) && is_string($quizItem['source_url'])
             ? trim($quizItem['source_url'])
             : '';
-        $hasHttpScheme = (strncmp($sourceUrl, 'http://', 7) === 0 || strncmp($sourceUrl, 'https://', 8) === 0);
-        $urlHost = $sourceUrl !== '' ? parse_url($sourceUrl, PHP_URL_HOST) : false;
-        if (
-            $sourceUrl === '' ||
-            updateSpotUtf8Len($sourceUrl) > 500 ||
-            !$hasHttpScheme ||
-            filter_var($sourceUrl, FILTER_VALIDATE_URL) === false ||
-            !is_string($urlHost) ||
-            $urlHost === ''
-        ) {
-            $errors[] = "クイズ{$qNum}の出典URLは http:// または https:// で始まる500文字以内の有効なURLを入力してください。";
+        if ($sourceUrlInput === '') {
+            if ($hasExistingQuiz && updateSpotIsEmptyValue($existingQuiz['source_url'] ?? null)) {
+                $existingSourceUrl = $existingQuiz['source_url'] ?? null;
+                $sourceUrl = $existingSourceUrl === null ? null : (string)$existingSourceUrl;
+            } else {
+                $errors[] = "クイズ{$qNum}の出典URLは http:// または https:// で始まる500文字以内の有効なURLを入力してください。";
+                $sourceUrl = '';
+            }
+        } else {
+            $hasHttpScheme = (strncmp($sourceUrlInput, 'http://', 7) === 0 || strncmp($sourceUrlInput, 'https://', 8) === 0);
+            $urlHost = parse_url($sourceUrlInput, PHP_URL_HOST);
+            if (
+                updateSpotUtf8Len($sourceUrlInput) > 500 ||
+                !$hasHttpScheme ||
+                filter_var($sourceUrlInput, FILTER_VALIDATE_URL) === false ||
+                !is_string($urlHost) ||
+                $urlHost === ''
+            ) {
+                $errors[] = "クイズ{$qNum}の出典URLは http:// または https:// で始まる500文字以内の有効なURLを入力してください。";
+            }
+            $sourceUrl = $sourceUrlInput;
         }
 
         $validatedQuizzes[] = [
@@ -288,13 +413,6 @@ if ($errors !== []) {
     ], 400);
 }
 
-if (!updateSpotVerifySchema($pdo)) {
-    updateSpotRespondJson([
-        'status'  => 'error',
-        'message' => 'データベーススキーマが最新ではありません。管理者にお問い合わせください。',
-    ], 500);
-}
-
 $badgeDir = dirname(__DIR__, 2) . '/assets/badges';
 if ($hasNewBadge) {
     if (!is_dir($badgeDir) && !@mkdir($badgeDir, 0755, true)) {
@@ -318,9 +436,10 @@ $tempBadgePath = null;
 try {
     $pdo->beginTransaction();
 
-    $badgeName = $name . ' バッジ';
+    $nameForBadge = (string)($name ?? '');
+    $badgeName = $nameForBadge . ' バッジ';
     if (updateSpotUtf8Len($badgeName) > 100) {
-        $badgeName = updateSpotUtf8Substr($name, 0, 96) . ' バッジ';
+        $badgeName = updateSpotUtf8Substr($nameForBadge, 0, 96) . ' バッジ';
     }
 
     $fileName = sprintf('spot_%02d.png', $spotId);
@@ -452,7 +571,7 @@ try {
                 WHERE id = :id
             ');
             $stmtUpdateBadge->execute([
-                ':spot_name'  => $name,
+                ':spot_name'  => $nameForBadge,
                 ':file_name'  => $fileName,
                 ':image_path' => $newBadgeImageUrl,
                 ':id'         => $spotId,
@@ -464,7 +583,7 @@ try {
                 WHERE id = :id
             ');
             $stmtUpdateBadge->execute([
-                ':spot_name' => $name,
+                ':spot_name' => $nameForBadge,
                 ':id'        => $spotId,
             ]);
         }
@@ -482,7 +601,7 @@ try {
         ');
         $stmtInsertBadge->execute([
             ':id'         => $spotId,
-            ':spot_name'  => $name,
+            ':spot_name'  => $nameForBadge,
             ':file_name'  => $fileName,
             ':image_path' => $badgeImagePath,
         ]);

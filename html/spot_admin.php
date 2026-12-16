@@ -42,7 +42,7 @@ $prefectures = [
   <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="css/admin/spot_admin.css?v=2">
+  <link rel="stylesheet" href="css/admin/spot_admin.css?v=3">
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
@@ -111,7 +111,7 @@ $prefectures = [
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="spot-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                スポット名称 <span class="text-rose-600">*</span>
+                スポット名称 <span class="text-rose-600">*</span><span id="unset-name" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-name"
@@ -127,7 +127,7 @@ $prefectures = [
 
             <div>
               <label for="spot-category" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                カテゴリ <span class="text-rose-600">*</span>
+                カテゴリ <span class="text-rose-600">*</span><span id="unset-category" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-category"
@@ -143,7 +143,7 @@ $prefectures = [
 
             <div>
               <label for="spot-prefecture" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                都道府県 <span class="text-rose-600">*</span>
+                都道府県 <span class="text-rose-600">*</span><span id="unset-prefecture" class="unset-badge hidden">未設定</span>
               </label>
               <select id="spot-prefecture" name="prefecture" required class="field-input bg-white">
                 <option value="">選択してください</option>
@@ -156,7 +156,7 @@ $prefectures = [
 
             <div>
               <label for="spot-city" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                市区町村 <span class="text-rose-600">*</span>
+                市区町村 <span class="text-rose-600">*</span><span id="unset-city" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-city"
@@ -217,7 +217,7 @@ $prefectures = [
 
           <div>
             <label for="spot-description" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              紹介文 <span class="text-rose-600">*</span>
+              紹介文 <span class="text-rose-600">*</span><span id="unset-description" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="spot-description"
@@ -245,7 +245,7 @@ $prefectures = [
 
           <div>
             <label for="q<?= $q ?>-question" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              問題文 <span class="text-rose-600">*</span>
+              問題文 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-question" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="q<?= $q ?>-question"
@@ -261,7 +261,7 @@ $prefectures = [
             <?php for ($c = 1; $c <= 4; $c++): ?>
             <div>
               <label for="q<?= $q ?>-choice-<?= $c ?>" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                選択肢<?= $c ?> <span class="text-rose-600">*</span>
+                選択肢<?= $c ?> <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-choice-<?= $c ?>" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="q<?= $q ?>-choice-<?= $c ?>"
@@ -279,7 +279,7 @@ $prefectures = [
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="q<?= $q ?>-correct" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                正解の選択肢番号 <span class="text-rose-600">*</span>
+                正解の選択肢番号 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-correct" class="unset-badge hidden">未設定</span>
               </label>
               <select id="q<?= $q ?>-correct" required class="field-input bg-white">
                 <option value="">選択してください</option>
@@ -293,7 +293,7 @@ $prefectures = [
 
             <div>
               <label for="q<?= $q ?>-source-url" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                出典URL <span class="text-rose-600">*</span>
+                出典URL <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-source-url" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="q<?= $q ?>-source-url"
@@ -309,7 +309,7 @@ $prefectures = [
 
           <div>
             <label for="q<?= $q ?>-explanation" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              解説 <span class="text-rose-600">*</span>
+              解説 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-explanation" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="q<?= $q ?>-explanation"
@@ -639,6 +639,6 @@ $prefectures = [
 
   </main>
 
-  <script src="script/admin/spot_admin.js?v=2"></script>
+  <script src="script/admin/spot_admin.js?v=3"></script>
 </body>
 </html>
