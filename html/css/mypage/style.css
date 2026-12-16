@@ -1481,8 +1481,36 @@ body {
   padding-top: 14px;
   border-top: 1px solid var(--border-light);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
+}
+
+.avatar-page-link {
+  flex: 0 0 100%;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--stamp-green-start) 0%, var(--stamp-green-end) 100%);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.avatar-page-link:hover {
+  opacity: 0.92;
+}
+
+.avatar-page-link:active {
+  transform: scale(0.99);
 }
 
 .game-avatar-thumb-wrap {
@@ -2327,6 +2355,58 @@ button.avatar-card.is-unlocked:hover {
   .gacha-draw-btn,
   .gacha-rates-btn {
     width: 100%;
+  }
+}
+
+/* =========================================
+   アバターページ：画面内サブタブ（着せ替え／アイテム／ガチャ）
+   ========================================= */
+.avatar-page-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  border-radius: 16px;
+  background-color: var(--surface-container-low);
+  border: 1px solid var(--border-light);
+  box-shadow: 0 4px 12px rgba(8, 21, 52, 0.04);
+}
+
+.avatar-page-tab {
+  appearance: none;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background-color: transparent;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 10px 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.avatar-page-tab:hover {
+  color: var(--text-main);
+  background-color: rgba(255, 255, 255, 0.65);
+}
+
+.avatar-page-tab.is-active {
+  background-color: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(0, 81, 213, 0.24);
+}
+
+@media (max-width: 640px) {
+  .avatar-page-tab {
+    font-size: 13px;
+    padding: 10px 6px;
   }
 }
 
