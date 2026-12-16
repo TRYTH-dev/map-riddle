@@ -138,7 +138,7 @@ async function loadData() {
     dbBadgeData = dbBadgesResult;
   } catch (err) {
     console.error("スタンプ帳データ取得エラー:", err);
-    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
+    renderBadgeLoadError("バッジデータの読み込みに失敗しました。");
     return;
   }
 
