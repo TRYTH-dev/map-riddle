@@ -112,7 +112,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (104, '吉野山', 'spot_104.png', 'assets/badges/spot_104.png'),
   (105, '薬師寺', 'spot_105.png', 'assets/badges/spot_105.png'),
   (106, '唐招提寺', 'spot_106.png', 'assets/badges/spot_106.png'),
-  (107, '高野山（金剛峯寺・奥之院）', 'spot_107.png', 'assets/badges/spot_107.png'),
+  (107, '高野山 金剛峯寺', 'spot_107.png', 'assets/badges/spot_107.png'),
   (108, 'アドベンチャーワールド', 'spot_108.png', 'assets/badges/spot_108.png'),
   (109, '白良浜', 'spot_109.png', 'assets/badges/spot_109.png'),
   (110, '那智の滝（飛瀧神社）', 'spot_110.png', 'assets/badges/spot_110.png'),
@@ -134,6 +134,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (126, '竹田城跡', 'spot_126.png', 'assets/badges/spot_126.png'),
   (127, '宝塚大劇場', 'spot_127.png', 'assets/badges/spot_127.png'),
   (128, '出石城下町（辰鼓楼周辺）', 'spot_128.png', 'assets/badges/spot_128.png'),
-  (129, '伊勢神宮 外宮', 'spot_129.png', 'assets/badges/spot_129.png');
+  (129, '伊勢神宮 外宮', 'spot_129.png', 'assets/badges/spot_129.png'),
+  (130, '高野山 奥之院', 'spot_130.png', 'assets/badges/spot_130.png');
 
   
