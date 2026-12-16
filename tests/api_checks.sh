@@ -12,6 +12,7 @@
 #
 # 前提:
 #   - spots id=1（神戸ポートタワー: 34.6826, 135.1867）およびクイズ2問がDBに存在すること
+#   - GET /api/get_quizzes.php はサーバー側距離ゲートあり（座標必須・範囲外は403）
 #   - Check 14 は id>39 のDBスポットが必要。TEST_DB_CONTAINER が起動中であれば
 #     スクリプト内で id=9999 を自動投入し終了時（trap）に自動削除します。
 # ==============================================================================
@@ -92,8 +93,8 @@ fi
 # 2. GET /api/get_quizzes.php (パラメータなし) -> 400
 check_http "GET /api/get_quizzes.php (パラメータなし)" "GET" "/api/get_quizzes.php" "400" || true
 
-# 3. GET /api/get_quizzes.php?spot_id=1 -> 200 & 2件
-STATUS_3="$(curl -s -o "$TMP_BODY" -w "%{http_code}" "${BASE_URL}/api/get_quizzes.php?spot_id=1" || printf '000')"
+# 3. GET /api/get_quizzes.php?spot_id=1&lat=34.6826&lng=135.1867 -> 200 & 2件
+STATUS_3="$(curl -s -o "$TMP_BODY" -w "%{http_code}" "${BASE_URL}/api/get_quizzes.php?spot_id=1&lat=34.6826&lng=135.1867" || printf '000')"
 Q_COUNT="$(grep -o '"question_text"' "$TMP_BODY" | wc -l | tr -d ' ')"
 if [ "$STATUS_3" = "200" ] && [ "$Q_COUNT" = "2" ]; then
   report_result 1 "GET /api/get_quizzes.php?spot_id=1 (2件取得)" "HTTP ${STATUS_3}, count=${Q_COUNT}"
@@ -125,8 +126,8 @@ check_http "POST /api/debug_reset.php (Host偽装)" "POST" "/api/debug_reset.php
 # 11. POST /api/delete_account.php (未ログイン) -> 401
 check_http "POST /api/delete_account.php (未ログイン)" "POST" "/api/delete_account.php" "401" '{"confirm":true}' || true
 
-# 12. GET /api/get_quizzes.php?spot_id=1 (正答・解説非漏えい)
-STATUS_12="$(curl -s -o "$TMP_BODY" -w "%{http_code}" "${BASE_URL}/api/get_quizzes.php?spot_id=1" || printf '000')"
+# 12. GET /api/get_quizzes.php?spot_id=1&lat=34.6826&lng=135.1867 (正答・解説非漏えい)
+STATUS_12="$(curl -s -o "$TMP_BODY" -w "%{http_code}" "${BASE_URL}/api/get_quizzes.php?spot_id=1&lat=34.6826&lng=135.1867" || printf '000')"
 if [ "$STATUS_12" = "200" ] && ! grep -Eq '"correct_choice"|"explanation"' "$TMP_BODY"; then
   report_result 1 "GET /api/get_quizzes.php?spot_id=1 (正答・解説非漏えい)" "HTTP ${STATUS_12}, no correct_choice/explanation"
 else
@@ -161,6 +162,9 @@ if [ "$STATUS_14" = "200" ] && grep -Eq '"category"[[:space:]]*:' "$TMP_BODY"; t
 else
   report_result 0 "GET /api/spots.php (category項目確認)" "HTTP ${STATUS_14}, category missing or no id>39 spot"
 fi
+
+# 15. GET /api/get_quizzes.php?spot_id=1 (座標なし) -> 403
+check_http "GET /api/get_quizzes.php?spot_id=1 (座標なし)" "GET" "/api/get_quizzes.php?spot_id=1" "403" || true
 
 printf -- '----------------------------------------\n'
 printf 'Total: %d | PASS: %d | FAIL: %d\n' "$TOTAL_COUNT" "$PASS_COUNT" "$FAIL_COUNT"
