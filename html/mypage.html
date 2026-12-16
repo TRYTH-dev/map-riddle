@@ -31,6 +31,11 @@
   <!-- メインコンテンツ -->
   <main class="container">
 
+    <div id="pageLoading" class="page-loading" role="status" aria-live="polite">
+      <div class="app-spinner" aria-hidden="true"></div>
+      <p class="page-loading-text">読み込み中...</p>
+    </div>
+
     <!-- ユーザー情報カード -->
     <section class="card profile-card" id="profileCard">
       <div class="profile-left">
@@ -165,7 +170,7 @@
 
     <a href="badge.html" class="nav-item">
       <span class="nav-icon">▤</span>
-      <span data-i18n="nav_stamp_history">スタンプ履歴</span>
+      <span data-i18n="nav_stamp_history">スタンプ帳</span>
     </a>
 
     <a href="avatar.html" class="nav-item">
@@ -182,7 +187,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/mypage/script.js?v=19"></script>
-  <script src="script/mypage/lang.js?v=7"></script>
+  <script src="script/mypage/lang.js?v=8"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

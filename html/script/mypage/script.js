@@ -1171,15 +1171,24 @@ async function loadProfileProgress(currentUser = null) {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
-  const user = await updateCurrentUserUI();
-  applyProfileEditLanguage();
-  applyDeleteAccountLanguage();
-  initProfileNameEditor(user);
-  initDeleteAccountUI();
-  initSpotAdminLink();
-  loadProfileProgress(user);
-  loadProfileAvatarPreview(user);
-  await loadMypageSummary(user);
+  const hidePageLoading = () => {
+    const el = document.getElementById("pageLoading");
+    if (el) el.style.display = "none";
+  };
+
+  try {
+    const user = await updateCurrentUserUI();
+    applyProfileEditLanguage();
+    applyDeleteAccountLanguage();
+    initProfileNameEditor(user);
+    initDeleteAccountUI();
+    initSpotAdminLink();
+    loadProfileProgress(user);
+    loadProfileAvatarPreview(user);
+    await loadMypageSummary(user);
+  } finally {
+    hidePageLoading();
+  }
 
   document.addEventListener("change", (event) => {
     if (event.target && event.target.matches("[data-language]")) {

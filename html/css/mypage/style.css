@@ -2409,3 +2409,41 @@ button.avatar-card.is-unlocked:hover {
     padding: 10px 6px;
   }
 }
+
+/* =========================================
+   共通スピナー & ページ初期読み込み表示
+========================================= */
+.app-spinner {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 3px solid #cbd5e1;
+  border-top-color: #15803d;
+  animation: app-spin 0.8s linear infinite;
+}
+
+@keyframes app-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.page-loading {
+  width: 100%;
+  background-color: #fff;
+  border-radius: 16px;
+  border: 1px solid #f1f5f9;
+  box-shadow: 0 10px 25px -5px rgba(8, 21, 52, 0.05), 0 4px 10px -2px rgba(8, 21, 52, 0.03);
+  padding: 32px;
+  text-align: center;
+}
+
+.page-loading .app-spinner {
+  margin: 0 auto 12px;
+}
+
+.page-loading-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+}
