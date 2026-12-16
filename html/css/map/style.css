@@ -343,28 +343,39 @@
       min-width: 180px;
     }
 
-    /* 現在地アバターマーカー（スポットのピンと区別できる丸枠＋青い光彩） */
+    /* 現在地アバターマーカー（2D全身レイヤー合成） */
     .user-avatar-marker-icon {
       background: transparent;
       border: none;
     }
 
     .user-avatar-marker {
-      width: 48px;
-      height: 48px;
-      border-radius: 50%;
-      border: 3px solid #ffffff;
-      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 4px 12px rgba(15, 23, 42, 0.35);
-      background: #eff6ff;
-      overflow: hidden;
+      width: 82.5px;
+      height: 110px;
+      background: transparent;
+      overflow: visible;
     }
 
     .user-avatar-marker .user-avatar-img {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
       display: block;
-      transform-origin: center center;
+      filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
+      transform-origin: center bottom;
+    }
+
+    @keyframes avatar-walk-bob {
+      0%, 100% {
+        transform: translateY(0);
+      }
+      50% {
+        transform: translateY(-4px);
+      }
+    }
+
+    .user-avatar-marker.avatar-walking .user-avatar-img {
+      animation: avatar-walk-bob 0.45s ease-in-out infinite;
     }
 
     /* スポットポップアップ内のチケット操作エリア */

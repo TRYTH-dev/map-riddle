@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=12">
+  <link rel="stylesheet" href="css/mypage/style.css?v=13">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -99,7 +99,7 @@
       <!-- やり込み進捗サマリー（ログイン時のみ表示） -->
       <div class="profile-progress-block" id="profileProgressBlock" style="display: none;">
         <div class="game-avatar-thumb-wrap">
-          <img id="gameAvatarImg" class="game-avatar-thumb" src="assets/avatars/base_default.png" alt="現在のアバター" />
+          <div id="gameAvatarPreview" class="avatar-layer-stack game-avatar-stack" role="img" aria-label="現在のアバター"></div>
         </div>
         <div class="profile-progress-details">
           <div class="profile-progress-top">
@@ -121,16 +121,17 @@
       </div>
       <div class="avatar-preview-area">
         <div class="avatar-preview-frame">
-          <img id="avatarPreviewImg" class="avatar-preview-img" src="assets/avatars/base_default.png" alt="選択中のアバタープレビュー" />
+          <div id="avatarPreviewLayers" class="avatar-layer-stack avatar-preview-stack" role="img" aria-label="選択中のアバタープレビュー"></div>
         </div>
         <div class="avatar-preview-info">
-          <div class="avatar-preview-name" id="avatarPreviewName">たびびとの服</div>
+          <div class="avatar-preview-summary" id="avatarPreviewSummary">部位ごとに着せ替えを選べます</div>
           <div class="avatar-preview-actions">
             <button type="button" class="avatar-apply-btn" id="avatarApplyBtn" disabled>決定</button>
           </div>
           <div class="avatar-feedback" id="avatarFeedback" role="status" aria-live="polite" style="display: none;"></div>
         </div>
       </div>
+      <div class="avatar-slot-tabs" id="avatarSlotTabs" role="tablist" aria-label="着せ替え部位"></div>
       <div class="avatar-grid" id="avatarGrid"></div>
     </section>
 
@@ -249,7 +250,7 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/mypage/script.js?v=17"></script>
+  <script src="script/mypage/script.js?v=18"></script>
   <script src="script/mypage/lang.js?v=7"></script>
   <script>
     if ('serviceWorker' in navigator) {

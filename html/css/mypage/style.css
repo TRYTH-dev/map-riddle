@@ -1486,9 +1486,9 @@ body {
 }
 
 .game-avatar-thumb-wrap {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
+  width: 54px;
+  height: 72px;
+  border-radius: 12px;
   border: 2px solid var(--secondary);
   background-color: var(--surface-container-low);
   overflow: hidden;
@@ -1496,11 +1496,20 @@ body {
   box-shadow: 0 2px 8px rgba(0, 81, 213, 0.14);
 }
 
-.game-avatar-thumb {
+.avatar-layer-stack {
+  position: relative;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+}
+
+.avatar-layer-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
   display: block;
+  pointer-events: none;
 }
 
 .profile-progress-details {
@@ -1581,23 +1590,14 @@ body {
 }
 
 .avatar-preview-frame {
-  width: 88px;
-  height: 88px;
+  width: 120px;
+  height: 160px;
   border-radius: 16px;
   background-color: #ffffff;
   border: 2px solid var(--secondary-fixed);
   overflow: hidden;
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.avatar-preview-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
+  padding: 4px;
 }
 
 .avatar-preview-info {
@@ -1605,13 +1605,14 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
-.avatar-preview-name {
-  font-size: 16px;
+.avatar-preview-summary {
+  font-size: 15px;
   font-weight: 700;
   color: var(--text-main);
+  line-height: 1.4;
 }
 
 .avatar-preview-actions {
@@ -1625,7 +1626,7 @@ body {
   align-items: center;
   justify-content: center;
   height: 36px;
-  padding: 0 20px;
+  padding: 0 22px;
   border: none;
   border-radius: 10px;
   background-color: var(--primary-blue);
@@ -1658,6 +1659,52 @@ body {
 
 .avatar-feedback.is-error {
   color: #dc2626;
+}
+
+.avatar-slot-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.avatar-slot-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border-light);
+  background-color: #ffffff;
+  color: var(--text-sub);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.avatar-slot-tab:hover {
+  border-color: var(--secondary);
+  color: var(--secondary);
+}
+
+.avatar-slot-tab.is-active {
+  background-color: var(--secondary);
+  border-color: var(--secondary);
+  color: #ffffff;
+}
+
+.avatar-slot-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #f59e0b;
+  flex-shrink: 0;
+}
+
+.avatar-slot-tab.is-active .avatar-slot-dot {
+  background-color: #fde68a;
 }
 
 .avatar-grid {
@@ -1711,9 +1758,9 @@ button.avatar-card.is-unlocked:hover {
 }
 
 .avatar-card-thumb {
-  width: 60px;
-  height: 60px;
-  border-radius: 12px;
+  width: 66px;
+  height: 88px;
+  border-radius: 10px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -1724,7 +1771,7 @@ button.avatar-card.is-unlocked:hover {
 .avatar-card-img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -1758,6 +1805,7 @@ button.avatar-card.is-unlocked:hover {
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
+  z-index: 2;
 }
 
 .avatar-unlock-cond {
@@ -1773,8 +1821,8 @@ button.avatar-card.is-unlocked:hover {
   }
 
   .avatar-preview-frame {
-    width: 72px;
-    height: 72px;
+    width: 96px;
+    height: 128px;
   }
 }
 

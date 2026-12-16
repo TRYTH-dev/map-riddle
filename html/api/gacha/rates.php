@@ -29,23 +29,23 @@ try {
         ];
     }
 
-    $avatarCodes = [];
+    $avatarPartCodes = [];
     $itemCodes = [];
     foreach ($rateDefs as $def) {
-        if ($def['type'] === 'avatar') {
-            $avatarCodes[] = $def['code'];
+        if ($def['type'] === 'avatar_part') {
+            $avatarPartCodes[] = $def['code'];
         } else {
             $itemCodes[] = $def['code'];
         }
     }
 
-    $avatarNames = [];
-    if (!empty($avatarCodes)) {
-        $placeholders = implode(',', array_fill(0, count($avatarCodes), '?'));
-        $stmtAvatars = $pdo->prepare("SELECT code, name FROM avatars WHERE code IN ({$placeholders})");
-        $stmtAvatars->execute($avatarCodes);
-        foreach ($stmtAvatars->fetchAll() as $row) {
-            $avatarNames[(string)$row['code']] = (string)$row['name'];
+    $avatarPartNames = [];
+    if (!empty($avatarPartCodes)) {
+        $placeholders = implode(',', array_fill(0, count($avatarPartCodes), '?'));
+        $stmtAvatarParts = $pdo->prepare("SELECT code, name FROM avatar_parts WHERE code IN ({$placeholders})");
+        $stmtAvatarParts->execute($avatarPartCodes);
+        foreach ($stmtAvatarParts->fetchAll() as $row) {
+            $avatarPartNames[(string)$row['code']] = (string)$row['name'];
         }
     }
 
@@ -62,8 +62,8 @@ try {
     $rates = [];
     foreach ($rateDefs as $def) {
         $code = $def['code'];
-        if ($def['type'] === 'avatar') {
-            $name = $avatarNames[$code] ?? $def['fallback_name'];
+        if ($def['type'] === 'avatar_part') {
+            $name = $avatarPartNames[$code] ?? $def['fallback_name'];
         } else {
             $name = $itemNames[$code] ?? $def['fallback_name'];
         }

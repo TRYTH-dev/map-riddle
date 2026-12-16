@@ -21,30 +21,59 @@ try {
 
     $summary = progressBuildSummary($pdo, $userId);
 
-    $stmtAvatar = $pdo->prepare('
-        SELECT a.code, a.name, a.image_path
-        FROM user_avatar ua
-        INNER JOIN avatars a ON a.id = ua.avatar_id
-        WHERE ua.user_id = :user_id
-        LIMIT 1
-    ');
-    $stmtAvatar->execute([':user_id' => $userId]);
-    $avatarRow = $stmtAvatar->fetch();
-
-    if (!$avatarRow) {
-        $stmtDefault = $pdo->prepare("SELECT code, name, image_path FROM avatars WHERE code = 'base_default' LIMIT 1");
-        $stmtDefault->execute();
-        $avatarRow = $stmtDefault->fetch();
+    $stmtParts = $pdo->query('SELECT id, code, name, slot FROM avatar_parts');
+    $partsById = [];
+    $partsByCode = [];
+    foreach ($stmtParts->fetchAll() as $p) {
+        $partsById[(int)$p['id']] = $p;
+        $partsByCode[(string)$p['code']] = $p;
     }
 
-    $avatar = $avatarRow ? [
-        'code'       => (string)$avatarRow['code'],
-        'name'       => (string)$avatarRow['name'],
-        'image_path' => (string)$avatarRow['image_path'],
-    ] : [
-        'code'       => 'base_default',
-        'name'       => 'たびびとの服',
-        'image_path' => 'assets/avatars/base_default.png',
+    $stmtEquipped = $pdo->prepare('
+        SELECT slot, part_id
+        FROM user_avatar_parts
+        WHERE user_id = :user_id
+    ');
+    $stmtEquipped->execute([':user_id' => $userId]);
+    $savedBySlot = [];
+    foreach ($stmtEquipped->fetchAll() as $row) {
+        $savedBySlot[(string)$row['slot']] = $row['part_id'] !== null ? (int)$row['part_id'] : null;
+    }
+
+    $defaultCodes = [
+        'tops'      => 'tops_tabi',
+        'bottoms'   => 'bottoms_tabi',
+        'shoes'     => 'shoes_tabi',
+        'hat'       => null,
+        'accessory' => 'acc_backpack',
+        'hair'      => 'hair_tabi',
+    ];
+    $nullableSlots = ['hat', 'accessory'];
+
+    $equipped = [];
+    foreach ($defaultCodes as $slot => $defaultCode) {
+        $resolvedPart = null;
+        if (array_key_exists($slot, $savedBySlot)) {
+            $savedPartId = $savedBySlot[$slot];
+            if ($savedPartId === null && in_array($slot, $nullableSlots, true)) {
+                $resolvedPart = null;
+            } elseif ($savedPartId !== null && isset($partsById[$savedPartId]) && (string)$partsById[$savedPartId]['slot'] === $slot) {
+                $resolvedPart = $partsById[$savedPartId];
+            } elseif ($defaultCode !== null && isset($partsByCode[$defaultCode])) {
+                $resolvedPart = $partsByCode[$defaultCode];
+            }
+        } elseif ($defaultCode !== null && isset($partsByCode[$defaultCode])) {
+            $resolvedPart = $partsByCode[$defaultCode];
+        }
+
+        $equipped[$slot] = $resolvedPart !== null ? [
+            'code' => (string)$resolvedPart['code'],
+            'name' => (string)$resolvedPart['name'],
+        ] : null;
+    }
+
+    $avatar = [
+        'equipped' => $equipped,
     ];
 
     $stmtItems = $pdo->prepare('
