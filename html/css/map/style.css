@@ -436,10 +436,38 @@
     }
 
     .user-avatar-marker {
-      width: 82.5px;
-      height: 110px;
+      position: relative;
+      width: 64.5px;
+      height: 86px;
       background: transparent;
       overflow: visible;
+    }
+
+    .user-avatar-scale {
+      width: 100%;
+      height: 100%;
+      transform: scale(var(--avatar-scale, 1));
+      transform-origin: 50% 94.4%;
+      transition: transform 0.25s ease;
+    }
+
+    .user-avatar-shadow {
+      position: absolute;
+      left: 50%;
+      top: 94.4%;
+      width: 38px;
+      height: 11px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(15, 23, 42, 0.38) 0%, rgba(15, 23, 42, 0.18) 45%, rgba(15, 23, 42, 0) 70%);
+      pointer-events: none;
+    }
+
+    .user-avatar-tilt {
+      width: 100%;
+      height: 100%;
+      transform: perspective(480px) rotateX(14deg);
+      transform-origin: 50% 94.4%;
     }
 
     .user-avatar-marker .user-avatar-img {
@@ -447,7 +475,6 @@
       height: 100%;
       object-fit: contain;
       display: block;
-      filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.35));
       transform-origin: center bottom;
     }
 
@@ -456,12 +483,51 @@
         transform: translateY(0);
       }
       50% {
-        transform: translateY(-4px);
+        transform: translateY(-3px);
       }
     }
 
     .user-avatar-marker.avatar-walking .user-avatar-img {
       animation: avatar-walk-bob 0.45s ease-in-out infinite;
+    }
+
+    @keyframes avatar-shadow-bob {
+      0%, 100% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+      50% {
+        transform: translate(-50%, -50%) scale(0.85);
+        opacity: 0.75;
+      }
+    }
+
+    .user-avatar-marker.avatar-walking .user-avatar-shadow {
+      animation: avatar-shadow-bob 0.45s ease-in-out infinite;
+    }
+
+    /* 3Dマップでアバター素材を用意できない場合のフォールバック（青い点） */
+    .user-avatar-marker .user-location-dot {
+      display: none;
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.25);
+    }
+
+    .user-avatar-marker.is-fallback .user-avatar-shadow,
+    .user-avatar-marker.is-fallback .user-avatar-tilt {
+      display: none;
+    }
+
+    .user-avatar-marker.is-fallback .user-location-dot {
+      display: block;
     }
 
     /* スポットポップアップ内のチケット操作エリア */
