@@ -7,6 +7,30 @@
   const BADGE_SIZE = 512;
   const BADGE_MAX_BYTES = 204800;
 
+  const UNSET_BADGE_KEYS = [
+    'name',
+    'category',
+    'prefecture',
+    'city',
+    'description',
+    'q1-question',
+    'q1-choice-1',
+    'q1-choice-2',
+    'q1-choice-3',
+    'q1-choice-4',
+    'q1-correct',
+    'q1-explanation',
+    'q1-source-url',
+    'q2-question',
+    'q2-choice-1',
+    'q2-choice-2',
+    'q2-choice-3',
+    'q2-choice-4',
+    'q2-correct',
+    'q2-explanation',
+    'q2-source-url',
+  ];
+
   const ACCENT_PALETTE = [
     '#b91c1c', // 歴史・朱
     '#0f766e', // 自然・深緑
@@ -112,6 +136,8 @@
   let editingSpotId = null;
   let editingSpotName = '';
   let editingBadgeUrl = '';
+  let originalFieldValues = {};
+  let originalQuizExists = { 1: false, 2: false };
   let badgeState = 'template'; // 'template' | 'uploaded' | 'existing'
   let badgeDirty = true;
   let deleteTarget = null;
@@ -515,6 +541,48 @@
     formErrorSummary.classList.add('hidden');
   }
 
+  function isOriginallyEmpty(fieldKey) {
+    if (mode !== 'edit') {
+      return false;
+    }
+    const quizMatch = /^q([12])-/.exec(fieldKey);
+    if (quizMatch && !originalQuizExists[Number(quizMatch[1])]) {
+      return false;
+    }
+    if (!Object.prototype.hasOwnProperty.call(originalFieldValues, fieldKey)) {
+      return false;
+    }
+    const raw = originalFieldValues[fieldKey];
+    return raw === null || raw === undefined || String(raw).trim() === '';
+  }
+
+  function hideAllUnsetBadges() {
+    UNSET_BADGE_KEYS.forEach(function (key) {
+      const el = document.getElementById('unset-' + key);
+      if (el) {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
+  function updateUnsetBadges() {
+    if (mode !== 'edit') {
+      hideAllUnsetBadges();
+      return;
+    }
+    UNSET_BADGE_KEYS.forEach(function (key) {
+      const el = document.getElementById('unset-' + key);
+      if (!el) {
+        return;
+      }
+      if (isOriginallyEmpty(key)) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
   function isValidHttpUrl(value) {
     if (!value || value.length > 500) {
       return false;
@@ -544,22 +612,38 @@
     }
 
     const name = inputName.value.trim();
-    if (!name || Array.from(name).length > 100) {
+    if (name === '') {
+      if (!isOriginallyEmpty('name')) {
+        recordError(inputName, 'err-name', 'スポット名称は1〜100文字で入力してください。');
+      }
+    } else if (Array.from(name).length > 100) {
       recordError(inputName, 'err-name', 'スポット名称は1〜100文字で入力してください。');
     }
 
     const category = inputCategory.value.trim();
-    if (!category || Array.from(category).length > 50) {
+    if (category === '') {
+      if (!isOriginallyEmpty('category')) {
+        recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
+      }
+    } else if (Array.from(category).length > 50) {
       recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
     }
 
     const prefecture = inputPrefecture.value.trim();
-    if (!prefecture || Array.from(prefecture).length > 20) {
+    if (prefecture === '') {
+      if (!isOriginallyEmpty('prefecture')) {
+        recordError(inputPrefecture, 'err-prefecture', '都道府県を選択してください。');
+      }
+    } else if (Array.from(prefecture).length > 20) {
       recordError(inputPrefecture, 'err-prefecture', '都道府県を選択してください。');
     }
 
     const city = inputCity.value.trim();
-    if (!city || Array.from(city).length > 50) {
+    if (city === '') {
+      if (!isOriginallyEmpty('city')) {
+        recordError(inputCity, 'err-city', '市区町村は1〜50文字で入力してください。');
+      }
+    } else if (Array.from(city).length > 50) {
       recordError(inputCity, 'err-city', '市区町村は1〜50文字で入力してください。');
     }
 
@@ -576,7 +660,7 @@
     }
 
     const description = inputDescription.value.trim();
-    if (!description) {
+    if (description === '' && !isOriginallyEmpty('description')) {
       recordError(inputDescription, 'err-description', '紹介文を入力してください。');
     }
 
@@ -584,7 +668,7 @@
     for (let q = 1; q <= 2; q++) {
       const qInput = document.getElementById('q' + q + '-question');
       const qText = qInput.value.trim();
-      if (!qText) {
+      if (qText === '' && !isOriginallyEmpty('q' + q + '-question')) {
         recordError(qInput, 'err-q' + q + '-question', '問題文を入力してください。');
       }
 
@@ -592,27 +676,43 @@
       for (let c = 1; c <= 4; c++) {
         const cInput = document.getElementById('q' + q + '-choice-' + c);
         const cVal = cInput.value.trim();
-        if (!cVal || Array.from(cVal).length > 255) {
+        if (cVal === '') {
+          if (!isOriginallyEmpty('q' + q + '-choice-' + c)) {
+            recordError(cInput, 'err-q' + q + '-choice-' + c, '選択肢' + c + 'は1〜255文字で入力してください。');
+          }
+        } else if (Array.from(cVal).length > 255) {
           recordError(cInput, 'err-q' + q + '-choice-' + c, '選択肢' + c + 'は1〜255文字で入力してください。');
         }
         choices['choice_' + c] = cVal;
       }
 
       const correctInput = document.getElementById('q' + q + '-correct');
-      const correctVal = Number(correctInput.value);
-      if (!Number.isInteger(correctVal) || correctVal < 1 || correctVal > 4) {
-        recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+      const correctRaw = correctInput.value.trim();
+      let correctVal = null;
+      if (correctRaw === '') {
+        if (!isOriginallyEmpty('q' + q + '-correct')) {
+          recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+        }
+      } else {
+        correctVal = Number(correctRaw);
+        if (!Number.isInteger(correctVal) || correctVal < 1 || correctVal > 4) {
+          recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+        }
       }
 
       const expInput = document.getElementById('q' + q + '-explanation');
       const expVal = expInput.value.trim();
-      if (!expVal) {
+      if (expVal === '' && !isOriginallyEmpty('q' + q + '-explanation')) {
         recordError(expInput, 'err-q' + q + '-explanation', '解説を入力してください。');
       }
 
       const urlInput = document.getElementById('q' + q + '-source-url');
       const urlVal = urlInput.value.trim();
-      if (!isValidHttpUrl(urlVal)) {
+      if (urlVal === '') {
+        if (!isOriginallyEmpty('q' + q + '-source-url')) {
+          recordError(urlInput, 'err-q' + q + '-source-url', 'http:// または https:// で始まる500文字以内の有効なURLを入力してください。');
+        }
+      } else if (!isValidHttpUrl(urlVal)) {
         recordError(urlInput, 'err-q' + q + '-source-url', 'http:// または https:// で始まる500文字以内の有効なURLを入力してください。');
       }
 
@@ -693,14 +793,18 @@
 
       const urlWrap = document.createElement('p');
       urlWrap.className = 'text-xs text-slate-600 break-all';
-      urlWrap.textContent = '出典: ';
-      const anchor = document.createElement('a');
-      anchor.href = q.source_url;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.className = 'text-blue-700 underline hover:text-blue-900';
-      anchor.textContent = q.source_url;
-      urlWrap.appendChild(anchor);
+      if (q.source_url) {
+        urlWrap.textContent = '出典: ';
+        const anchor = document.createElement('a');
+        anchor.href = q.source_url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.className = 'text-blue-700 underline hover:text-blue-900';
+        anchor.textContent = q.source_url;
+        urlWrap.appendChild(anchor);
+      } else {
+        urlWrap.textContent = '出典: 未設定';
+      }
       card.appendChild(urlWrap);
 
       confirmQuizzes.appendChild(card);
@@ -848,6 +952,8 @@
     editingSpotId = null;
     editingSpotName = '';
     editingBadgeUrl = '';
+    originalFieldValues = {};
+    originalQuizExists = { 1: false, 2: false };
     uploadedBadgeImage = null;
     existingBadgeImage = null;
     validatedPayload = null;
@@ -862,6 +968,7 @@
     badgeModeLabel.textContent = 'テンプレート自動描画（512×512 PNG）';
     clearAllErrors();
     hideConfirmError();
+    hideAllUnsetBadges();
     applyModeCopy();
 
     if (pickerMarker && pickerMap) {
@@ -1014,10 +1121,10 @@
       badgeResetBtn.classList.remove('hidden');
       badgeModeLabel.textContent = '現在のバッジ画像';
 
-      inputName.value = String(spot.name || '');
-      inputCategory.value = String(spot.category || '');
-      setSelectValueWithFallback(inputPrefecture, String(spot.prefecture || ''));
-      inputCity.value = String(spot.city || '');
+      inputName.value = String(spot.name ?? '');
+      inputCategory.value = String(spot.category ?? '');
+      setSelectValueWithFallback(inputPrefecture, String(spot.prefecture ?? ''));
+      inputCity.value = String(spot.city ?? '');
 
       const lat = Number(spot.latitude);
       const lng = Number(spot.longitude);
@@ -1025,7 +1132,16 @@
       const validLng = Number.isFinite(lng) ? lng : DEFAULT_LNG;
       inputLat.value = validLat.toFixed(7);
       inputLng.value = validLng.toFixed(7);
-      inputDescription.value = String(spot.description || '');
+      inputDescription.value = String(spot.description ?? '');
+
+      originalFieldValues = {
+        name: String(spot.name ?? ''),
+        category: String(spot.category ?? ''),
+        prefecture: String(spot.prefecture ?? ''),
+        city: String(spot.city ?? ''),
+        description: String(spot.description ?? ''),
+      };
+      originalQuizExists = { 1: false, 2: false };
 
       const quizByOrder = {};
       quizzes.forEach(function (q, idx) {
@@ -1036,17 +1152,35 @@
       });
 
       for (let qNum = 1; qNum <= 2; qNum++) {
+        const hasExistingRow = Boolean(quizByOrder[qNum]);
+        originalQuizExists[qNum] = hasExistingRow;
         const item = quizByOrder[qNum] || quizzes[qNum - 1] || {};
-        document.getElementById('q' + qNum + '-question').value = String(item.question_text || '');
+
+        const qTextVal = String(item.question_text ?? '');
+        document.getElementById('q' + qNum + '-question').value = qTextVal;
+        originalFieldValues['q' + qNum + '-question'] = hasExistingRow ? qTextVal : '';
+
         for (let c = 1; c <= 4; c++) {
-          document.getElementById('q' + qNum + '-choice-' + c).value = String(item['choice_' + c] || '');
+          const choiceVal = String(item['choice_' + c] ?? '');
+          document.getElementById('q' + qNum + '-choice-' + c).value = choiceVal;
+          originalFieldValues['q' + qNum + '-choice-' + c] = hasExistingRow ? choiceVal : '';
         }
+
         const correctVal = Number(item.correct_choice);
-        document.getElementById('q' + qNum + '-correct').value =
-          (Number.isInteger(correctVal) && correctVal >= 1 && correctVal <= 4) ? String(correctVal) : '';
-        document.getElementById('q' + qNum + '-source-url').value = String(item.source_url || '');
-        document.getElementById('q' + qNum + '-explanation').value = String(item.explanation || '');
+        const correctStr = (Number.isInteger(correctVal) && correctVal >= 1 && correctVal <= 4) ? String(correctVal) : '';
+        document.getElementById('q' + qNum + '-correct').value = correctStr;
+        originalFieldValues['q' + qNum + '-correct'] = hasExistingRow ? correctStr : '';
+
+        const sourceUrlVal = String(item.source_url ?? '');
+        document.getElementById('q' + qNum + '-source-url').value = sourceUrlVal;
+        originalFieldValues['q' + qNum + '-source-url'] = hasExistingRow ? sourceUrlVal : '';
+
+        const explanationVal = String(item.explanation ?? '');
+        document.getElementById('q' + qNum + '-explanation').value = explanationVal;
+        originalFieldValues['q' + qNum + '-explanation'] = hasExistingRow ? explanationVal : '';
       }
+
+      updateUnsetBadges();
 
       if (pickerMarker && pickerMap) {
         pickerMarker.setLatLng([validLat, validLng]);
@@ -1237,6 +1371,9 @@
     editingSpotId = null;
     editingSpotName = '';
     editingBadgeUrl = '';
+    originalFieldValues = {};
+    originalQuizExists = { 1: false, 2: false };
+    hideAllUnsetBadges();
     applyModeCopy();
     showView(viewList);
     loadSpotList();
