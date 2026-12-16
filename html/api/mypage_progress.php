@@ -6,6 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/spot_master.php';
+require_once __DIR__ . '/lib/progress.php';
 
 /**
  * 地方（9区分）と47都道府県（JISコード順）の並び順マップを返す
@@ -195,6 +196,15 @@ try {
         }
     }
 
+    $progress = null;
+    if ($userId !== null) {
+        $stmtUserExists = $pdo->prepare('SELECT 1 FROM users WHERE id = :id LIMIT 1');
+        $stmtUserExists->execute([':id' => $userId]);
+        if ($stmtUserExists->fetchColumn() !== false) {
+            $progress = progressBuildSummary($pdo, $userId);
+        }
+    }
+
     $mode = isset($_GET['mode']) ? trim((string)$_GET['mode']) : '';
 
     if ($mode === 'summary') {
@@ -346,6 +356,7 @@ try {
             ],
             'prefectures' => $prefectures,
             'categories'  => $categories,
+            'progress'    => $progress,
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -369,6 +380,7 @@ try {
                 'correct_quizzes' => 0,
                 'rate'            => 0,
                 'spots'           => [],
+                'progress'        => $progress,
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -562,6 +574,7 @@ try {
             'correct_quizzes' => $prefCorrectQuizzes,
             'rate'            => $prefRate,
             'spots'           => $spotsList,
+            'progress'        => $progress,
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -747,6 +760,7 @@ try {
         'logged_in' => (bool)$userId,
         'user_id'   => $userId,
         'areas'     => $areas,
+        'progress'  => $progress,
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
     error_log('mypage_progress error: ' . $e->getMessage());

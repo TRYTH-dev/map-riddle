@@ -20,6 +20,7 @@ $answers = $data['answers'];
 // 2. DB接続（正規設定）
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/geo.php';
+require_once __DIR__ . '/lib/progress.php';
 
 try {
     $pdo = getDbConnection();
@@ -240,18 +241,113 @@ try {
         ]);
     }
 
+    // 6. XP・レベル・コイン・報酬のサーバー側付与
+    progressEnsure($pdo, $userId);
+    $stmtProgressLock = $pdo->prepare('SELECT level FROM user_progress WHERE user_id = :user_id LIMIT 1 FOR UPDATE');
+    $stmtProgressLock->execute([':user_id' => $userId]);
+    $progressLockRow = $stmtProgressLock->fetch();
+    $oldLevel = $progressLockRow ? max(1, (int)$progressLockRow['level']) : 1;
+
+    $boost = progressActiveBoostMultiplier($pdo, $userId);
+    $quizXp = ($boost === 1.0) ? 30 : (int)ceil(30 * $boost);
+    $spotClearXp = ($boost === 1.0) ? 50 : (int)ceil(50 * $boost);
+
+    $xpGained = 0;
+    $rewardCoins = 0;
+    $rewardItemsMap = [];
+    $newlyUnlocked = [];
+
+    foreach (array_keys($correctQuizIds) as $correctQuizId) {
+        $xpGained += progressAwardXp($pdo, $userId, 'quiz_correct', $spotId, (int)$correctQuizId, $quizXp);
+    }
+
+    if ($isCleared) {
+        $spotClearAwarded = progressAwardXp($pdo, $userId, 'spot_clear', $spotId, 0, $spotClearXp);
+        $xpGained += $spotClearAwarded;
+
+        if ($spotClearAwarded > 0) {
+            $stmtClearCount = $pdo->prepare("
+                SELECT COUNT(*)
+                FROM xp_events
+                WHERE user_id = :user_id AND event_type = 'spot_clear'
+            ");
+            $stmtClearCount->execute([':user_id' => $userId]);
+            $clearedCount = (int)$stmtClearCount->fetchColumn();
+
+            foreach (progressAchievementThresholds() as $threshold => $thresholdXp) {
+                if ($clearedCount >= $threshold) {
+                    $xpGained += progressAwardXp($pdo, $userId, 'achievement', $threshold, 0, $thresholdXp);
+                }
+            }
+
+            progressGrantCoins($pdo, $userId, 10, 'spot_clear', $spotId);
+            $rewardCoins += 10;
+        }
+    }
+
+    $stmtXpTotal = $pdo->prepare('SELECT xp_total FROM user_progress WHERE user_id = :user_id LIMIT 1');
+    $stmtXpTotal->execute([':user_id' => $userId]);
+    $xpTotal = (int)$stmtXpTotal->fetchColumn();
+
+    $newLevel = progressCappedLevel($pdo, $xpTotal);
+    $levelUp = ($newLevel > $oldLevel);
+    $finalLevel = max($oldLevel, $newLevel);
+
+    if ($levelUp) {
+        $stmtUpdateLevel = $pdo->prepare('UPDATE user_progress SET level = :level WHERE user_id = :user_id');
+        $stmtUpdateLevel->execute([
+            ':level'   => $finalLevel,
+            ':user_id' => $userId,
+        ]);
+
+        $lvlRewards = progressApplyLevelUps($pdo, $userId, $oldLevel, $finalLevel);
+        $rewardCoins += (int)$lvlRewards['coins'];
+        foreach ($lvlRewards['items'] as $itemCode => $itemQty) {
+            $rewardItemsMap[$itemCode] = ($rewardItemsMap[$itemCode] ?? 0) + (int)$itemQty;
+        }
+        foreach ($lvlRewards['avatars'] as $avatarCode) {
+            $newlyUnlocked[] = $avatarCode;
+        }
+    }
+
+    $badgeAvatars = progressCheckBadgeAvatars($pdo, $userId);
+    foreach ($badgeAvatars as $avatarCode) {
+        $newlyUnlocked[] = $avatarCode;
+    }
+    $newlyUnlocked = array_values(array_unique($newlyUnlocked));
+
+    $itemNameMap = progressGetItemNameMap($pdo, array_keys($rewardItemsMap));
+    $rewardItems = [];
+    foreach ($rewardItemsMap as $itemCode => $itemQty) {
+        $rewardItems[] = [
+            'code'     => $itemCode,
+            'name'     => $itemNameMap[$itemCode] ?? $itemCode,
+            'quantity' => $itemQty,
+        ];
+    }
+
     $pdo->commit();
 
     echo json_encode([
-        'status'      => 'success',
-        'logged_in'   => true,
-        'user_id'     => $userId,
-        'saved_count' => $savedCount,
-        'is_cleared'  => $isCleared,
-        'results'     => $results,
+        'status'         => 'success',
+        'logged_in'      => true,
+        'user_id'        => $userId,
+        'saved_count'    => $savedCount,
+        'is_cleared'     => $isCleared,
+        'results'        => $results,
+        'xp_gained'      => $xpGained,
+        'xp_total'       => $xpTotal,
+        'level'          => $finalLevel,
+        'level_up'       => $levelUp,
+        'rewards'        => [
+            'coins'   => $rewardCoins,
+            'items'   => $rewardItems,
+            'avatars' => $newlyUnlocked,
+        ],
+        'newly_unlocked' => $newlyUnlocked,
     ], JSON_UNESCAPED_UNICODE);
 
-} catch (Exception $e) {
+} catch (Throwable $e) {
     if (isset($pdo) && $pdo->inTransaction()) {
         $pdo->rollBack();
     }
