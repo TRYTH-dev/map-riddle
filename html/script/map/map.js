@@ -761,6 +761,7 @@ function reopenPopupByKey(key) {
 }
 
 const status = document.getElementById("status");
+const locateError = document.getElementById("locate-error");
 const keyword = document.getElementById("keyword");
 const searchButton = document.getElementById("search-button");
 
@@ -861,6 +862,7 @@ function applyInitialView() {
 
 function updateUserLocation(lat, lng, centerMap = false) {
   currentUserPos = { lat, lng };
+  hideLocateError();
   gpsStatusMessage = null;
   gpsPermissionDenied = false;
 
@@ -1011,27 +1013,72 @@ function buildLocationGuideElement(centerMapOnRetry) {
   return guide;
 }
 
+function hideLocateError() {
+  if (!locateError) return;
+  locateError.style.display = "none";
+  locateError.textContent = "";
+}
+
+// 現在地エラーを専用バナーで表示する（Issue #222）
+// #status は一覧パネル内（既定は「検索のみ表示」で非表示）にあるうえ、
+// loadPlaces 等の表示更新で textContent が上書きされるため、現在地ボタン
+// 押下経路では案内が視認できない。パネル状態や他更新に影響されない
+// 独立要素（#locate-error）に表示し、成功するまで残す。
 function showLocateError(err) {
   const messages = {
     1: "位置情報の利用が許可されていません。",
     2: "現在地を特定できませんでした。",
     3: "現在地の取得がタイムアウトしました。"
   };
-  status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
-  if (err.code === 1) {
-    // 未許可のときは、ステータス欄にも許可手順と再取得ボタンを出す（Issue #200）
-    status.appendChild(buildLocationGuideElement(true));
+  const message = messages[err.code] || "現在地の取得に失敗しました。";
+  if (status) {
+    status.textContent = message;
+    if (err.code === 1) {
+      // 未許可のときは、ステータス欄にも許可手順と再取得ボタンを出す（Issue #200）
+      status.appendChild(buildLocationGuideElement(true));
+    }
   }
+  if (!locateError) return;
+  locateError.textContent = "";
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "locate-error-close";
+  closeButton.setAttribute("aria-label", "案内を閉じる");
+  closeButton.textContent = "×";
+  closeButton.addEventListener("click", hideLocateError);
+  locateError.appendChild(closeButton);
+
+  const title = document.createElement("div");
+  title.className = "locate-error-title";
+  title.textContent = message;
+  locateError.appendChild(title);
+
+  if (err.code === 1) {
+    locateError.appendChild(buildLocationGuideElement(true));
+  } else if (err.code === 2 || err.code === 3) {
+    const hint = document.createElement("div");
+    hint.style.fontSize = "12px";
+    hint.textContent = "電波の届く場所で、もう一度「現在地」ボタンを押してください。";
+    locateError.appendChild(hint);
+  }
+  locateError.style.display = "block";
 }
 
 function requestCurrentLocation(centerMap = true) {
   if (!("geolocation" in navigator)) {
-    status.textContent = "お使いのブラウザは位置情報に対応していません。";
+    if (status) status.textContent = "お使いのブラウザは位置情報に対応していません。";
+    showLocateError({ code: 0 });
+    if (locateError) {
+      const title = locateError.querySelector(".locate-error-title");
+      if (title) title.textContent = "お使いのブラウザは位置情報に対応していません。";
+    }
     return;
   }
 
+  hideLocateError();
   if (locateButton) locateButton.disabled = true;
-  status.textContent = "現在地を取得しています…";
+  if (status) status.textContent = "現在地を取得しています…";
 
   navigator.geolocation.getCurrentPosition(
     (pos) => {

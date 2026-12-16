@@ -178,6 +178,9 @@
         ⌖ <span class="locate-button-label">現在地</span>
       </button>
 
+      <!-- 現在地エラーの専用バナー（Issue #222）: #status は一覧パネル内（既定で非表示）かつ他の表示更新で上書きされるため、独立した常時可視の要素で案内する -->
+      <div id="locate-error" role="alert" aria-live="assertive" style="display: none;"></div>
+
       <!-- 検索フォーム -->
       <div class="search-panel">
         <form id="search-form" class="search-row">
