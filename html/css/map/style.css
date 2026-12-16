@@ -2,6 +2,11 @@
       --ui-inset-x: 12px;
       --ui-inset-y: 14px;
       --ui-scale: 1;
+      --ctrl-stack-bottom: 24px;
+      --ctrl-stack-gap: 8px;
+      --ctrl-btn-h: 34px;
+      --ctrl-stack-width: 96px;
+      --hud-height: 32px;
     }
 
     * {
@@ -74,7 +79,7 @@
     /* 検索パネル（位置カスタマイズ対応） */
     .search-panel {
       position: absolute;
-      top: calc(var(--ui-inset-y) + env(safe-area-inset-top, 0px));
+      top: calc(var(--ui-inset-y) + var(--hud-height) + env(safe-area-inset-top, 0px));
       left: var(--ui-inset-x);
       right: 60px; /* 右上の設定ボタンと被らないように余白確保 */
       z-index: 500;
@@ -159,7 +164,7 @@
     #locate-error {
       position: absolute;
       right: var(--ui-inset-x);
-      bottom: 146px;
+      bottom: calc(var(--ctrl-stack-bottom) + (var(--ctrl-btn-h) * 3) + (var(--ctrl-stack-gap) * 2) + 12px);
       z-index: 620;
       width: min(360px, calc(100vw - 24px));
       box-sizing: border-box;
@@ -216,7 +221,7 @@
     /* 画面位置調整ドロワー（ポップオーバー） */
     #layout-drawer {
       position: absolute;
-      top: calc(var(--ui-inset-y) + 48px + env(safe-area-inset-top, 0px));
+      top: calc(var(--ui-inset-y) + var(--hud-height) + 48px + env(safe-area-inset-top, 0px));
       right: var(--ui-inset-x);
       z-index: 650;
       width: 260px;
@@ -236,11 +241,37 @@
       display: flex;
     }
 
-    #locate-button {
+    /* 右下コントロールスタック */
+    #map-control-stack {
       position: absolute;
       right: var(--ui-inset-x);
-      bottom: 100px; /* ズームボタンの上に適切な余白を空けて配置 */
-      z-index: 500;
+      bottom: var(--ctrl-stack-bottom);
+      z-index: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: var(--ctrl-stack-gap);
+    }
+    .ctrl-btn {
+      width: var(--ctrl-btn-h);
+      height: var(--ctrl-btn-h);
+      border: 2px solid rgba(0, 0, 0, 0.2);
+      border-radius: 4px;
+      background: white;
+      color: #1e293b;
+      font-size: 18px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+    .ctrl-btn:hover { background: #f4f4f4; }
+    .ctrl-btn:active { background: #eff6ff; }
+    #nav-reset-btn { font-size: 13px; color: #2563eb; }
+
+    #locate-button {
       width: auto;   /* 「現在地」ラベル併記のため可変幅（高さはズームボタンと統一） */
       padding: 0 8px;
       gap: 3px;
@@ -275,16 +306,57 @@
       cursor: wait;
     }
 
-    /* Leafletズームコントロールの位置微調整 */
-    .leaflet-bottom.leaflet-right {
-      right: var(--ui-inset-x);
-      bottom: 12px;
+    /* 下部オーバーレイの右予約（コントロールスタックと重ならないようにする） */
+    #challengeable-spot-dock { right: calc(var(--ui-inset-x) + var(--ctrl-stack-width)); }
+    #welcome-guide-banner { right: calc(var(--ui-inset-x) + var(--ctrl-stack-width)); }
+    @media (min-width: 768px) {
+      #challengeable-spot-dock { right: calc(1rem + var(--ctrl-stack-width)); }
+      #welcome-guide-banner { right: calc(1rem + var(--ctrl-stack-width)); }
     }
 
-    /* Leaflet標準の右余白(10px)をリセットして現在地ボタンと左端・右端を揃える */
-    .leaflet-bottom.leaflet-right .leaflet-control-zoom {
-      margin-right: 0;
-      margin-bottom: 12px;
+    /* プレイヤーHUD（Lv・XP・コイン常時表示） */
+    #player-hud {
+      position: relative;
+      z-index: 520;
+      flex-shrink: 0;
+      height: var(--hud-height);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 12px;
+      background: #ffffff;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      color: #1e293b;
+    }
+    .hud-level {
+      font-weight: 800;
+      font-size: 11px;
+      background: #1e293b;
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    .hud-xp {
+      flex: 1;
+      height: 6px;
+      background: #e2e8f0;
+      border-radius: 9999px;
+      overflow: hidden;
+    }
+    .hud-xp-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #22c55e, #15803d);
+      border-radius: 9999px;
+      transition: width 0.4s ease;
+    }
+    .hud-xp-text { font-size: 11px; color: #64748b; white-space: nowrap; }
+    .hud-coins { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; white-space: nowrap; }
+    .hud-coin-dot {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #fbbf24; border: 2px solid #b45309; display: inline-block;
     }
     /* 下部ナビゲーション */
     .bottom-nav {

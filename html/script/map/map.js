@@ -239,6 +239,8 @@ const map = L.map("map", {
   zoomControl: false
 }).setView([34.7025, 135.1955], 15);
 
+map.attributionControl.setPosition("bottomleft");
+
 applyLayoutPrefs();
 
 setTimeout(() => {
@@ -250,12 +252,6 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:
     '© <a href="https://www.openstreetmap.org/copyright">' +
     'OpenStreetMap 貢献者</a>'
-}).addTo(map);
-
-L.control.zoom({
-  zoomInTitle: "拡大",
-  zoomOutTitle: "縮小",
-  position: "bottomright"
 }).addTo(map);
 
 // =====================================
@@ -2509,6 +2505,30 @@ if (locateButton) {
   });
 }
 
+const zoomInBtn = document.getElementById("zoom-in-btn");
+const zoomOutBtn = document.getElementById("zoom-out-btn");
+const navResetBtn = document.getElementById("nav-reset-btn");
+function is3DActive() {
+  return Boolean(window.__kuroMap3D && window.__kuroMap3D.isActive());
+}
+if (zoomInBtn) {
+  zoomInBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.zoomIn();
+    else map.zoomIn();
+  });
+}
+if (zoomOutBtn) {
+  zoomOutBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.zoomOut();
+    else map.zoomOut();
+  });
+}
+if (navResetBtn) {
+  navResetBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.resetView();
+  });
+}
+
 // =====================================
 // 3. 施設検索（外部検索API利用・ピンに紐づく場所のみヒット）
 // =====================================
@@ -3019,10 +3039,37 @@ map.on("moveend", () => {
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
+async function loadPlayerHud() {
+  const hud = document.getElementById("player-hud");
+  if (!hud) return;
+  try {
+    const res = await fetch("api/profile_summary.php", { credentials: "include", cache: "no-store" });
+    if (!res.ok) { hud.style.display = "none"; return; }
+    const data = await res.json();
+    if (!data || data.status !== "success") { hud.style.display = "none"; return; }
+    hud.style.display = "";
+    const levelEl = document.getElementById("hud-level");
+    if (levelEl) levelEl.textContent = `Lv ${data.level}`;
+    const base = Number(data.level_xp_base) || 0;
+    const total = Number(data.xp_total) || 0;
+    const next = data.next_level_xp == null ? null : Number(data.next_level_xp);
+    const pct = next === null ? 100 : Math.max(0, Math.min(100, ((total - base) / Math.max(1, next - base)) * 100));
+    const barEl = document.getElementById("hud-xp-bar");
+    if (barEl) barEl.style.width = `${pct}%`;
+    const textEl = document.getElementById("hud-xp-text");
+    if (textEl) textEl.textContent = next === null ? `${total.toLocaleString()} XP` : `あと ${Number(data.xp_to_next || 0).toLocaleString()} XP`;
+    const coinsEl = document.getElementById("hud-coins-value");
+    if (coinsEl) coinsEl.textContent = Number(data.coin_balance || 0).toLocaleString();
+  } catch (error) {
+    hud.style.display = "none";
+  }
+}
+
 renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
 loadUserAvatarProfile();
+loadPlayerHud();
 loadMapItemState();
 initAdminRadiusToggle();
 
@@ -3030,12 +3077,14 @@ initAdminRadiusToggle();
 window.addEventListener("pageshow", () => {
   loadAcquiredSpotIds();
   loadUserAvatarProfile();
+  loadPlayerHud();
   loadMapItemState();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadAcquiredSpotIds();
     loadUserAvatarProfile();
+    loadPlayerHud();
     loadMapItemState();
     if (headingPausedByVisibility) {
       headingPausedByVisibility = false;
@@ -3778,14 +3827,6 @@ if (keyword) {
 
       });
 
-      // ナビゲーション操作
-      map3D.addControl(
-        new maplibregl.NavigationControl({
-          visualizePitch: true
-        }),
-        "bottom-right"
-      );
-
       // 建物を立体表示
       map3D.on("load", () => {
 
@@ -4274,6 +4315,8 @@ updateUserLocation = function(...args) {
   mapElement.style.visibility = "hidden";
 
   is3D = true;
+  const resetBtn = document.getElementById("nav-reset-btn");
+  if (resetBtn) resetBtn.style.display = is3D ? "" : "none";
 
   toggleButton.textContent = "2D";
   toggleButton.style.background = "#2563eb";
@@ -4337,6 +4380,8 @@ updateUserLocation = function(...args) {
   mapElement.style.visibility = "visible";
 
   is3D = false;
+  const resetBtn = document.getElementById("nav-reset-btn");
+  if (resetBtn) resetBtn.style.display = is3D ? "" : "none";
 
   toggleButton.textContent = "3D";
   toggleButton.style.background = "#ffffff";
@@ -4352,6 +4397,13 @@ updateUserLocation = function(...args) {
   }
 
   toggleButton.addEventListener("click", toggleMap);
+
+  window.__kuroMap3D = {
+    isActive: () => is3D,
+    zoomIn: () => { if (map3D) map3D.zoomIn(); },
+    zoomOut: () => { if (map3D) map3D.zoomOut(); },
+    resetView: () => { if (map3D) map3D.easeTo({ bearing: -20, pitch: 55 }); }
+  };
   
 
   // ---------------------------------
