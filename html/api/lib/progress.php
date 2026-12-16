@@ -534,3 +534,204 @@ function progressBuildSummary(PDO $pdo, int $userId): array
         'coin_balance'  => (int)$row['coin_balance'],
     ];
 }
+
+/**
+ * 現在有効なアイテム効果（expires_at > NOW()）を1件取得する。
+ *
+ * @return array{id: int, item_id: int, spot_id: ?int, effect_params: array<string, mixed>, started_at: string, expires_at: string, quiz_started_at: ?string}|null
+ */
+function progressGetActiveEffect(PDO $pdo, int $userId, string $effectType, ?int $spotId): ?array
+{
+    $sql = '
+        SELECT
+            uie.id,
+            uie.item_id,
+            uie.spot_id,
+            uie.effect_params,
+            uie.started_at,
+            uie.expires_at,
+            uie.quiz_started_at
+        FROM user_item_effects uie
+        INNER JOIN items i ON i.id = uie.item_id
+        WHERE uie.user_id = :user_id
+          AND i.effect_type = :effect_type
+          AND uie.expires_at > NOW()
+    ';
+
+    $params = [
+        ':user_id'     => $userId,
+        ':effect_type' => $effectType,
+    ];
+
+    if ($spotId !== null) {
+        $sql .= ' AND uie.spot_id = :spot_id';
+        $params[':spot_id'] = $spotId;
+    } else {
+        $sql .= ' AND uie.spot_id IS NULL';
+    }
+
+    $sql .= ' ORDER BY uie.expires_at DESC, uie.id DESC LIMIT 1';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+
+    $effectParams = [];
+    if (is_string($row['effect_params'] ?? null) && $row['effect_params'] !== '') {
+        $decoded = json_decode($row['effect_params'], true);
+        if (is_array($decoded)) {
+            $effectParams = $decoded;
+        }
+    }
+
+    return [
+        'id'              => (int)$row['id'],
+        'item_id'         => (int)$row['item_id'],
+        'spot_id'         => $row['spot_id'] !== null ? (int)$row['spot_id'] : null,
+        'effect_params'   => $effectParams,
+        'started_at'      => (string)$row['started_at'],
+        'expires_at'      => (string)$row['expires_at'],
+        'quiz_started_at' => $row['quiz_started_at'] !== null ? (string)$row['quiz_started_at'] : null,
+    ];
+}
+
+/**
+ * クイズ開始時点スナップショットとして有効なアイテム効果を1件取得する。
+ *
+ * @return array{id: int, item_id: int, spot_id: ?int, effect_params: array<string, mixed>, started_at: string, expires_at: string, quiz_started_at: ?string}|null
+ */
+function progressGetSnapshotEffect(PDO $pdo, int $userId, string $effectType, ?int $spotId): ?array
+{
+    $sql = '
+        SELECT
+            uie.id,
+            uie.item_id,
+            uie.spot_id,
+            uie.effect_params,
+            uie.started_at,
+            uie.expires_at,
+            uie.quiz_started_at
+        FROM user_item_effects uie
+        INNER JOIN items i ON i.id = uie.item_id
+        WHERE uie.user_id = :user_id
+          AND i.effect_type = :effect_type
+          AND uie.quiz_started_at IS NOT NULL
+          AND uie.quiz_started_at >= NOW() - INTERVAL 60 MINUTE
+          AND uie.started_at <= uie.quiz_started_at
+          AND uie.expires_at > uie.quiz_started_at
+    ';
+
+    $params = [
+        ':user_id'     => $userId,
+        ':effect_type' => $effectType,
+    ];
+
+    if ($spotId !== null) {
+        $sql .= ' AND uie.spot_id = :spot_id';
+        $params[':spot_id'] = $spotId;
+    } else {
+        $sql .= ' AND uie.spot_id IS NULL';
+    }
+
+    $sql .= ' ORDER BY uie.quiz_started_at DESC, uie.id DESC LIMIT 1';
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $row = $stmt->fetch();
+    if (!$row) {
+        return null;
+    }
+
+    $effectParams = [];
+    if (is_string($row['effect_params'] ?? null) && $row['effect_params'] !== '') {
+        $decoded = json_decode($row['effect_params'], true);
+        if (is_array($decoded)) {
+            $effectParams = $decoded;
+        }
+    }
+
+    return [
+        'id'              => (int)$row['id'],
+        'item_id'         => (int)$row['item_id'],
+        'spot_id'         => $row['spot_id'] !== null ? (int)$row['spot_id'] : null,
+        'effect_params'   => $effectParams,
+        'started_at'      => (string)$row['started_at'],
+        'expires_at'      => (string)$row['expires_at'],
+        'quiz_started_at' => $row['quiz_started_at'] !== null ? (string)$row['quiz_started_at'] : null,
+    ];
+}
+
+/**
+ * クイズ解答送信時の有効距離半径をスナップショット優先で解決する（peek効果は参照しない）。
+ *
+ * @return array{radius_m: float, effect_id: ?int, via_snapshot: bool}
+ */
+function progressResolveRadiusForSubmit(PDO $pdo, int $userId, int $spotId, float $baseRadius): array
+{
+    $snapshot = progressGetSnapshotEffect($pdo, $userId, 'radius_expand', $spotId);
+    if ($snapshot !== null) {
+        $params = $snapshot['effect_params'];
+        $radiusM = (isset($params['radius_m']) && is_numeric($params['radius_m']) && (float)$params['radius_m'] > 0.0)
+            ? (float)$params['radius_m']
+            : 200.0;
+
+        return [
+            'radius_m'     => $radiusM,
+            'effect_id'    => (int)$snapshot['id'],
+            'via_snapshot' => true,
+        ];
+    }
+
+    $active = progressGetActiveEffect($pdo, $userId, 'radius_expand', $spotId);
+    if ($active !== null) {
+        $params = $active['effect_params'];
+        $radiusM = (isset($params['radius_m']) && is_numeric($params['radius_m']) && (float)$params['radius_m'] > 0.0)
+            ? (float)$params['radius_m']
+            : 200.0;
+
+        return [
+            'radius_m'     => $radiusM,
+            'effect_id'    => (int)$active['id'],
+            'via_snapshot' => false,
+        ];
+    }
+
+    return [
+        'radius_m'     => $baseRadius,
+        'effect_id'    => null,
+        'via_snapshot' => false,
+    ];
+}
+
+/**
+ * クイズ解答送信時に使用された効果行へ監査タイムスタンプを記録する。
+ */
+function progressMarkEffectUsedForSubmit(PDO $pdo, int $effectId, bool $viaSnapshot): void
+{
+    if ($viaSnapshot) {
+        $stmt = $pdo->prepare('UPDATE user_item_effects SET bound_submit_at = NOW() WHERE id = :id');
+    } else {
+        $stmt = $pdo->prepare('UPDATE user_item_effects SET consumed_submit_at = NOW() WHERE id = :id');
+    }
+    $stmt->execute([':id' => $effectId]);
+}
+
+/**
+ * クイズ解答送信時のXPブースト倍率をスナップショット優先で返す（無ければ通常有効効果）。
+ */
+function progressBoostMultiplierForSubmit(PDO $pdo, int $userId): float
+{
+    $snapshot = progressGetSnapshotEffect($pdo, $userId, 'xp_boost', null);
+    if ($snapshot !== null) {
+        $params = $snapshot['effect_params'];
+        if (isset($params['multiplier']) && is_numeric($params['multiplier']) && (float)$params['multiplier'] > 0.0) {
+            return (float)$params['multiplier'];
+        }
+        return 1.5;
+    }
+
+    return progressActiveBoostMultiplier($pdo, $userId);
+}

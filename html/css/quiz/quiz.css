@@ -258,3 +258,73 @@ header h1 {
   line-height: 1.5;
   margin: 4px 0 0 0;
 }
+
+/* --- おためしモード & ヒントチケット --- */
+.peek-banner {
+  margin-bottom: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+  font-size: 0.9rem;
+  font-weight: bold;
+  line-height: 1.5;
+}
+
+.choice-btn.is-eliminated {
+  opacity: 0.45;
+  text-decoration: line-through;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #64748b;
+}
+
+.hint-area {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hint-btn {
+  padding: 8px 14px;
+  border-radius: 6px;
+  border: 1px solid #94a3b8;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.hint-btn:hover:not(:disabled) {
+  background: #e2e8f0;
+}
+
+.hint-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.hint-status {
+  font-size: 0.88rem;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.peek-use-btn {
+  background: #0284c7;
+  color: #fff;
+}
+
+.peek-use-btn:hover:not(:disabled) {
+  background: #0369a1;
+}
+
+.peek-use-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

@@ -1,6 +1,7 @@
 const params = new URLSearchParams(window.location.search);
 const rawId = params.get("spot_id") || params.get("id") || params.get("spot");
 const spotId = Number(rawId);
+const paramSpotName = params.get("name") || "";
 
 let quizzes = [];
 let canonicalSpotName = "";
@@ -9,8 +10,13 @@ let currentIndex = 0;
 let answerRecords = []; // 各問題の解答履歴（DB保存・サーバー採点用）
 let verifiedUserCoords = null; // GPSゲート通過時の座標
 let isAdminGateSkipped = false; // 管理者例外でGPSゲートをスキップしたか
+let quizMode = "challenge";
+let effectiveRadiusM = 50;
+let hintTicketCount = null;
+let isCurrentQuestionAnswered = false;
 
 const QUIZ_ALLOWED_RADIUS_M = 50;
+const GEOLOCATION_OPTIONS = { timeout: 10000, enableHighAccuracy: true };
 
 function localizeQuizSpotName(name) {
   if (!name) return "";
@@ -37,16 +43,27 @@ function formatDistanceM(meters) {
   return `${meters.toFixed(1)}m`;
 }
 
-function showGateBlocked(message) {
-  document.getElementById("question-progress").textContent = "";
-  document.getElementById("question-text").textContent = message;
-  document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
+function setPeekBannerVisible(visible) {
+  const banner = document.getElementById("peek-banner");
+  if (!banner) return;
+  banner.style.display = visible ? "block" : "none";
 }
 
-async function runGpsGate(spotLat, spotLng) {
-  document.getElementById("question-text").textContent = "現在地を確認中…";
-  document.getElementById("choices-box").innerHTML = "";
+function getFallbackUrlCoords() {
+  const rawLat = params.get("lat");
+  const rawLng = params.get("lng");
+  if (rawLat === null || rawLng === null || rawLat.trim() === "" || rawLng.trim() === "") {
+    return null;
+  }
+  const lat = Number(rawLat);
+  const lng = Number(rawLng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+  return { lat, lng };
+}
 
+async function checkAdminGateSkip() {
   // 管理者例外の判定（tryth.dev@gmail.com かつ 50m当たり判定OFF）
   try {
     const res = await fetch("api/retarn.php", { credentials: "include" });
@@ -54,13 +71,81 @@ async function runGpsGate(spotLat, spotLng) {
       const data = await res.json();
       const email = (data?.user?.email || "").trim().toLowerCase();
       if (data?.isLinked && email === "tryth.dev@gmail.com" && localStorage.getItem("admin_radius_50m") === "false") {
-        isAdminGateSkipped = true;
-        showQuestion();
-        return;
+        return true;
       }
     }
   } catch (err) {
     console.warn("管理者例外確認スキップ:", err);
+  }
+  return false;
+}
+
+function acquireUserCoords() {
+  return new Promise((resolve) => {
+    if (!("geolocation" in navigator)) {
+      resolve(getFallbackUrlCoords());
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      },
+      () => {
+        resolve(getFallbackUrlCoords());
+      },
+      GEOLOCATION_OPTIONS
+    );
+  });
+}
+
+function showGateBlocked(message, options = {}) {
+  setPeekBannerVisible(false);
+  const titleEl = document.getElementById("spot-title");
+  if (titleEl && titleEl.textContent === "読み込み中...") {
+    if (paramSpotName) {
+      canonicalSpotName = paramSpotName;
+      titleEl.textContent = localizeQuizSpotName(canonicalSpotName);
+    } else {
+      titleEl.textContent = `スポット ID: ${spotId}`;
+    }
+  }
+  document.getElementById("question-progress").textContent = "";
+  document.getElementById("question-text").textContent = message;
+  const hintArea = document.getElementById("hint-area");
+  if (hintArea) hintArea.innerHTML = "";
+
+  const choicesBox = document.getElementById("choices-box");
+  choicesBox.innerHTML = "";
+
+  const peekCount = Number(options.peekTicketCount || 0);
+  if (options.loggedIn === true && peekCount >= 1 && typeof options.onUsePeek === "function") {
+    const peekBtn = document.createElement("button");
+    peekBtn.type = "button";
+    peekBtn.className = "action-btn peek-use-btn";
+    peekBtn.textContent = `おためしチケットを使う（残り${peekCount}枚）`;
+    peekBtn.addEventListener("click", () => options.onUsePeek(peekBtn));
+    choicesBox.appendChild(peekBtn);
+  }
+
+  const backLink = document.createElement("a");
+  backLink.href = "map.html";
+  backLink.className = "action-btn";
+  backLink.textContent = "マップに戻る";
+  choicesBox.appendChild(backLink);
+}
+
+async function runGpsGate(spotLat, spotLng) {
+  document.getElementById("question-text").textContent = "現在地を確認中…";
+  document.getElementById("choices-box").innerHTML = "";
+  const hintArea = document.getElementById("hint-area");
+  if (hintArea) hintArea.innerHTML = "";
+
+  if (!isAdminGateSkipped) {
+    isAdminGateSkipped = await checkAdminGateSkip();
+  }
+  if (isAdminGateSkipped) {
+    showQuestion();
+    return;
   }
 
   if (!Number.isFinite(spotLat) || !Number.isFinite(spotLng) || !("geolocation" in navigator)) {
@@ -83,8 +168,175 @@ async function runGpsGate(spotLat, spotLng) {
     () => {
       showGateBlocked("位置情報が取得できないためクイズを開始できません。位置情報を許可して再読み込みしてください。");
     },
-    { timeout: 10000, enableHighAccuracy: true }
+    GEOLOCATION_OPTIONS
   );
+}
+
+async function fetchQuizzesPayload(coords) {
+  const apiUrl = new URL("api/get_quizzes.php", window.location.href);
+  apiUrl.searchParams.set("spot_id", String(spotId));
+  if (coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lng)) {
+    apiUrl.searchParams.set("lat", String(coords.lat));
+    apiUrl.searchParams.set("lng", String(coords.lng));
+  }
+
+  try {
+    const res = await fetch(apiUrl.toString(), { credentials: "include" });
+    if (res.status === 403) {
+      const errData = await res.json().catch(() => null);
+      return { kind: "forbidden", status: 403, data: errData };
+    }
+    if (!res.ok) {
+      return { kind: "error", reason: `HTTP ${res.status}` };
+    }
+    const payload = await res.json().catch(() => null);
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) || !Array.isArray(payload.quizzes)) {
+      return { kind: "error", reason: "invalid response format" };
+    }
+    return { kind: "ok", payload };
+  } catch (err) {
+    return { kind: "error", reason: err?.message || "network error" };
+  }
+}
+
+async function loadQuizzesAndStart(coords, badgeFetchPromise) {
+  const apiResult = await fetchQuizzesPayload(coords);
+
+  if (apiResult.kind === "forbidden") {
+    const errData = apiResult.data || {};
+    const msg = typeof errData.message === "string" && errData.message
+      ? errData.message
+      : "スポットから離れています";
+    const loggedIn = Boolean(errData.logged_in);
+    const peekCount = Number(errData.peek_ticket_count || 0);
+
+    showGateBlocked(msg, {
+      loggedIn,
+      peekTicketCount: peekCount,
+      onUsePeek: async (btn) => {
+        btn.disabled = true;
+        try {
+          const useRes = await fetch("api/items/use.php", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ item_code: "peek_ticket", spot_id: spotId })
+          });
+          const useData = await useRes.json().catch(() => null);
+          if (!useRes.ok || !useData || useData.status !== "success") {
+            alert(useData?.message || "おためしチケットの使用に失敗しました");
+            btn.disabled = false;
+            return;
+          }
+          await loadQuizzesAndStart(coords, badgeFetchPromise);
+        } catch (err) {
+          console.error("おためしチケット使用エラー:", err);
+          alert("おためしチケットの使用に失敗しました");
+          btn.disabled = false;
+        }
+      }
+    });
+    return;
+  }
+
+  const badgeSqlText = await badgeFetchPromise;
+  if (badgeSqlText) {
+    badgeData = parseBadgeSql(badgeSqlText, spotId);
+  }
+
+  if (apiResult.kind === "ok" && apiResult.payload.quizzes.length > 0) {
+    const { payload } = apiResult;
+    const rows = payload.quizzes;
+    quizzes = rows
+      .map((row) => ({
+        id: Number(row.id),
+        question_text: row.question_text || "",
+        choice_1: row.choice_1 || "",
+        choice_2: row.choice_2 || "",
+        choice_3: row.choice_3 || "",
+        choice_4: row.choice_4 || "",
+        question_order: Number(row.question_order || 0),
+        hint_used: Boolean(row.hint_used),
+        hint_eliminated_choice:
+          row.hint_eliminated_choice !== null && row.hint_eliminated_choice !== undefined
+            ? Number(row.hint_eliminated_choice)
+            : null
+      }))
+      .sort((a, b) => a.question_order - b.question_order);
+
+    quizMode = payload.mode === "peek" ? "peek" : "challenge";
+    effectiveRadiusM = Number(payload.effective_radius_m) || QUIZ_ALLOWED_RADIUS_M;
+    hintTicketCount =
+      payload.hint_ticket_count === null || payload.hint_ticket_count === undefined
+        ? null
+        : Number(payload.hint_ticket_count);
+    currentIndex = 0;
+    answerRecords = [];
+
+    canonicalSpotName = rows[0].spot_name || paramSpotName || `スポット ID: ${spotId}`;
+    document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
+    setPeekBannerVisible(quizMode === "peek");
+    showQuestion();
+    return;
+  }
+
+  // 200かつ0件、またはネットワーク/500/JSON不正時は seed_spots_quiz.sql へフォールバック
+  const reason = apiResult.kind === "ok" ? "empty rows" : apiResult.reason;
+  quizMode = "challenge";
+  effectiveRadiusM = QUIZ_ALLOWED_RADIUS_M;
+  hintTicketCount = null;
+  setPeekBannerVisible(false);
+
+  const seedRes = await fetch("seed_spots_quiz.sql");
+  if (!seedRes.ok) {
+    throw new Error(`get_quizzes.php(${reason}) / seed_spots_quiz.sql HTTPエラー: ${seedRes.status}`);
+  }
+  const quizSqlText = await seedRes.text();
+  const result = parseSeedSql(quizSqlText, spotId);
+  quizzes = result.quizzes;
+  canonicalSpotName = result.spotName;
+  document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
+
+  if (quizzes.length > 0) {
+    console.warn(`[quiz] get_quizzes.php フォールバック発動 (spot_id=${spotId}):`, reason);
+    runGpsGate(result.lat, result.lng);
+    return;
+  }
+
+  if (apiResult.kind !== "ok") {
+    throw new Error(`get_quizzes.php failed (${reason}) and no seed data`);
+  }
+
+  document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
+  document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
+}
+
+async function initQuizPage() {
+  const badgeFetchPromise = fetch("badge.sql")
+    .then(res => (res.ok ? res.text() : ""))
+    .catch(err => {
+      console.warn("badge.sql 読み込みスキップ:", err);
+      return "";
+    });
+
+  document.getElementById("question-text").textContent = "現在地を確認中…";
+  document.getElementById("choices-box").innerHTML = "";
+  const hintArea = document.getElementById("hint-area");
+  if (hintArea) hintArea.innerHTML = "";
+  setPeekBannerVisible(false);
+
+  isAdminGateSkipped = await checkAdminGateSkip();
+  let coords = null;
+  if (!isAdminGateSkipped) {
+    coords = await acquireUserCoords();
+    if (!coords) {
+      showGateBlocked("位置情報が取得できないためクイズを開始できません。位置情報を許可して再読み込みしてください。");
+      return;
+    }
+    verifiedUserCoords = coords;
+  }
+
+  await loadQuizzesAndStart(coords, badgeFetchPromise);
 }
 
 if (!spotId) {
@@ -94,86 +346,12 @@ if (!spotId) {
   alert(alertMsg);
   window.location.href = "map.html";
 } else {
-  // DB API (get_quizzes.php) と badge.sql を同時に読み込む（API失敗/0件時は seed_spots_quiz.sql へフォールバック）
-  const apiFetchPromise = fetch(`api/get_quizzes.php?spot_id=${encodeURIComponent(spotId)}`, {
-    credentials: "include"
-  })
-    .then(async (res) => {
-      if (!res.ok) {
-        return { ok: false, reason: `HTTP ${res.status}` };
-      }
-      const rows = await res.json();
-      if (!Array.isArray(rows)) {
-        return { ok: false, reason: "invalid response format" };
-      }
-      return { ok: true, rows };
-    })
-    .catch((err) => ({ ok: false, reason: err?.message || "network error" }));
-
-  const badgeFetchPromise = fetch("badge.sql")
-    .then(res => (res.ok ? res.text() : ""))
-    .catch(err => {
-      console.warn("badge.sql 読み込みスキップ:", err);
-      return "";
-    });
-
-  Promise.all([apiFetchPromise, badgeFetchPromise])
-    .then(async ([apiResult, badgeSqlText]) => {
-      // badge.sql から該当スポットのバッジ情報を取得
-      if (badgeSqlText) {
-        badgeData = parseBadgeSql(badgeSqlText, spotId);
-      }
-
-      if (apiResult.ok && apiResult.rows.length > 0) {
-        const rows = apiResult.rows;
-        quizzes = rows
-          .map((row) => ({
-            id: Number(row.id),
-            question_text: row.question_text || "",
-            choice_1: row.choice_1 || "",
-            choice_2: row.choice_2 || "",
-            choice_3: row.choice_3 || "",
-            choice_4: row.choice_4 || "",
-            question_order: Number(row.question_order || 0)
-          }))
-          .sort((a, b) => a.question_order - b.question_order);
-
-        canonicalSpotName = rows[0].spot_name || `スポット ID: ${spotId}`;
-        document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
-        runGpsGate(Number(rows[0].latitude), Number(rows[0].longitude));
-        return;
-      }
-
-      const reason = apiResult.ok ? "empty rows" : apiResult.reason;
-      const seedRes = await fetch("seed_spots_quiz.sql");
-      if (!seedRes.ok) {
-        throw new Error(`get_quizzes.php(${reason}) / seed_spots_quiz.sql HTTPエラー: ${seedRes.status}`);
-      }
-      const quizSqlText = await seedRes.text();
-      const result = parseSeedSql(quizSqlText, spotId);
-      quizzes = result.quizzes;
-      canonicalSpotName = result.spotName;
-      document.getElementById("spot-title").textContent = localizeQuizSpotName(canonicalSpotName);
-
-      if (quizzes.length > 0) {
-        console.warn(`[quiz] get_quizzes.php フォールバック発動 (spot_id=${spotId}):`, reason);
-        runGpsGate(result.lat, result.lng);
-        return;
-      }
-
-      if (!apiResult.ok) {
-        throw new Error(`get_quizzes.php failed (${reason}) and no seed data`);
-      }
-
-      document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
-      document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
-    })
-    .catch(err => {
-      console.error("クイズデータ読み込みエラー:", err);
-      document.getElementById("spot-title").textContent = "読み込みエラー";
-      document.getElementById("question-text").textContent = "クイズデータの読み込みに失敗しました。";
-      document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
-    });
+  initQuizPage().catch(err => {
+    console.error("クイズデータ読み込みエラー:", err);
+    document.getElementById("spot-title").textContent = "読み込みエラー";
+    document.getElementById("question-text").textContent = "クイズデータの読み込みに失敗しました。";
+    document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
+  });
 }
 
 // SQLパース共通ヘルパーは script/common/sql-utils.js の splitSqlValues / stripSqlComments / extractSqlValueRows を利用
@@ -268,8 +446,103 @@ function parseBadgeSql(sql, targetSpotId) {
   return null;
 }
 
+function applyEliminatedChoiceStyle(choiceNum) {
+  const choicesBox = document.getElementById("choices-box");
+  if (!choicesBox) return;
+  const targetBtn = choicesBox.querySelector(`button[data-choice-num="${Number(choiceNum)}"]`);
+  if (targetBtn) {
+    targetBtn.disabled = true;
+    targetBtn.classList.add("is-eliminated");
+  }
+}
+
+function renderHintArea() {
+  const hintArea = document.getElementById("hint-area");
+  if (!hintArea) return;
+  hintArea.innerHTML = "";
+
+  if (quizMode !== "challenge" || hintTicketCount === null) {
+    return;
+  }
+
+  const q = quizzes[currentIndex];
+  if (!q) return;
+
+  if (q.hint_used) {
+    const statusEl = document.createElement("span");
+    statusEl.className = "hint-status";
+    statusEl.textContent = "ヒント使用済み";
+    hintArea.appendChild(statusEl);
+    return;
+  }
+
+  if (hintTicketCount > 0) {
+    const hintBtn = document.createElement("button");
+    hintBtn.type = "button";
+    hintBtn.className = "hint-btn";
+    hintBtn.textContent = `ヒントチケットを使う（残り${hintTicketCount}枚）`;
+    hintBtn.disabled = isCurrentQuestionAnswered;
+    hintBtn.addEventListener("click", async () => {
+      if (isCurrentQuestionAnswered) return;
+      hintBtn.disabled = true;
+
+      const payload = {
+        item_code: "hint_ticket",
+        quiz_id: q.id
+      };
+      if (verifiedUserCoords) {
+        payload.lat = verifiedUserCoords.lat;
+        payload.lng = verifiedUserCoords.lng;
+      }
+
+      try {
+        const res = await fetch("api/items/use.php", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data || data.status !== "success") {
+          alert(data?.message || "ヒントチケットの使用に失敗しました");
+          if (!isCurrentQuestionAnswered) {
+            hintBtn.disabled = false;
+          }
+          return;
+        }
+
+        const eliminatedChoice = Number(data.eliminated_choice);
+        q.hint_used = true;
+        q.hint_eliminated_choice = eliminatedChoice;
+        if (typeof data.remaining === "number" && Number.isFinite(data.remaining)) {
+          hintTicketCount = data.remaining;
+        } else {
+          hintTicketCount = Math.max(0, hintTicketCount - 1);
+        }
+
+        applyEliminatedChoiceStyle(eliminatedChoice);
+        renderHintArea();
+      } catch (err) {
+        console.error("ヒントチケット使用エラー:", err);
+        alert("ヒントチケットの使用に失敗しました");
+        if (!isCurrentQuestionAnswered) {
+          hintBtn.disabled = false;
+        }
+      }
+    });
+    hintArea.appendChild(hintBtn);
+    return;
+  }
+
+  const emptyEl = document.createElement("span");
+  emptyEl.className = "hint-status";
+  emptyEl.textContent = "ヒントチケットがありません";
+  hintArea.appendChild(emptyEl);
+}
+
 function showQuestion() {
   const q = quizzes[currentIndex];
+  isCurrentQuestionAnswered = false;
   document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
   document.getElementById("question-text").textContent = q.question_text;
   document.getElementById("feedback-box").style.display = "none";
@@ -282,19 +555,39 @@ function showQuestion() {
     const choiceNum = index + 1;
     const btn = document.createElement("button");
     btn.className = "choice-btn";
+    btn.dataset.choiceNum = String(choiceNum);
     btn.textContent = `${choiceNum}. ${choiceText}`;
     btn.onclick = () => checkAnswer(choiceNum, btn);
     choicesBox.appendChild(btn);
   });
+
+  if (
+    quizMode === "challenge" &&
+    hintTicketCount !== null &&
+    q.hint_used &&
+    Number(q.hint_eliminated_choice) >= 1
+  ) {
+    applyEliminatedChoiceStyle(q.hint_eliminated_choice);
+  }
+
+  renderHintArea();
 }
 
 function checkAnswer(selectedNum, clickedBtn) {
   const q = quizzes[currentIndex];
+  isCurrentQuestionAnswered = true;
   const allButtons = document.getElementById("choices-box").querySelectorAll("button");
 
   allButtons.forEach((btn) => {
     btn.disabled = true;
   });
+
+  const hintArea = document.getElementById("hint-area");
+  if (hintArea) {
+    hintArea.querySelectorAll("button").forEach((btn) => {
+      btn.disabled = true;
+    });
+  }
 
   if (clickedBtn) {
     clickedBtn.style.background = "#e0f2fe";
@@ -496,6 +789,15 @@ document.getElementById("next-btn").onclick = async () => {
     if (reviewEl) reviewEl.innerHTML = "";
     const badgeMsgEl = document.getElementById("badge-result-msg");
     if (badgeMsgEl) badgeMsgEl.innerHTML = "";
+
+    if (quizMode === "peek") {
+      setPeekBannerVisible(false);
+      document.getElementById("score-text").textContent = "おためしが終了しました";
+      if (badgeMsgEl) {
+        badgeMsgEl.textContent = "おためし中はバッジを獲得できません。現地で挑戦してみよう！";
+      }
+      return;
+    }
 
     const spotTitle = canonicalSpotName;
 

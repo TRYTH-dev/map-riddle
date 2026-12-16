@@ -79,7 +79,7 @@ try {
         }
 
         $stmtSpot = $pdo->prepare("
-            SELECT latitude, longitude
+            SELECT latitude, longitude, checkin_radius_m
             FROM spots
             WHERE id = :spot_id
             LIMIT 1
@@ -92,13 +92,26 @@ try {
             exit;
         }
 
+        $baseRadius = (isset($spotRow['checkin_radius_m']) && is_numeric($spotRow['checkin_radius_m']) && (float)$spotRow['checkin_radius_m'] > 0.0)
+            ? (float)$spotRow['checkin_radius_m']
+            : 50.0;
+        if ($userId !== null) {
+            $radiusInfo = progressResolveRadiusForSubmit($pdo, $userId, $spotId, $baseRadius);
+            $effectiveRadius = (float)$radiusInfo['radius_m'];
+            if ($radiusInfo['effect_id'] !== null) {
+                progressMarkEffectUsedForSubmit($pdo, (int)$radiusInfo['effect_id'], (bool)$radiusInfo['via_snapshot']);
+            }
+        } else {
+            $effectiveRadius = $baseRadius;
+        }
+
         $distanceMeters = calculateDistanceMeters(
             $userLat,
             $userLng,
             (float)$spotRow['latitude'],
             (float)$spotRow['longitude']
         );
-        if ($distanceMeters > 50.0) {
+        if ($distanceMeters > $effectiveRadius) {
             http_response_code(403);
             echo json_encode(['status' => 'error', 'message' => 'out of range'], JSON_UNESCAPED_UNICODE);
             exit;
@@ -248,7 +261,7 @@ try {
     $progressLockRow = $stmtProgressLock->fetch();
     $oldLevel = $progressLockRow ? max(1, (int)$progressLockRow['level']) : 1;
 
-    $boost = progressActiveBoostMultiplier($pdo, $userId);
+    $boost = progressBoostMultiplierForSubmit($pdo, $userId);
     $quizXp = ($boost === 1.0) ? 30 : (int)ceil(30 * $boost);
     $spotClearXp = ($boost === 1.0) ? 50 : (int)ceil(50 * $boost);
 

@@ -281,6 +281,15 @@ const mypageAvatarState = {
   handlersInitialized: false,
 };
 
+const mypageItemState = {
+  user: null,
+  coinBalance: 0,
+  items: [],
+  activeEffects: [],
+  busy: false,
+  handlersInitialized: false,
+};
+
 function localizeMypageText(value) {
   const str = String(value ?? "");
   if (!str) return "";
@@ -1338,6 +1347,235 @@ async function loadAvatarList(currentUser = null) {
   }
 }
 
+function formatMypageItemRemainingMinutes(remainingSec) {
+  return Math.max(1, Math.ceil(Math.max(0, Number(remainingSec || 0)) / 60));
+}
+
+function showItemFeedback(message, isError) {
+  const feedbackEl = document.getElementById("itemFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.textContent = message;
+  feedbackEl.classList.remove("is-success", "is-error");
+  feedbackEl.classList.add(isError ? "is-error" : "is-success");
+  feedbackEl.style.display = "block";
+}
+
+function hideItemFeedback() {
+  const feedbackEl = document.getElementById("itemFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.style.display = "none";
+  feedbackEl.textContent = "";
+}
+
+function getMatchedItemEffects(item) {
+  const effects = Array.isArray(mypageItemState.activeEffects) ? mypageItemState.activeEffects : [];
+  if (!item) return [];
+  return effects.filter((ef) => {
+    if (!ef || ef.item_code !== item.code) return false;
+    if (Number(ef.remaining_sec || 0) <= 0) return false;
+    if (item.code === "xp_boost") {
+      return ef.spot_id === null || ef.spot_id === undefined;
+    }
+    return true;
+  });
+}
+
+function renderItemSection() {
+  const listEl = document.getElementById("itemList");
+  const exchangeEl = document.getElementById("exchangeArea");
+  if (!listEl || !exchangeEl) return;
+
+  const items = Array.isArray(mypageItemState.items) ? mypageItemState.items : [];
+
+  listEl.innerHTML = items.map((item) => {
+    const qty = Math.max(0, Number(item.quantity || 0));
+    const matchedEffects = getMatchedItemEffects(item);
+    const isEffectActive = matchedEffects.length > 0;
+    const maxRemainingSec = isEffectActive
+      ? Math.max(...matchedEffects.map((ef) => Number(ef.remaining_sec || 0)))
+      : 0;
+    const activeBadgeHtml = isEffectActive
+      ? `<span class="item-active-badge">効果中（残り約${formatMypageItemRemainingMinutes(maxRemainingSec)}分）</span>`
+      : "";
+
+    let actionBtnHtml = "";
+    if (item.code === "xp_boost") {
+      const btnDisabled = mypageItemState.busy || qty <= 0 || isEffectActive;
+      const btnLabel = isEffectActive ? "効果中" : "使う";
+      actionBtnHtml = `<button type="button" class="item-use-btn" data-use-item="xp_boost" ${btnDisabled ? "disabled" : ""}>${escapeHtml(btnLabel)}</button>`;
+    }
+
+    return `
+      <div class="item-row">
+        <div class="item-row-info">
+          <div class="item-row-header">
+            <span class="item-name">${escapeHtml(item.name || item.code)}</span>
+            ${activeBadgeHtml}
+          </div>
+          <div class="item-desc">${escapeHtml(item.description || "")}</div>
+        </div>
+        <div class="item-row-right">
+          <span class="item-qty">×${qty}</span>
+          ${actionBtnHtml}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  const exchangeableItems = items.filter((item) => item.coin_price !== null && item.coin_price !== undefined);
+  exchangeEl.innerHTML = exchangeableItems.map((item) => {
+    const price = Math.max(0, Number(item.coin_price || 0));
+    const qty = Math.max(0, Number(item.quantity || 0));
+    const maxHold = Math.max(0, Number(item.max_hold || 0));
+    const isAtLimit = maxHold > 0 && qty >= maxHold;
+    const isAffordable = mypageItemState.coinBalance >= price;
+    const btnDisabled = mypageItemState.busy || !isAffordable || isAtLimit;
+
+    return `
+      <div class="exchange-card">
+        <div class="exchange-info">
+          <div class="item-name">${escapeHtml(item.name || item.code)}</div>
+          <div class="exchange-meta">
+            <span class="exchange-price">${price.toLocaleString("ja-JP")} コイン</span>
+            <span>所持：×${qty}${maxHold > 0 ? ` / ${maxHold}` : ""}</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="item-exchange-btn"
+          data-exchange-item="${escapeHtml(item.code)}"
+          ${btnDisabled ? "disabled" : ""}
+        >交換する</button>
+      </div>
+    `;
+  }).join("");
+}
+
+function initItemSectionHandlers() {
+  if (mypageItemState.handlersInitialized) return;
+  mypageItemState.handlersInitialized = true;
+
+  const listEl = document.getElementById("itemList");
+  const exchangeEl = document.getElementById("exchangeArea");
+
+  if (listEl) {
+    listEl.addEventListener("click", async (event) => {
+      const useBtn = event.target.closest('button[data-use-item="xp_boost"]');
+      if (!useBtn || useBtn.disabled || mypageItemState.busy) return;
+
+      const ok = confirm("XPブーストを使います。30分間、獲得XPが1.5倍になります。よろしいですか？");
+      if (!ok) return;
+
+      mypageItemState.busy = true;
+      hideItemFeedback();
+      renderItemSection();
+
+      try {
+        const res = await fetch("api/items/use.php", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_code: "xp_boost" }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== "success") {
+          showItemFeedback(data.message || "アイテムの使用に失敗しました", true);
+          return;
+        }
+
+        await Promise.all([
+          loadItemSection(mypageItemState.user),
+          loadProfileProgress(mypageItemState.user),
+        ]);
+        showItemFeedback("XPブーストを使用しました（30分間、獲得XPが1.5倍になります）", false);
+      } catch (err) {
+        console.error("XPブースト使用エラー:", err);
+        showItemFeedback("通信エラーによりアイテムを使用できませんでした", true);
+      } finally {
+        mypageItemState.busy = false;
+        renderItemSection();
+      }
+    });
+  }
+
+  if (exchangeEl) {
+    exchangeEl.addEventListener("click", async (event) => {
+      const exBtn = event.target.closest("button[data-exchange-item]");
+      if (!exBtn || exBtn.disabled || mypageItemState.busy) return;
+
+      const code = exBtn.getAttribute("data-exchange-item") || "";
+      if (!code) return;
+      const targetItem = mypageItemState.items.find((it) => it.code === code);
+      const targetName = targetItem?.name || code;
+
+      mypageItemState.busy = true;
+      hideItemFeedback();
+      renderItemSection();
+
+      try {
+        const res = await fetch("api/items/exchange.php", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_code: code }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== "success") {
+          showItemFeedback(data.message || "アイテムの交換に失敗しました", true);
+          return;
+        }
+
+        await Promise.all([
+          loadItemSection(mypageItemState.user),
+          loadProfileProgress(mypageItemState.user),
+        ]);
+        showItemFeedback(`「${targetName}」を交換しました`, false);
+      } catch (err) {
+        console.error("アイテム交換エラー:", err);
+        showItemFeedback("通信エラーによりアイテムを交換できませんでした", true);
+      } finally {
+        mypageItemState.busy = false;
+        renderItemSection();
+      }
+    });
+  }
+}
+
+async function loadItemSection(currentUser = null) {
+  const sectionEl = document.getElementById("itemSection");
+  if (!sectionEl) return;
+
+  mypageItemState.user = currentUser || null;
+  if (!currentUser) {
+    sectionEl.style.display = "none";
+    return;
+  }
+
+  try {
+    const res = await fetch("api/items/list.php", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "success" || !data.logged_in || !Array.isArray(data.items)) {
+      sectionEl.style.display = "none";
+      return;
+    }
+
+    mypageItemState.coinBalance = Math.max(0, Number(data.coin_balance || 0));
+    mypageItemState.items = data.items;
+    mypageItemState.activeEffects = Array.isArray(data.active_effects) ? data.active_effects : [];
+
+    sectionEl.style.display = "flex";
+    initItemSectionHandlers();
+    renderItemSection();
+  } catch (err) {
+    console.warn("アイテム一覧取得スキップ:", err);
+    sectionEl.style.display = "none";
+  }
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   applyProfileEditLanguage();
@@ -1347,6 +1585,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   initSpotAdminLink();
   loadProfileProgress(user);
   loadAvatarList(user);
+  loadItemSection(user);
   await loadMypageSummary(user);
 
   document.addEventListener("change", (event) => {

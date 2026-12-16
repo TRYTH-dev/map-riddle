@@ -1777,3 +1777,206 @@ button.avatar-card.is-unlocked:hover {
     height: 72px;
   }
 }
+
+/* =========================================
+   マイページ：アイテム・コイン交換所
+   ========================================= */
+.item-section {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.item-feedback {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+}
+
+.item-feedback.is-success {
+  color: #065f46;
+  background-color: #ecfdf5;
+  border-color: #6ee7b7;
+}
+
+.item-feedback.is-error {
+  color: #991b1b;
+  background-color: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.item-subsection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-subsection-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.item-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background-color: var(--surface);
+  border: 1px solid var(--border-light);
+}
+
+.item-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.item-row-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.item-name {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.item-active-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.item-desc {
+  font-size: 12px;
+  color: var(--text-sub);
+  line-height: 1.45;
+}
+
+.item-row-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.item-qty {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 36px;
+  text-align: right;
+}
+
+.item-use-btn,
+.item-exchange-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--primary-blue);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.item-use-btn:hover:not(:disabled),
+.item-exchange-btn:hover:not(:disabled) {
+  background-color: var(--primary-blue-hover);
+}
+
+.item-use-btn:disabled,
+.item-exchange-btn:disabled {
+  background-color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.exchange-area {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.exchange-card {
+  padding: 12px;
+  border-radius: 12px;
+  background-color: #ffffff;
+  border: 1px solid var(--border-light);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.exchange-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.exchange-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-sub);
+}
+
+.exchange-price {
+  color: #92400e;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .item-section {
+    padding: 16px;
+  }
+
+  .item-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .item-row-right {
+    justify-content: space-between;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-light);
+  }
+
+  .exchange-area {
+    grid-template-columns: 1fr;
+  }
+}

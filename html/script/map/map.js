@@ -263,6 +263,125 @@ L.control.zoom({
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
 
+// =====================================
+// アイテム所持・有効効果の状態管理
+// =====================================
+const mapItemState = {
+  loggedIn: false,
+  quantities: {},
+  radiusExpandEffects: new Map(),
+  peekEffects: new Map()
+};
+
+function formatItemRemainingMinutes(remainingSec) {
+  return Math.max(1, Math.ceil(Math.max(0, Number(remainingSec || 0)) / 60));
+}
+
+function getActiveRadiusExpandEffect(spotId) {
+  const numId = Number(spotId);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const eff = mapItemState.radiusExpandEffects.get(numId);
+  if (!eff) return null;
+  const remainingSec = Math.floor((eff.expiresAtMs - Date.now()) / 1000);
+  if (remainingSec <= 0) {
+    mapItemState.radiusExpandEffects.delete(numId);
+    return null;
+  }
+  return {
+    radius_m: Number(eff.radius_m) || 200,
+    expires_at: eff.expires_at,
+    remaining_sec: remainingSec
+  };
+}
+
+function getActivePeekEffect(spotId) {
+  const numId = Number(spotId);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const eff = mapItemState.peekEffects.get(numId);
+  if (!eff) return null;
+  const remainingSec = Math.floor((eff.expiresAtMs - Date.now()) / 1000);
+  if (remainingSec <= 0) {
+    mapItemState.peekEffects.delete(numId);
+    return null;
+  }
+  return {
+    expires_at: eff.expires_at,
+    remaining_sec: remainingSec
+  };
+}
+
+function resetMapItemState() {
+  mapItemState.loggedIn = false;
+  mapItemState.quantities = {};
+  mapItemState.radiusExpandEffects.clear();
+  mapItemState.peekEffects.clear();
+}
+
+async function loadMapItemState() {
+  try {
+    const res = await fetch("api/items/list.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!res.ok) {
+      resetMapItemState();
+      refreshSpotPopups(currentUserPos);
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (!data || data.status !== "success" || !data.logged_in) {
+      resetMapItemState();
+      refreshSpotPopups(currentUserPos);
+      return;
+    }
+
+    mapItemState.loggedIn = true;
+    const nextQuantities = {};
+    if (Array.isArray(data.items)) {
+      data.items.forEach((item) => {
+        if (item && typeof item.code === "string") {
+          nextQuantities[item.code] = Math.max(0, Number(item.quantity || 0));
+        }
+      });
+    }
+    mapItemState.quantities = nextQuantities;
+
+    mapItemState.radiusExpandEffects.clear();
+    mapItemState.peekEffects.clear();
+    const nowMs = Date.now();
+    if (Array.isArray(data.active_effects)) {
+      data.active_effects.forEach((ef) => {
+        const spotIdNum = ef?.spot_id !== null && ef?.spot_id !== undefined ? Number(ef.spot_id) : NaN;
+        const remainingSec = Math.max(0, Number(ef?.remaining_sec || 0));
+        if (!Number.isFinite(spotIdNum) || spotIdNum <= 0 || remainingSec <= 0) return;
+
+        const expiresAtMs = nowMs + remainingSec * 1000;
+        if (ef.effect_type === "radius_expand") {
+          const radiusM = Number(ef?.effect_params?.radius_m) || 200;
+          mapItemState.radiusExpandEffects.set(spotIdNum, {
+            radius_m: radiusM,
+            expires_at: ef.expires_at || "",
+            remaining_sec: remainingSec,
+            expiresAtMs
+          });
+        } else if (ef.effect_type === "peek") {
+          mapItemState.peekEffects.set(spotIdNum, {
+            expires_at: ef.expires_at || "",
+            remaining_sec: remainingSec,
+            expiresAtMs
+          });
+        }
+      });
+    }
+
+    refreshSpotPopups(currentUserPos);
+  } catch (err) {
+    console.warn("アイテム状態取得スキップ:", err);
+    resetMapItemState();
+    refreshSpotPopups(currentUserPos);
+  }
+}
+
 function localizeSpotName(name) {
   if (!name) return "";
   return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
@@ -804,6 +923,7 @@ function buildSpotPopupElement({
   presetDistanceM = null,
   userPos
 }) {
+  const baseAllowedRadiusM = Number(allowedRadiusM) || DEFAULT_ALLOWED_RADIUS_M;
   const popupContent = document.createElement("div");
   popupContent.className = "tourism-popup";
 
@@ -815,40 +935,14 @@ function buildSpotPopupElement({
   const distBadge = document.createElement("div");
   distBadge.style.fontSize = "12px";
   distBadge.style.margin = "4px 0 8px";
-
-  let distanceM = presetDistanceM;
-  if (userPos && typeof userPos.lat === "number" && typeof userPos.lng === "number") {
-    distanceM = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
-  }
-
-  const isWithinRange = distanceM !== null && distanceM <= allowedRadiusM;
-  const canChallenge = !isRadius50mEnabled || isWithinRange;
-
-  if (!isRadius50mEnabled) {
-    distBadge.style.color = "#d97706";
-    distBadge.style.fontWeight = "bold";
-    distBadge.textContent = distanceM !== null
-      ? `当たり判定OFF中（現在地から ${formatDistanceM(distanceM)}）`
-      : "当たり判定OFF中（どこからでも挑戦可能）";
-  } else if (distanceM === null) {
-    distBadge.style.color = "#64748b";
-    distBadge.textContent = gpsStatusMessage
-      ? `現在地を取得できませんでした。${gpsStatusMessage}`
-      : "現在地を取得中…（圏内で挑戦可能）";
-  } else if (isWithinRange) {
-    distBadge.style.color = "#15803d";
-    distBadge.style.fontWeight = "bold";
-    distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
-  } else {
-    distBadge.style.color = "#b91c1c";
-    distBadge.textContent = `あと ${formatDistanceM(distanceM - allowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
-  }
   popupContent.appendChild(distBadge);
 
-  // 位置情報が未許可のときは、許可手順（ブラウザ別）と再取得ボタンを案内する（Issue #200）
-  if (isRadius50mEnabled && distanceM === null && gpsPermissionDenied) {
-    popupContent.appendChild(buildLocationGuideElement(false));
-  }
+  const locationGuideContainer = document.createElement("div");
+  popupContent.appendChild(locationGuideContainer);
+
+  const ticketArea = document.createElement("div");
+  ticketArea.className = "spot-ticket-area";
+  popupContent.appendChild(ticketArea);
 
   const quizButton = document.createElement("button");
   quizButton.type = "button";
@@ -857,49 +951,218 @@ function buildSpotPopupElement({
   quizButton.style.borderRadius = "6px";
   quizButton.style.border = "none";
   quizButton.style.fontWeight = "bold";
-
-  if (canChallenge) {
-    quizButton.style.background = "#2563eb";
-    quizButton.style.color = "#ffffff";
-    quizButton.style.cursor = "pointer";
-    quizButton.textContent = "クイズへ進む";
-
-    quizButton.addEventListener("click", () => {
-      if (isRadius50mEnabled) {
-        const latestUserPos = currentUserPos || userPos;
-        if (!latestUserPos) {
-          alert("現在地を取得できていません。位置情報を許可してください。");
-          return;
-        }
-        const latestDistance = getDistanceMeters(latestUserPos.lat, latestUserPos.lng, lat, lng);
-        if (latestDistance > allowedRadiusM) {
-          const msg = `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${allowedRadiusM}m 以内）。`;
-          alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
-          return;
-        }
-      }
-
-      const activePos = currentUserPos || userPos;
-      const qParams = new URLSearchParams({
-        spot_id: spotId,
-        name: name
-      });
-      if (activePos) {
-        qParams.set("lat", activePos.lat);
-        qParams.set("lng", activePos.lng);
-      }
-      location.href = `quiz.html?${qParams.toString()}`;
-    });
-  } else {
-    quizButton.style.background = "#cbd5e1";
-    quizButton.style.color = "#64748b";
-    quizButton.style.cursor = "not-allowed";
-    quizButton.textContent = `半径${allowedRadiusM}m以内で挑戦可能`;
-    quizButton.disabled = true;
-  }
-
   popupContent.appendChild(createRouteSearchButton({ name, lat, lng }));
   popupContent.appendChild(quizButton);
+
+  function navigateToQuiz(effectiveRadiusM, skipRangeCheck = false) {
+    const activePos = currentUserPos || userPos;
+    if (!skipRangeCheck && isRadius50mEnabled) {
+      if (!activePos) {
+        alert("現在地を取得できていません。位置情報を許可してください。");
+        return;
+      }
+      const latestDistance = getDistanceMeters(activePos.lat, activePos.lng, lat, lng);
+      if (latestDistance > effectiveRadiusM) {
+        const msg = `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${effectiveRadiusM}m 以内）。`;
+        alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
+        return;
+      }
+    }
+
+    const qParams = new URLSearchParams({
+      spot_id: spotId,
+      name: name
+    });
+    if (activePos) {
+      qParams.set("lat", activePos.lat);
+      qParams.set("lng", activePos.lng);
+    }
+    location.href = `quiz.html?${qParams.toString()}`;
+  }
+
+  function renderPopupState() {
+    const activeRangeEffect = getActiveRadiusExpandEffect(spotId);
+    const activePeekEffect = getActivePeekEffect(spotId);
+    const effectiveAllowedRadiusM = activeRangeEffect
+      ? (Number(activeRangeEffect.radius_m) || 200)
+      : baseAllowedRadiusM;
+
+    const activeUserPos = currentUserPos || userPos;
+    let distanceM = presetDistanceM;
+    if (activeUserPos && typeof activeUserPos.lat === "number" && typeof activeUserPos.lng === "number") {
+      distanceM = getDistanceMeters(activeUserPos.lat, activeUserPos.lng, lat, lng);
+    }
+
+    const isWithinRange = distanceM !== null && distanceM <= effectiveAllowedRadiusM;
+    const canChallenge = !isRadius50mEnabled || isWithinRange;
+    const canPeek = !canChallenge && Boolean(activePeekEffect);
+
+    distBadge.style.fontWeight = "normal";
+    if (!isRadius50mEnabled) {
+      distBadge.style.color = "#d97706";
+      distBadge.style.fontWeight = "bold";
+      distBadge.textContent = distanceM !== null
+        ? `当たり判定OFF中（現在地から ${formatDistanceM(distanceM)}）`
+        : "当たり判定OFF中（どこからでも挑戦可能）";
+    } else if (distanceM === null) {
+      distBadge.style.color = "#64748b";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = gpsStatusMessage
+          ? `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得できませんでした。${gpsStatusMessage}`
+          : `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得中…`;
+      } else {
+        distBadge.textContent = gpsStatusMessage
+          ? `現在地を取得できませんでした。${gpsStatusMessage}`
+          : "現在地を取得中…（圏内で挑戦可能）";
+      }
+    } else if (isWithinRange) {
+      distBadge.style.color = "#15803d";
+      distBadge.style.fontWeight = "bold";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      } else {
+        distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      }
+    } else {
+      distBadge.style.color = "#b91c1c";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = `チケット効果中：あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）`;
+      } else {
+        distBadge.textContent = `あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
+      }
+    }
+
+    // 位置情報が未許可のときは、許可手順（ブラウザ別）と再取得ボタンを案内する（Issue #200）
+    locationGuideContainer.innerHTML = "";
+    if (isRadius50mEnabled && distanceM === null && gpsPermissionDenied) {
+      locationGuideContainer.appendChild(buildLocationGuideElement(false));
+    }
+
+    // チケット操作エリア
+    ticketArea.innerHTML = "";
+    const rangeTicketQty = Number(mapItemState.quantities.range_ticket || 0);
+    if (activeRangeEffect) {
+      const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+      const statusEl = document.createElement("div");
+      statusEl.className = "spot-ticket-status";
+      statusEl.textContent = `範囲拡大チケット効果中（残り約${mins}分）`;
+      ticketArea.appendChild(statusEl);
+      ticketArea.style.display = "flex";
+    } else if (
+      mapItemState.loggedIn &&
+      isRadius50mEnabled &&
+      distanceM !== null &&
+      distanceM > baseAllowedRadiusM &&
+      rangeTicketQty >= 1
+    ) {
+      const useRangeBtn = document.createElement("button");
+      useRangeBtn.type = "button";
+      useRangeBtn.className = "spot-ticket-btn";
+      useRangeBtn.textContent = `範囲拡大チケットを使う（残り${rangeTicketQty}枚）`;
+      useRangeBtn.addEventListener("click", async () => {
+        const ok = confirm(
+          "範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？"
+        );
+        if (!ok) return;
+
+        useRangeBtn.disabled = true;
+        try {
+          const res = await fetch("api/items/use.php", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              item_code: "range_ticket",
+              spot_id: Number(spotId)
+            })
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || data.status !== "success") {
+            alert(data?.message || "範囲拡大チケットの使用に失敗しました");
+            useRangeBtn.disabled = false;
+            return;
+          }
+
+          if (data.consumed === false) {
+            alert(data.message || "管理者アカウントではチケットは消費されません");
+            useRangeBtn.disabled = false;
+            return;
+          }
+
+          if (typeof data.remaining === "number" && Number.isFinite(data.remaining)) {
+            mapItemState.quantities.range_ticket = Math.max(0, data.remaining);
+          } else {
+            mapItemState.quantities.range_ticket = Math.max(0, rangeTicketQty - 1);
+          }
+
+          const remSec = Math.max(1, Number(data.effect?.remaining_sec || 1800));
+          const effRadiusM = Number(data.effect?.radius_m) || 200;
+          mapItemState.radiusExpandEffects.set(Number(spotId), {
+            radius_m: effRadiusM,
+            expires_at: data.effect?.expires_at || "",
+            remaining_sec: remSec,
+            expiresAtMs: Date.now() + remSec * 1000
+          });
+
+          // 同じポップアップ内で即時に状態を更新する
+          renderPopupState();
+
+          // 他の開かれていないスポットポップアップの残り枚数表示も同期する
+          spotMarkerEntries.forEach((entry) => {
+            if (Number(entry.spot?.spot_id) !== Number(spotId)) {
+              const otherPopupEl = buildSpotPopupElement({
+                spotId: entry.spot.spot_id,
+                name: entry.spot.name,
+                lat: entry.spot.latitude,
+                lng: entry.spot.longitude,
+                allowedRadiusM: entry.allowedRadiusM,
+                presetDistanceM: entry.presetDistanceM,
+                userPos: currentUserPos
+              });
+              entry.marker.setPopupContent(otherPopupEl);
+            }
+          });
+        } catch (err) {
+          console.error("範囲拡大チケット使用エラー:", err);
+          alert("範囲拡大チケットの使用に失敗しました");
+          useRangeBtn.disabled = false;
+        }
+      });
+      ticketArea.appendChild(useRangeBtn);
+      ticketArea.style.display = "flex";
+    } else {
+      ticketArea.style.display = "none";
+    }
+
+    // クイズボタン
+    if (canChallenge) {
+      quizButton.disabled = false;
+      quizButton.style.background = "#2563eb";
+      quizButton.style.color = "#ffffff";
+      quizButton.style.cursor = "pointer";
+      quizButton.textContent = "クイズへ進む";
+      quizButton.onclick = () => navigateToQuiz(effectiveAllowedRadiusM, false);
+    } else if (canPeek) {
+      quizButton.disabled = false;
+      quizButton.style.background = "#0284c7";
+      quizButton.style.color = "#ffffff";
+      quizButton.style.cursor = "pointer";
+      quizButton.textContent = "おためしで見る";
+      quizButton.onclick = () => navigateToQuiz(effectiveAllowedRadiusM, true);
+    } else {
+      quizButton.disabled = true;
+      quizButton.style.background = "#cbd5e1";
+      quizButton.style.color = "#64748b";
+      quizButton.style.cursor = "not-allowed";
+      quizButton.textContent = `半径${effectiveAllowedRadiusM}m以内で挑戦可能`;
+      quizButton.onclick = null;
+    }
+  }
+
+  renderPopupState();
   return popupContent;
 }
 
@@ -2526,17 +2789,20 @@ renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
 loadUserAvatarProfile();
+loadMapItemState();
 initAdminRadiusToggle();
 
 // 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
 window.addEventListener("pageshow", () => {
   loadAcquiredSpotIds();
   loadUserAvatarProfile();
+  loadMapItemState();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadAcquiredSpotIds();
     loadUserAvatarProfile();
+    loadMapItemState();
     if (headingPausedByVisibility) {
       headingPausedByVisibility = false;
       startDeviceHeadingListener();
