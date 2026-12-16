@@ -125,7 +125,7 @@
         <!-- 観光地情報カード一覧 -->
         <div id="spot-list-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div class="col-span-full py-12 text-center text-sm font-medium text-slate-500">
-            badge.sql の観光地データと同期中...
+            観光スポットデータを読み込み中...
           </div>
         </div>
 
@@ -205,11 +205,10 @@
   </div>
 
   <!-- 共通スクリプト -->
-  <script src="script/common/sql-utils.js?v=2"></script>
   <script src="script/debug/debug.js?v=1"></script>
 
   <!--
-    ★ badge.sql 同期ローダー
+    ★ スポットAPI 同期ローダー
     観光情報があるスポットのみを表示し、除外指定スポットは一覧に表示しません。
     「マップで見る」遷移時に目的地ピン拡大用パラメータ（focus=1, pinScale=large, scale=1.6）を付与します。
   -->
@@ -217,23 +216,6 @@
     (function () {
       const CACHE_VERSION = "v10_big_pin_link";
       const EXCLUDED_SPOT_NAMES = ["ハーバーセンター", "新世界"];
-      const DEFAULT_CATEGORIES = [
-        { id: 1, name: "ウォーターフロント" },
-        { id: 2, name: "北野・三宮" },
-        { id: 3, name: "六甲・有馬" },
-        { id: 4, name: "灘・ベイエリア" },
-        { id: 5, name: "梅田" },
-        { id: 6, name: "明石" },
-        { id: 7, name: "姫路" },
-        { id: 8, name: "赤穂" },
-        { id: 9, name: "西宮" },
-        { id: 10, name: "大阪キタ・中心部" },
-        { id: 11, name: "大阪ミナミ・天王寺" },
-        { id: 12, name: "大阪ベイエリア" },
-        { id: 13, name: "淡路島" },
-        { id: 14, name: "尼崎" },
-        { id: 15, name: "高砂" }
-      ];
 
       const MAX_CONCURRENCY = 3;
       let activeRequests = 0;
@@ -281,82 +263,6 @@
         });
       }
 
-      function parseSqlTuple(tupleStr) {
-        const values = [];
-        let current = "";
-        let inQuote = false;
-        let quoteChar = "";
-
-        for (let i = 0; i < tupleStr.length; i++) {
-          const ch = tupleStr[i];
-          if (inQuote) {
-            if (ch === "\\" && i + 1 < tupleStr.length) {
-              current += tupleStr[i + 1];
-              i++;
-            } else if (ch === quoteChar && tupleStr[i + 1] === quoteChar) {
-              current += quoteChar;
-              i++;
-            } else if (ch === quoteChar) {
-              inQuote = false;
-            } else {
-              current += ch;
-            }
-          } else {
-            if (ch === "'" || ch === '"') {
-              inQuote = true;
-              quoteChar = ch;
-            } else if (ch === ",") {
-              values.push(current.trim());
-              current = "";
-            } else {
-              current += ch;
-            }
-          }
-        }
-        values.push(current.trim());
-        return values.map((v) => {
-          if (/^null$/i.test(v)) return null;
-          if (/^-?\d+(\.\d+)?$/.test(v)) return Number(v);
-          return v;
-        });
-      }
-
-      function extractTuples(valuesBlock) {
-        const tuples = [];
-        let depth = 0;
-        let start = -1;
-        let inQ = false;
-        let qChar = "";
-
-        for (let i = 0; i < valuesBlock.length; i++) {
-          const c = valuesBlock[i];
-          if (inQ) {
-            if (c === "\\" && i + 1 < valuesBlock.length) {
-              i++;
-            } else if (c === qChar && valuesBlock[i + 1] === qChar) {
-              i++;
-            } else if (c === qChar) {
-              inQ = false;
-            }
-          } else {
-            if (c === "'" || c === '"') {
-              inQ = true;
-              qChar = c;
-            } else if (c === "(") {
-              if (depth === 0) start = i + 1;
-              depth++;
-            } else if (c === ")") {
-              depth--;
-              if (depth === 0 && start !== -1) {
-                tuples.push(valuesBlock.slice(start, i));
-                start = -1;
-              }
-            }
-          }
-        }
-        return tuples;
-      }
-
       function toSafeCoord(val) {
         if (val == null || val === "") return null;
         const n = Number(val);
@@ -396,125 +302,51 @@
         };
       }
 
-      async function syncSpotsFromBadgeSql() {
-        if (window.SqlUtils) {
-          for (const fnName of ["loadBadges", "getBadges", "loadSpots", "getSpots"]) {
-            if (typeof window.SqlUtils[fnName] === "function") {
-              try {
-                const data = await window.SqlUtils[fnName]();
-                if (Array.isArray(data) && data.length > 0) {
-                  const normalized = data
-                    .map((item, idx) => normalizeSpotRow(item, idx + 1))
-                    .filter(Boolean);
-                  if (normalized.length > 0) {
-                    return { stamps: normalized, categories: DEFAULT_CATEGORIES };
-                  }
-                }
-              } catch (e) {
-                console.warn(`SqlUtils.${fnName} スキップ:`, e);
-              }
-            }
+      // スポットデータはマップ等と同じ DB 連動 API（api/spots.php）から取得する。
+      // 以前の静的ファイル badge.sql 方式は DB の追加・更新が反映されず件数・内容が
+      // 他画面と食い違ったため廃止した（Issue #243）。
+      async function syncSpotsFromApi() {
+        const res = await fetch("api/spots.php?q=", {
+          credentials: "include",
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error("spots api fetch failed: " + res.status);
+        const data = await res.json();
+        const apiSpots = Array.isArray(data?.spots) ? data.spots : [];
+
+        // カテゴリは DB の category の出現順で採番する（全スポット分がタブに出る）
+        const categories = [];
+        const categoryIdByName = new Map();
+        for (const s of apiSpots) {
+          const catName = String(s?.category || "").trim();
+          if (catName && !categoryIdByName.has(catName)) {
+            const id = categories.length + 1;
+            categoryIdByName.set(catName, id);
+            categories.push({ id, name: catName });
           }
         }
 
-        try {
-          const res = await fetch("badge.sql?t=" + Date.now());
-          if (!res.ok) throw new Error("badge.sql fetch failed: " + res.status);
-          const sqlText = await res.text();
+        const stamps = [];
+        apiSpots.forEach((s, idx) => {
+          const catName = String(s?.category || "").trim();
+          const normalized = normalizeSpotRow(
+            {
+              id: s?.spot_id,
+              category_id: categoryIdByName.get(catName) || 1,
+              name: s?.name,
+              city: [s?.prefecture, s?.city].filter(Boolean).join(" "),
+              icon: "📍",
+              lat: s?.latitude,
+              lng: s?.longitude,
+              tags: s?.tags,
+              description: s?.description
+            },
+            idx + 1
+          );
+          if (normalized) stamps.push(normalized);
+        });
 
-          const cleanSql = sqlText
-            .replace(/\/\*[\s\S]*?\*\//g, "")
-            .replace(/--.*$/gm, "");
-
-          const tableColumnsMap = new Map();
-          const createRegex = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?([a-zA-Z0-9_]+)[`"]?\s*\(([\s\S]*?)\)\s*(?:ENGINE|;|DEFAULT|CHARSET)/gi;
-          let cMatch;
-          while ((cMatch = createRegex.exec(cleanSql)) !== null) {
-            const tblName = cMatch[1].toLowerCase();
-            const body = cMatch[2];
-            const cols = body
-              .split(",")
-              .map((line) => line.trim())
-              .filter(
-                (line) =>
-                  line &&
-                  !/^(PRIMARY|KEY|UNIQUE|INDEX|CONSTRAINT|FOREIGN)\b/i.test(line)
-              )
-              .map((line) => line.split(/\s+/)[0].replace(/[`"]/g, "").toLowerCase());
-            if (cols.length > 0) {
-              tableColumnsMap.set(tblName, cols);
-            }
-          }
-
-          let categories = [...DEFAULT_CATEGORIES];
-          const stamps = [];
-
-          const insertRegex =
-            /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?([a-zA-Z0-9_]+)[`"]?\s*(?:\(([^)]+)\))?\s*VALUES\s*([\s\S]*?);/gi;
-          let match;
-
-          while ((match = insertRegex.exec(cleanSql)) !== null) {
-            const tableName = match[1].toLowerCase();
-            const explicitCols = match[2]
-              ? match[2].split(",").map((c) => c.replace(/[`"\s]/g, "").toLowerCase())
-              : null;
-            const columns = explicitCols || tableColumnsMap.get(tableName) || null;
-            const tuples = extractTuples(match[3]);
-
-            if (/categor/i.test(tableName)) {
-              const parsedCats = tuples
-                .map((t) => parseSqlTuple(t))
-                .filter((row) => row.length >= 2 && typeof row[0] === "number")
-                .map((row) => ({ id: row[0], name: String(row[1]) }));
-              if (parsedCats.length > 0) categories = parsedCats;
-              continue;
-            }
-
-            if (/user_|history|log|earned|unlocked/i.test(tableName)) {
-              continue;
-            }
-
-            tuples.forEach((tStr) => {
-              const row = parseSqlTuple(tStr);
-              if (!row.length) return;
-
-              let obj = {};
-              if (columns && columns.length === row.length) {
-                columns.forEach((col, idx) => {
-                  obj[col] = row[idx];
-                });
-              } else {
-                const firstStrIdx = row.findIndex(
-                  (v) => typeof v === "string" && v.length >= 2 && !/^[\p{Emoji}\s]+$/u.test(v)
-                );
-                if (firstStrIdx === -1) return;
-
-                obj = {
-                  id: typeof row[0] === "number" ? row[0] : stamps.length + 1,
-                  category_id:
-                    firstStrIdx >= 2 && typeof row[1] === "number" ? row[1] : 1,
-                  name: row[firstStrIdx],
-                  short_area: typeof row[firstStrIdx + 1] === "string" ? row[firstStrIdx + 1] : "",
-                  icon: typeof row[firstStrIdx + 2] === "string" ? row[firstStrIdx + 2] : "📍",
-                  lat: typeof row[firstStrIdx + 3] === "number" ? row[firstStrIdx + 3] : null,
-                  lng: typeof row[firstStrIdx + 4] === "number" ? row[firstStrIdx + 4] : null,
-                  tags: typeof row[firstStrIdx + 5] === "string" ? row[firstStrIdx + 5] : "",
-                  description: typeof row[firstStrIdx + 6] === "string" ? row[firstStrIdx + 6] : ""
-                };
-              }
-
-              const normalized = normalizeSpotRow(obj, stamps.length + 1);
-              if (normalized) {
-                stamps.push(normalized);
-              }
-            });
-          }
-
-          return { stamps, categories };
-        } catch (err) {
-          console.error("badge.sql の読み込みに失敗しました:", err);
-          return { stamps: [], categories: DEFAULT_CATEGORIES };
-        }
+        return { stamps, categories };
       }
 
       function getUnlockedIds() {
@@ -774,7 +606,23 @@
         const modalBadgeStatus = document.getElementById("modal-badge-status");
         const modalAppMapLink = document.getElementById("modal-app-map-link");
 
-        const { stamps: rawStamps, categories } = await syncSpotsFromBadgeSql();
+        let rawStamps;
+        let categories;
+        try {
+          ({ stamps: rawStamps, categories } = await syncSpotsFromApi());
+        } catch (err) {
+          console.error("スポットデータの読み込みに失敗しました:", err);
+          if (listGrid) {
+            listGrid.innerHTML = `
+              <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200/70">
+                <p class="text-sm font-bold text-slate-600">スポットデータを読み込めませんでした</p>
+                <p class="text-xs text-slate-400 mt-1">通信環境を確認して、再読み込みをお試しください</p>
+                <button type="button" onclick="location.reload()" class="mt-3 px-4 py-2 rounded-xl bg-[#13805B] text-white text-xs font-extrabold">再読み込み</button>
+              </div>
+            `;
+          }
+          return;
+        }
         const unlockedIds = getUnlockedIds();
         const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
 
