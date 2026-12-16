@@ -914,6 +914,203 @@ let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
 
+const DEFAULT_AVATAR_IMAGE = "assets/avatars/base_default.png";
+const userAvatarState = {
+  loaded: false,
+  imageUrl: DEFAULT_AVATAR_IMAGE,
+  name: "",
+  level: null
+};
+
+let headingListenerActive = false;
+let headingEventName = null;
+let headingPermissionDenied = false;
+let headingPermissionRequesting = false;
+let headingPausedByVisibility = false;
+let headingVecX = null;
+let headingVecY = null;
+let displayedHeadingDeg = null;
+
+function resolveAvatarImageUrl(imagePath = "") {
+  if (typeof imagePath === "string" && imagePath.trim() !== "") {
+    return imagePath.trim().replace(/^\/+/, "");
+  }
+  return DEFAULT_AVATAR_IMAGE;
+}
+
+function escapeAvatarAttr(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function getUserMarkerPopupText() {
+  if (userAvatarState.loaded && userAvatarState.level !== null && userAvatarState.name) {
+    return `Lv${userAvatarState.level} ${userAvatarState.name}`;
+  }
+  return "あなたの現在地";
+}
+
+function createUserAvatarIcon() {
+  const safeSrc = escapeAvatarAttr(userAvatarState.imageUrl || DEFAULT_AVATAR_IMAGE);
+  return L.divIcon({
+    className: "user-avatar-marker-icon",
+    html: `<div class="user-avatar-marker"><img class="user-avatar-img" src="${safeSrc}" alt=""></div>`,
+    iconSize: [48, 48],
+    iconAnchor: [24, 24],
+    popupAnchor: [0, -24]
+  });
+}
+
+function createUserMarkerPopupNode() {
+  const span = document.createElement("span");
+  span.textContent = getUserMarkerPopupText();
+  return span;
+}
+
+function applyUserAvatarRotation() {
+  if (displayedHeadingDeg === null || !userMarker) return;
+  const markerEl = userMarker.getElement();
+  if (!markerEl) return;
+  const imgEl = markerEl.querySelector(".user-avatar-img");
+  if (!imgEl) return;
+  imgEl.style.transform = `rotate(${displayedHeadingDeg.toFixed(1)}deg)`;
+}
+
+function refreshUserAvatarMarker() {
+  if (!userMarker) return;
+  userMarker.setIcon(createUserAvatarIcon());
+  userMarker.setPopupContent(createUserMarkerPopupNode());
+  applyUserAvatarRotation();
+}
+
+async function loadUserAvatarProfile() {
+  try {
+    const res = await fetch("api/profile_summary.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.status === "success" && data?.logged_in) {
+      const levelNum = Number(data.level);
+      userAvatarState.loaded = true;
+      userAvatarState.imageUrl = resolveAvatarImageUrl(data?.avatar?.image_path || "");
+      userAvatarState.name = typeof data?.avatar?.name === "string" && data.avatar.name.trim() !== ""
+        ? data.avatar.name.trim()
+        : "たびびとの服";
+      userAvatarState.level = Number.isFinite(levelNum) && levelNum >= 1 ? Math.floor(levelNum) : 1;
+    } else {
+      userAvatarState.loaded = false;
+      userAvatarState.imageUrl = DEFAULT_AVATAR_IMAGE;
+      userAvatarState.name = "";
+      userAvatarState.level = null;
+    }
+    refreshUserAvatarMarker();
+  } catch (err) {
+    console.warn("アバター情報取得スキップ:", err);
+  }
+}
+
+function shortestAngleDiffDeg(a, b) {
+  return Math.abs((((a - b) + 540) % 360) - 180);
+}
+
+function handleDeviceOrientation(event) {
+  let rawHeading = null;
+  if (typeof event.webkitCompassHeading === "number" && Number.isFinite(event.webkitCompassHeading)) {
+    rawHeading = ((event.webkitCompassHeading % 360) + 360) % 360;
+  } else if (typeof event.alpha === "number" && Number.isFinite(event.alpha)) {
+    rawHeading = (((360 - event.alpha) % 360) + 360) % 360;
+  }
+  if (rawHeading === null) return;
+
+  const rad = (rawHeading * Math.PI) / 180;
+  const nx = Math.sin(rad);
+  const ny = Math.cos(rad);
+
+  if (headingVecX === null || headingVecY === null) {
+    headingVecX = nx;
+    headingVecY = ny;
+  } else {
+    const wx = headingVecX * 0.75 + nx * 0.25;
+    const wy = headingVecY * 0.75 + ny * 0.25;
+    const norm = Math.hypot(wx, wy);
+    if (norm > 1e-6) {
+      headingVecX = wx / norm;
+      headingVecY = wy / norm;
+    } else {
+      headingVecX = nx;
+      headingVecY = ny;
+    }
+  }
+
+  const smoothedDeg = ((Math.atan2(headingVecX, headingVecY) * 180) / Math.PI + 360) % 360;
+  if (displayedHeadingDeg !== null && shortestAngleDiffDeg(smoothedDeg, displayedHeadingDeg) < 2) {
+    return;
+  }
+  displayedHeadingDeg = smoothedDeg;
+  applyUserAvatarRotation();
+}
+
+function startDeviceHeadingListener() {
+  if (headingListenerActive) return;
+  const eventName = "ondeviceorientationabsolute" in window
+    ? "deviceorientationabsolute"
+    : "deviceorientation";
+  window.addEventListener(eventName, handleDeviceOrientation);
+  headingListenerActive = true;
+  headingEventName = eventName;
+}
+
+function stopDeviceHeadingListener() {
+  if (!headingListenerActive || !headingEventName) return;
+  window.removeEventListener(headingEventName, handleDeviceOrientation);
+  headingListenerActive = false;
+  headingEventName = null;
+}
+
+function tryEnableDeviceHeading() {
+  if (headingListenerActive || headingPermissionDenied || headingPermissionRequesting) {
+    return;
+  }
+  if (
+    typeof DeviceOrientationEvent !== "undefined" &&
+    typeof DeviceOrientationEvent.requestPermission === "function"
+  ) {
+    headingPermissionRequesting = true;
+    try {
+      DeviceOrientationEvent.requestPermission()
+        .then((state) => {
+          headingPermissionRequesting = false;
+          if (state === "granted") {
+            startDeviceHeadingListener();
+          } else {
+            headingPermissionDenied = true;
+          }
+        })
+        .catch(() => {
+          headingPermissionRequesting = false;
+          headingPermissionDenied = true;
+        });
+    } catch (_) {
+      headingPermissionRequesting = false;
+      headingPermissionDenied = true;
+    }
+    return;
+  }
+  if ("DeviceOrientationEvent" in window) {
+    startDeviceHeadingListener();
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  headingPausedByVisibility = false;
+  stopDeviceHeadingListener();
+});
+
 const INITIAL_USER_ZOOM = 15;
 const INITIAL_FALLBACK_MAX_ZOOM = 8;
 const INITIAL_GEO_WAIT_MS = 3000;
@@ -1003,14 +1200,10 @@ function updateUserLocation(lat, lng, centerMap = false) {
   gpsPermissionDenied = false;
 
   if (!userMarker) {
-    userMarker = L.circleMarker([lat, lng], {
-      radius: 8,
-      fillColor: "#2563eb",
-      color: "#ffffff",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0.9
-    }).addTo(map).bindPopup("あなたの現在地");
+    userMarker = L.marker([lat, lng], {
+      icon: createUserAvatarIcon()
+    }).addTo(map).bindPopup(createUserMarkerPopupNode());
+    applyUserAvatarRotation();
 
     userRangeCircle = L.circle([lat, lng], {
       radius: DEFAULT_ALLOWED_RADIUS_M,
@@ -1024,6 +1217,7 @@ function updateUserLocation(lat, lng, centerMap = false) {
     }
   } else {
     userMarker.setLatLng([lat, lng]);
+    applyUserAvatarRotation();
     userRangeCircle.setLatLng([lat, lng]);
     userRangeCircle.setRadius(DEFAULT_ALLOWED_RADIUS_M);
     if (isRadius50mEnabled && !map.hasLayer(userRangeCircle)) {
@@ -1238,6 +1432,7 @@ function requestCurrentLocation(centerMap = true) {
 
 if (locateButton) {
   locateButton.addEventListener("click", () => {
+    tryEnableDeviceHeading();
     cancelInitialView();
     requestCurrentLocation(true);
   });
@@ -1736,13 +1931,27 @@ map.on("moveend", () => {
 renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
+loadUserAvatarProfile();
 initAdminRadiusToggle();
 
 // 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
-window.addEventListener("pageshow", loadAcquiredSpotIds);
+window.addEventListener("pageshow", () => {
+  loadAcquiredSpotIds();
+  loadUserAvatarProfile();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadAcquiredSpotIds();
+    loadUserAvatarProfile();
+    if (headingPausedByVisibility) {
+      headingPausedByVisibility = false;
+      startDeviceHeadingListener();
+    }
+  } else if (document.visibilityState === "hidden") {
+    if (headingListenerActive) {
+      headingPausedByVisibility = true;
+      stopDeviceHeadingListener();
+    }
   }
 });
 

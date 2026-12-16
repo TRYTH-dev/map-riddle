@@ -342,3 +342,27 @@
       line-height: 1.6;
       min-width: 180px;
     }
+
+    /* 現在地アバターマーカー（スポットのピンと区別できる丸枠＋青い光彩） */
+    .user-avatar-marker-icon {
+      background: transparent;
+      border: none;
+    }
+
+    .user-avatar-marker {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 4px 12px rgba(15, 23, 42, 0.35);
+      background: #eff6ff;
+      overflow: hidden;
+    }
+
+    .user-avatar-marker .user-avatar-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform-origin: center center;
+    }
