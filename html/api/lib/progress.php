@@ -514,7 +514,7 @@ function progressBuildSummary(PDO $pdo, int $userId): array
     $maxLevel = progressMaxLevel($pdo);
 
     $xpTotal = (int)$row['xp_total'];
-    $level = max(1, (int)$row['level']);
+    $level = max(1, progressCappedLevel($pdo, $xpTotal));
     $levelXpBase = progressXpForLevel($level);
 
     if ($level >= $maxLevel) {

@@ -272,6 +272,15 @@ const mypageProgressState = {
   handlersInitialized: false,
 };
 
+const DEFAULT_MYPAGE_AVATAR_IMAGE = "assets/avatars/base_default.png";
+const mypageAvatarState = {
+  avatars: [],
+  appliedCode: "base_default",
+  previewCode: "base_default",
+  saving: false,
+  handlersInitialized: false,
+};
+
 function localizeMypageText(value) {
   const str = String(value ?? "");
   if (!str) return "";
@@ -1049,6 +1058,286 @@ async function initSpotAdminLink() {
   }
 }
 
+function resolveMypageAvatarImageUrl(imagePath = "") {
+  if (typeof imagePath === "string" && imagePath.trim() !== "") {
+    return imagePath.trim().replace(/^\/+/, "");
+  }
+  return DEFAULT_MYPAGE_AVATAR_IMAGE;
+}
+
+function formatAvatarUnlockCondition(avatar) {
+  const type = String(avatar?.unlock_type || "");
+  const val = Number(avatar?.unlock_value || 0);
+  if (type === "level") {
+    return `Lv${val}で解放`;
+  }
+  if (type === "badge_count") {
+    return `バッジ${val}個で解放`;
+  }
+  if (type === "gacha") {
+    return "ガチャで入手";
+  }
+  return "";
+}
+
+function showAvatarFeedback(message, isError) {
+  const feedbackEl = document.getElementById("avatarFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.textContent = message;
+  feedbackEl.classList.remove("is-success", "is-error");
+  feedbackEl.classList.add(isError ? "is-error" : "is-success");
+  feedbackEl.style.display = "block";
+}
+
+function hideAvatarFeedback() {
+  const feedbackEl = document.getElementById("avatarFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.style.display = "none";
+  feedbackEl.textContent = "";
+}
+
+async function loadProfileProgress(currentUser = null) {
+  const blockEl = document.getElementById("profileProgressBlock");
+  const avatarImgEl = document.getElementById("gameAvatarImg");
+  const levelEl = document.getElementById("progressLevel");
+  const coinsEl = document.getElementById("progressCoins");
+  const barWrapEl = document.getElementById("progressXpBarWrap");
+  const barEl = document.getElementById("progressXpBar");
+  const xpTextEl = document.getElementById("progressXpText");
+  if (!blockEl) return;
+
+  if (!currentUser) {
+    blockEl.style.display = "none";
+    return;
+  }
+
+  try {
+    const res = await fetch("api/profile_summary.php", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "success" || !data.logged_in) {
+      blockEl.style.display = "none";
+      return;
+    }
+
+    const level = Math.max(1, Number(data.level || 1));
+    const xpTotal = Math.max(0, Number(data.xp_total || 0));
+    const levelXpBase = Math.max(0, Number(data.level_xp_base || 0));
+    const nextLevelXp = data.next_level_xp === null || data.next_level_xp === undefined
+      ? null
+      : Number(data.next_level_xp);
+    const xpToNext = data.xp_to_next === null || data.xp_to_next === undefined
+      ? null
+      : Math.max(0, Number(data.xp_to_next));
+    const coins = Number(data.coin_balance || 0);
+
+    let percent = 100;
+    if (nextLevelXp !== null && nextLevelXp > levelXpBase) {
+      percent = Math.max(0, Math.min(100, ((xpTotal - levelXpBase) / (nextLevelXp - levelXpBase)) * 100));
+    }
+
+    if (avatarImgEl) {
+      avatarImgEl.src = resolveMypageAvatarImageUrl(data?.avatar?.image_path || "");
+      avatarImgEl.alt = data?.avatar?.name ? String(data.avatar.name) : "現在のアバター";
+    }
+    if (levelEl) levelEl.textContent = `Lv ${level}`;
+    if (coinsEl) coinsEl.textContent = `観コレコイン：${coins.toLocaleString("ja-JP")}`;
+    if (barEl) barEl.style.width = `${percent.toFixed(1)}%`;
+    if (barWrapEl) barWrapEl.setAttribute("aria-valuenow", String(Math.round(percent)));
+    if (xpTextEl) {
+      xpTextEl.textContent = nextLevelXp === null
+        ? `${xpTotal.toLocaleString("ja-JP")} XP（最大レベル到達）`
+        : `${xpTotal.toLocaleString("ja-JP")} XP（次のレベルまであと ${(xpToNext ?? 0).toLocaleString("ja-JP")} XP）`;
+    }
+
+    blockEl.style.display = "flex";
+  } catch (err) {
+    console.warn("プロフィール進捗サマリー取得スキップ:", err);
+    blockEl.style.display = "none";
+  }
+}
+
+function renderAvatarSection() {
+  const previewImgEl = document.getElementById("avatarPreviewImg");
+  const previewNameEl = document.getElementById("avatarPreviewName");
+  const applyBtn = document.getElementById("avatarApplyBtn");
+  const gridEl = document.getElementById("avatarGrid");
+  if (!gridEl) return;
+
+  const avatars = mypageAvatarState.avatars || [];
+  const previewAvatar =
+    avatars.find((a) => a.code === mypageAvatarState.previewCode) ||
+    avatars.find((a) => a.code === mypageAvatarState.appliedCode) ||
+    avatars[0] ||
+    null;
+
+  if (previewAvatar) {
+    if (previewImgEl) {
+      previewImgEl.src = resolveMypageAvatarImageUrl(previewAvatar.image_path);
+      previewImgEl.alt = previewAvatar.name || "";
+    }
+    if (previewNameEl) {
+      previewNameEl.textContent = previewAvatar.name || "";
+    }
+  }
+
+  if (applyBtn) {
+    const canApply = Boolean(
+      !mypageAvatarState.saving &&
+      previewAvatar &&
+      previewAvatar.unlocked &&
+      previewAvatar.code !== mypageAvatarState.appliedCode
+    );
+    applyBtn.disabled = !canApply;
+    applyBtn.textContent = mypageAvatarState.saving ? "保存中…" : "決定";
+  }
+
+  gridEl.innerHTML = avatars.map((avatar) => {
+    const imgUrl = resolveMypageAvatarImageUrl(avatar.image_path);
+    const isUnlocked = Boolean(avatar.unlocked);
+    const isApplied = avatar.code === mypageAvatarState.appliedCode;
+    const isPreview = avatar.code === mypageAvatarState.previewCode;
+
+    if (isUnlocked) {
+      return `
+        <button
+          type="button"
+          class="avatar-card is-unlocked ${isPreview ? "is-selected" : ""}"
+          data-avatar-code="${escapeHtml(avatar.code)}"
+          aria-pressed="${isPreview ? "true" : "false"}"
+        >
+          ${isApplied ? '<span class="avatar-equipped-badge">着用中</span>' : ""}
+          <div class="avatar-card-thumb">
+            <img class="avatar-card-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(avatar.name)}" />
+          </div>
+          <span class="avatar-card-name">${escapeHtml(avatar.name)}</span>
+        </button>
+      `;
+    }
+
+    const condText = formatAvatarUnlockCondition(avatar);
+    return `
+      <div class="avatar-card is-locked" aria-disabled="true">
+        <div class="avatar-card-thumb">
+          <img class="avatar-card-img is-locked-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(avatar.name)}" />
+        </div>
+        <span class="avatar-card-name">${escapeHtml(avatar.name)}</span>
+        ${condText ? `<span class="avatar-unlock-cond">${escapeHtml(condText)}</span>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+function initAvatarSectionHandlers() {
+  if (mypageAvatarState.handlersInitialized) return;
+  mypageAvatarState.handlersInitialized = true;
+
+  const gridEl = document.getElementById("avatarGrid");
+  const applyBtn = document.getElementById("avatarApplyBtn");
+
+  if (gridEl) {
+    gridEl.addEventListener("click", (event) => {
+      const cardBtn = event.target.closest("button[data-avatar-code]");
+      if (!cardBtn || mypageAvatarState.saving) return;
+      const code = cardBtn.getAttribute("data-avatar-code") || "";
+      const target = mypageAvatarState.avatars.find((a) => a.code === code && a.unlocked);
+      if (!target) return;
+
+      mypageAvatarState.previewCode = target.code;
+      hideAvatarFeedback();
+      renderAvatarSection();
+    });
+  }
+
+  if (applyBtn) {
+    applyBtn.addEventListener("click", async () => {
+      if (mypageAvatarState.saving) return;
+      const code = mypageAvatarState.previewCode;
+      if (!code || code === mypageAvatarState.appliedCode) return;
+
+      mypageAvatarState.saving = true;
+      hideAvatarFeedback();
+      renderAvatarSection();
+
+      try {
+        const res = await fetch("api/avatar/select.php", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ code }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== "success" || !data.avatar) {
+          showAvatarFeedback(data.message || "衣装の変更に失敗しました", true);
+          return;
+        }
+
+        const updatedCode = String(data.avatar.code || code);
+        mypageAvatarState.appliedCode = updatedCode;
+        mypageAvatarState.previewCode = updatedCode;
+        mypageAvatarState.avatars = mypageAvatarState.avatars.map((a) => ({
+          ...a,
+          selected: a.code === updatedCode,
+        }));
+
+        const gameAvatarImgEl = document.getElementById("gameAvatarImg");
+        if (gameAvatarImgEl) {
+          gameAvatarImgEl.src = resolveMypageAvatarImageUrl(data.avatar.image_path);
+          gameAvatarImgEl.alt = data.avatar.name || "現在のアバター";
+        }
+
+        showAvatarFeedback(`「${data.avatar.name || ""}」に着替えました`, false);
+      } catch (err) {
+        console.error("アバター変更エラー:", err);
+        showAvatarFeedback("通信エラーにより衣装を変更できませんでした", true);
+      } finally {
+        mypageAvatarState.saving = false;
+        renderAvatarSection();
+      }
+    });
+  }
+}
+
+async function loadAvatarList(currentUser = null) {
+  const sectionEl = document.getElementById("avatarSection");
+  if (!sectionEl) return;
+
+  if (!currentUser) {
+    sectionEl.style.display = "none";
+    return;
+  }
+
+  try {
+    const res = await fetch("api/avatar/list.php", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "success" || !data.logged_in || !Array.isArray(data.avatars)) {
+      sectionEl.style.display = "none";
+      return;
+    }
+
+    mypageAvatarState.avatars = data.avatars;
+    const selected = data.avatars.find((a) => a.selected) || data.avatars.find((a) => a.code === "base_default") || data.avatars[0];
+    mypageAvatarState.appliedCode = selected ? selected.code : "base_default";
+    mypageAvatarState.previewCode = mypageAvatarState.appliedCode;
+
+    sectionEl.style.display = "flex";
+    initAvatarSectionHandlers();
+    renderAvatarSection();
+  } catch (err) {
+    console.warn("アバター一覧取得スキップ:", err);
+    sectionEl.style.display = "none";
+  }
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   applyProfileEditLanguage();
@@ -1056,6 +1345,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   initProfileNameEditor(user);
   initDeleteAccountUI();
   initSpotAdminLink();
+  loadProfileProgress(user);
+  loadAvatarList(user);
   await loadMypageSummary(user);
 
   document.addEventListener("change", (event) => {
