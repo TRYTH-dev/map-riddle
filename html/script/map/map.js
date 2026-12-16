@@ -1742,10 +1742,10 @@ let firstGpsFix = true;
 
 const AVATAR_CANVAS_WIDTH = 864;
 const AVATAR_CANVAS_HEIGHT = 1152;
-const AVATAR_ICON_WIDTH = 82.5;
-const AVATAR_ICON_HEIGHT = 110;
-const AVATAR_ICON_ANCHOR = [41, 110];
-const AVATAR_POPUP_ANCHOR = [0, -110];
+const AVATAR_ICON_WIDTH = 64.5;
+const AVATAR_ICON_HEIGHT = 86;
+const AVATAR_ICON_ANCHOR = [32, 81];
+const AVATAR_POPUP_ANCHOR = [0, -81];
 const AVATAR_TRANSPARENT_PIXEL =
   "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const AVATAR_SECTOR_CENTERS = {
@@ -1757,6 +1757,17 @@ const AVATAR_SECTOR_CENTERS = {
 const AVATAR_SECTOR_HYSTERESIS_DEG = 10;
 const AVATAR_WALK_DISTANCE_M = 3;
 const AVATAR_WALK_STOP_DELAY_MS = 2500;
+
+function avatarScaleForZoom(zoom) {
+  if (!Number.isFinite(zoom)) return 1;
+  if (zoom <= 12) return 0.55;
+  if (zoom <= 13) return 0.68;
+  if (zoom <= 14) return 0.8;
+  if (zoom <= 15) return 0.9;
+  if (zoom <= 16) return 1;
+  if (zoom <= 17) return 1.08;
+  return 1.16;
+}
 
 function createDefaultAvatarLayers() {
   const defaultPartFrontPaths = [
@@ -1794,7 +1805,8 @@ const userAvatarState = {
   },
   compositeVersion: 0,
   isWalking: false,
-  walkTimerId: null
+  walkTimerId: null,
+  zoomScale: 1
 };
 
 let headingListenerActive = false;
@@ -1916,7 +1928,7 @@ function createUserAvatarIcon(dataUrl = null) {
   const walkingClass = userAvatarState.isWalking ? " avatar-walking" : "";
   return L.divIcon({
     className: "user-avatar-marker-icon",
-    html: `<div class="user-avatar-marker${walkingClass}"><img class="user-avatar-img" src="${safeSrc}" alt=""></div>`,
+    html: `<div class="user-avatar-marker${walkingClass}"><div class="user-avatar-scale" style="--avatar-scale:${userAvatarState.zoomScale}"><div class="user-avatar-shadow"></div><div class="user-avatar-tilt"><img class="user-avatar-img" src="${safeSrc}" alt=""></div></div></div>`,
     iconSize: [AVATAR_ICON_WIDTH, AVATAR_ICON_HEIGHT],
     iconAnchor: AVATAR_ICON_ANCHOR,
     popupAnchor: AVATAR_POPUP_ANCHOR
@@ -1936,6 +1948,26 @@ function applyAvatarWalkingClass() {
   const avatarEl = markerEl.querySelector(".user-avatar-marker");
   if (!avatarEl) return;
   avatarEl.classList.toggle("avatar-walking", userAvatarState.isWalking);
+}
+
+let avatarZoomListenerRegistered = false;
+
+function updateAvatarZoomScale() {
+  if (typeof map === "undefined" || !map || typeof map.getZoom !== "function") return;
+  const next = avatarScaleForZoom(map.getZoom());
+  userAvatarState.zoomScale = next;
+  if (!userMarker) return;
+  const markerEl = userMarker.getElement();
+  if (!markerEl) return;
+  const scaleEl = markerEl.querySelector(".user-avatar-scale");
+  if (scaleEl) scaleEl.style.setProperty("--avatar-scale", String(next));
+}
+
+function ensureAvatarZoomListener() {
+  if (avatarZoomListenerRegistered) return;
+  if (typeof map === "undefined" || !map || typeof map.on !== "function") return;
+  avatarZoomListenerRegistered = true;
+  map.on("zoomend", updateAvatarZoomScale);
 }
 
 function triggerUserAvatarWalking() {
@@ -2246,6 +2278,8 @@ function applyInitialView() {
 }
 
 function updateUserLocation(lat, lng, centerMap = false) {
+  ensureAvatarZoomListener();
+  updateAvatarZoomScale();
   const prevUserPos = currentUserPos;
   currentUserPos = { lat, lng };
   hideLocateError();
@@ -2254,16 +2288,18 @@ function updateUserLocation(lat, lng, centerMap = false) {
 
   if (!userMarker) {
     userMarker = L.marker([lat, lng], {
-      icon: createUserAvatarIcon()
+      icon: createUserAvatarIcon(),
+      zIndexOffset: 1000
     }).addTo(map).bindPopup(createUserMarkerPopupNode());
     applyUserAvatarRotation();
 
     userRangeCircle = L.circle([lat, lng], {
       radius: DEFAULT_ALLOWED_RADIUS_M,
-      color: "#2563eb",
-      fillColor: "#3b82f6",
-      fillOpacity: 0.15,
-      weight: 1
+      color: "#3b82f6",
+      weight: 1,
+      opacity: 0.55,
+      fillColor: "#60a5fa",
+      fillOpacity: 0.07
     });
     if (isRadius50mEnabled) {
       userRangeCircle.addTo(map);
@@ -3899,6 +3935,14 @@ if (keyword) {
         console.warn("3Dマップエラー:", event.error);
       });
 
+      map3D.on("zoomend", () => {
+        try {
+          sync3DUserMarkerVisual();
+        } catch (error) {
+          console.warn("3Dアバター表示の同期に失敗しました:", error);
+        }
+      });
+
       map3D.once("idle", () => {
         loading = false;
         toggleButton.textContent = "3D";
@@ -3970,6 +4014,75 @@ function create3DUserCircleGeoJSON(lat, lng, radius = 50) {
   };
 }
 
+let map3DUserMarkerIsAvatar = false;
+
+function create3DUserMarkerElement() {
+  const element = document.createElement("div");
+  element.className = "user-avatar-marker user-avatar-marker-3d";
+
+  const scaleEl = document.createElement("div");
+  scaleEl.className = "user-avatar-scale";
+  scaleEl.style.setProperty("--avatar-scale", "1");
+
+  const shadow = document.createElement("div");
+  shadow.className = "user-avatar-shadow";
+
+  const tilt = document.createElement("div");
+  tilt.className = "user-avatar-tilt";
+  const img = document.createElement("img");
+  img.className = "user-avatar-img";
+  img.alt = "";
+  tilt.appendChild(img);
+
+  const dot = document.createElement("div");
+  dot.className = "user-location-dot";
+
+  scaleEl.appendChild(shadow);
+  scaleEl.appendChild(tilt);
+  scaleEl.appendChild(dot);
+  element.appendChild(scaleEl);
+  return element;
+}
+
+function set3DUserMarkerFallback(element) {
+  element.classList.add("is-fallback");
+  map3DUserMarkerIsAvatar = false;
+}
+
+function sync3DUserMarkerVisual() {
+  if (!map3DUserMarker) return;
+  const element = map3DUserMarker.getElement();
+  if (!element) return;
+
+  const scaleEl = element.querySelector(".user-avatar-scale");
+  if (scaleEl && map3D && typeof map3D.getZoom === "function") {
+    scaleEl.style.setProperty("--avatar-scale", String(avatarScaleForZoom(map3D.getZoom())));
+  }
+
+  element.classList.toggle("avatar-walking", userAvatarState.isWalking);
+
+  const img = element.querySelector(".user-avatar-img");
+  if (!img) return;
+  const sector = userAvatarState.currentSector || "front";
+  const applyUrl = (url) => {
+    if (!url || url === AVATAR_TRANSPARENT_PIXEL) {
+      set3DUserMarkerFallback(element);
+      return;
+    }
+    element.classList.remove("is-fallback");
+    map3DUserMarkerIsAvatar = true;
+    if (img.getAttribute("src") !== url) {
+      img.src = url;
+    }
+  };
+  const cached = userAvatarState.compositeCache[sector];
+  if (cached) {
+    applyUrl(cached);
+  } else {
+    composeAvatarSectorDataUrl(sector).then(applyUrl).catch(() => set3DUserMarkerFallback(element));
+  }
+}
+
 // 現在地を3Dマップに反映
 function sync3DUserLocation() {
 
@@ -3980,30 +4093,18 @@ function sync3DUserLocation() {
 
   // 現在地マーカー
   if (!map3DUserMarker) {
-
-    const element = document.createElement("div");
-
-    element.style.cssText = `
-      width: 18px;
-      height: 18px;
-      border-radius: 50%;
-      background: #2563eb;
-      border: 3px solid white;
-      box-shadow: 0 0 0 5px rgba(37,99,235,0.25);
-    `;
-
+    const element = create3DUserMarkerElement();
     map3DUserMarker = new maplibregl.Marker({
       element: element,
-      anchor: "center"
+      anchor: "bottom",
+      offset: [0, 5]
     })
       .setLngLat([lng, lat])
       .addTo(map3D);
-
   } else {
-
     map3DUserMarker.setLngLat([lng, lat]);
-
   }
+  sync3DUserMarkerVisual();
 
   // 50m範囲の円
   const circleData = create3DUserCircleGeoJSON(
@@ -4027,7 +4128,7 @@ function sync3DUserLocation() {
       source: "user-range-50m",
       paint: {
         "fill-color": "#3b82f6",
-        "fill-opacity": 0.15
+        "fill-opacity": 0.08
       }
     });
 
@@ -4037,7 +4138,8 @@ function sync3DUserLocation() {
       source: "user-range-50m",
       paint: {
         "line-color": "#2563eb",
-        "line-width": 2
+        "line-width": 1.5,
+        "line-opacity": 0.6
       }
     });
 
@@ -4280,6 +4382,42 @@ updateUserLocation = function(...args) {
 
   return result;
 };
+
+  const originalUpdateAvatarSectorFor3D = updateUserAvatarMarkerForSector;
+  updateUserAvatarMarkerForSector = function (...args) {
+    const result = originalUpdateAvatarSectorFor3D(...args);
+    try {
+      sync3DUserMarkerVisual();
+    } catch (error) {
+      console.warn("3Dアバター表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  const originalRefreshAvatarFor3D = refreshUserAvatarMarker;
+  refreshUserAvatarMarker = function (...args) {
+    const result = originalRefreshAvatarFor3D(...args);
+    try {
+      sync3DUserMarkerVisual();
+    } catch (error) {
+      console.warn("3Dアバター表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  const originalApplyWalkingFor3D = applyAvatarWalkingClass;
+  applyAvatarWalkingClass = function (...args) {
+    const result = originalApplyWalkingFor3D(...args);
+    try {
+      if (map3DUserMarker) {
+        const el = map3DUserMarker.getElement();
+        if (el) el.classList.toggle("avatar-walking", userAvatarState.isWalking);
+      }
+    } catch (error) {
+      console.warn("3Dアバター歩行表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
 
   // 元の loadPlaces を控えてから包む（これがないと検索・再読み込みが
   // ReferenceError で止まり、検索してもピンが大きくならない）
