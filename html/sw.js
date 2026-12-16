@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v7';
+const CACHE_NAME = 'map-riddle-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
