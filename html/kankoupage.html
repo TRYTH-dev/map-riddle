@@ -43,7 +43,7 @@
       border-radius: 50%;
       border: 3px solid #cbd5e1;
       border-top-color: #15803d;
-      animation: app-spin .8s linear infinite;
+      animation: app-spin 0.8s linear infinite;
     }
     @keyframes app-spin {
       to {
@@ -154,7 +154,7 @@
       </a>
       <a href="badge.html" class="nav-item active">
         <span class="nav-icon">▤</span>
-        <span>スタンプ履歴</span>
+        <span>スタンプ帳</span>
       </a>
       <a href="mypage.html" class="nav-item">
         <span class="nav-icon">♙</span>
@@ -699,7 +699,7 @@
           if (modalAppMapLink) modalAppMapLink.href = urls.appMapUrl;
 
           if (isUnlocked) {
-            modalBadgeStatus.textContent = "✅ スタンプ獲得済み";
+            modalBadgeStatus.textContent = "✅ バッジ獲得済み";
             modalBadgeStatus.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
           } else {
             modalBadgeStatus.textContent = "🔒 未獲得スポット";

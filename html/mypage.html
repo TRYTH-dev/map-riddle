@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=13">
+  <link rel="stylesheet" href="css/mypage/style.css?v=14">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -30,6 +30,11 @@
 
   <!-- メインコンテンツ -->
   <main class="container">
+
+    <div id="pageLoading" class="page-loading" role="status" aria-live="polite">
+      <div class="app-spinner" aria-hidden="true"></div>
+      <p class="page-loading-text">読み込み中...</p>
+    </div>
 
     <!-- ユーザー情報カード -->
     <section class="card profile-card" id="profileCard">
@@ -217,7 +222,7 @@
 
     <a href="badge.html" class="nav-item">
       <span class="nav-icon">▤</span>
-      <span data-i18n="nav_stamp_history">スタンプ履歴</span>
+      <span data-i18n="nav_stamp_history">スタンプ帳</span>
     </a>
 
     <a href="mypage.html" class="nav-item active">
@@ -250,8 +255,8 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/mypage/script.js?v=18"></script>
-  <script src="script/mypage/lang.js?v=7"></script>
+  <script src="script/mypage/script.js?v=19"></script>
+  <script src="script/mypage/lang.js?v=8"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

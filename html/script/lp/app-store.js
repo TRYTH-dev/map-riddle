@@ -42,7 +42,7 @@
       ko: '観コレ(観光地コレクション)'
     },
     shareText: {
-      ja: '全国の観光地を巡ってクイズとスタンプを集めよう！',
+      ja: '全国の観光地を巡ってクイズとバッジを集めよう！',
       en: 'Explore landmarks across Japan, take quizzes, and collect stamps!',
       'zh-CN': '漫步日本街头，挑战景点问答并收集印章！',
       ko: '전국을 둘러보며 관광지 퀴즈와 스탬프를 모아보세요!'
