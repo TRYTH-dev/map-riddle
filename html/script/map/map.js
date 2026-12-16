@@ -2085,3 +2085,644 @@ if (keyword) {
   applySearchOnlyState();
 
 })();
+
+// =====================================
+// 追加機能：ヘッダー右端 2D / 3D マップ切替
+// 既存コードは変更せず、このコードを末尾に追記
+// =====================================
+(function initMap3DToggle() {
+
+  const mapElement = document.getElementById("map");
+  const headerControls = document.getElementById("top-header-controls");
+
+  if (!mapElement || !headerControls) {
+    console.warn("3Dマップ：必要なHTML要素が見つかりません。");
+    return;
+  }
+
+  if (document.getElementById("map-3d-toggle")) return;
+
+  let map3D = null;
+  let is3D = false;
+  let loading = false;
+
+  // ---------------------------------
+  // CSS読み込み
+  // ---------------------------------
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css";
+  document.head.appendChild(css);
+
+  // ---------------------------------
+  // 切替ボタン
+  // ---------------------------------
+  const toggleButton = document.createElement("button");
+
+  toggleButton.id = "map-3d-toggle";
+  toggleButton.type = "button";
+  toggleButton.textContent = "3D";
+  toggleButton.title = "2D / 3D マップ切替";
+
+  toggleButton.style.cssText = `
+    height: 30px;
+    min-width: 48px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: white;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 6px;
+    order: 9999;
+  `;
+
+  headerControls.appendChild(toggleButton);
+
+  // ---------------------------------
+  // 3Dマップ表示領域
+  // ---------------------------------
+  const parent = mapElement.parentElement;
+
+  if (getComputedStyle(parent).position === "static") {
+    parent.style.position = "relative";
+  }
+
+  const map3DElement = document.createElement("div");
+
+  map3DElement.id = "map-3d";
+
+  map3DElement.style.cssText = `
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 500;
+    display: none;
+    background: #dbeafe;
+  `;
+
+  mapElement.insertAdjacentElement("afterend", map3DElement);
+
+  // ---------------------------------
+  // MapLibre 読み込み
+  // ---------------------------------
+  function loadMapLibre() {
+
+    return new Promise((resolve, reject) => {
+
+      if (window.maplibregl) {
+        resolve();
+        return;
+      }
+
+      const script = document.createElement("script");
+
+      script.src =
+        "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js";
+
+      script.onload = resolve;
+
+      script.onerror = () => {
+        reject(new Error("MapLibreの読み込みに失敗しました。"));
+      };
+
+      document.head.appendChild(script);
+
+    });
+
+  }
+
+  // ---------------------------------
+  // 3Dマップ初期化
+  // ---------------------------------
+  async function create3DMap() {
+
+    if (map3D) return;
+
+    if (loading) return;
+
+    loading = true;
+    toggleButton.textContent = "読込中";
+
+    try {
+
+      await loadMapLibre();
+
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+
+      map3D = new maplibregl.Map({
+
+        container: map3DElement,
+
+        style: "https://tiles.openfreemap.org/styles/liberty",
+
+        center: [center.lng, center.lat],
+
+        zoom: zoom,
+
+        pitch: 55,
+
+        bearing: -20,
+
+        maxPitch: 85,
+
+        attributionControl: true
+
+      });
+
+      // ナビゲーション操作
+      map3D.addControl(
+        new maplibregl.NavigationControl({
+          visualizePitch: true
+        }),
+        "bottom-right"
+      );
+
+      // 建物を立体表示
+      map3D.on("load", () => {
+
+        try {
+
+          const style = map3D.getStyle();
+
+          const vectorSource = Object.keys(style.sources)
+            .find(key => style.sources[key].type === "vector");
+
+          const firstSymbolLayer = style.layers.find(
+            layer => layer.type === "symbol"
+          );
+
+          if (
+            vectorSource &&
+            !map3D.getLayer("custom-3d-buildings")
+          ) {
+
+            map3D.addLayer({
+
+              id: "custom-3d-buildings",
+
+              source: vectorSource,
+
+              "source-layer": "building",
+
+              type: "fill-extrusion",
+
+              minzoom: 14,
+
+              filter: [
+                "all",
+                ["has", "render_height"]
+              ],
+
+              paint: {
+
+                "fill-extrusion-color": "#b8c3d1",
+
+                "fill-extrusion-height": [
+                  "to-number",
+                  ["get", "render_height"],
+                  0
+                ],
+
+                "fill-extrusion-base": [
+                  "to-number",
+                  ["get", "render_min_height"],
+                  0
+                ],
+
+                "fill-extrusion-opacity": 0.85
+
+              }
+
+            }, firstSymbolLayer?.id);
+
+          }
+
+        } catch (error) {
+
+          console.warn("3D建物レイヤー追加エラー:", error);
+
+        }
+
+      });
+
+      map3D.on("error", event => {
+        console.warn("3Dマップエラー:", event.error);
+      });
+
+      map3D.once("idle", () => {
+        loading = false;
+        toggleButton.textContent = "3D";
+      });
+
+    } catch (error) {
+
+      console.error("3Dマップ初期化エラー:", error);
+
+      loading = false;
+      toggleButton.textContent = "3D";
+
+      alert("3Dマップを読み込めませんでした。通信環境を確認してください。");
+
+      if (map3D) {
+        map3D.remove();
+        map3D = null;
+      }
+
+    }
+
+  }
+
+  // =====================================
+  // 2Dの観光スポットピンを3Dマップへ同期
+  // =====================================
+
+  const map3DMarkers = new Map();
+  
+// =====================================
+// 3Dマップ：現在地・50m範囲表示
+// =====================================
+
+let map3DUserMarker = null;
+let map3DUserCircle = null;
+
+// 50mの円をGeoJSONで生成
+function create3DUserCircleGeoJSON(lat, lng, radius = 50) {
+  const coordinates = [];
+  const earthRadius = 6378137;
+
+  for (let i = 0; i <= 64; i++) {
+    const angle = (i / 64) * Math.PI * 2;
+
+    const latOffset =
+      (radius / earthRadius) *
+      Math.cos(angle) *
+      (180 / Math.PI);
+
+    const lngOffset =
+      (radius / earthRadius) *
+      Math.sin(angle) *
+      (180 / Math.PI) /
+      Math.cos(lat * Math.PI / 180);
+
+    coordinates.push([
+      lng + lngOffset,
+      lat + latOffset
+    ]);
+  }
+
+  return {
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [coordinates]
+    },
+    properties: {}
+  };
+}
+
+// 現在地を3Dマップに反映
+function sync3DUserLocation() {
+
+  if (!map3D || !map3D.loaded() || !currentUserPos) return;
+
+  const lat = currentUserPos.lat;
+  const lng = currentUserPos.lng;
+
+  // 現在地マーカー
+  if (!map3DUserMarker) {
+
+    const element = document.createElement("div");
+
+    element.style.cssText = `
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 3px solid white;
+      box-shadow: 0 0 0 5px rgba(37,99,235,0.25);
+    `;
+
+    map3DUserMarker = new maplibregl.Marker({
+      element: element,
+      anchor: "center"
+    })
+      .setLngLat([lng, lat])
+      .addTo(map3D);
+
+  } else {
+
+    map3DUserMarker.setLngLat([lng, lat]);
+
+  }
+
+  // 50m範囲の円
+  const circleData = create3DUserCircleGeoJSON(
+    lat,
+    lng,
+    DEFAULT_ALLOWED_RADIUS_M
+  );
+
+  const source = map3D.getSource("user-range-50m");
+
+  if (!source) {
+
+    map3D.addSource("user-range-50m", {
+      type: "geojson",
+      data: circleData
+    });
+
+    map3D.addLayer({
+      id: "user-range-50m-fill",
+      type: "fill",
+      source: "user-range-50m",
+      paint: {
+        "fill-color": "#3b82f6",
+        "fill-opacity": 0.15
+      }
+    });
+
+    map3D.addLayer({
+      id: "user-range-50m-line",
+      type: "line",
+      source: "user-range-50m",
+      paint: {
+        "line-color": "#2563eb",
+        "line-width": 2
+      }
+    });
+
+  } else {
+
+    source.setData(circleData);
+
+  }
+
+  // 管理者設定に合わせて円の表示を切り替える
+  const visibility = isRadius50mEnabled ? "visible" : "none";
+
+  if (map3D.getLayer("user-range-50m-fill")) {
+    map3D.setLayoutProperty(
+      "user-range-50m-fill",
+      "visibility",
+      visibility
+    );
+  }
+
+  if (map3D.getLayer("user-range-50m-line")) {
+    map3D.setLayoutProperty(
+      "user-range-50m-line",
+      "visibility",
+      visibility
+    );
+  }
+}
+
+
+  function sync3DPins() {
+
+  if (!map3D || !window.maplibregl) return;
+
+  // 既存ピンを削除
+  map3DMarkers.forEach(marker => marker.remove());
+  map3DMarkers.clear();
+
+  const allEntries = [...spotMarkerEntries];
+
+  allEntries.forEach(entry => {
+
+    const spot = entry.spot;
+    const leafletMarker = entry.marker;
+
+    const lat = Number(spot.latitude);
+    const lng = Number(spot.longitude);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const meta = leafletMarker._pinMeta || {};
+
+    const isAcquired = Boolean(meta.isAcquired);
+
+    const isSelected =
+      selectedLatLng &&
+      isSameSpotLatLng([lat, lng], selectedLatLng);
+
+    const element = document.createElement("div");
+
+    element.style.cssText = `
+      width: ${isSelected ? 56 : 28}px;
+      height: ${isSelected ? 56 : 28}px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    `;
+
+    if (isAcquired) {
+
+      const img = document.createElement("img");
+
+      img.src = resolveBadgeImageUrl(
+        spot.spot_id,
+        meta.badgeImagePath || ""
+      );
+
+      img.style.cssText = `
+        width: ${isSelected ? 64 : 40}px;
+        height: ${isSelected ? 64 : 40}px;
+        object-fit: contain;
+        border-radius: 50%;
+        background: white;
+      `;
+
+      element.appendChild(img);
+
+    } else {
+
+      const img = document.createElement("img");
+
+      img.src = "assets/pins/pin-default.svg";
+      img.alt = "";
+
+      img.style.cssText = `
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      `;
+
+      element.appendChild(img);
+
+    }
+
+    const popupContent = buildSpotPopupElement({
+      spotId: spot.spot_id,
+      name: spot.name,
+      lat: lat,
+      lng: lng,
+      allowedRadiusM: entry.allowedRadiusM,
+      presetDistanceM: entry.presetDistanceM,
+      userPos: currentUserPos
+    });
+
+   const popup = new maplibregl.Popup({
+  offset: 24,
+  maxWidth: "300px",
+  anchor: "bottom",
+  closeButton: true,
+  closeOnClick: false
+}).setDOMContent(popupContent);
+    const marker = new maplibregl.Marker({
+      element: element,
+      anchor: "bottom"
+    })
+      .setLngLat([lng, lat])
+      .setPopup(popup)
+      .addTo(map3D);
+
+    map3DMarkers.set(entry.key, marker);
+
+  });
+
+  console.log("3Dピン同期完了:", map3DMarkers.size, "件");
+}
+
+  // loadPlaces後にも3Dピンを更新
+  const originalUpdateUserLocationFor3D = updateUserLocation;
+
+updateUserLocation = function(...args) {
+
+  const result = originalUpdateUserLocationFor3D(...args);
+
+  if (is3D && map3D && map3D.loaded()) {
+    sync3DUserLocation();
+  }
+
+  return result;
+};
+
+  loadPlaces = async function(...args) {
+
+    const result = await originalLoadPlacesFor3D(...args);
+
+    if (is3D && map3D) {
+      sync3DPins();
+    }
+
+    return result;
+
+  };
+
+  async function toggleMap() {
+
+    if (loading) return;
+
+   if (!is3D) {
+
+  // 3Dへ切替
+  const center = map.getCenter();
+  const zoom = map.getZoom();
+
+  map3DElement.style.display = "block";
+  mapElement.style.visibility = "hidden";
+
+  is3D = true;
+
+  toggleButton.textContent = "2D";
+  toggleButton.style.background = "#2563eb";
+  toggleButton.style.color = "#ffffff";
+  toggleButton.style.borderColor = "#2563eb";
+
+  if (!map3D) {
+
+    await create3DMap();
+
+  } else {
+
+    map3D.jumpTo({
+      center: [center.lng, center.lat],
+      zoom: zoom
+    });
+
+    map3D.resize();
+
+  }
+
+  // 2Dのピンを3Dへ同期
+ if (map3D) {
+
+  const syncWhenReady = () => {
+    map3D.resize();
+    sync3DPins();
+    sync3DUserLocation();
+  };
+
+ if (map3D.loaded()) {
+  syncWhenReady();
+  sync3DUserLocation();
+} else {
+  map3D.once("load", () => {
+    syncWhenReady();
+    sync3DUserLocation();
+  });
+}
+
+}
+
+} else {
+
+  // 2Dへ切替
+  if (map3D) {
+
+    const center = map3D.getCenter();
+    const zoom = map3D.getZoom();
+
+    map.setView(
+      [center.lat, center.lng],
+      zoom,
+      { animate: false }
+    );
+
+  }
+
+  map3DElement.style.display = "none";
+  mapElement.style.visibility = "visible";
+
+  is3D = false;
+
+  toggleButton.textContent = "3D";
+  toggleButton.style.background = "#ffffff";
+  toggleButton.style.color = "#334155";
+  toggleButton.style.borderColor = "#cbd5e1";
+
+  setTimeout(() => {
+    map.invalidateSize();
+  }, 100);
+
+}
+
+  }
+
+  toggleButton.addEventListener("click", toggleMap);
+  
+
+  // ---------------------------------
+  // 画面サイズ変更対応
+  // ---------------------------------
+  window.addEventListener("resize", () => {
+
+    if (is3D && map3D) {
+      map3D.resize();
+     sync3DUserLocation();
+    }
+
+  });
+
+})();
+
