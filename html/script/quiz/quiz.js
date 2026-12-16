@@ -30,6 +30,13 @@ function calculateDistanceMeters(lat1, lng1, lat2, lng2) {
   return earthRadiusM * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
 }
 
+function formatDistanceM(meters) {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(1)}km`;
+  }
+  return `${meters.toFixed(1)}m`;
+}
+
 function showGateBlocked(message) {
   document.getElementById("question-progress").textContent = "";
   document.getElementById("question-text").textContent = message;
@@ -70,7 +77,7 @@ async function runGpsGate(spotLat, spotLng) {
         verifiedUserCoords = { lat: userLat, lng: userLng };
         showQuestion();
       } else {
-        showGateBlocked(`スポットから離れています。スポットの近く（半径50m以内）で挑戦してください。（現在地から約 ${Math.round(dist)}m）`);
+        showGateBlocked(`スポットから離れています。スポットの近く（半径50m以内）で挑戦してください。（現在地から約 ${formatDistanceM(dist)}）`);
       }
     },
     () => {

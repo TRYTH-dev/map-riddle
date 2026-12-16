@@ -7,6 +7,30 @@
   const BADGE_SIZE = 512;
   const BADGE_MAX_BYTES = 204800;
 
+  const UNSET_BADGE_KEYS = [
+    'name',
+    'category',
+    'prefecture',
+    'city',
+    'description',
+    'q1-question',
+    'q1-choice-1',
+    'q1-choice-2',
+    'q1-choice-3',
+    'q1-choice-4',
+    'q1-correct',
+    'q1-explanation',
+    'q1-source-url',
+    'q2-question',
+    'q2-choice-1',
+    'q2-choice-2',
+    'q2-choice-3',
+    'q2-choice-4',
+    'q2-correct',
+    'q2-explanation',
+    'q2-source-url',
+  ];
+
   const ACCENT_PALETTE = [
     '#b91c1c', // 歴史・朱
     '#0f766e', // 自然・深緑
@@ -18,10 +42,20 @@
 
   // DOM 要素
   const headerBackBtn = document.getElementById('header-back-btn');
+  const tabCreate = document.getElementById('tab-create');
+  const tabList = document.getElementById('tab-list');
+
   const viewForm = document.getElementById('view-form');
   const viewConfirm = document.getElementById('view-confirm');
   const viewSuccess = document.getElementById('view-success');
+  const viewList = document.getElementById('view-list');
+  const viewDelete = document.getElementById('view-delete');
   const form = document.getElementById('spot-admin-form');
+
+  const editModeBanner = document.getElementById('edit-mode-banner');
+  const editModeSpotName = document.getElementById('edit-mode-spot-name');
+  const editModeSpotId = document.getElementById('edit-mode-spot-id');
+  const cancelEditBtn = document.getElementById('cancel-edit-btn');
 
   const inputName = document.getElementById('spot-name');
   const inputCategory = document.getElementById('spot-category');
@@ -35,8 +69,13 @@
   const badgeUploadInput = document.getElementById('badge-upload-input');
   const badgeResetBtn = document.getElementById('badge-reset-btn');
   const badgeModeLabel = document.getElementById('badge-mode-label');
+  const badgeCreateNote = document.getElementById('badge-create-note');
+  const badgeEditNote = document.getElementById('badge-edit-note');
   const formErrorSummary = document.getElementById('form-error-summary');
 
+  const confirmHeading = document.getElementById('confirm-heading');
+  const confirmSubtitle = document.getElementById('confirm-subtitle');
+  const confirmBadgeCaption = document.getElementById('confirm-badge-caption');
   const confirmName = document.getElementById('confirm-name');
   const confirmCategory = document.getElementById('confirm-category');
   const confirmLocation = document.getElementById('confirm-location');
@@ -50,17 +89,59 @@
   const backToFormBtn = document.getElementById('back-to-form-btn');
   const submitSpotBtn = document.getElementById('submit-spot-btn');
 
+  const successHeading = document.getElementById('success-heading');
+  const successSubtitle = document.getElementById('success-subtitle');
   const successBadgeImg = document.getElementById('success-badge-img');
   const successSpotId = document.getElementById('success-spot-id');
   const successSpotName = document.getElementById('success-spot-name');
   const addAnotherBtn = document.getElementById('add-another-btn');
+  const successToListBtn = document.getElementById('success-to-list-btn');
+
+  const listCountBadge = document.getElementById('list-count-badge');
+  const reloadListBtn = document.getElementById('reload-list-btn');
+  const listErrorBox = document.getElementById('list-error-box');
+  const listLoading = document.getElementById('list-loading');
+  const listEmpty = document.getElementById('list-empty');
+  const spotListContainer = document.getElementById('spot-list-container');
+
+  const deleteConfirmPanel = document.getElementById('delete-confirm-panel');
+  const deleteResultPanel = document.getElementById('delete-result-panel');
+  const deleteSpotName = document.getElementById('delete-spot-name');
+  const deleteSpotId = document.getElementById('delete-spot-id');
+  const deleteSpotLocation = document.getElementById('delete-spot-location');
+  const deleteImpactQuizzes = document.getElementById('delete-impact-quizzes');
+  const deleteImpactBadgeUsers = document.getElementById('delete-impact-badge-users');
+  const deleteImpactQuizLogs = document.getElementById('delete-impact-quiz-logs');
+  const deleteExpectedName = document.getElementById('delete-expected-name');
+  const deleteConfirmNameInput = document.getElementById('delete-confirm-name-input');
+  const deleteErrorBox = document.getElementById('delete-error-box');
+  const deleteCancelBtn = document.getElementById('delete-cancel-btn');
+  const deleteExecuteBtn = document.getElementById('delete-execute-btn');
+  const deleteDoneName = document.getElementById('delete-done-name');
+  const deleteDoneQuizzes = document.getElementById('delete-done-quizzes');
+  const deleteDoneBadgeUsers = document.getElementById('delete-done-badge-users');
+  const deleteDoneQuizLogs = document.getElementById('delete-done-quiz-logs');
+  const deleteDoneBackBtn = document.getElementById('delete-done-back-btn');
 
   let pickerMap = null;
   let pickerMarker = null;
   let confirmMap = null;
   let confirmMarker = null;
   let uploadedBadgeImage = null;
+  let existingBadgeImage = null;
   let validatedPayload = null;
+
+  // モード・編集・削除状態
+  let mode = 'create'; // 'create' | 'edit'
+  let editingSpotId = null;
+  let editingSpotName = '';
+  let editingBadgeUrl = '';
+  let originalFieldValues = {};
+  let originalQuizExists = { 1: false, 2: false };
+  let badgeState = 'template'; // 'template' | 'uploaded' | 'existing'
+  let badgeDirty = true;
+  let deleteTarget = null;
+  let isListLoading = false;
 
   // 戻るボタン
   if (headerBackBtn) {
@@ -307,16 +388,38 @@
     ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
   }
 
+  function clearBadgeCanvas() {
+    if (!badgeCanvas) {
+      return;
+    }
+    const ctx = badgeCanvas.getContext('2d');
+    ctx.clearRect(0, 0, BADGE_SIZE, BADGE_SIZE);
+  }
+
   function refreshBadgePreview() {
-    if (uploadedBadgeImage) {
+    if (badgeState === 'uploaded' && uploadedBadgeImage) {
       drawUploadedBadge(uploadedBadgeImage);
+    } else if (badgeState === 'existing') {
+      if (existingBadgeImage) {
+        drawUploadedBadge(existingBadgeImage);
+      } else {
+        clearBadgeCanvas();
+      }
     } else {
       drawTemplateBadge();
     }
   }
 
-  inputName.addEventListener('input', refreshBadgePreview);
-  inputCategory.addEventListener('input', refreshBadgePreview);
+  inputName.addEventListener('input', function () {
+    if (badgeState === 'template') {
+      refreshBadgePreview();
+    }
+  });
+  inputCategory.addEventListener('input', function () {
+    if (badgeState === 'template') {
+      refreshBadgePreview();
+    }
+  });
 
   badgeUploadInput.addEventListener('change', function () {
     clearFieldError(badgeUploadInput, 'err-badge');
@@ -336,6 +439,8 @@
       const img = new Image();
       img.onload = function () {
         uploadedBadgeImage = img;
+        badgeState = 'uploaded';
+        badgeDirty = true;
         badgeResetBtn.classList.remove('hidden');
         badgeModeLabel.textContent = 'アップロード画像（512×512 PNG へ変換）';
         refreshBadgePreview();
@@ -355,6 +460,8 @@
   badgeResetBtn.addEventListener('click', function () {
     uploadedBadgeImage = null;
     badgeUploadInput.value = '';
+    badgeState = 'template';
+    badgeDirty = true;
     badgeResetBtn.classList.add('hidden');
     badgeModeLabel.textContent = 'テンプレート自動描画（512×512 PNG）';
     clearFieldError(badgeUploadInput, 'err-badge');
@@ -434,6 +541,48 @@
     formErrorSummary.classList.add('hidden');
   }
 
+  function isOriginallyEmpty(fieldKey) {
+    if (mode !== 'edit') {
+      return false;
+    }
+    const quizMatch = /^q([12])-/.exec(fieldKey);
+    if (quizMatch && !originalQuizExists[Number(quizMatch[1])]) {
+      return false;
+    }
+    if (!Object.prototype.hasOwnProperty.call(originalFieldValues, fieldKey)) {
+      return false;
+    }
+    const raw = originalFieldValues[fieldKey];
+    return raw === null || raw === undefined || String(raw).trim() === '';
+  }
+
+  function hideAllUnsetBadges() {
+    UNSET_BADGE_KEYS.forEach(function (key) {
+      const el = document.getElementById('unset-' + key);
+      if (el) {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
+  function updateUnsetBadges() {
+    if (mode !== 'edit') {
+      hideAllUnsetBadges();
+      return;
+    }
+    UNSET_BADGE_KEYS.forEach(function (key) {
+      const el = document.getElementById('unset-' + key);
+      if (!el) {
+        return;
+      }
+      if (isOriginallyEmpty(key)) {
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+  }
+
   function isValidHttpUrl(value) {
     if (!value || value.length > 500) {
       return false;
@@ -463,22 +612,38 @@
     }
 
     const name = inputName.value.trim();
-    if (!name || Array.from(name).length > 100) {
+    if (name === '') {
+      if (!isOriginallyEmpty('name')) {
+        recordError(inputName, 'err-name', 'スポット名称は1〜100文字で入力してください。');
+      }
+    } else if (Array.from(name).length > 100) {
       recordError(inputName, 'err-name', 'スポット名称は1〜100文字で入力してください。');
     }
 
     const category = inputCategory.value.trim();
-    if (!category || Array.from(category).length > 50) {
+    if (category === '') {
+      if (!isOriginallyEmpty('category')) {
+        recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
+      }
+    } else if (Array.from(category).length > 50) {
       recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
     }
 
     const prefecture = inputPrefecture.value.trim();
-    if (!prefecture || Array.from(prefecture).length > 20) {
+    if (prefecture === '') {
+      if (!isOriginallyEmpty('prefecture')) {
+        recordError(inputPrefecture, 'err-prefecture', '都道府県を選択してください。');
+      }
+    } else if (Array.from(prefecture).length > 20) {
       recordError(inputPrefecture, 'err-prefecture', '都道府県を選択してください。');
     }
 
     const city = inputCity.value.trim();
-    if (!city || Array.from(city).length > 50) {
+    if (city === '') {
+      if (!isOriginallyEmpty('city')) {
+        recordError(inputCity, 'err-city', '市区町村は1〜50文字で入力してください。');
+      }
+    } else if (Array.from(city).length > 50) {
       recordError(inputCity, 'err-city', '市区町村は1〜50文字で入力してください。');
     }
 
@@ -495,7 +660,7 @@
     }
 
     const description = inputDescription.value.trim();
-    if (!description) {
+    if (description === '' && !isOriginallyEmpty('description')) {
       recordError(inputDescription, 'err-description', '紹介文を入力してください。');
     }
 
@@ -503,7 +668,7 @@
     for (let q = 1; q <= 2; q++) {
       const qInput = document.getElementById('q' + q + '-question');
       const qText = qInput.value.trim();
-      if (!qText) {
+      if (qText === '' && !isOriginallyEmpty('q' + q + '-question')) {
         recordError(qInput, 'err-q' + q + '-question', '問題文を入力してください。');
       }
 
@@ -511,27 +676,43 @@
       for (let c = 1; c <= 4; c++) {
         const cInput = document.getElementById('q' + q + '-choice-' + c);
         const cVal = cInput.value.trim();
-        if (!cVal || Array.from(cVal).length > 255) {
+        if (cVal === '') {
+          if (!isOriginallyEmpty('q' + q + '-choice-' + c)) {
+            recordError(cInput, 'err-q' + q + '-choice-' + c, '選択肢' + c + 'は1〜255文字で入力してください。');
+          }
+        } else if (Array.from(cVal).length > 255) {
           recordError(cInput, 'err-q' + q + '-choice-' + c, '選択肢' + c + 'は1〜255文字で入力してください。');
         }
         choices['choice_' + c] = cVal;
       }
 
       const correctInput = document.getElementById('q' + q + '-correct');
-      const correctVal = Number(correctInput.value);
-      if (!Number.isInteger(correctVal) || correctVal < 1 || correctVal > 4) {
-        recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+      const correctRaw = correctInput.value.trim();
+      let correctVal = null;
+      if (correctRaw === '') {
+        if (!isOriginallyEmpty('q' + q + '-correct')) {
+          recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+        }
+      } else {
+        correctVal = Number(correctRaw);
+        if (!Number.isInteger(correctVal) || correctVal < 1 || correctVal > 4) {
+          recordError(correctInput, 'err-q' + q + '-correct', '正解の選択肢番号（1〜4）を選択してください。');
+        }
       }
 
       const expInput = document.getElementById('q' + q + '-explanation');
       const expVal = expInput.value.trim();
-      if (!expVal) {
+      if (expVal === '' && !isOriginallyEmpty('q' + q + '-explanation')) {
         recordError(expInput, 'err-q' + q + '-explanation', '解説を入力してください。');
       }
 
       const urlInput = document.getElementById('q' + q + '-source-url');
       const urlVal = urlInput.value.trim();
-      if (!isValidHttpUrl(urlVal)) {
+      if (urlVal === '') {
+        if (!isOriginallyEmpty('q' + q + '-source-url')) {
+          recordError(urlInput, 'err-q' + q + '-source-url', 'http:// または https:// で始まる500文字以内の有効なURLを入力してください。');
+        }
+      } else if (!isValidHttpUrl(urlVal)) {
         recordError(urlInput, 'err-q' + q + '-source-url', 'http:// または https:// で始まる500文字以内の有効なURLを入力してください。');
       }
 
@@ -612,14 +793,18 @@
 
       const urlWrap = document.createElement('p');
       urlWrap.className = 'text-xs text-slate-600 break-all';
-      urlWrap.textContent = '出典: ';
-      const anchor = document.createElement('a');
-      anchor.href = q.source_url;
-      anchor.target = '_blank';
-      anchor.rel = 'noopener noreferrer';
-      anchor.className = 'text-blue-700 underline hover:text-blue-900';
-      anchor.textContent = q.source_url;
-      urlWrap.appendChild(anchor);
+      if (q.source_url) {
+        urlWrap.textContent = '出典: ';
+        const anchor = document.createElement('a');
+        anchor.href = q.source_url;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.className = 'text-blue-700 underline hover:text-blue-900';
+        anchor.textContent = q.source_url;
+        urlWrap.appendChild(anchor);
+      } else {
+        urlWrap.textContent = '出典: 未設定';
+      }
       card.appendChild(urlWrap);
 
       confirmQuizzes.appendChild(card);
@@ -649,12 +834,158 @@
     }, 50);
   }
 
+  function updateTabState(activeTab) {
+    if (!tabCreate || !tabList) {
+      return;
+    }
+    if (activeTab === 'list') {
+      tabCreate.classList.remove('is-active');
+      tabCreate.setAttribute('aria-pressed', 'false');
+      tabList.classList.add('is-active');
+      tabList.setAttribute('aria-pressed', 'true');
+    } else {
+      tabList.classList.remove('is-active');
+      tabList.setAttribute('aria-pressed', 'false');
+      tabCreate.classList.add('is-active');
+      tabCreate.setAttribute('aria-pressed', 'true');
+    }
+  }
+
   function showView(target) {
     viewForm.classList.add('hidden');
     viewConfirm.classList.add('hidden');
     viewSuccess.classList.add('hidden');
+    if (viewList) {
+      viewList.classList.add('hidden');
+    }
+    if (viewDelete) {
+      viewDelete.classList.add('hidden');
+    }
+
     target.classList.remove('hidden');
+
+    if (target === viewList || target === viewDelete || mode === 'edit') {
+      updateTabState('list');
+    } else {
+      updateTabState('create');
+    }
+
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function applyModeCopy() {
+    if (mode === 'edit') {
+      if (editModeBanner) {
+        editModeBanner.classList.remove('hidden');
+      }
+      if (editModeSpotName) {
+        editModeSpotName.textContent = editingSpotName;
+      }
+      if (editModeSpotId) {
+        editModeSpotId.textContent = String(editingSpotId || '');
+      }
+      if (badgeCreateNote) {
+        badgeCreateNote.classList.add('hidden');
+      }
+      if (badgeEditNote) {
+        badgeEditNote.classList.remove('hidden');
+      }
+      if (confirmHeading) {
+        confirmHeading.textContent = '更新内容の確認';
+      }
+      if (confirmSubtitle) {
+        confirmSubtitle.textContent = '以下の内容でスポット・クイズ2問を更新します。';
+      }
+      if (confirmBadgeCaption) {
+        confirmBadgeCaption.textContent = badgeDirty ? '更新後のバッジ' : '現在のバッジ（変更なし）';
+      }
+      submitSpotBtn.textContent = 'この内容で更新する';
+      if (successHeading) {
+        successHeading.textContent = 'スポットを更新しました';
+      }
+      if (successSubtitle) {
+        successSubtitle.textContent = '変更内容がマップ・検索・スタンプ帳に反映されます。';
+      }
+      if (addAnotherBtn) {
+        addAnotherBtn.classList.add('hidden');
+      }
+      if (successToListBtn) {
+        successToListBtn.classList.remove('hidden');
+      }
+    } else {
+      if (editModeBanner) {
+        editModeBanner.classList.add('hidden');
+      }
+      if (badgeCreateNote) {
+        badgeCreateNote.classList.remove('hidden');
+      }
+      if (badgeEditNote) {
+        badgeEditNote.classList.add('hidden');
+      }
+      if (confirmHeading) {
+        confirmHeading.textContent = '登録内容の確認';
+      }
+      if (confirmSubtitle) {
+        confirmSubtitle.textContent = '以下の内容でスポット・クイズ2問・バッジを登録します。';
+      }
+      if (confirmBadgeCaption) {
+        confirmBadgeCaption.textContent = '登録バッジ';
+      }
+      submitSpotBtn.textContent = 'この内容で登録する';
+      if (successHeading) {
+        successHeading.textContent = 'スポットを登録しました';
+      }
+      if (successSubtitle) {
+        successSubtitle.textContent = 'マップ・検索・スタンプ帳に自動で反映されます。';
+      }
+      if (addAnotherBtn) {
+        addAnotherBtn.classList.remove('hidden');
+      }
+      if (successToListBtn) {
+        successToListBtn.classList.add('hidden');
+      }
+    }
+  }
+
+  function resetFormForCreate() {
+    mode = 'create';
+    editingSpotId = null;
+    editingSpotName = '';
+    editingBadgeUrl = '';
+    originalFieldValues = {};
+    originalQuizExists = { 1: false, 2: false };
+    uploadedBadgeImage = null;
+    existingBadgeImage = null;
+    validatedPayload = null;
+    badgeState = 'template';
+    badgeDirty = true;
+
+    form.reset();
+    inputLat.value = DEFAULT_LAT.toFixed(7);
+    inputLng.value = DEFAULT_LNG.toFixed(7);
+    badgeUploadInput.value = '';
+    badgeResetBtn.classList.add('hidden');
+    badgeModeLabel.textContent = 'テンプレート自動描画（512×512 PNG）';
+    clearAllErrors();
+    hideConfirmError();
+    hideAllUnsetBadges();
+    applyModeCopy();
+
+    if (pickerMarker && pickerMap) {
+      pickerMarker.setLatLng([DEFAULT_LAT, DEFAULT_LNG]);
+      pickerMap.setView([DEFAULT_LAT, DEFAULT_LNG], DEFAULT_ZOOM);
+    }
+    refreshBadgePreview();
+  }
+
+  function enterCreateMode() {
+    resetFormForCreate();
+    showView(viewForm);
+    if (pickerMap) {
+      window.setTimeout(function () {
+        pickerMap.invalidateSize();
+      }, 50);
+    }
   }
 
   function hideConfirmError() {
@@ -665,7 +996,8 @@
   }
 
   function showConfirmError(message, errors) {
-    confirmErrorMessage.textContent = message || '登録に失敗しました。';
+    const fallbackMsg = mode === 'edit' ? '更新に失敗しました。' : '登録に失敗しました。';
+    confirmErrorMessage.textContent = message || fallbackMsg;
     confirmErrorList.textContent = '';
     if (Array.isArray(errors) && errors.length > 0) {
       errors.forEach(function (err) {
@@ -680,6 +1012,560 @@
     confirmErrorBox.classList.remove('hidden');
   }
 
+  function hideListError() {
+    if (!listErrorBox) {
+      return;
+    }
+    listErrorBox.textContent = '';
+    listErrorBox.classList.add('hidden');
+  }
+
+  function showListError(message) {
+    if (!listErrorBox) {
+      return;
+    }
+    listErrorBox.textContent = message || 'スポット一覧の読み込みに失敗しました。';
+    listErrorBox.classList.remove('hidden');
+  }
+
+  function setSelectValueWithFallback(selectEl, value) {
+    const targetVal = value || '';
+    if (!targetVal) {
+      selectEl.value = '';
+      return;
+    }
+    let found = false;
+    for (let i = 0; i < selectEl.options.length; i++) {
+      if (selectEl.options[i].value === targetVal) {
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      const opt = document.createElement('option');
+      opt.value = targetVal;
+      opt.textContent = targetVal;
+      selectEl.appendChild(opt);
+    }
+    selectEl.value = targetVal;
+  }
+
+  function loadExistingBadgeToCanvas(badgeUrl) {
+    existingBadgeImage = null;
+    clearBadgeCanvas();
+
+    if (!badgeUrl) {
+      badgeModeLabel.textContent = '現在のバッジ画像（未設定）';
+      return;
+    }
+
+    const cacheBustUrl = badgeUrl + (badgeUrl.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+    const img = new Image();
+    img.onload = function () {
+      if (mode !== 'edit' || badgeState !== 'existing') {
+        return;
+      }
+      existingBadgeImage = img;
+      badgeModeLabel.textContent = '現在のバッジ画像';
+      refreshBadgePreview();
+    };
+    img.onerror = function () {
+      if (mode !== 'edit' || badgeState !== 'existing') {
+        return;
+      }
+      existingBadgeImage = null;
+      clearBadgeCanvas();
+      badgeModeLabel.textContent = '現在のバッジ画像（プレビュー読込不可）';
+    };
+    img.src = cacheBustUrl;
+  }
+
+  async function startEditSpot(spotId) {
+    hideListError();
+
+    try {
+      const res = await fetch('api/admin/get_spot.php?id=' + encodeURIComponent(String(spotId)), {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = null;
+      }
+
+      if (!res.ok || !data || data.status !== 'ok' || !data.spot) {
+        const msg = (data && data.message) ? data.message : 'スポット情報の取得に失敗しました（HTTP ' + res.status + '）。';
+        showListError(msg);
+        return;
+      }
+
+      const spot = data.spot;
+      const quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+
+      mode = 'edit';
+      editingSpotId = Number(spot.id);
+      editingSpotName = String(spot.name || '');
+      editingBadgeUrl = String(spot.badge_image_url || '');
+      uploadedBadgeImage = null;
+      validatedPayload = null;
+      badgeState = 'existing';
+      badgeDirty = false;
+
+      clearAllErrors();
+      hideConfirmError();
+      badgeUploadInput.value = '';
+      badgeResetBtn.classList.remove('hidden');
+      badgeModeLabel.textContent = '現在のバッジ画像';
+
+      inputName.value = String(spot.name ?? '');
+      inputCategory.value = String(spot.category ?? '');
+      setSelectValueWithFallback(inputPrefecture, String(spot.prefecture ?? ''));
+      inputCity.value = String(spot.city ?? '');
+
+      const lat = Number(spot.latitude);
+      const lng = Number(spot.longitude);
+      const validLat = Number.isFinite(lat) ? lat : DEFAULT_LAT;
+      const validLng = Number.isFinite(lng) ? lng : DEFAULT_LNG;
+      inputLat.value = validLat.toFixed(7);
+      inputLng.value = validLng.toFixed(7);
+      inputDescription.value = String(spot.description ?? '');
+
+      originalFieldValues = {
+        name: String(spot.name ?? ''),
+        category: String(spot.category ?? ''),
+        prefecture: String(spot.prefecture ?? ''),
+        city: String(spot.city ?? ''),
+        description: String(spot.description ?? ''),
+      };
+      originalQuizExists = { 1: false, 2: false };
+
+      const quizByOrder = {};
+      quizzes.forEach(function (q, idx) {
+        const order = Number(q.question_order) || (idx + 1);
+        if (!quizByOrder[order]) {
+          quizByOrder[order] = q;
+        }
+      });
+
+      for (let qNum = 1; qNum <= 2; qNum++) {
+        const hasExistingRow = Boolean(quizByOrder[qNum]);
+        originalQuizExists[qNum] = hasExistingRow;
+        const item = quizByOrder[qNum] || quizzes[qNum - 1] || {};
+
+        const qTextVal = String(item.question_text ?? '');
+        document.getElementById('q' + qNum + '-question').value = qTextVal;
+        originalFieldValues['q' + qNum + '-question'] = hasExistingRow ? qTextVal : '';
+
+        for (let c = 1; c <= 4; c++) {
+          const choiceVal = String(item['choice_' + c] ?? '');
+          document.getElementById('q' + qNum + '-choice-' + c).value = choiceVal;
+          originalFieldValues['q' + qNum + '-choice-' + c] = hasExistingRow ? choiceVal : '';
+        }
+
+        const correctVal = Number(item.correct_choice);
+        const correctStr = (Number.isInteger(correctVal) && correctVal >= 1 && correctVal <= 4) ? String(correctVal) : '';
+        document.getElementById('q' + qNum + '-correct').value = correctStr;
+        originalFieldValues['q' + qNum + '-correct'] = hasExistingRow ? correctStr : '';
+
+        const sourceUrlVal = String(item.source_url ?? '');
+        document.getElementById('q' + qNum + '-source-url').value = sourceUrlVal;
+        originalFieldValues['q' + qNum + '-source-url'] = hasExistingRow ? sourceUrlVal : '';
+
+        const explanationVal = String(item.explanation ?? '');
+        document.getElementById('q' + qNum + '-explanation').value = explanationVal;
+        originalFieldValues['q' + qNum + '-explanation'] = hasExistingRow ? explanationVal : '';
+      }
+
+      updateUnsetBadges();
+
+      if (pickerMarker && pickerMap) {
+        pickerMarker.setLatLng([validLat, validLng]);
+        pickerMap.setView([validLat, validLng], 15);
+      }
+
+      applyModeCopy();
+      loadExistingBadgeToCanvas(editingBadgeUrl);
+      showView(viewForm);
+      if (pickerMap) {
+        window.setTimeout(function () {
+          pickerMap.invalidateSize();
+        }, 50);
+      }
+    } catch (err) {
+      showListError(err && err.message ? err.message : '通信エラーが発生しました。');
+    }
+  }
+
+  function renderSpotList(spots) {
+    if (!spotListContainer) {
+      return;
+    }
+    spotListContainer.textContent = '';
+
+    if (listCountBadge) {
+      listCountBadge.textContent = String(spots.length) + '件';
+    }
+
+    if (spots.length === 0) {
+      if (listEmpty) {
+        listEmpty.classList.remove('hidden');
+      }
+      return;
+    }
+
+    if (listEmpty) {
+      listEmpty.classList.add('hidden');
+    }
+
+    const cacheBust = Date.now();
+    spots.forEach(function (spot) {
+      const row = document.createElement('div');
+      row.className = 'spot-list-row';
+
+      const left = document.createElement('div');
+      left.className = 'flex items-center gap-3.5 min-w-0 flex-1';
+
+      if (spot.badge_image_url) {
+        const thumb = document.createElement('img');
+        thumb.src = spot.badge_image_url + (spot.badge_image_url.indexOf('?') === -1 ? '?' : '&') + 't=' + cacheBust;
+        thumb.alt = (spot.name || 'スポット') + ' バッジ';
+        thumb.className = 'spot-list-thumb';
+        thumb.loading = 'lazy';
+        left.appendChild(thumb);
+      } else {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'spot-list-thumb flex items-center justify-center text-xs font-semibold text-slate-400';
+        placeholder.textContent = 'NO IMG';
+        left.appendChild(placeholder);
+      }
+
+      const meta = document.createElement('div');
+      meta.className = 'min-w-0 flex-1 space-y-1';
+
+      const titleLine = document.createElement('div');
+      titleLine.className = 'flex flex-wrap items-center gap-2';
+
+      const idSpan = document.createElement('span');
+      idSpan.className = 'inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-bold';
+      idSpan.textContent = '#' + String(spot.id);
+      titleLine.appendChild(idSpan);
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'font-bold text-slate-900 text-sm sm:text-base break-words';
+      nameEl.textContent = spot.name || '';
+      titleLine.appendChild(nameEl);
+
+      if (spot.category) {
+        const catSpan = document.createElement('span');
+        catSpan.className = 'inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-xs font-medium';
+        catSpan.textContent = spot.category;
+        titleLine.appendChild(catSpan);
+      }
+
+      meta.appendChild(titleLine);
+
+      const subLine = document.createElement('div');
+      subLine.className = 'flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500';
+
+      const locSpan = document.createElement('span');
+      locSpan.textContent = ((spot.prefecture || '') + ' ' + (spot.city || '')).trim() || '所在地未設定';
+      subLine.appendChild(locSpan);
+
+      const quizSpan = document.createElement('span');
+      quizSpan.textContent = 'クイズ ' + String(spot.quiz_count ?? 0) + '問';
+      subLine.appendChild(quizSpan);
+
+      const badgeUserSpan = document.createElement('span');
+      badgeUserSpan.textContent = '獲得ユーザー ' + String(spot.badge_user_count ?? 0) + '人';
+      subLine.appendChild(badgeUserSpan);
+
+      meta.appendChild(subLine);
+      left.appendChild(meta);
+
+      const actions = document.createElement('div');
+      actions.className = 'flex items-center gap-2 shrink-0 justify-end';
+
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold transition-colors cursor-pointer';
+      editBtn.textContent = '編集';
+      editBtn.addEventListener('click', function () {
+        startEditSpot(spot.id);
+      });
+      actions.appendChild(editBtn);
+
+      const deleteBtn = document.createElement('button');
+      deleteBtn.type = 'button';
+      deleteBtn.className = 'px-3.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition-colors cursor-pointer';
+      deleteBtn.textContent = '削除';
+      deleteBtn.addEventListener('click', function () {
+        startDeleteSpot(spot.id);
+      });
+      actions.appendChild(deleteBtn);
+
+      row.appendChild(left);
+      row.appendChild(actions);
+      spotListContainer.appendChild(row);
+    });
+  }
+
+  async function loadSpotList() {
+    if (isListLoading || !viewList) {
+      return;
+    }
+    isListLoading = true;
+    hideListError();
+    if (listEmpty) {
+      listEmpty.classList.add('hidden');
+    }
+    if (listLoading) {
+      listLoading.classList.remove('hidden');
+    }
+    if (reloadListBtn) {
+      reloadListBtn.disabled = true;
+    }
+    if (spotListContainer) {
+      spotListContainer.textContent = '';
+    }
+
+    try {
+      const res = await fetch('api/admin/list_spots.php', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = null;
+      }
+
+      if (!res.ok || !data || data.status !== 'ok' || !Array.isArray(data.spots)) {
+        const msg = (data && data.message) ? data.message : 'スポット一覧の取得に失敗しました（HTTP ' + res.status + '）。';
+        showListError(msg);
+        return;
+      }
+
+      renderSpotList(data.spots);
+    } catch (err) {
+      showListError(err && err.message ? err.message : '通信エラーが発生しました。');
+    } finally {
+      isListLoading = false;
+      if (listLoading) {
+        listLoading.classList.add('hidden');
+      }
+      if (reloadListBtn) {
+        reloadListBtn.disabled = false;
+      }
+    }
+  }
+
+  function openListView() {
+    mode = 'create';
+    editingSpotId = null;
+    editingSpotName = '';
+    editingBadgeUrl = '';
+    originalFieldValues = {};
+    originalQuizExists = { 1: false, 2: false };
+    hideAllUnsetBadges();
+    applyModeCopy();
+    showView(viewList);
+    loadSpotList();
+  }
+
+  function hideDeleteError() {
+    if (!deleteErrorBox) {
+      return;
+    }
+    deleteErrorBox.textContent = '';
+    deleteErrorBox.classList.add('hidden');
+  }
+
+  function showDeleteError(message) {
+    if (!deleteErrorBox) {
+      return;
+    }
+    deleteErrorBox.textContent = message || 'スポットの削除に失敗しました。';
+    deleteErrorBox.classList.remove('hidden');
+  }
+
+  async function startDeleteSpot(spotId) {
+    hideListError();
+    hideDeleteError();
+
+    try {
+      const res = await fetch('api/admin/get_spot.php?id=' + encodeURIComponent(String(spotId)), {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        data = null;
+      }
+
+      if (!res.ok || !data || data.status !== 'ok' || !data.spot) {
+        const msg = (data && data.message) ? data.message : '削除対象スポットの情報取得に失敗しました（HTTP ' + res.status + '）。';
+        showListError(msg);
+        return;
+      }
+
+      const spot = data.spot;
+      const quizzes = Array.isArray(data.quizzes) ? data.quizzes : [];
+      const impact = data.impact || {};
+
+      deleteTarget = {
+        id: Number(spot.id),
+        name: String(spot.name || ''),
+      };
+
+      deleteSpotName.textContent = deleteTarget.name;
+      deleteSpotId.textContent = String(deleteTarget.id);
+      deleteSpotLocation.textContent = ((spot.prefecture || '') + ' ' + (spot.city || '')).trim() || '未設定';
+      deleteImpactQuizzes.textContent = String(quizzes.length) + ' 問';
+      deleteImpactBadgeUsers.textContent = String(impact.badge_user_count ?? 0) + ' 人';
+      deleteImpactQuizLogs.textContent = String(impact.quiz_log_count ?? 0) + ' 件';
+      deleteExpectedName.textContent = deleteTarget.name;
+
+      deleteConfirmNameInput.value = '';
+      deleteExecuteBtn.disabled = true;
+      deleteCancelBtn.disabled = false;
+
+      deleteConfirmPanel.classList.remove('hidden');
+      deleteResultPanel.classList.add('hidden');
+
+      showView(viewDelete);
+    } catch (err) {
+      showListError(err && err.message ? err.message : '通信エラーが発生しました。');
+    }
+  }
+
+  if (tabCreate) {
+    tabCreate.addEventListener('click', function () {
+      enterCreateMode();
+    });
+  }
+
+  if (tabList) {
+    tabList.addEventListener('click', function () {
+      openListView();
+    });
+  }
+
+  if (cancelEditBtn) {
+    cancelEditBtn.addEventListener('click', function () {
+      openListView();
+    });
+  }
+
+  if (reloadListBtn) {
+    reloadListBtn.addEventListener('click', function () {
+      loadSpotList();
+    });
+  }
+
+  if (successToListBtn) {
+    successToListBtn.addEventListener('click', function () {
+      openListView();
+    });
+  }
+
+  if (deleteConfirmNameInput) {
+    deleteConfirmNameInput.addEventListener('input', function () {
+      if (!deleteTarget) {
+        deleteExecuteBtn.disabled = true;
+        return;
+      }
+      deleteExecuteBtn.disabled = (deleteConfirmNameInput.value.trim() !== deleteTarget.name);
+    });
+  }
+
+  if (deleteCancelBtn) {
+    deleteCancelBtn.addEventListener('click', function () {
+      deleteTarget = null;
+      openListView();
+    });
+  }
+
+  if (deleteDoneBackBtn) {
+    deleteDoneBackBtn.addEventListener('click', function () {
+      deleteTarget = null;
+      openListView();
+    });
+  }
+
+  if (deleteExecuteBtn) {
+    deleteExecuteBtn.addEventListener('click', async function () {
+      if (!deleteTarget) {
+        return;
+      }
+      const confirmInput = deleteConfirmNameInput.value.trim();
+      if (confirmInput !== deleteTarget.name) {
+        showDeleteError('確認のため、スポット名称を正確に入力してください。');
+        return;
+      }
+
+      hideDeleteError();
+      deleteExecuteBtn.disabled = true;
+      deleteCancelBtn.disabled = true;
+      const originalLabel = deleteExecuteBtn.textContent;
+      deleteExecuteBtn.textContent = '削除中...';
+
+      try {
+        const formData = new FormData();
+        formData.append('spot_id', String(deleteTarget.id));
+        formData.append('confirm_name', confirmInput);
+
+        const res = await fetch('api/admin/delete_spot.php', {
+          method: 'POST',
+          body: formData,
+          credentials: 'same-origin',
+        });
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch (_) {
+          data = null;
+        }
+
+        if (!res.ok || !data || data.status !== 'ok') {
+          const msg = (data && data.message) ? data.message : 'スポットの削除に失敗しました（HTTP ' + res.status + '）。';
+          showDeleteError(msg);
+          deleteExecuteBtn.disabled = (deleteConfirmNameInput.value.trim() !== deleteTarget.name);
+          return;
+        }
+
+        const deleted = data.deleted || {};
+        deleteDoneName.textContent = deleteTarget.name + '（ID: ' + String(data.spot_id) + '）';
+        deleteDoneQuizzes.textContent = String(deleted.quizzes ?? 0);
+        deleteDoneBadgeUsers.textContent = String(deleted.badge_users ?? 0);
+        deleteDoneQuizLogs.textContent = String(deleted.quiz_logs ?? 0);
+
+        deleteConfirmPanel.classList.add('hidden');
+        deleteResultPanel.classList.remove('hidden');
+        deleteTarget = null;
+      } catch (err) {
+        showDeleteError(err && err.message ? err.message : '通信エラーが発生しました。');
+        if (deleteTarget) {
+          deleteExecuteBtn.disabled = (deleteConfirmNameInput.value.trim() !== deleteTarget.name);
+        }
+      } finally {
+        deleteCancelBtn.disabled = false;
+        deleteExecuteBtn.textContent = originalLabel;
+      }
+    });
+  }
+
   form.addEventListener('submit', function (ev) {
     ev.preventDefault();
     const payload = validateForm();
@@ -689,13 +1575,20 @@
 
     validatedPayload = payload;
     hideConfirmError();
+    applyModeCopy();
 
     confirmName.textContent = payload.name;
     confirmCategory.textContent = payload.category;
     confirmLocation.textContent = payload.prefecture + ' ' + payload.city;
     confirmCoords.textContent = payload.latitude + ', ' + payload.longitude;
     confirmDescription.textContent = payload.description;
-    confirmBadgeImg.src = badgeCanvas.toDataURL('image/png');
+
+    if (mode === 'edit' && !badgeDirty && !existingBadgeImage && editingBadgeUrl) {
+      confirmBadgeImg.src = editingBadgeUrl + (editingBadgeUrl.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+    } else {
+      confirmBadgeImg.src = badgeCanvas.toDataURL('image/png');
+    }
+
     renderConfirmQuizzes(payload.quizzes);
 
     showView(viewConfirm);
@@ -721,11 +1614,13 @@
     submitSpotBtn.disabled = true;
     backToFormBtn.disabled = true;
     const originalLabel = submitSpotBtn.textContent;
-    submitSpotBtn.textContent = '登録中...';
+    submitSpotBtn.textContent = mode === 'edit' ? '更新中...' : '登録中...';
 
     try {
-      const badgeBlob = await exportBadgePngBlob();
       const formData = new FormData();
+      if (mode === 'edit') {
+        formData.append('spot_id', String(editingSpotId));
+      }
       formData.append('name', validatedPayload.name);
       formData.append('category', validatedPayload.category);
       formData.append('prefecture', validatedPayload.prefecture);
@@ -734,9 +1629,14 @@
       formData.append('longitude', validatedPayload.longitude);
       formData.append('description', validatedPayload.description);
       formData.append('quizzes', JSON.stringify(validatedPayload.quizzes));
-      formData.append('badge_image', badgeBlob, 'badge.png');
 
-      const res = await fetch('api/admin/create_spot.php', {
+      if (mode === 'create' || badgeDirty) {
+        const badgeBlob = await exportBadgePngBlob();
+        formData.append('badge_image', badgeBlob, 'badge.png');
+      }
+
+      const endpoint = mode === 'edit' ? 'api/admin/update_spot.php' : 'api/admin/create_spot.php';
+      const res = await fetch(endpoint, {
         method: 'POST',
         body: formData,
         credentials: 'same-origin',
@@ -750,7 +1650,8 @@
       }
 
       if (!res.ok || !data || data.status !== 'ok') {
-        const msg = (data && data.message) ? data.message : '登録に失敗しました（HTTP ' + res.status + '）。';
+        const fallbackErr = mode === 'edit' ? '更新に失敗しました' : '登録に失敗しました';
+        const msg = (data && data.message) ? data.message : fallbackErr + '（HTTP ' + res.status + '）。';
         const errs = (data && Array.isArray(data.errors)) ? data.errors : null;
         showConfirmError(msg, errs);
         return;
@@ -758,7 +1659,13 @@
 
       successSpotId.textContent = String(data.spot_id);
       successSpotName.textContent = validatedPayload.name;
-      successBadgeImg.src = badgeCanvas.toDataURL('image/png');
+      if (mode === 'edit' && !badgeDirty && !existingBadgeImage && editingBadgeUrl) {
+        successBadgeImg.src = editingBadgeUrl + (editingBadgeUrl.indexOf('?') === -1 ? '?' : '&') + 't=' + Date.now();
+      } else {
+        successBadgeImg.src = badgeCanvas.toDataURL('image/png');
+      }
+
+      applyModeCopy();
       showView(viewSuccess);
     } catch (err) {
       showConfirmError(err && err.message ? err.message : '通信エラーが発生しました。');
@@ -770,28 +1677,10 @@
   });
 
   addAnotherBtn.addEventListener('click', function () {
-    form.reset();
-    inputLat.value = DEFAULT_LAT.toFixed(7);
-    inputLng.value = DEFAULT_LNG.toFixed(7);
-    uploadedBadgeImage = null;
-    validatedPayload = null;
-    badgeResetBtn.classList.add('hidden');
-    badgeModeLabel.textContent = 'テンプレート自動描画（512×512 PNG）';
-    clearAllErrors();
-    hideConfirmError();
-    if (pickerMarker && pickerMap) {
-      pickerMarker.setLatLng([DEFAULT_LAT, DEFAULT_LNG]);
-      pickerMap.setView([DEFAULT_LAT, DEFAULT_LNG], DEFAULT_ZOOM);
-    }
-    refreshBadgePreview();
-    showView(viewForm);
-    if (pickerMap) {
-      window.setTimeout(function () {
-        pickerMap.invalidateSize();
-      }, 50);
-    }
+    enterCreateMode();
   });
 
   initPickerMap();
+  applyModeCopy();
   refreshBadgePreview();
 })();

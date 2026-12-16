@@ -59,20 +59,12 @@ function spotAdminNotFoundPage(): void
 
 /**
  * セッションと DB からログインユーザーを検証し、管理許可リストに含まれるユーザー行を返す。
+ * 許可されていない場合は null を返す（exit しない）。
  *
- * @param bool $htmlNotFound true の場合は許可外時にデザイン済み 404 ページを返す（ブラウザ向けページ用）。
- *                           false（既定）の場合は従来どおり 404 JSON を返す（API 用）。
- * @return array{id: int, name: string, email: string}
+ * @return array{id: int, name: string, email: string}|null
  */
-function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
+function findSpotAdminUser(PDO $pdo): ?array
 {
-    $notFound = static function () use ($htmlNotFound): void {
-        if ($htmlNotFound) {
-            spotAdminNotFoundPage();
-        }
-        spotAdminNotFound();
-    };
-
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
     }
@@ -110,7 +102,7 @@ function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
     }
 
     if ($email === '') {
-        $notFound();
+        return null;
     }
 
     // DB 上のメールアドレスを正として再検索
@@ -118,12 +110,12 @@ function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
     $stmtUser->execute([':email' => $email]);
     $userRow = $stmtUser->fetch();
     if (!$userRow || !isset($userRow['id'], $userRow['email'])) {
-        $notFound();
+        return null;
     }
 
     $dbEmail = strtolower(trim((string)$userRow['email']));
     if ($dbEmail === '') {
-        $notFound();
+        return null;
     }
 
     $config = spotAdminConfig();
@@ -138,7 +130,7 @@ function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
     }
 
     if (!in_array($dbEmail, $allowedEmails, true)) {
-        $notFound();
+        return null;
     }
 
     return [
@@ -146,4 +138,24 @@ function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
         'name' => (string)($userRow['name'] ?? ''),
         'email' => (string)$userRow['email'],
     ];
+}
+
+/**
+ * セッションと DB からログインユーザーを検証し、管理許可リストに含まれるユーザー行を返す。
+ *
+ * @param bool $htmlNotFound true の場合は許可外時にデザイン済み 404 ページを返す（ブラウザ向けページ用）。
+ *                           false（既定）の場合は従来どおり 404 JSON を返す（API 用）。
+ * @return array{id: int, name: string, email: string}
+ */
+function requireSpotAdminUser(PDO $pdo, bool $htmlNotFound = false): array
+{
+    $user = findSpotAdminUser($pdo);
+    if ($user === null) {
+        if ($htmlNotFound) {
+            spotAdminNotFoundPage();
+        }
+        spotAdminNotFound();
+    }
+
+    return $user;
 }

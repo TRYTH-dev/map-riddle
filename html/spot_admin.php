@@ -32,7 +32,7 @@ $prefectures = [
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>スポット追加（管理用） - 観コレ</title>
+  <title>スポット管理（管理用） - 観コレ</title>
   <link rel="icon" href="../ico/ico.png?v=1" />
   <link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
 
@@ -42,7 +42,7 @@ $prefectures = [
   <!-- Leaflet 1.9.4 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <link rel="stylesheet" href="css/admin/spot_admin.css">
+  <link rel="stylesheet" href="css/admin/spot_admin.css?v=3">
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
@@ -59,7 +59,7 @@ $prefectures = [
           <polyline points="15 18 9 12 15 6"></polyline>
         </svg>
       </button>
-      <h1 class="font-bold text-base text-slate-900 tracking-tight truncate">スポット追加（管理用）</h1>
+      <h1 class="font-bold text-base text-slate-900 tracking-tight truncate">スポット管理（管理用）</h1>
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
@@ -69,10 +69,33 @@ $prefectures = [
     </div>
   </header>
 
-  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8">
+  <main class="flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:px-6 sm:py-8 space-y-6">
 
-    <!-- 1. 入力フォーム画面 -->
+    <!-- モード切替タブ -->
+    <nav class="admin-tabs" aria-label="スポット管理メニュー">
+      <button id="tab-create" type="button" class="admin-tab-btn is-active" aria-pressed="true">
+        新規追加
+      </button>
+      <button id="tab-list" type="button" class="admin-tab-btn" aria-pressed="false">
+        スポット一覧
+      </button>
+    </nav>
+
+    <!-- 1. 入力フォーム画面（新規追加・編集兼用） -->
     <section id="view-form" class="space-y-6">
+      <div id="edit-mode-banner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div class="text-sm text-amber-950">
+          スポット編集中：<span id="edit-mode-spot-name" class="font-bold"></span>（ID: <span id="edit-mode-spot-id" class="font-mono font-bold"></span>）
+        </div>
+        <button
+          id="cancel-edit-btn"
+          type="button"
+          class="px-3.5 py-1.5 rounded-lg border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-900 text-xs font-semibold transition-colors cursor-pointer self-start sm:self-auto"
+        >
+          編集をやめて一覧へ戻る
+        </button>
+      </div>
+
       <form id="spot-admin-form" novalidate class="space-y-6">
 
         <!-- スポット情報カード -->
@@ -88,7 +111,7 @@ $prefectures = [
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="spot-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                スポット名称 <span class="text-rose-600">*</span>
+                スポット名称 <span class="text-rose-600">*</span><span id="unset-name" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-name"
@@ -104,7 +127,7 @@ $prefectures = [
 
             <div>
               <label for="spot-category" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                カテゴリ <span class="text-rose-600">*</span>
+                カテゴリ <span class="text-rose-600">*</span><span id="unset-category" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-category"
@@ -120,7 +143,7 @@ $prefectures = [
 
             <div>
               <label for="spot-prefecture" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                都道府県 <span class="text-rose-600">*</span>
+                都道府県 <span class="text-rose-600">*</span><span id="unset-prefecture" class="unset-badge hidden">未設定</span>
               </label>
               <select id="spot-prefecture" name="prefecture" required class="field-input bg-white">
                 <option value="">選択してください</option>
@@ -133,7 +156,7 @@ $prefectures = [
 
             <div>
               <label for="spot-city" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                市区町村 <span class="text-rose-600">*</span>
+                市区町村 <span class="text-rose-600">*</span><span id="unset-city" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="spot-city"
@@ -194,7 +217,7 @@ $prefectures = [
 
           <div>
             <label for="spot-description" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              紹介文 <span class="text-rose-600">*</span>
+              紹介文 <span class="text-rose-600">*</span><span id="unset-description" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="spot-description"
@@ -222,7 +245,7 @@ $prefectures = [
 
           <div>
             <label for="q<?= $q ?>-question" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              問題文 <span class="text-rose-600">*</span>
+              問題文 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-question" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="q<?= $q ?>-question"
@@ -238,7 +261,7 @@ $prefectures = [
             <?php for ($c = 1; $c <= 4; $c++): ?>
             <div>
               <label for="q<?= $q ?>-choice-<?= $c ?>" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                選択肢<?= $c ?> <span class="text-rose-600">*</span>
+                選択肢<?= $c ?> <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-choice-<?= $c ?>" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="q<?= $q ?>-choice-<?= $c ?>"
@@ -256,7 +279,7 @@ $prefectures = [
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="q<?= $q ?>-correct" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                正解の選択肢番号 <span class="text-rose-600">*</span>
+                正解の選択肢番号 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-correct" class="unset-badge hidden">未設定</span>
               </label>
               <select id="q<?= $q ?>-correct" required class="field-input bg-white">
                 <option value="">選択してください</option>
@@ -270,7 +293,7 @@ $prefectures = [
 
             <div>
               <label for="q<?= $q ?>-source-url" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                出典URL <span class="text-rose-600">*</span>
+                出典URL <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-source-url" class="unset-badge hidden">未設定</span>
               </label>
               <input
                 id="q<?= $q ?>-source-url"
@@ -286,7 +309,7 @@ $prefectures = [
 
           <div>
             <label for="q<?= $q ?>-explanation" class="block text-sm font-semibold text-slate-700 mb-1.5">
-              解説 <span class="text-rose-600">*</span>
+              解説 <span class="text-rose-600">*</span><span id="unset-q<?= $q ?>-explanation" class="unset-badge hidden">未設定</span>
             </label>
             <textarea
               id="q<?= $q ?>-explanation"
@@ -340,8 +363,11 @@ $prefectures = [
                 <span id="badge-mode-label" class="text-xs font-medium text-slate-500">テンプレート自動描画（512×512 PNG）</span>
               </div>
 
-              <p class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
+              <p id="badge-create-note" class="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 leading-relaxed">
                 自動生成はテンプレートの仮バッジです。後から差し替えできます
+              </p>
+              <p id="badge-edit-note" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 leading-relaxed">
+                名称を変更してもバッジ画像は自動では変わりません。作り直す場合は「テンプレートに戻す」を押すか画像をアップロードしてください。
               </p>
             </div>
           </div>
@@ -368,8 +394,8 @@ $prefectures = [
     <section id="view-confirm" class="hidden space-y-6">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
         <div class="border-b border-slate-100 pb-3">
-          <h2 class="text-lg font-bold text-slate-900">登録内容の確認</h2>
-          <p class="text-xs text-slate-500 mt-1">以下の内容でスポット・クイズ2問・バッジを登録します。</p>
+          <h2 id="confirm-heading" class="text-lg font-bold text-slate-900">登録内容の確認</h2>
+          <p id="confirm-subtitle" class="text-xs text-slate-500 mt-1">以下の内容でスポット・クイズ2問・バッジを登録します。</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
@@ -399,7 +425,7 @@ $prefectures = [
           </div>
 
           <div class="flex flex-col items-center gap-2">
-            <span class="text-xs font-semibold text-slate-600">登録バッジ</span>
+            <span id="confirm-badge-caption" class="text-xs font-semibold text-slate-600">登録バッジ</span>
             <div class="badge-preview-frame rounded-2xl border border-slate-200 p-3">
               <img id="confirm-badge-img" src="" alt="登録バッジプレビュー" class="w-40 h-40 object-contain block">
             </div>
@@ -447,8 +473,8 @@ $prefectures = [
         </div>
 
         <div class="space-y-1">
-          <h2 class="text-xl font-bold text-slate-900">スポットを登録しました</h2>
-          <p class="text-sm text-slate-600">マップ・検索・スタンプ帳に自動で反映されます。</p>
+          <h2 id="success-heading" class="text-xl font-bold text-slate-900">スポットを登録しました</h2>
+          <p id="success-subtitle" class="text-sm text-slate-600">マップ・検索・スタンプ帳に自動で反映されます。</p>
         </div>
 
         <div class="inline-flex flex-col items-center gap-3 bg-slate-50 border border-slate-200 rounded-2xl px-6 py-4">
@@ -473,12 +499,146 @@ $prefectures = [
           >
             続けて別のスポットを追加
           </button>
+          <button
+            id="success-to-list-btn"
+            type="button"
+            class="hidden w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+          >
+            一覧へ戻る
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. スポット一覧画面（編集・削除） -->
+    <section id="view-list" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-base font-bold text-slate-900">スポット一覧（編集・削除）</h2>
+            <span id="list-count-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs font-semibold">0件</span>
+          </div>
+          <button
+            id="reload-list-btn"
+            type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            再読み込み
+          </button>
+        </div>
+
+        <div id="list-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium"></div>
+
+        <div id="list-loading" class="hidden py-10 text-center text-sm text-slate-500">
+          スポット一覧を読み込んでいます...
+        </div>
+
+        <div id="list-empty" class="hidden py-10 text-center text-sm text-slate-500">
+          登録されているスポットはありません。
+        </div>
+
+        <div id="spot-list-container" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- 5. スポット削除確認画面 -->
+    <section id="view-delete" class="hidden space-y-6">
+      <div id="delete-confirm-panel" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-5">
+        <div class="border-b border-slate-100 pb-3">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 text-xs font-bold mb-2">削除確認</span>
+          <h2 id="delete-spot-name" class="text-2xl font-extrabold text-slate-900 break-words"></h2>
+        </div>
+
+        <dl class="divide-y divide-slate-100 border border-slate-200 rounded-xl overflow-hidden text-sm">
+          <div class="grid grid-cols-3 px-4 py-2.5 bg-slate-50/50">
+            <dt class="font-semibold text-slate-600">スポットID</dt>
+            <dd id="delete-spot-id" class="col-span-2 font-mono font-bold text-slate-900"></dd>
+          </div>
+          <div class="grid grid-cols-3 px-4 py-2.5">
+            <dt class="font-semibold text-slate-600">所在地</dt>
+            <dd id="delete-spot-location" class="col-span-2 text-slate-800 break-words"></dd>
+          </div>
+          <div class="grid grid-cols-3 px-4 py-2.5 bg-slate-50/50">
+            <dt class="font-semibold text-slate-600">削除されるクイズ数</dt>
+            <dd id="delete-impact-quizzes" class="col-span-2 font-semibold text-slate-900"></dd>
+          </div>
+          <div class="grid grid-cols-3 px-4 py-2.5">
+            <dt class="font-semibold text-slate-600">バッジ獲得ユーザー数</dt>
+            <dd id="delete-impact-badge-users" class="col-span-2 font-semibold text-slate-900"></dd>
+          </div>
+          <div class="grid grid-cols-3 px-4 py-2.5 bg-slate-50/50">
+            <dt class="font-semibold text-slate-600">クイズ回答ログ数</dt>
+            <dd id="delete-impact-quiz-logs" class="col-span-2 font-semibold text-slate-900"></dd>
+          </div>
+        </dl>
+
+        <div class="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl px-4 py-3 text-sm leading-relaxed font-medium">
+          削除すると、そのスポットのクイズ・獲得済みバッジ・回答ログも一緒に削除され、元に戻せません。
+        </div>
+
+        <div class="space-y-2">
+          <label for="delete-confirm-name-input" class="block text-sm font-semibold text-slate-700">
+            確認のため、削除対象のスポット名称「<span id="delete-expected-name" class="font-bold text-slate-900"></span>」を正確に入力してください
+          </label>
+          <input
+            id="delete-confirm-name-input"
+            type="text"
+            autocomplete="off"
+            placeholder="スポット名称を入力"
+            class="field-input"
+          >
+        </div>
+
+        <div id="delete-error-box" class="hidden bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium"></div>
+
+        <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <button
+            id="delete-cancel-btn"
+            type="button"
+            class="px-5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+          >
+            キャンセル（一覧へ戻る）
+          </button>
+          <button
+            id="delete-execute-btn"
+            type="button"
+            disabled
+            class="px-6 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white text-sm font-bold shadow-sm transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            削除を実行する
+          </button>
+        </div>
+      </div>
+
+      <div id="delete-result-panel" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 text-center space-y-5">
+        <div class="w-12 h-12 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center mx-auto">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+        </div>
+        <div class="space-y-1">
+          <h2 class="text-xl font-bold text-slate-900">スポットを削除しました</h2>
+          <p id="delete-done-name" class="text-base font-bold text-slate-800"></p>
+        </div>
+        <div class="inline-block bg-slate-50 border border-slate-200 rounded-xl px-5 py-3 text-sm text-slate-700 space-y-1">
+          <p>削除されたクイズ：<span id="delete-done-quizzes" class="font-bold text-slate-900">0</span> 件</p>
+          <p>削除された獲得バッジ：<span id="delete-done-badge-users" class="font-bold text-slate-900">0</span> 件</p>
+          <p>削除された回答ログ：<span id="delete-done-quiz-logs" class="font-bold text-slate-900">0</span> 件</p>
+        </div>
+        <div class="pt-2">
+          <button
+            id="delete-done-back-btn"
+            type="button"
+            class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold transition-colors cursor-pointer"
+          >
+            一覧へ戻る
+          </button>
         </div>
       </div>
     </section>
 
   </main>
 
-  <script src="script/admin/spot_admin.js"></script>
+  <script src="script/admin/spot_admin.js?v=3"></script>
 </body>
 </html>
