@@ -290,6 +290,15 @@ const mypageItemState = {
   handlersInitialized: false,
 };
 
+const GACHA_COST_COIN = 100;
+const mypageGachaState = {
+  user: null,
+  coinBalance: 0,
+  drawing: false,
+  ratesCache: null,
+  handlersInitialized: false,
+};
+
 function localizeMypageText(value) {
   const str = String(value ?? "");
   if (!str) return "";
@@ -1129,6 +1138,8 @@ async function loadProfileProgress(currentUser = null) {
     const data = await res.json();
     if (!data || data.status !== "success" || !data.logged_in) {
       blockEl.style.display = "none";
+      const gachaSectionEl = document.getElementById("gachaSection");
+      if (gachaSectionEl) gachaSectionEl.style.display = "none";
       return;
     }
 
@@ -1142,6 +1153,7 @@ async function loadProfileProgress(currentUser = null) {
       ? null
       : Math.max(0, Number(data.xp_to_next));
     const coins = Number(data.coin_balance || 0);
+    syncGachaCoinBalance(coins);
 
     let percent = 100;
     if (nextLevelXp !== null && nextLevelXp > levelXpBase) {
@@ -1567,6 +1579,8 @@ async function loadItemSection(currentUser = null) {
     mypageItemState.items = data.items;
     mypageItemState.activeEffects = Array.isArray(data.active_effects) ? data.active_effects : [];
 
+    syncGachaCoinBalance(mypageItemState.coinBalance);
+
     sectionEl.style.display = "flex";
     initItemSectionHandlers();
     renderItemSection();
@@ -1576,6 +1590,254 @@ async function loadItemSection(currentUser = null) {
   }
 }
 
+function showGachaFeedback(message, isError) {
+  const feedbackEl = document.getElementById("gachaFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.textContent = message;
+  feedbackEl.classList.remove("is-success", "is-error");
+  feedbackEl.classList.add(isError ? "is-error" : "is-success");
+  feedbackEl.style.display = "block";
+}
+
+function hideGachaFeedback() {
+  const feedbackEl = document.getElementById("gachaFeedback");
+  if (!feedbackEl) return;
+  feedbackEl.style.display = "none";
+  feedbackEl.textContent = "";
+}
+
+function renderGachaSection() {
+  const balanceEl = document.getElementById("gachaCoinBalance");
+  const drawBtn = document.getElementById("gachaDrawBtn");
+  const balance = Math.max(0, Number(mypageGachaState.coinBalance || 0));
+
+  if (balanceEl) {
+    balanceEl.textContent = `${balance.toLocaleString("ja-JP")} コイン`;
+  }
+  if (drawBtn) {
+    drawBtn.disabled = mypageGachaState.drawing || balance < GACHA_COST_COIN;
+    drawBtn.textContent = mypageGachaState.drawing
+      ? "抽選中…"
+      : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
+  }
+}
+
+function syncGachaCoinBalance(coinBalance) {
+  mypageGachaState.coinBalance = Math.max(0, Number(coinBalance || 0));
+  renderGachaSection();
+}
+
+function openGachaResultModal(result) {
+  const modalEl = document.getElementById("gachaResultModal");
+  const bodyEl = document.getElementById("gachaResultBody");
+  if (!modalEl || !bodyEl || !result) return;
+
+  const isAvatar = result.type === "avatar";
+  const nameHtml = `<div class="gacha-result-name">${escapeHtml(result.name || result.code || "")}</div>`;
+  const convertedCoin = Math.max(0, Number(result.converted_coin || 0));
+
+  let mediaHtml = "";
+  let qtyHtml = "";
+  let noteHtml = "";
+
+  if (isAvatar) {
+    const imgUrl = resolveMypageAvatarImageUrl(result.image_path || "");
+    mediaHtml = `
+      <div class="gacha-result-thumb">
+        <img class="gacha-result-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(result.name || "")}" />
+      </div>
+    `;
+    if (result.duplicate === true) {
+      noteHtml = `<p class="gacha-result-note">既に持っている衣装のため、${convertedCoin || 50}コインに変換されました</p>`;
+    }
+  } else {
+    const qty = Math.max(1, Number(result.quantity || 1));
+    qtyHtml = `<div class="gacha-result-qty">×${qty}</div>`;
+    if (convertedCoin > 0) {
+      noteHtml = `<p class="gacha-result-note">所持上限のため、${convertedCoin}コインに変換されました</p>`;
+    }
+  }
+
+  bodyEl.innerHTML = `${mediaHtml}${nameHtml}${qtyHtml}${noteHtml}`;
+  modalEl.style.display = "flex";
+}
+
+function closeGachaResultModal() {
+  const modalEl = document.getElementById("gachaResultModal");
+  if (modalEl) modalEl.style.display = "none";
+}
+
+function renderGachaRatesTable(data) {
+  const bodyEl = document.getElementById("gachaRatesBody");
+  if (!bodyEl) return;
+
+  const rates = Array.isArray(data?.rates) ? data.rates : [];
+  const costCoin = Math.max(0, Number(data?.cost_coin ?? GACHA_COST_COIN));
+  const rowsHtml = rates.map((row) => `
+    <tr>
+      <td>${escapeHtml(row.name || row.code || "")}</td>
+      <td class="gacha-rates-num">×${Math.max(1, Number(row.quantity || 1))}</td>
+      <td class="gacha-rates-num">${Number(row.rate_percent || 0)}%</td>
+    </tr>
+  `).join("");
+
+  bodyEl.innerHTML = `
+    <p class="gacha-rates-cost">1回 ${costCoin.toLocaleString("ja-JP")}コイン</p>
+    <table class="gacha-rates-table">
+      <thead>
+        <tr>
+          <th>対象</th>
+          <th class="gacha-rates-num">個数</th>
+          <th class="gacha-rates-num">率</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+  `;
+}
+
+async function openGachaRatesModal() {
+  const modalEl = document.getElementById("gachaRatesModal");
+  const bodyEl = document.getElementById("gachaRatesBody");
+  if (!modalEl || !bodyEl) return;
+
+  modalEl.style.display = "flex";
+
+  if (mypageGachaState.ratesCache) {
+    renderGachaRatesTable(mypageGachaState.ratesCache);
+    return;
+  }
+
+  bodyEl.innerHTML = `<div class="gacha-rates-loading">読み込み中…</div>`;
+
+  try {
+    const res = await fetch("api/gacha/rates.php", {
+      credentials: "include",
+      cache: "no-store",
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || data.status !== "success" || !Array.isArray(data.rates)) {
+      throw new Error("Invalid rates response");
+    }
+    mypageGachaState.ratesCache = data;
+    renderGachaRatesTable(data);
+  } catch (err) {
+    console.error("提供割合の取得エラー:", err);
+    bodyEl.innerHTML = `<div class="gacha-rates-error">提供割合の取得に失敗しました</div>`;
+  }
+}
+
+function closeGachaRatesModal() {
+  const modalEl = document.getElementById("gachaRatesModal");
+  if (modalEl) modalEl.style.display = "none";
+}
+
+function initGachaSectionHandlers() {
+  if (mypageGachaState.handlersInitialized) return;
+  mypageGachaState.handlersInitialized = true;
+
+  const drawBtn = document.getElementById("gachaDrawBtn");
+  const ratesBtn = document.getElementById("gachaRatesBtn");
+  const resultModal = document.getElementById("gachaResultModal");
+  const resultCloseBtn = document.getElementById("gachaResultCloseBtn");
+  const ratesModal = document.getElementById("gachaRatesModal");
+  const ratesCloseBtn = document.getElementById("gachaRatesCloseBtn");
+
+  if (drawBtn) {
+    drawBtn.addEventListener("click", async () => {
+      if (mypageGachaState.drawing || mypageGachaState.coinBalance < GACHA_COST_COIN) return;
+
+      mypageGachaState.drawing = true;
+      hideGachaFeedback();
+      renderGachaSection();
+
+      try {
+        const res = await fetch("api/gacha/draw.php", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status !== "success" || !data.result) {
+          showGachaFeedback(data.message || "ガチャの実行に失敗しました", true);
+          return;
+        }
+
+        syncGachaCoinBalance(data.coin_balance ?? 0);
+
+        const refreshTasks = [
+          loadProfileProgress(mypageGachaState.user),
+          loadItemSection(mypageGachaState.user),
+        ];
+        if (data.result.type === "avatar" && !data.result.duplicate) {
+          refreshTasks.push(loadAvatarList(mypageGachaState.user));
+        }
+        await Promise.all(refreshTasks);
+
+        openGachaResultModal(data.result);
+      } catch (err) {
+        console.error("ガチャ実行エラー:", err);
+        showGachaFeedback("通信エラーによりガチャを実行できませんでした", true);
+      } finally {
+        mypageGachaState.drawing = false;
+        renderGachaSection();
+      }
+    });
+  }
+
+  if (ratesBtn) {
+    ratesBtn.addEventListener("click", () => {
+      openGachaRatesModal();
+    });
+  }
+
+  if (resultCloseBtn) {
+    resultCloseBtn.addEventListener("click", closeGachaResultModal);
+  }
+  if (resultModal) {
+    resultModal.addEventListener("click", (event) => {
+      if (event.target === resultModal) {
+        closeGachaResultModal();
+      }
+    });
+  }
+
+  if (ratesCloseBtn) {
+    ratesCloseBtn.addEventListener("click", closeGachaRatesModal);
+  }
+  if (ratesModal) {
+    ratesModal.addEventListener("click", (event) => {
+      if (event.target === ratesModal) {
+        closeGachaRatesModal();
+      }
+    });
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    closeGachaResultModal();
+    closeGachaRatesModal();
+  });
+}
+
+function initGachaSection(currentUser = null) {
+  const sectionEl = document.getElementById("gachaSection");
+  if (!sectionEl) return;
+
+  mypageGachaState.user = currentUser || null;
+  if (!currentUser) {
+    sectionEl.style.display = "none";
+    return;
+  }
+
+  sectionEl.style.display = "flex";
+  initGachaSectionHandlers();
+  renderGachaSection();
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   applyProfileEditLanguage();
@@ -1583,6 +1845,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   initProfileNameEditor(user);
   initDeleteAccountUI();
   initSpotAdminLink();
+  initGachaSection(user);
   loadProfileProgress(user);
   loadAvatarList(user);
   loadItemSection(user);
