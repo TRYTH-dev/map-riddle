@@ -214,7 +214,7 @@
   -->
   <script>
     (function () {
-      const CACHE_VERSION = "v10_big_pin_link";
+      const CACHE_VERSION = "v11_db_image_intro";
       const EXCLUDED_SPOT_NAMES = ["ハーバーセンター", "新世界"];
 
       const MAX_CONCURRENCY = 3;
@@ -296,6 +296,9 @@
           lat,
           lng,
           tags: String(obj.tags ?? obj.keywords ?? obj.tag ?? "").trim(),
+          imagePath: String(
+            obj.badge_image_path ?? obj.image_path ?? obj.imagePath ?? ""
+          ).trim(),
           sqlDescription: String(
             obj.description ?? obj.desc ?? obj.summary ?? obj.detail ?? obj.comment ?? ""
           ).trim()
@@ -339,7 +342,8 @@
               lat: s?.latitude,
               lng: s?.longitude,
               tags: s?.tags,
-              description: s?.description
+              description: s?.description,
+              badge_image_path: s?.badge_image_path
             },
             idx + 1
           );
@@ -499,10 +503,19 @@
         const cacheKey = `${CACHE_VERSION}_${spot.id}_${spot.name}`;
         if (infoCache.has(cacheKey)) return infoCache.get(cacheKey);
 
-        if (spot.sqlDescription) {
-          const sqlOnly = { hasInfo: true, extract: spot.sqlDescription, thumbnail: null };
-          infoCache.set(cacheKey, sqlOnly);
-          return sqlOnly;
+        // DBの紹介文が「（都道府県）（市区町村）の観光スポット。」という自動生成の
+        // 定型文だけの場合は、実質的な紹介文は未登録とみなし、切替前と同じ
+        // Wikipedia照合へフォールバックする。
+        const dbDescription =
+          spot.sqlDescription && !/^.{1,15}の観光スポット。$/.test(spot.sqlDescription)
+            ? spot.sqlDescription
+            : "";
+        const badgeThumbnail = spot.imagePath || null;
+
+        if (dbDescription) {
+          const dbOnly = { hasInfo: true, extract: dbDescription, thumbnail: badgeThumbnail };
+          infoCache.set(cacheKey, dbOnly);
+          return dbOnly;
         }
 
         const sessionKey = `kankou_spot_${CACHE_VERSION}_${spot.id}`;
@@ -545,11 +558,15 @@
           }
 
           if (!result) {
+            // Wikipediaで確認できなかった場合も、DBのバッジ画像と紹介文
+            // （定型文を含む）でカード自体は表示し、一覧から落とさない。
             result = {
-              hasInfo: false,
-              extract: "",
-              thumbnail: null
+              hasInfo: true,
+              extract: spot.sqlDescription || "",
+              thumbnail: badgeThumbnail
             };
+          } else if (!result.thumbnail && badgeThumbnail) {
+            result = { ...result, thumbnail: badgeThumbnail };
           }
 
           try {
