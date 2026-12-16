@@ -268,7 +268,6 @@ const mypageProgressState = {
   detailCache: new Map(),
   detailInFlight: new Set(),
   detailErrors: new Map(),
-  genreSectionOpen: false,
   handlersInitialized: false,
 };
 
@@ -421,8 +420,6 @@ function getMypageProgressLabels(lang) {
       prefListTitle: "都道府県別の進捗",
       prefCount: (n) => `${n}都道府県`,
       spotPill: (e, t) => `スポット ${e}/${t}`,
-      genreSectionTitle: "ジャンル別（補助表示）",
-      genreCountBadge: (n) => `${n}件`,
       open: "開く",
       close: "閉じる",
       pass: "合格",
@@ -437,7 +434,6 @@ function getMypageProgressLabels(lang) {
       achieved: (n) => `${n}回達成`,
       taken: (n) => `${n}回受験`,
       prefHeaderInfo: (name, t, c) => `${name}のスポットクイズ（全${t}問 / ${c}問達成）`,
-      genreHeaderInfo: (name, t, c) => `${name}のクイズ（全${t}問 / ${c}問達成）`,
       empty: "スポット・クイズデータが登録されていません。",
       emptyDetail: "この都道府県のスポットは登録されていません。",
       loadingDetail: "スポット詳細を読み込み中…",
@@ -454,8 +450,6 @@ function getMypageProgressLabels(lang) {
       prefListTitle: "Progress by Prefecture",
       prefCount: (n) => `${n} prefectures`,
       spotPill: (e, t) => `Spots ${e}/${t}`,
-      genreSectionTitle: "By Category (Reference)",
-      genreCountBadge: (n) => `${n}`,
       open: "Open",
       close: "Close",
       pass: "Passed",
@@ -470,7 +464,6 @@ function getMypageProgressLabels(lang) {
       achieved: (n) => `Passed ${n}x`,
       taken: (n) => `Taken ${n}x`,
       prefHeaderInfo: (name, t, c) => `${name} Spot Quizzes (${t} questions / ${c} completed)`,
-      genreHeaderInfo: (name, t, c) => `${name} Quizzes (${t} questions / ${c} completed)`,
       empty: "No spots or quizzes found.",
       emptyDetail: "No spots found for this prefecture.",
       loadingDetail: "Loading spot details...",
@@ -487,8 +480,6 @@ function getMypageProgressLabels(lang) {
       prefListTitle: "各都道府县进度",
       prefCount: (n) => `${n}个都道府县`,
       spotPill: (e, t) => `景点 ${e}/${t}`,
-      genreSectionTitle: "按分类（辅助显示）",
-      genreCountBadge: (n) => `${n}项`,
       open: "展开",
       close: "关闭",
       pass: "合格",
@@ -503,7 +494,6 @@ function getMypageProgressLabels(lang) {
       achieved: (n) => `达成${n}次`,
       taken: (n) => `答题${n}次`,
       prefHeaderInfo: (name, t, c) => `${name}的景点问答（共${t}题 / ${c}题达成）`,
-      genreHeaderInfo: (name, t, c) => `${name}的问答（共${t}题 / ${c}题达成）`,
       empty: "暂无景点或问答数据。",
       emptyDetail: "该都道府县暂无景点数据。",
       loadingDetail: "正在加载景点详情…",
@@ -520,8 +510,6 @@ function getMypageProgressLabels(lang) {
       prefListTitle: "도도부현별 진행 상황",
       prefCount: (n) => `${n}개 도도부현`,
       spotPill: (e, t) => `스팟 ${e}/${t}`,
-      genreSectionTitle: "카테고리별 (보조 표시)",
-      genreCountBadge: (n) => `${n}개`,
       open: "펼치기",
       close: "접기",
       pass: "통과",
@@ -536,7 +524,6 @@ function getMypageProgressLabels(lang) {
       achieved: (n) => `${n}회 달성`,
       taken: (n) => `${n}회 응시`,
       prefHeaderInfo: (name, t, c) => `${name} 스팟 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
-      genreHeaderInfo: (name, t, c) => `${name} 퀴즈 (총 ${t}문제 / ${c}문제 달성)`,
       empty: "등록된 관광지・퀴즈 데이터가 없습니다.",
       emptyDetail: "이 도도부현에 등록된 스팟이 없습니다.",
       loadingDetail: "스팟 상세 정보를 불러오는 중…",
@@ -653,8 +640,7 @@ function buildPrefectureDetailHtml(prefName, t) {
 function renderMypageProgress() {
   const nationalCard = document.getElementById("nationalSummaryCard");
   const prefCard = document.getElementById("prefectureProgressCard");
-  const genreCard = document.getElementById("genreSummaryCard");
-  if (!nationalCard || !prefCard || !genreCard) return;
+  if (!nationalCard || !prefCard) return;
 
   const summary = mypageProgressState.summary;
   if (!summary) return;
@@ -663,12 +649,10 @@ function renderMypageProgress() {
   const t = getMypageProgressLabels(lang);
   const national = summary.national || {};
   const prefectures = Array.isArray(summary.prefectures) ? summary.prefectures : [];
-  const categories = Array.isArray(summary.categories) ? summary.categories : [];
 
   if (prefectures.length === 0 && (national.total_spots || 0) === 0) {
     nationalCard.innerHTML = `<div style="padding:20px;text-align:center;color:rgba(255,255,255,0.9);">${escapeHtml(t.empty)}</div>`;
     prefCard.style.display = "none";
-    genreCard.style.display = "none";
     return;
   }
 
@@ -780,48 +764,6 @@ function renderMypageProgress() {
     prefCard.style.display = "none";
     prefCard.innerHTML = "";
   }
-
-  if (categories.length > 0) {
-    const isGenreOpen = mypageProgressState.genreSectionOpen;
-    const genreRowsHtml = categories.map((cat) => {
-      const catName = String(cat.category || "");
-      const localizedCatName = localizeMypageText(catName);
-      const catRate = clampProgressPercent(cat.rate);
-      return `
-        <div class="genre-item">
-          <div class="genre-item-top">
-            <span class="genre-item-title">${t.genreHeaderInfo(escapeHtml(localizedCatName), cat.total_quizzes ?? 0, cat.correct_quizzes ?? 0)}</span>
-            <span class="rate-pill">${t.ratePill(cat.correct_quizzes ?? 0, cat.total_quizzes ?? 0, catRate)}</span>
-          </div>
-          <div class="genre-progress-track">
-            <div class="genre-progress-fill" style="width: ${catRate}%;"></div>
-          </div>
-        </div>
-      `;
-    }).join("");
-
-    genreCard.style.display = "";
-    genreCard.innerHTML = `
-      <button
-        type="button"
-        class="genre-section-toggle"
-        id="genreSectionToggleBtn"
-        aria-expanded="${isGenreOpen ? "true" : "false"}"
-      >
-        <span class="genre-toggle-left">
-          <span class="section-card-title">${escapeHtml(t.genreSectionTitle)}</span>
-          <span class="genre-count-badge">${escapeHtml(t.genreCountBadge(categories.length))}</span>
-        </span>
-        <span class="pref-toggle-pill">${escapeHtml(isGenreOpen ? t.close : t.open)}</span>
-      </button>
-      <div class="genre-section-body" style="${isGenreOpen ? "" : "display: none;"}">
-        ${genreRowsHtml}
-      </div>
-    `;
-  } else {
-    genreCard.style.display = "none";
-    genreCard.innerHTML = "";
-  }
 }
 
 async function fetchPrefectureDetail(prefName) {
@@ -886,22 +828,11 @@ function initMypageProgressHandlers() {
       }
     });
   }
-
-  const genreCard = document.getElementById("genreSummaryCard");
-  if (genreCard) {
-    genreCard.addEventListener("click", (event) => {
-      const toggleBtn = event.target.closest("#genreSectionToggleBtn");
-      if (!toggleBtn) return;
-      mypageProgressState.genreSectionOpen = !mypageProgressState.genreSectionOpen;
-      renderMypageProgress();
-    });
-  }
 }
 
 async function loadMypageSummary(currentUser = null) {
   const nationalCard = document.getElementById("nationalSummaryCard");
   const prefCard = document.getElementById("prefectureProgressCard");
-  const genreCard = document.getElementById("genreSummaryCard");
   if (!nationalCard) return;
 
   initMypageProgressHandlers();
@@ -929,7 +860,6 @@ async function loadMypageSummary(currentUser = null) {
   } catch (err) {
     console.error("マイページ達成状況の取得エラー:", err);
     if (prefCard) prefCard.style.display = "none";
-    if (genreCard) genreCard.style.display = "none";
     nationalCard.innerHTML = `<div class="mypage-error-box"><span>${escapeHtml(t.loadError)}</span><button type="button" class="toggle-btn" onclick="window.location.reload()">${escapeHtml(t.reload)}</button></div>`;
   }
 }

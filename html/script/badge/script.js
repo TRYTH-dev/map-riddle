@@ -138,7 +138,7 @@ async function loadData() {
     dbBadgeData = dbBadgesResult;
   } catch (err) {
     console.error("スタンプ帳データ取得エラー:", err);
-    renderBadgeLoadError("バッジデータの読み込みに失敗しました。");
+    renderBadgeLoadError("スタンプデータの読み込みに失敗しました。");
     return;
   }
 
@@ -863,6 +863,120 @@ function clearFilters() {
 }
 
 // 9. バッジ詳細モーダル制御
+let quizHistoryRequestSeq = 0;
+
+function hideModalQuizHistory() {
+  const section = document.getElementById("modal-quiz-history");
+  const body = document.getElementById("modal-quiz-history-body");
+  if (section) {
+    section.style.display = "none";
+  }
+  if (body) {
+    body.innerHTML = "";
+  }
+}
+
+function renderModalQuizHistoryItems(items) {
+  return items.map((item, index) => {
+    const isCorrect = Boolean(item.is_correct);
+    const correctChoice = Number(item.correct_choice);
+    const selectedChoice = Number(item.selected_choice);
+    const choices = Array.isArray(item.choices) ? item.choices : [];
+    const explanation = typeof item.explanation === "string" ? item.explanation.trim() : "";
+
+    const choicesHtml = choices.map((choiceText, choiceIdx) => {
+      const choiceNum = choiceIdx + 1;
+      const isCorrectChoice = choiceNum === correctChoice;
+      const isSelectedChoice = choiceNum === selectedChoice;
+
+      let choiceClass = "modal-quiz-choice";
+      if (isCorrectChoice) {
+        choiceClass += " is-correct";
+      } else if (isSelectedChoice) {
+        choiceClass += " is-wrong";
+      }
+
+      const tags = [];
+      if (isCorrectChoice) {
+        tags.push('<span class="modal-quiz-choice-tag is-correct">正解</span>');
+      }
+      if (isSelectedChoice) {
+        const selectedTagClass = isCorrectChoice ? "is-selected-correct" : "is-selected-wrong";
+        tags.push(`<span class="modal-quiz-choice-tag ${selectedTagClass}">自分の回答</span>`);
+      }
+
+      const tagsHtml = tags.length > 0
+        ? `<span class="modal-quiz-choice-tags">${tags.join("")}</span>`
+        : "";
+
+      return `
+        <li class="${choiceClass}">
+          <span class="modal-quiz-choice-text">${choiceNum}. ${escapeHtml(choiceText)}</span>
+          ${tagsHtml}
+        </li>`;
+    }).join("");
+
+    const resultBadgeClass = isCorrect ? "is-correct" : "is-wrong";
+    const resultLabel = isCorrect ? "正解" : "不正解";
+    const explanationHtml = explanation
+      ? `<p class="modal-quiz-explanation">${escapeHtml(explanation)}</p>`
+      : "";
+
+    return `
+      <div class="modal-quiz-history-item">
+        <div class="modal-quiz-history-head">
+          <span class="modal-quiz-history-num">Q${index + 1}</span>
+          <span class="modal-quiz-result-badge ${resultBadgeClass}">${resultLabel}</span>
+        </div>
+        <p class="modal-quiz-question">${escapeHtml(item.question_text)}</p>
+        <ul class="modal-quiz-choices">${choicesHtml}</ul>
+        ${explanationHtml}
+      </div>`;
+  }).join("");
+}
+
+async function loadModalQuizHistory(spotId, reqSeq) {
+  const section = document.getElementById("modal-quiz-history");
+  const body = document.getElementById("modal-quiz-history-body");
+  if (!section || !body) return;
+
+  section.style.display = "block";
+  body.innerHTML = '<p class="modal-quiz-history-loading">読み込み中...</p>';
+
+  try {
+    const res = await fetch(`api/quiz_history.php?spot_id=${encodeURIComponent(String(spotId))}`, {
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (reqSeq !== quizHistoryRequestSeq) return;
+    if (!res.ok) {
+      hideModalQuizHistory();
+      return;
+    }
+
+    const data = await res.json();
+    if (reqSeq !== quizHistoryRequestSeq) return;
+
+    if (!data || data.status !== "success" || !Array.isArray(data.items)) {
+      hideModalQuizHistory();
+      return;
+    }
+
+    if (data.items.length === 0) {
+      section.style.display = "block";
+      body.innerHTML = '<p class="modal-quiz-history-empty">まだクイズに挑戦していません</p>';
+      return;
+    }
+
+    section.style.display = "block";
+    body.innerHTML = renderModalQuizHistoryItems(data.items);
+  } catch (err) {
+    if (reqSeq !== quizHistoryRequestSeq) return;
+    console.warn("クイズ履歴の取得をスキップしました:", err);
+    hideModalQuizHistory();
+  }
+}
+
 function openBadgeModal(stampId) {
   if (!appData || !Array.isArray(appData.stamps)) return;
   const stamp = appData.stamps.find(s => s.id === Number(stampId));
@@ -926,15 +1040,20 @@ function openBadgeModal(stampId) {
     }
   }
 
+  const reqSeq = ++quizHistoryRequestSeq;
+  loadModalQuizHistory(stamp.id, reqSeq);
+
   modal.classList.remove("hidden");
   modal.classList.add("flex");
 }
 
 function closeBadgeModal() {
+  quizHistoryRequestSeq++;
   const modal = document.getElementById("badge-detail-modal");
   if (!modal) return;
   modal.classList.add("hidden");
   modal.classList.remove("flex");
+  hideModalQuizHistory();
 }
 
 (function initBadgeModalEvents() {
