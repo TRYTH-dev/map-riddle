@@ -1028,12 +1028,34 @@ function initDeleteAccountUI() {
   });
 }
 
+async function initSpotAdminLink() {
+  const linkEl = document.getElementById("spotAdminLink");
+  if (!linkEl) return;
+
+  try {
+    const res = await fetch("api/admin/check.php", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+    if (!res.ok) return;
+
+    const data = await res.json().catch(() => null);
+    if (data && data.is_spot_admin === true) {
+      linkEl.style.display = "inline-flex";
+    }
+  } catch (_) {
+    // 非表示のまま維持し、既存のマイページ動作に影響させない
+  }
+}
+
 window.addEventListener("DOMContentLoaded", async () => {
   const user = await updateCurrentUserUI();
   applyProfileEditLanguage();
   applyDeleteAccountLanguage();
   initProfileNameEditor(user);
   initDeleteAccountUI();
+  initSpotAdminLink();
   await loadMypageSummary(user);
 
   document.addEventListener("change", (event) => {

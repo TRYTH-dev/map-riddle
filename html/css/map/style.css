@@ -56,6 +56,11 @@
       align-items: center;
       justify-content: space-between;
       flex-shrink: 0;
+      /* #176: 曇りの出なかったバッジ／マイページと同じ sticky 配置にして
+         ヘッダーを独立レイヤーで描画する（アプリシェル内では見た目は不変） */
+      position: sticky;
+      top: 0;
+      z-index: 30;
     }
 
     #map {
@@ -73,8 +78,7 @@
       left: var(--ui-inset-x);
       right: 60px; /* 右上の設定ボタンと被らないように余白確保 */
       z-index: 500;
-      background: rgba(255, 255, 255, 0.96);
-      backdrop-filter: blur(8px);
+      background: #ffffff; /* #176: 半透明＋blur を廃止し不透明化 */
       border-radius: 16px;
       padding: 10px;
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
@@ -137,10 +141,56 @@
       white-space: nowrap;
     }
 
+    /* 空欄時（無効）の見た目を場面によらず統一する（Issue #201） */
+    #search-button:disabled {
+      background: #94a3b8;
+      color: #f1f5f9;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
+
     #status {
       font-size: 12px;
       color: #475569;
       margin-top: 6px;
+    }
+
+    /* 現在地エラーの専用バナー（Issue #222）: 現在地ボタンの上に常時可視で出す */
+    #locate-error {
+      position: absolute;
+      right: var(--ui-inset-x);
+      bottom: 146px;
+      z-index: 620;
+      width: min(360px, calc(100vw - 24px));
+      box-sizing: border-box;
+      background: #ffffff;
+      border: 1px solid #f59e0b;
+      border-left: 4px solid #f59e0b;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+      padding: 10px 12px;
+      font-size: 13px;
+      color: #1e293b;
+      text-align: left;
+    }
+
+    #locate-error .locate-error-title {
+      font-weight: 700;
+      margin-bottom: 6px;
+      padding-right: 24px;
+    }
+
+    #locate-error .locate-error-close {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      border: 0;
+      background: transparent;
+      color: #64748b;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 4px;
     }
 
     /* 右上：画面位置調整トグルボタン */
@@ -170,8 +220,7 @@
       right: var(--ui-inset-x);
       z-index: 650;
       width: 260px;
-      background: rgba(255, 255, 255, 0.98);
-      backdrop-filter: blur(10px);
+      background: #ffffff; /* #176: 半透明＋blur を廃止し不透明化 */
       border: 1px solid #cbd5e1;
       border-radius: 16px;
       padding: 14px;
@@ -192,7 +241,9 @@
       right: var(--ui-inset-x);
       bottom: 100px; /* ズームボタンの上に適切な余白を空けて配置 */
       z-index: 500;
-      width: 34px;   /* Leafletのズームボタンと同じ幅に統一 */
+      width: auto;   /* 「現在地」ラベル併記のため可変幅（高さはズームボタンと統一） */
+      padding: 0 8px;
+      gap: 3px;
       height: 34px;  /* Leafletのズームボタンと同じ高さに統一 */
       border: 2px solid rgba(0, 0, 0, 0.2);
       border-radius: 4px; /* 角丸もLeafletと揃える */
@@ -204,6 +255,11 @@
       justify-content: center;
       cursor: pointer;
       box-shadow: none; /* Leaflet標準の枠線スタイルと統一 */
+    }
+
+    #locate-button .locate-button-label {
+      font-size: 12px;
+      font-weight: 600;
     }
 
     #locate-button:hover {

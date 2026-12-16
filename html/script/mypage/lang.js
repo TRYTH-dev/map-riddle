@@ -19,6 +19,7 @@
       switch_account: "アカウント切替",
       link_account: "Google連携",
       logout: "ログアウト",
+      spot_admin: "スポット管理",
 
       // エリア一覧
       area1_num: "第1エリア",
@@ -83,6 +84,7 @@
       switch_account: "Switch Account",
       link_account: "Link Google",
       logout: "Log Out",
+      spot_admin: "Spot Management",
 
       // Areas
       area1_num: "Area 1",
@@ -147,6 +149,7 @@
       switch_account: "切换账号",
       link_account: "绑定 Google",
       logout: "退出登录",
+      spot_admin: "景点管理",
 
       // 区域列表
       area1_num: "第1区域",

@@ -17,8 +17,8 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="css/map/style.css">
-  <link rel="stylesheet" href="script/debug/debug.css?v=1">
+  <link rel="stylesheet" href="css/map/style.css?v=2">
+  <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <link rel="stylesheet" href="script/i18n/language.css">
   <script src="script/i18n/catalog.js?v=119"></script>
   <script src="script/i18n/language.js"></script>
@@ -175,8 +175,11 @@
         data-i18n-title="map_locate_btn_title"
         data-i18n-aria="map_locate_btn_title"
       >
-        ⌖
+        ⌖ <span class="locate-button-label">現在地</span>
       </button>
+
+      <!-- 現在地エラーの専用バナー（Issue #222）: #status は一覧パネル内（既定で非表示）かつ他の表示更新で上書きされるため、独立した常時可視の要素で案内する -->
+      <div id="locate-error" role="alert" aria-live="assertive" style="display: none;"></div>
 
       <!-- 検索フォーム -->
       <div class="search-panel">
@@ -243,7 +246,7 @@
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/map/map.js?v=121"></script>
+  <script src="script/map/map.js?v=122"></script>
 
 
   <footer style="display:none">

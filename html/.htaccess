@@ -1,5 +1,12 @@
 RewriteEngine On
 
+# 本番環境ではステージング専用ファイルを公開しない（下記ルーティングより先に評価する）
+# 本番ドメイン（map-riddle.zyuuuukak1n.dev）でのみ、対象の4パスへのアクセスを 404 にする。
+# ステージング（stage-map-riddle.zyuuuukak1n.dev）はホスト名が一致しないため影響しない。
+# compose.prod.yaml のスタブマウントが稼働中コンテナで外れた場合でも公開されないようにするための保険。
+RewriteCond %{HTTP_HOST} ^map-riddle\.zyuuuukak1n\.dev(?::[0-9]+)?$ [NC]
+RewriteRule ^(dashboard\.html|dashboard-data\.json|share\.html|api/share_state\.php)$ - [R=404,L]
+
 # 1. CSS, JS, JSON, 画像などのデータファイルはそのまま通す
 RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|sql|woff2|mp3|wav|ogg|m4a)$ [NC]
 RewriteRule ^ - [L]
@@ -9,6 +16,11 @@ RewriteCond %{REQUEST_FILENAME} -f
 RewriteCond %{REQUEST_URI} \.php$ [NC]
 RewriteCond %{REQUEST_URI} !/router\.php$ [NC]
 RewriteRule ^ - [L]
+
+# 2.5 404ページ本体は router.php を介さずそのまま返す
+#     ErrorDocument の内部リダイレクト先が router.php 経由で再び 404 を返すと、
+#     Apache の標準エラーページに差し替わってしまうため、静的ファイルとして返す。
+RewriteRule ^404\.html$ - [L]
 
 # 3. それ以外（.html や存在しないパスへのアクセス）は router.php に流す
 RewriteRule ^ router.php [L]
@@ -21,3 +33,8 @@ RewriteRule ^ router.php [L]
     Header set Cache-Control "no-cache"
 </FilesMatch>
 </IfModule>
+
+# 5. サーバー側で発生する 404 はデザイン済みの 404 ページを返す
+#    対象は Apache が生成する 404（存在しないファイルや、本番スタブの R=404 等）。
+#    PHP スクリプト自身が返す JSON エラー（API系）には影響しない。
+ErrorDocument 404 /404.html
