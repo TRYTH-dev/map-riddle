@@ -13,21 +13,21 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 require_once __DIR__ . '/../config/db.php';
-
-const GACHA_COST_COIN = 100;
+require_once __DIR__ . '/../lib/gacha.php';
 
 try {
     $pdo = getDbConnection();
 
-    $rateDefs = [
-        ['type' => 'avatar', 'code' => 'gacha_star',     'rate_percent' => 3,  'quantity' => 1, 'fallback_name' => '星空の装い'],
-        ['type' => 'avatar', 'code' => 'gacha_festival', 'rate_percent' => 6,  'quantity' => 1, 'fallback_name' => '祭りの装い'],
-        ['type' => 'avatar', 'code' => 'gacha_snow',     'rate_percent' => 6,  'quantity' => 1, 'fallback_name' => '雪国の装い'],
-        ['type' => 'item',   'code' => 'range_ticket',   'rate_percent' => 20, 'quantity' => 1, 'fallback_name' => '範囲拡大チケット'],
-        ['type' => 'item',   'code' => 'xp_boost',       'rate_percent' => 15, 'quantity' => 1, 'fallback_name' => 'XPブースト'],
-        ['type' => 'item',   'code' => 'hint_ticket',    'rate_percent' => 25, 'quantity' => 2, 'fallback_name' => 'ヒントチケット'],
-        ['type' => 'item',   'code' => 'peek_ticket',    'rate_percent' => 25, 'quantity' => 2, 'fallback_name' => 'おためしチケット'],
-    ];
+    $rateDefs = [];
+    foreach (gachaPrizeCatalog() as $entry) {
+        $rateDefs[] = [
+            'type'          => $entry['type'],
+            'code'          => $entry['code'],
+            'rate_percent'  => (int)($entry['weight'] / 100),
+            'quantity'      => $entry['quantity'],
+            'fallback_name' => $entry['fallback_name'],
+        ];
+    }
 
     $avatarCodes = [];
     $itemCodes = [];

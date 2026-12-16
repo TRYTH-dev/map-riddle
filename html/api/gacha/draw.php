@@ -15,10 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../lib/progress.php';
-
-const GACHA_COST_COIN = 100;
-const GACHA_AVATAR_DUPLICATE_COIN = 50;
-const GACHA_ITEM_OVERFLOW_UNIT_COIN = 10;
+require_once __DIR__ . '/../lib/gacha.php';
 
 try {
     $pdo = getDbConnection();
@@ -33,15 +30,7 @@ try {
         exit;
     }
 
-    $gachaTable = [
-        ['type' => 'avatar', 'code' => 'gacha_star',     'weight' => 300,  'quantity' => 1],
-        ['type' => 'avatar', 'code' => 'gacha_festival', 'weight' => 600,  'quantity' => 1],
-        ['type' => 'avatar', 'code' => 'gacha_snow',     'weight' => 600,  'quantity' => 1],
-        ['type' => 'item',   'code' => 'range_ticket',   'weight' => 2000, 'quantity' => 1],
-        ['type' => 'item',   'code' => 'xp_boost',       'weight' => 1500, 'quantity' => 1],
-        ['type' => 'item',   'code' => 'hint_ticket',    'weight' => 2500, 'quantity' => 2],
-        ['type' => 'item',   'code' => 'peek_ticket',    'weight' => 2500, 'quantity' => 2],
-    ];
+    $gachaTable = gachaPrizeCatalog();
 
     $pdo->beginTransaction();
 
