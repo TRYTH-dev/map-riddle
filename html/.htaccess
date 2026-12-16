@@ -7,8 +7,11 @@ RewriteEngine On
 RewriteCond %{HTTP_HOST} ^map-riddle\.zyuuuukak1n\.dev(?::[0-9]+)?$ [NC]
 RewriteRule ^(dashboard\.html|dashboard-data\.json|share\.html|api/share_state\.php)$ - [R=404,L]
 
+# SQLファイルは公開しない（クイズの正解等の内部データを含むため、配置場所によらず全環境で404にする）
+RewriteRule \.sql$ - [R=404,L]
+
 # 1. CSS, JS, JSON, 画像などのデータファイルはそのまま通す
-RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|sql|woff2|mp3|wav|ogg|m4a)$ [NC]
+RewriteCond %{REQUEST_URI} \.(css|js|json|png|jpg|jpeg|gif|svg|ico|woff2|mp3|wav|ogg|m4a)$ [NC]
 RewriteRule ^ - [L]
 
 # 2. router.php 以外の実在する .php ファイル（ログイン処理・APIなど）はそのまま実行する
