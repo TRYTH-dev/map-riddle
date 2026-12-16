@@ -1,4 +1,11 @@
 
+function formatDistanceM(meters) {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(1)}km`;
+  }
+  return `${meters.toFixed(1)}m`;
+}
+
 // =====================================
 // 0. 画面レイアウト位置・サイズ調整機能 & ヘッダー制御
 // =====================================
@@ -423,7 +430,7 @@ function buildSpotPopupElement({
     distBadge.style.color = "#d97706";
     distBadge.style.fontWeight = "bold";
     distBadge.textContent = distanceM !== null
-      ? `当たり判定OFF中（現在地から ${distanceM.toFixed(1)}m）`
+      ? `当たり判定OFF中（現在地から ${formatDistanceM(distanceM)}）`
       : "当たり判定OFF中（どこからでも挑戦可能）";
   } else if (distanceM === null) {
     distBadge.style.color = "#64748b";
@@ -433,10 +440,10 @@ function buildSpotPopupElement({
   } else if (isWithinRange) {
     distBadge.style.color = "#15803d";
     distBadge.style.fontWeight = "bold";
-    distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
+    distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
   } else {
     distBadge.style.color = "#b91c1c";
-    distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
+    distBadge.textContent = `あと ${formatDistanceM(distanceM - allowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
   }
   popupContent.appendChild(distBadge);
 
@@ -463,7 +470,7 @@ function buildSpotPopupElement({
         }
         const latestDistance = getDistanceMeters(latestUserPos.lat, latestUserPos.lng, lat, lng);
         if (latestDistance > allowedRadiusM) {
-          const msg = `ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`;
+          const msg = `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${allowedRadiusM}m 以内）。`;
           alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
           return;
         }
@@ -1595,9 +1602,7 @@ function updateNearbySpotsList(entries = []) {
     li.className =
       "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
 
-    const distText = item.distance >= 1000
-      ? `${(item.distance / 1000).toFixed(1)}km`
-      : `${Math.round(item.distance)}m`;
+    const distText = formatDistanceM(item.distance);
 
     const liName = document.createElement("span");
     liName.className = "font-medium text-slate-800 truncate pr-2";
@@ -1815,7 +1820,7 @@ function updateChallengeableSpotDock() {
               ${localizeSpotName(entry.spot.name)}
             </div>
             <div style="font-size:11px;color:#666;">
-                約${Math.round(distance)}m
+                約${formatDistanceM(distance)}
             </div>
         `;
 
@@ -2333,7 +2338,7 @@ function buildSpotPopupElement({
     distBadge.style.color = "#d97706";
     distBadge.style.fontWeight = "bold";
     distBadge.textContent = distanceM !== null
-      ? `当たり判定OFF中（現在地から ${distanceM.toFixed(1)}m）`
+      ? `当たり判定OFF中（現在地から ${formatDistanceM(distanceM)}）`
       : "当たり判定OFF中（どこからでも挑戦可能）";
   } else if (distanceM === null) {
     distBadge.style.color = "#64748b";
@@ -2343,10 +2348,10 @@ function buildSpotPopupElement({
   } else if (isWithinRange) {
     distBadge.style.color = "#15803d";
     distBadge.style.fontWeight = "bold";
-    distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
+    distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
   } else {
     distBadge.style.color = "#b91c1c";
-    distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
+    distBadge.textContent = `あと ${formatDistanceM(distanceM - allowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
   }
   popupContent.appendChild(distBadge);
 
@@ -2378,7 +2383,7 @@ function buildSpotPopupElement({
         }
         const latestDistance = getDistanceMeters(latestUserPos.lat, latestUserPos.lng, lat, lng);
         if (latestDistance > allowedRadiusM) {
-          const msg = `ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`;
+          const msg = `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${allowedRadiusM}m 以内）。`;
           alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
           return;
         }
@@ -3700,9 +3705,7 @@ function updateNearbySpotsList(entries = []) {
     li.className =
       "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
 
-    const distText = item.distance >= 1000
-      ? `${(item.distance / 1000).toFixed(1)}km`
-      : `${Math.round(item.distance)}m`;
+    const distText = formatDistanceM(item.distance);
 
     const liName = document.createElement("span");
     liName.className = "font-medium text-slate-800 truncate pr-2";
@@ -3930,7 +3933,7 @@ list.addEventListener("touchmove", (event) => {
               ${localizeSpotName(entry.spot.name)}
             </div>
             <div style="font-size:11px;color:#666;">
-                約${Math.round(distance)}m
+                約${formatDistanceM(distance)}
             </div>
         `;
 
