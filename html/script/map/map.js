@@ -274,6 +274,527 @@ function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
 
+// =====================================
+// ルート検索（GPSがON＝現在地を取得できている場合のみ）
+// - スポットのポップアップに「現在地からルート検索」ボタンを追加する
+// - GPSがOFF／未許可の間はボタンを無効化し、現在地が取れた時点で有効化する
+// - 検索で施設がヒットしたら自動でルートを引き、Googleマップのように
+//   ルート上へ「徒歩○分 ・ 自転車○分」の時間ラベルを表示する
+// - ルート取得には OpenStreetMap 系の OSRM ルーティングサーバーを使う
+//   （本番でアクセス数が多い場合は ROUTE_PROFILES のURLを自前サーバー等に差し替える）
+// =====================================
+const ROUTE_PROFILES = {
+  foot: {
+    label: "徒歩",
+    url: "https://routing.openstreetmap.de/routed-foot/route/v1/driving"
+  },
+  bike: {
+    label: "自転車",
+    url: "https://routing.openstreetmap.de/routed-bike/route/v1/driving"
+  },
+  car: {
+    label: "車",
+    url: "https://routing.openstreetmap.de/routed-car/route/v1/driving"
+  }
+};
+
+let activeRoute = null; // { destination, profile, geojson, distanceM, durationSec, origin, fetchedAt }
+let routeLayerGroup = null;
+let routePanelEl = null;
+let routeAbortController = null;
+let routeSearchInProgress = false;
+let gpsRouteUnavailable = false; // 直近の現在地取得が失敗しているか
+const routeSearchButtons = new Set();
+
+// GPSがONで、現在地が使える状態かどうか
+// （ブラウザからは端末のGPSスイッチ自体は読めないため、
+//   「現在地を取得できていて、直近の取得エラーがない」ことをONとみなす）
+function isGpsOnForRoute() {
+  return Boolean(
+    currentUserPos &&
+    Number.isFinite(currentUserPos.lat) &&
+    Number.isFinite(currentUserPos.lng) &&
+    !gpsStatusMessage &&
+    !gpsPermissionDenied &&
+    !gpsRouteUnavailable
+  );
+}
+
+function formatRouteDuration(durationSec) {
+  const totalMinutes = Math.max(1, Math.round(durationSec / 60));
+  if (totalMinutes < 60) return `約${totalMinutes}分`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `約${hours}時間` : `約${hours}時間${minutes}分`;
+}
+
+// ルート上のラベルや移動手段ボタン用の短い表記（例: 21分 / 1時間5分）
+function formatRouteDurationShort(durationSec) {
+  const totalMinutes = Math.max(1, Math.round(durationSec / 60));
+  if (totalMinutes < 60) return `${totalMinutes}分`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `${hours}時間` : `${hours}時間${minutes}分`;
+}
+
+function updateRouteSearchButtons() {
+  const gpsOn = isGpsOnForRoute();
+  routeSearchButtons.forEach((button) => {
+    button.disabled = !gpsOn;
+    button.textContent = gpsOn
+      ? "現在地からルート検索"
+      : "GPSをONにするとルート検索できます";
+    button.style.background = gpsOn ? "#ffffff" : "#f1f5f9";
+    button.style.color = gpsOn ? "#2563eb" : "#94a3b8";
+    button.style.borderColor = gpsOn ? "#2563eb" : "#cbd5e1";
+    button.style.cursor = gpsOn ? "pointer" : "not-allowed";
+  });
+}
+
+function createRouteSearchButton({ name, lat, lng }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.style.width = "100%";
+  button.style.padding = "6px 10px";
+  button.style.marginBottom = "8px";
+  button.style.borderRadius = "6px";
+  button.style.border = "1px solid #2563eb";
+  button.style.fontWeight = "bold";
+
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    // 押した時点でもGPSの状態を再確認する（表示後にOFFになった場合に備える）
+    if (!isGpsOnForRoute()) {
+      updateRouteSearchButtons();
+      alert("GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。");
+      return;
+    }
+    searchRouteToSpot({ name, lat: Number(lat), lng: Number(lng) });
+  });
+
+  routeSearchButtons.add(button);
+  // ポップアップ再描画で増え続けないよう、古いボタンから上限で間引く
+  while (routeSearchButtons.size > 1000) {
+    routeSearchButtons.delete(routeSearchButtons.values().next().value);
+  }
+  updateRouteSearchButtons();
+  return button;
+}
+
+function ensureRoutePanel() {
+  if (routePanelEl) return routePanelEl;
+
+  routePanelEl = document.createElement("div");
+  routePanelEl.id = "route-panel";
+  routePanelEl.style.cssText = [
+    "position: fixed",
+    "left: 12px",
+    "bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "z-index: 1200",
+    "width: min(420px, calc(100vw - 24px))",
+    "box-sizing: border-box",
+    "padding: 12px 14px",
+    "background: rgba(255,255,255,0.97)",
+    "border: 1px solid #e2e8f0",
+    "border-radius: 12px",
+    "box-shadow: 0 8px 24px rgba(15,23,42,0.25)",
+    "color: #1e293b",
+    "font-size: 14px",
+    "display: none"
+  ].join(";");
+
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex; align-items:flex-start; gap:8px;";
+
+  const title = document.createElement("div");
+  title.className = "route-panel-title";
+  title.style.cssText = "flex:1; font-weight:700; line-height:1.4;";
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", "ルートを消す");
+  closeButton.title = "ルートを消す";
+  closeButton.style.cssText = "border:none; background:none; font-size:20px; line-height:1; color:#64748b; cursor:pointer; padding:0 2px;";
+  closeButton.addEventListener("click", clearRoute);
+
+  header.appendChild(title);
+  header.appendChild(closeButton);
+
+  const summary = document.createElement("div");
+  summary.className = "route-panel-summary";
+  summary.style.cssText = "margin-top:4px; color:#334155;";
+
+  const profileRow = document.createElement("div");
+  profileRow.style.cssText = "display:flex; gap:6px; margin-top:10px;";
+
+  Object.entries(ROUTE_PROFILES).forEach(([profile, config]) => {
+    const profileButton = document.createElement("button");
+    profileButton.type = "button";
+    profileButton.dataset.routeProfile = profile;
+    profileButton.textContent = config.label;
+    profileButton.style.cssText = "flex:1; padding:6px 0; border-radius:9999px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;";
+    profileButton.addEventListener("click", () => {
+      if (!activeRoute) return;
+      if (!isGpsOnForRoute()) {
+        alert("GPSがOFFのためルートを再検索できません。位置情報をONにしてください。");
+        return;
+      }
+      selectRouteProfile(profile);
+    });
+    profileRow.appendChild(profileButton);
+  });
+
+  routePanelEl.appendChild(header);
+  routePanelEl.appendChild(summary);
+  routePanelEl.appendChild(profileRow);
+  document.body.appendChild(routePanelEl);
+  return routePanelEl;
+}
+
+function renderRoutePanel(statusText = "") {
+  const panel = ensureRoutePanel();
+  if (!activeRoute && !statusText) {
+    panel.style.display = "none";
+    return;
+  }
+
+  panel.style.display = "block";
+  const title = panel.querySelector(".route-panel-title");
+  const summary = panel.querySelector(".route-panel-summary");
+
+  if (activeRoute) {
+    title.textContent = `${localizeSpotName(activeRoute.destination.name)} へのルート`;
+    summary.textContent = statusText ||
+      `${ROUTE_PROFILES[activeRoute.profile].label} ・ ${formatDistanceM(activeRoute.distanceM)} ・ ${formatRouteDuration(activeRoute.durationSec)}`;
+  } else {
+    title.textContent = "ルート検索";
+    summary.textContent = statusText;
+  }
+
+  panel.querySelectorAll("[data-route-profile]").forEach((button) => {
+    const profile = button.dataset.routeProfile;
+    const isActive = activeRoute && profile === activeRoute.profile;
+    const profileRoute = activeRoute?.routesByProfile?.[profile];
+    button.textContent = profileRoute
+      ? `${ROUTE_PROFILES[profile].label} ${formatRouteDurationShort(profileRoute.durationSec)}`
+      : ROUTE_PROFILES[profile].label;
+    button.style.background = isActive ? "#2563eb" : "#ffffff";
+    button.style.color = isActive ? "#ffffff" : "#334155";
+    button.style.borderColor = isActive ? "#2563eb" : "#cbd5e1";
+  });
+}
+
+// 「徒歩21分 ・ 自転車7分」のような、ルート上に置く時間ラベルの文言
+function buildRouteTimeLabelText(routesByProfile) {
+  const parts = [];
+  if (routesByProfile?.foot) {
+    parts.push(`徒歩 ${formatRouteDurationShort(routesByProfile.foot.durationSec)}`);
+  }
+  if (routesByProfile?.bike) {
+    parts.push(`自転車 ${formatRouteDurationShort(routesByProfile.bike.durationSec)}`);
+  }
+  return parts.join(" ・ ");
+}
+
+// ルートのちょうど中間地点（距離の半分の位置）を返す
+function getRouteMidpointLatLng(coordinates) {
+  if (!coordinates?.length) return null;
+  if (coordinates.length === 1) return L.latLng(coordinates[0][1], coordinates[0][0]);
+
+  const segmentLengths = [];
+  let totalLength = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const length = map.distance(
+      [coordinates[i - 1][1], coordinates[i - 1][0]],
+      [coordinates[i][1], coordinates[i][0]]
+    );
+    segmentLengths.push(length);
+    totalLength += length;
+  }
+
+  let remaining = totalLength / 2;
+  for (let i = 0; i < segmentLengths.length; i++) {
+    if (remaining <= segmentLengths[i]) {
+      const ratio = segmentLengths[i] === 0 ? 0 : remaining / segmentLengths[i];
+      const [lng1, lat1] = coordinates[i];
+      const [lng2, lat2] = coordinates[i + 1];
+      return L.latLng(lat1 + (lat2 - lat1) * ratio, lng1 + (lng2 - lng1) * ratio);
+    }
+    remaining -= segmentLengths[i];
+  }
+
+  const last = coordinates[coordinates.length - 1];
+  return L.latLng(last[1], last[0]);
+}
+
+function ensureRouteLabelStyle() {
+  if (document.getElementById("route-time-label-style")) return;
+  const style = document.createElement("style");
+  style.id = "route-time-label-style";
+  style.textContent = ".route-time-label-icon { background: transparent; border: none; }";
+  document.head.appendChild(style);
+}
+
+function drawRouteOn2DMap(coordinates, labelText = "") {
+  const latLngs = coordinates.map(([lng, lat]) => [lat, lng]);
+
+  if (routeLayerGroup) {
+    map.removeLayer(routeLayerGroup);
+  }
+
+  const layers = [
+    L.polyline(latLngs, { color: "#ffffff", weight: 9, opacity: 0.9 }),
+    L.polyline(latLngs, { color: "#2563eb", weight: 5, opacity: 0.95 })
+  ];
+
+  // Googleマップのように、ルートの中間地点へ徒歩・自転車の時間ラベルを置く
+  const midpoint = labelText ? getRouteMidpointLatLng(coordinates) : null;
+  if (midpoint) {
+    ensureRouteLabelStyle();
+    const labelMarker = L.marker(midpoint, {
+      interactive: true,
+      keyboard: false,
+      icon: L.divIcon({
+        className: "route-time-label-icon",
+        html: `<div style="transform:translate(-50%,-50%); display:inline-block; white-space:nowrap; padding:5px 12px; background:#ffffff; border:2px solid #2563eb; border-radius:9999px; box-shadow:0 3px 10px rgba(15,23,42,0.3); color:#1e3a8a; font-size:13px; font-weight:700; cursor:pointer;">${labelText}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      })
+    });
+    // ラベルをタップすると徒歩⇔自転車のルート表示を切り替える
+    labelMarker.on("click", () => {
+      if (activeRoute) {
+        selectRouteProfile(activeRoute.profile === "foot" ? "bike" : "foot");
+      }
+    });
+    layers.push(labelMarker);
+  }
+
+  routeLayerGroup = L.layerGroup(layers).addTo(map);
+
+  return L.latLngBounds(latLngs);
+}
+
+function clearRoute() {
+  if (routeAbortController) {
+    routeAbortController.abort();
+    routeAbortController = null;
+  }
+  routeSearchInProgress = false;
+  activeRoute = null;
+
+  if (routeLayerGroup) {
+    map.removeLayer(routeLayerGroup);
+    routeLayerGroup = null;
+  }
+
+  renderRoutePanel("");
+  // 3Dマップ側にもルート削除を伝える
+  window.dispatchEvent(new CustomEvent("route-updated", {
+    detail: { geojson: null, fitBounds: false }
+  }));
+}
+
+async function searchRouteToSpot(destination, profile = activeRoute?.profile || "foot", options = {}) {
+  const { fitBounds = true, silent = false } = options;
+
+  if (!isGpsOnForRoute()) {
+    updateRouteSearchButtons();
+    if (!silent) {
+      alert("GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。");
+    }
+    return false;
+  }
+  if (!destination || !Number.isFinite(destination.lat) || !Number.isFinite(destination.lng)) {
+    return false;
+  }
+
+  const origin = { lat: currentUserPos.lat, lng: currentUserPos.lng };
+  if (!ROUTE_PROFILES[profile]) profile = "foot";
+
+  if (routeAbortController) routeAbortController.abort();
+  const abortController = new AbortController();
+  routeAbortController = abortController;
+  routeSearchInProgress = true;
+
+  // 検索中も前回のルートは残し、パネルに状態だけ出す
+  const previousRoute = activeRoute?.geojson ? activeRoute : null;
+  if (previousRoute) {
+    // 検索中は新しい目的地・移動手段をパネルに出しつつ、前回の線は残す
+    activeRoute = { ...previousRoute, destination, profile };
+  } else {
+    activeRoute = {
+      destination,
+      profile,
+      geojson: null,
+      distanceM: 0,
+      durationSec: 0,
+      origin,
+      fetchedAt: 0
+    };
+  }
+  renderRoutePanel("ルートを検索しています…");
+
+  try {
+    // 徒歩・自転車・車の時間を同時に出せるよう、全プロファイルを並行取得する
+    const fetchProfileRoute = async (profileKey) => {
+      const coordinates = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
+      const url = `${ROUTE_PROFILES[profileKey].url}/${coordinates}?overview=full&geometries=geojson&steps=false`;
+      const res = await fetch(url, { signal: abortController.signal });
+      if (!res.ok) throw new Error(`ルート検索APIエラー: ${res.status}`);
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (data?.code !== "Ok" || !route?.geometry?.coordinates?.length) {
+        throw new Error("ルートが見つかりませんでした。");
+      }
+      return {
+        distanceM: Number(route.distance) || 0,
+        durationSec: Number(route.duration) || 0,
+        geometry: route.geometry
+      };
+    };
+
+    const profileKeys = Object.keys(ROUTE_PROFILES);
+    const results = await Promise.allSettled(profileKeys.map(fetchProfileRoute));
+    if (abortController.signal.aborted) return false;
+
+    const routesByProfile = {};
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        routesByProfile[profileKeys[index]] = result.value;
+      }
+    });
+
+    const selectedRoute = routesByProfile[profile];
+    if (!selectedRoute) {
+      throw new Error("ルートが見つかりませんでした。");
+    }
+
+    const geojson = {
+      type: "Feature",
+      properties: {},
+      geometry: selectedRoute.geometry
+    };
+
+    activeRoute = {
+      destination,
+      profile,
+      geojson,
+      distanceM: selectedRoute.distanceM,
+      durationSec: selectedRoute.durationSec,
+      routesByProfile,
+      labelText: buildRouteTimeLabelText(routesByProfile),
+      origin,
+      fetchedAt: Date.now()
+    };
+
+    const bounds = drawRouteOn2DMap(selectedRoute.geometry.coordinates, activeRoute.labelText);
+    renderRoutePanel("");
+
+    // 3Dマップ側にも同じルートと時間ラベルを描く
+    window.dispatchEvent(new CustomEvent("route-updated", {
+      detail: { geojson, fitBounds }
+    }));
+
+    if (fitBounds && bounds.isValid()) {
+      cancelInitialView();
+      map.fitBounds(bounds, { paddingTopLeft: [40, 40], paddingBottomRight: [40, 190] });
+    }
+    // ルート表示後も、検索した施設の大きいピンを維持する
+    if (selectedLatLng) {
+      applyPinSizeToAllMarkers(selectedLatLng);
+    }
+    return true;
+  } catch (err) {
+    if (err?.name === "AbortError") return false;
+    console.error("ルート検索エラー:", err);
+    activeRoute = previousRoute;
+    renderRoutePanel(activeRoute ? "ルートを更新できませんでした。通信環境を確認してください。" : "");
+    if (!silent) {
+      alert("ルートを検索できませんでした。通信環境を確認して、もう一度お試しください。");
+    }
+    return false;
+  } finally {
+    if (routeAbortController === abortController) {
+      routeSearchInProgress = false;
+    }
+  }
+}
+
+// 移動中は、一定距離進んだら現在地から自動でルートを引き直す
+function maybeRefreshRouteForMovedUser() {
+  if (!activeRoute?.geojson || routeSearchInProgress || !isGpsOnForRoute()) return;
+
+  const movedM = getDistanceMeters(
+    activeRoute.origin.lat,
+    activeRoute.origin.lng,
+    currentUserPos.lat,
+    currentUserPos.lng
+  );
+  const elapsedMs = Date.now() - activeRoute.fetchedAt;
+
+  if (movedM >= 50 && elapsedMs >= 20000) {
+    searchRouteToSpot(activeRoute.destination, activeRoute.profile, {
+      fitBounds: false,
+      silent: true
+    });
+  }
+}
+
+// 取得済みの徒歩・自転車・車ルートを、再取得せずに切り替えて描き直す
+function selectRouteProfile(profile) {
+  if (!activeRoute) return false;
+
+  const profileRoute = activeRoute.routesByProfile?.[profile];
+  if (!profileRoute) {
+    // その移動手段だけ取得できていなかった場合は取り直す
+    return searchRouteToSpot(activeRoute.destination, profile);
+  }
+  if (profile === activeRoute.profile) return true;
+
+  activeRoute = {
+    ...activeRoute,
+    profile,
+    geojson: {
+      type: "Feature",
+      properties: {},
+      geometry: profileRoute.geometry
+    },
+    distanceM: profileRoute.distanceM,
+    durationSec: profileRoute.durationSec
+  };
+
+  drawRouteOn2DMap(profileRoute.geometry.coordinates, activeRoute.labelText);
+  if (selectedLatLng) {
+    applyPinSizeToAllMarkers(selectedLatLng);
+  }
+  renderRoutePanel("");
+  window.dispatchEvent(new CustomEvent("route-updated", {
+    detail: { geojson: activeRoute.geojson, fitBounds: false }
+  }));
+  return true;
+}
+
+// 3Dマップ側から現在のルートと時間ラベルを取得できるようにする
+window.getActiveRouteGeoJSON = () => activeRoute?.geojson || null;
+window.getActiveRouteLabel = () => {
+  if (!activeRoute?.labelText || !activeRoute?.geojson?.geometry?.coordinates?.length) {
+    return null;
+  }
+  const midpoint = getRouteMidpointLatLng(activeRoute.geojson.geometry.coordinates);
+  return midpoint
+    ? { text: activeRoute.labelText, lngLat: [midpoint.lng, midpoint.lat] }
+    : null;
+};
+window.toggleFootBikeRoute = () => {
+  if (activeRoute) {
+    selectRouteProfile(activeRoute.profile === "foot" ? "bike" : "foot");
+  }
+};
+window.clearRoute = clearRoute;
+
+
 function buildSpotPopupElement({
   spotId,
   name,
@@ -377,6 +898,7 @@ function buildSpotPopupElement({
     quizButton.disabled = true;
   }
 
+  popupContent.appendChild(createRouteSearchButton({ name, lat, lng }));
   popupContent.appendChild(quizButton);
   return popupContent;
 }
@@ -648,6 +1170,51 @@ function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
       m.setZIndexOffset(0);
     }
   });
+
+  syncSelectedLargePinOverlay(targetLatLng);
+}
+
+// 検索・選択した施設の「2倍ピン」を、マーカークラスタの外にも表示する。
+// ルート表示で地図を引くと通常ピンはクラスタにまとめられて見えなくなるため、
+// 大きいピンだけは常に見えるようにする（クリックは下の通常ピンに通す）。
+let selectedLargePinOverlay = null;
+
+function syncSelectedLargePinOverlay(targetLatLng = selectedLatLng) {
+  if (!targetLatLng) {
+    if (selectedLargePinOverlay) {
+      map.removeLayer(selectedLargePinOverlay);
+      selectedLargePinOverlay = null;
+    }
+    return;
+  }
+
+  const entry = spotMarkerEntries.find((e) =>
+    e.marker && isSameSpotLatLng(e.marker.getLatLng(), targetLatLng)
+  );
+  const meta = entry?.marker?._pinMeta || {};
+  const icon = meta.isAcquired
+    ? getAcquiredBadgeIcon(meta.spotId, meta.spotName, true, meta.badgeImagePath || "")
+    : defaultPinLargeIcon;
+
+  if (!selectedLargePinOverlay) {
+    selectedLargePinOverlay = L.marker(targetLatLng, {
+      icon,
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 2000
+    }).addTo(map);
+  } else {
+    selectedLargePinOverlay.setLatLng(targetLatLng);
+    selectedLargePinOverlay.setIcon(icon);
+    if (!map.hasLayer(selectedLargePinOverlay)) {
+      selectedLargePinOverlay.addTo(map);
+    }
+  }
+
+  if (!meta.isAcquired) {
+    requestAnimationFrame(() => forceMarkerDomSize(selectedLargePinOverlay, true));
+    setTimeout(() => forceMarkerDomSize(selectedLargePinOverlay, true), 80);
+  }
 }
 
 // =====================================
@@ -1239,7 +1806,10 @@ function updateUserLocation(lat, lng, centerMap = false) {
     firstGpsFix = false;
     applyInitialView();
   }
+  gpsRouteUnavailable = false;
   refreshSpotPopups(currentUserPos);
+  updateRouteSearchButtons();
+  maybeRefreshRouteForMovedUser();
   updateNearbySpotsList(spotMarkerEntries);
   updateChallengeableSpotDock();
 }
@@ -1264,6 +1834,8 @@ if ("geolocation" in navigator) {
       };
       gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
       gpsPermissionDenied = err.code === 1;
+      gpsRouteUnavailable = true;
+      updateRouteSearchButtons();
       if (!currentUserPos) {
         // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
         refreshSpotPopups(null);
@@ -1418,6 +1990,8 @@ function requestCurrentLocation(centerMap = true) {
     (err) => {
       if (locateButton) locateButton.disabled = false;
       gpsPermissionDenied = err.code === 1;
+      gpsRouteUnavailable = true;
+      updateRouteSearchButtons();
       showLocateError(err);
       // 開いているポップアップ内の案内も最新の状態にそろえる
       refreshSpotPopups(currentUserPos);
@@ -1769,6 +2343,9 @@ if (allMatchedMarkers.length === 0) {
   // 選択中ピンを解除
   selectedLatLng = null;
 
+  // 前回の検索で引いたルートも消す
+  clearRoute();
+
   // 検索キーワードを解除
   if (keyword) {
     keyword.value = "";
@@ -1813,6 +2390,8 @@ if (allMatchedMarkers.length === 0) {
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
         const targetMarker = allMatchedMarkers[0];
         selectedLatLng = L.latLng(targetMarker.getLatLng());
+        // 検索でヒットした施設のピンを即座に2倍サイズにする
+        applyPinSizeToAllMarkers(selectedLatLng);
 
         if (allMatchedMarkers.length === 1) {
           map.setView(selectedLatLng, 16, { animate: false });
@@ -1825,6 +2404,21 @@ if (allMatchedMarkers.length === 0) {
 
         setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
         setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 450);
+
+        // Googleマップのように、検索でヒットした施設へのルートを自動で引き、
+        // ルート上に徒歩・自転車の時間を表示する（GPSがONの場合のみ）
+        if (isGpsOnForRoute()) {
+          const targetEntry = matchedEntries[0];
+          searchRouteToSpot(
+            {
+              name: targetEntry.spot.name,
+              lat: Number(targetEntry.spot.latitude),
+              lng: Number(targetEntry.spot.longitude)
+            },
+            "foot",
+            { fitBounds: true, silent: true }
+          );
+        }
       }
 
       if (thisRequest === requestNumber) {
@@ -2336,6 +2930,9 @@ if (keyword) {
 
       // ① 選択中のピンを解除
       selectedLatLng = null;
+
+      // 検索で引いたルートと時間ラベルも消す
+      clearRoute();
 
       // ② 開いているポップアップを閉じる
       //    closePopup() の副作用（popupclose イベントで追跡キーが消えること）だけに頼らず、
@@ -2916,6 +3513,94 @@ function sync3DUserLocation() {
 }
 
 
+
+// ルートを3Dマップにも同期する
+let map3DRouteLabelMarker = null;
+
+function sync3DRoute(fitBounds = false) {
+  if (!map3D) return;
+
+  if (typeof map3D.isStyleLoaded === "function" && !map3D.isStyleLoaded()) {
+    map3D.once("load", () => sync3DRoute(fitBounds));
+    return;
+  }
+
+  const geojson = typeof window.getActiveRouteGeoJSON === "function"
+    ? window.getActiveRouteGeoJSON()
+    : null;
+  const emptyGeoJSON = { type: "FeatureCollection", features: [] };
+
+  try {
+    const source = map3D.getSource("route-line");
+    if (!source) {
+      map3D.addSource("route-line", {
+        type: "geojson",
+        data: geojson || emptyGeoJSON
+      });
+      map3D.addLayer({
+        id: "route-line-casing",
+        type: "line",
+        source: "route-line",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 }
+      });
+      map3D.addLayer({
+        id: "route-line-main",
+        type: "line",
+        source: "route-line",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#2563eb", "line-width": 5, "line-opacity": 0.95 }
+      });
+    } else {
+      source.setData(geojson || emptyGeoJSON);
+    }
+  } catch (err) {
+    console.warn("3Dルート表示エラー:", err);
+    return;
+  }
+
+  // ルート上の「徒歩○分 ・ 自転車○分」ラベルも同期する
+  const routeLabel = geojson && typeof window.getActiveRouteLabel === "function"
+    ? window.getActiveRouteLabel()
+    : null;
+  if (routeLabel) {
+    if (!map3DRouteLabelMarker) {
+      const element = document.createElement("div");
+      element.style.cssText = "white-space:nowrap; padding:5px 12px; background:#ffffff; border:2px solid #2563eb; border-radius:9999px; box-shadow:0 3px 10px rgba(15,23,42,0.3); color:#1e3a8a; font-size:13px; font-weight:700; cursor:pointer;";
+      element.addEventListener("click", () => {
+        if (typeof window.toggleFootBikeRoute === "function") {
+          window.toggleFootBikeRoute();
+        }
+      });
+      map3DRouteLabelMarker = new maplibregl.Marker({ element, anchor: "center" })
+        .setLngLat(routeLabel.lngLat)
+        .addTo(map3D);
+    } else {
+      map3DRouteLabelMarker.setLngLat(routeLabel.lngLat);
+    }
+    map3DRouteLabelMarker.getElement().textContent = routeLabel.text;
+  } else if (map3DRouteLabelMarker) {
+    map3DRouteLabelMarker.remove();
+    map3DRouteLabelMarker = null;
+  }
+
+  if (fitBounds && is3D && geojson?.geometry?.coordinates?.length) {
+    const bounds = geojson.geometry.coordinates.reduce(
+      (acc, coord) => acc.extend(coord),
+      new maplibregl.LngLatBounds(
+        geojson.geometry.coordinates[0],
+        geojson.geometry.coordinates[0]
+      )
+    );
+    map3D.fitBounds(bounds, { padding: { top: 50, bottom: 190, left: 50, right: 50 }, maxZoom: 17 });
+  }
+}
+
+window.addEventListener("route-updated", (event) => {
+  sync3DRoute(Boolean(event.detail?.fitBounds));
+});
+
+
   function sync3DPins() {
 
   if (!map3D || !window.maplibregl) return;
@@ -3037,6 +3722,10 @@ updateUserLocation = function(...args) {
   return result;
 };
 
+  // 元の loadPlaces を控えてから包む（これがないと検索・再読み込みが
+  // ReferenceError で止まり、検索してもピンが大きくならない）
+  const originalLoadPlacesFor3D = loadPlaces;
+
   loadPlaces = async function(...args) {
 
     const result = await originalLoadPlacesFor3D(...args);
@@ -3091,6 +3780,7 @@ updateUserLocation = function(...args) {
     map3D.resize();
     sync3DPins();
     sync3DUserLocation();
+    sync3DRoute(false);
   };
 
  if (map3D.loaded()) {
