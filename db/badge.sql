@@ -125,7 +125,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (117, '近江八幡の水郷・八幡堀', 'spot_117.png', 'assets/badges/spot_117.png'),
   (118, '黒壁スクエア', 'spot_118.png', 'assets/badges/spot_118.png'),
   (119, '石山寺', 'spot_119.png', 'assets/badges/spot_119.png'),
-  (120, '伊勢神宮（内宮・外宮）', 'spot_120.png', 'assets/badges/spot_120.png'),
+  (120, '伊勢神宮 内宮', 'spot_120.png', 'assets/badges/spot_120.png'),
   (121, 'おかげ横丁（おはらい町）', 'spot_121.png', 'assets/badges/spot_121.png'),
   (122, 'ナガシマスパーランド', 'spot_122.png', 'assets/badges/spot_122.png'),
   (123, '鳥羽水族館', 'spot_123.png', 'assets/badges/spot_123.png'),
@@ -133,6 +133,7 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (125, '城崎温泉', 'spot_125.png', 'assets/badges/spot_125.png'),
   (126, '竹田城跡', 'spot_126.png', 'assets/badges/spot_126.png'),
   (127, '宝塚大劇場', 'spot_127.png', 'assets/badges/spot_127.png'),
-  (128, '出石城下町（辰鼓楼周辺）', 'spot_128.png', 'assets/badges/spot_128.png');
+  (128, '出石城下町（辰鼓楼周辺）', 'spot_128.png', 'assets/badges/spot_128.png'),
+  (129, '伊勢神宮 外宮', 'spot_129.png', 'assets/badges/spot_129.png');
 
   
