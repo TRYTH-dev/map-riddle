@@ -65,6 +65,16 @@
 
       <!-- 右側の操作エリア（連携中はログアウト／切り替え、未連携時は連携） -->
       <div id="accountActions" class="account-actions">
+        <a
+          id="spotAdminLink"
+          href="spot_admin.php"
+          class="account-btn switch-btn"
+          style="display: none; text-decoration: none;"
+          data-i18n="spot_admin"
+        >
+          スポット管理
+        </a>
+
         <button
           type="button"
           id="switchGoogleAccountBtn"
@@ -150,8 +160,8 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/mypage/script.js?v=13"></script>
-  <script src="script/mypage/lang.js?v=6"></script>
+  <script src="script/mypage/script.js?v=14"></script>
+  <script src="script/mypage/lang.js?v=7"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
