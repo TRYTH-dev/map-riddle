@@ -37,6 +37,11 @@ if (
 
 unset($_SESSION['google_oauth_state']);
 
+// Androidアプリ向けログイン試行（login.php で形式検証済みのものだけが入っている）。
+// 後段でセッション変数をクリアするため、ここで取り出しておく。
+$oauthAttempt = $_SESSION['google_oauth_attempt'] ?? null;
+unset($_SESSION['google_oauth_attempt']);
+
 // アクセストークンを取得
 $ch = curl_init($config['token_endpoint']);
 
@@ -173,6 +178,40 @@ try {
         'picture'   => $user['picture'] ?? '',
     ];
 
+
+    // Androidアプリ向け: ワンタイムコードを発行し、深いリンクでアプリへ戻す。
+    // 戻れなかった場合は、アプリが poll_exchange.php で同じコード行を
+    // ポーリングして受け取る（コードは exchange_token / poll_exchange の
+    // どちらか先に成功した方で消費され、使い捨てになる）。
+    if (is_array($oauthAttempt)) {
+        $pdo->exec('DELETE FROM app_login_codes WHERE expires_at < UTC_TIMESTAMP()');
+
+        $loginCode = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $insertCode = $pdo->prepare(
+            'INSERT INTO app_login_codes
+                (token_hash, user_id, email, display_name, picture_url, language, attempt_id, attempt_secret_hash, expires_at, created_at)
+             VALUES
+                (:hash, :uid, :email, :name, :picture, :language, :attempt_id, :attempt_secret_hash, DATE_ADD(UTC_TIMESTAMP(), INTERVAL 300 SECOND), UTC_TIMESTAMP())'
+        );
+        $insertCode->execute([
+            ':hash'               => hash('sha256', $loginCode),
+            ':uid'                => $resolvedUserId,
+            ':email'              => $userEmail,
+            ':name'               => $userName,
+            ':picture'            => (string)($user['picture'] ?? ''),
+            ':language'           => $userLang,
+            ':attempt_id'         => (string)$oauthAttempt['attempt_id'],
+            ':attempt_secret_hash' => (string)$oauthAttempt['attempt_secret_hash'],
+        ]);
+
+        // Chrome Custom Tabs からアプリへ戻すため、アプリのカスタムスキームへ直接302する
+        // （完了ページのJS遷移はChromeにブロックされることがあったため）。
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        header('Location: mapriddle://auth?code=' . rawurlencode($loginCode), true, 302);
+
+        exit;
+    }
 
     // 初回登録時は案内バナー付き、既存ユーザーは通常マップへリダイレクト
     header('Location: ' . ($isNewUser ? '/map.html?welcome=1' : '/map.html'));

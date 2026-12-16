@@ -9,6 +9,24 @@ $config = require dirname(__DIR__, 2) . '/config/google.php';
 $state = bin2hex(random_bytes(32));
 $_SESSION['google_oauth_state'] = $state;
 
+// Androidアプリ向け: アプリが生成したログイン試行IDと秘密のハッシュをセッションに保持する。
+// 深いリンクでアプリに戻れなかった場合に、アプリが poll_exchange.php で
+// 結果を受け取るための紐付けに使う（秘密自体は送られてこない）。
+// 形式を満たさない場合はAndroid向けの紐付けを行わず、通常のWebログインとして扱う。
+$attemptId = (string)($_GET['attempt_id'] ?? '');
+$attemptSecretHash = (string)($_GET['attempt_secret_hash'] ?? '');
+if (($_GET['client'] ?? '') === 'android'
+    && preg_match('/^[A-Za-z0-9_-]{16,64}$/', $attemptId) === 1
+    && preg_match('/^[a-f0-9]{64}$/', $attemptSecretHash) === 1
+) {
+    $_SESSION['google_oauth_attempt'] = [
+        'attempt_id' => $attemptId,
+        'attempt_secret_hash' => $attemptSecretHash,
+    ];
+} else {
+    unset($_SESSION['google_oauth_attempt']);
+}
+
 // Google認証URLを作成（常にアカウント選択画面を表示して切り替え可能にする）
 $params = [
     'client_id'     => $config['client_id'],
