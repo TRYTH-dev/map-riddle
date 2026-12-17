@@ -19,6 +19,7 @@ import {
 
 import { FacilityCard } from '@/components/facilities/FacilityCard';
 import { FacilityDetailModal } from '@/components/facilities/FacilityDetailModal';
+import { FacilityMapPreview } from '@/components/facilities/FacilityMapPreview';
 import { Colors, MaxContentWidth } from '@/constants/theme';
 import { useFacilities } from '@/hooks/use-facilities';
 import { useI18n } from '@/i18n';
@@ -46,10 +47,9 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
  * - Horizontal scrollable category filter chips (`すべて (N)` + distinct DB categories)
  * - Responsive 1-column (< 640px) / 2-column (>= 640px) virtualized card grid
  * - Canonical acquired state reused from slice 1d (`get_user_badges.php` via `STAMPS_QUERY_KEYS.userBadges`)
- * - Facility detail modal and in-app map jump (`/(tabs)` with `spotId`, `lat`, `lng`, `name`, `focus=1`)
+ * - Facility detail modal with in-app MapLibre preview (`z=16`) and map jump (`/(tabs)` with `spotId`, `lat`, `lng`, `name`, `focus=1`)
+ * - Background Wikipedia enrichment (strict verification, max 4 concurrent fetches, silent DB fallback)
  * - Loading, error, empty, and non-blocking badge sync warning states
- *
- * Note: Wikipedia background enrichment and in-modal MapLibre preview are deliberately left for Slice 3.
  */
 export function FacilityListView() {
   const isDark = useColorScheme() === 'dark';
@@ -67,6 +67,7 @@ export function FacilityListView() {
     badgeSyncError,
     refetchAll,
     refetchBadges,
+    prioritizeEnrichment,
   } = useFacilities();
 
   const [activeCategoryId, setActiveCategoryId] = useState<number>(0);
@@ -193,6 +194,13 @@ export function FacilityListView() {
 
   const selectedFacility =
     selectedFacilityId !== null ? (facilitiesById.get(selectedFacilityId) ?? null) : null;
+
+  // Prioritize Wikipedia enrichment when opening the detail modal for a still-pending spot.
+  useEffect(() => {
+    if (selectedFacility && selectedFacility.needsEnrichment && !selectedFacility.enrichment) {
+      prioritizeEnrichment(selectedFacility);
+    }
+  }, [prioritizeEnrichment, selectedFacility]);
 
   // Passed as a React element (not an inline render function) so TextInput preserves focus.
   const listHeader = (
@@ -476,6 +484,21 @@ export function FacilityListView() {
         facility={selectedFacility}
         onClose={handleCloseDetail}
         onOpenMap={handleOpenMap}
+        mapPreviewSlot={
+          selectedFacility &&
+          selectedFacility.lat !== null &&
+          selectedFacility.lng !== null ? (
+            <FacilityMapPreview
+              key={selectedFacility.id}
+              spotId={selectedFacility.id}
+              name={selectedFacility.name}
+              lat={selectedFacility.lat}
+              lng={selectedFacility.lng}
+              isAcquired={selectedFacility.isAcquired}
+              badgeImageUrl={selectedFacility.badgeImageUrl}
+            />
+          ) : undefined
+        }
       />
     </View>
   );

@@ -311,6 +311,7 @@ export const ko: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 미획득 스팟',
   'facilities.modalOpenMapBtn': '📍 앱 내 지도에서 핀 위치 보기',
   'facilities.modalOpenMapA11y': '{{name}} 앱 내 지도에서 보기',
+  'facilities.modalMapPreviewA11y': '{{name}} 주변 미리보기 지도',
   'facilities.defaultExtractWithArea': '{{area}}의 관광 명소입니다.',
   'facilities.defaultExtractGeneric': '관광 명소입니다.',
 

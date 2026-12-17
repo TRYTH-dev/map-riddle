@@ -43,6 +43,9 @@ export const LOCATE_CENTER_ZOOM = 18;
 /** Zoom applied when focusing on a specific spot (map.js:1264, 3271, 3484). */
 export const SPOT_FOCUS_ZOOM = 17;
 
+/** Zoom for the facility detail modal's in-app map preview (matches Web embed `z=16`, kankoupage.html:650). */
+export const FACILITY_PREVIEW_MAP_ZOOM = 16;
+
 /** Zoom delta per tap on the +/- zoom controls. */
 export const ZOOM_CONTROL_STEP = 1;
 

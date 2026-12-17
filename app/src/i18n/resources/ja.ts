@@ -318,6 +318,7 @@ export const ja = {
   'facilities.modalStatusUnacquired': '🔒 未獲得スポット',
   'facilities.modalOpenMapBtn': '📍 アプリ内マップでピンの場所を見る',
   'facilities.modalOpenMapA11y': '{{name}}をアプリ内マップで見る',
+  'facilities.modalMapPreviewA11y': '{{name}}の周辺プレビュー地図',
   'facilities.defaultExtractWithArea': '{{area}}の観光スポット。',
   'facilities.defaultExtractGeneric': '観光スポットです。',
 

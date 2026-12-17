@@ -25,16 +25,26 @@ export const FacilityCard = memo(function FacilityCard({
 }: FacilityCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { t } = useI18n();
-  const [imageFailed, setImageFailed] = useState(false);
+  const [enrichedThumbFailed, setEnrichedThumbFailed] = useState(false);
+  const [badgeImageFailed, setBadgeImageFailed] = useState(false);
 
   const enrichedThumb = facility.enrichment?.thumbnailUrl ?? null;
-  const thumbnailUri = enrichedThumb || facility.badgeImageUrl;
-  const isPhotoThumbnail = Boolean(enrichedThumb);
+  const useEnrichedThumb = Boolean(enrichedThumb) && !enrichedThumbFailed;
+  const thumbnailUri = useEnrichedThumb
+    ? enrichedThumb
+    : !badgeImageFailed
+      ? facility.badgeImageUrl
+      : null;
+  const isPhotoThumbnail = useEnrichedThumb;
   const displayExtract = facility.enrichment?.extract || facility.extract;
 
   useEffect(() => {
-    setImageFailed(false);
-  }, [facility.id, thumbnailUri]);
+    setEnrichedThumbFailed(false);
+  }, [facility.id, enrichedThumb]);
+
+  useEffect(() => {
+    setBadgeImageFailed(false);
+  }, [facility.id, facility.badgeImageUrl]);
 
   const visibleTags = facility.tagList.slice(0, 3);
 
@@ -61,13 +71,19 @@ export const FacilityCard = memo(function FacilityCard({
             { backgroundColor: isDark ? '#064E3B' : '#ECFDF5' },
           ]}
         >
-          {thumbnailUri && !imageFailed ? (
+          {thumbnailUri ? (
             <Image
               source={{ uri: thumbnailUri }}
               contentFit={isPhotoThumbnail ? 'cover' : 'contain'}
               cachePolicy="memory-disk"
               transition={180}
-              onError={() => setImageFailed(true)}
+              onError={() => {
+                if (useEnrichedThumb) {
+                  setEnrichedThumbFailed(true);
+                } else {
+                  setBadgeImageFailed(true);
+                }
+              }}
               style={isPhotoThumbnail ? styles.thumbImageFull : styles.thumbImageBadge}
               accessibilityLabel={facility.name}
             />

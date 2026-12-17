@@ -311,6 +311,7 @@ export const zhCN: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 未获得景点',
   'facilities.modalOpenMapBtn': '📍 在应用内地图查看位置',
   'facilities.modalOpenMapA11y': '在应用内地图查看{{name}}',
+  'facilities.modalMapPreviewA11y': '{{name}}周边预览地图',
   'facilities.defaultExtractWithArea': '{{area}}的观光景点。',
   'facilities.defaultExtractGeneric': '观光景点。',
 

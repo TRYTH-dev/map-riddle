@@ -314,6 +314,7 @@ export const en: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 Uncollected Spot',
   'facilities.modalOpenMapBtn': '📍 View pin on in-app map',
   'facilities.modalOpenMapA11y': 'View {{name}} on in-app map',
+  'facilities.modalMapPreviewA11y': 'Area preview map for {{name}}',
   'facilities.defaultExtractWithArea': 'Sightseeing spot in {{area}}.',
   'facilities.defaultExtractGeneric': 'Sightseeing spot.',
 

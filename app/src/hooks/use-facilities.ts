@@ -1,12 +1,21 @@
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
 import { STAMPS_QUERY_KEYS } from '@/hooks/use-stamps';
 import { tStatic } from '@/i18n';
 import { buildFacilityCatalog } from '@/lib/facilities-api';
+import {
+  fetchFacilityWikiEnrichment,
+  getCachedFacilityWikiEnrichment,
+  startFacilityBackgroundEnrichment,
+} from '@/lib/facility-wiki';
 import { fetchSpots, fetchUserBadges } from '@/lib/map-api';
-import type { FacilityCategory, FacilityItem } from '@/types/facilities';
+import type {
+  FacilityCategory,
+  FacilityEnrichmentData,
+  FacilityItem,
+} from '@/types/facilities';
 
 /**
  * Shared TanStack Query keys for the facility directory:
@@ -30,11 +39,14 @@ export interface UseFacilitiesResult {
   badgeSyncError: Error | null;
   refetchAll: () => Promise<void>;
   refetchBadges: () => Promise<void>;
+  /** Bumps a spot's Wikipedia enrichment to the head of the concurrency-4 queue (e.g. on modal open). */
+  prioritizeEnrichment: (facility: FacilityItem) => void;
 }
 
 /**
  * Loads the facility list (`GET /api/spots.php?q=`) and canonical user badge state
- * (`GET /api/get_user_badges.php`) via TanStack Query.
+ * (`GET /api/get_user_badges.php`) via TanStack Query, then runs background Wikipedia
+ * enrichment (max 4 concurrent fetches) for spots with missing/template DB descriptions.
  *
  * Reuses the exact slice-1b / slice-1d query keys so quiz clears and badge refreshes
  * stay synchronized across Map, Stamp Book, and Facility pages with zero divergence.
@@ -52,7 +64,19 @@ export function useFacilities(): UseFacilitiesResult {
     staleTime: 30_000,
   });
 
-  const catalog = useMemo(
+  const [enrichmentBySpotId, setEnrichmentBySpotId] = useState<
+    Record<number, FacilityEnrichmentData>
+  >({});
+
+  const isMountedRef = useRef<boolean>(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const baseCatalog = useMemo(
     () =>
       spotsQuery.data
         ? buildFacilityCatalog(spotsQuery.data, badgesQuery.data)
@@ -60,13 +84,120 @@ export function useFacilities(): UseFacilitiesResult {
     [spotsQuery.data, badgesQuery.data]
   );
 
+  // Build a stable candidate list keyed only on `spotsQuery.data` so badge refreshes
+  // do not restart Wikipedia background enrichment.
+  const baseSpotsOnly = useMemo(
+    () => (spotsQuery.data ? buildFacilityCatalog(spotsQuery.data).facilities : []),
+    [spotsQuery.data]
+  );
+
+  const applyEnrichment = useCallback((spotId: number, enrichment: FacilityEnrichmentData) => {
+    if (!isMountedRef.current) return;
+    setEnrichmentBySpotId((prev) => {
+      const existing = prev[spotId];
+      if (
+        existing &&
+        existing.extract === enrichment.extract &&
+        existing.thumbnailUrl === enrichment.thumbnailUrl
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        [spotId]: enrichment,
+      };
+    });
+  }, []);
+
+  // Defer background enrichment until after initial DB-based list render (matching Web
+  // requestIdleCallback / setTimeout(..., 0) in html/kankoupage.html:1007-1011).
+  useEffect(() => {
+    if (baseSpotsOnly.length === 0) return;
+
+    let controller: { cancel: () => void } | null = null;
+    const timer = setTimeout(() => {
+      controller = startFacilityBackgroundEnrichment(baseSpotsOnly, applyEnrichment);
+    }, 0);
+
+    return () => {
+      clearTimeout(timer);
+      controller?.cancel();
+    };
+  }, [applyEnrichment, baseSpotsOnly]);
+
+  const prioritizeEnrichment = useCallback(
+    (facility: FacilityItem) => {
+      if (!facility.needsEnrichment) return;
+      const cached = getCachedFacilityWikiEnrichment(facility);
+      if (cached !== undefined) {
+        if (cached) {
+          applyEnrichment(facility.id, cached);
+        }
+        return;
+      }
+
+      void fetchFacilityWikiEnrichment(facility, { priority: true }).then((fetched) => {
+        if (fetched) {
+          applyEnrichment(facility.id, fetched);
+        }
+      });
+    },
+    [applyEnrichment]
+  );
+
+  // Preserve per-item object identity for unchanged spots so React.memo(FacilityCard)
+  // only re-renders the specific card whose enrichment arrived.
+  const mergedCacheRef = useRef<
+    Map<
+      number,
+      {
+        base: FacilityItem;
+        enrichment: FacilityEnrichmentData | null;
+        merged: FacilityItem;
+      }
+    >
+  >(new Map());
+
+  const facilities = useMemo(() => {
+    const prevCache = mergedCacheRef.current;
+    const nextCache = new Map<
+      number,
+      {
+        base: FacilityItem;
+        enrichment: FacilityEnrichmentData | null;
+        merged: FacilityItem;
+      }
+    >();
+
+    const mergedList = baseCatalog.facilities.map((item) => {
+      const enrichment =
+        enrichmentBySpotId[item.id] ?? getCachedFacilityWikiEnrichment(item) ?? null;
+      const prevEntry = prevCache.get(item.id);
+      if (
+        prevEntry &&
+        prevEntry.base === item &&
+        prevEntry.enrichment === enrichment
+      ) {
+        nextCache.set(item.id, prevEntry);
+        return prevEntry.merged;
+      }
+
+      const merged: FacilityItem = enrichment ? { ...item, enrichment } : item;
+      nextCache.set(item.id, { base: item, enrichment, merged });
+      return merged;
+    });
+
+    mergedCacheRef.current = nextCache;
+    return mergedList;
+  }, [baseCatalog.facilities, enrichmentBySpotId]);
+
   const facilitiesById = useMemo(() => {
     const map = new Map<number, FacilityItem>();
-    for (const item of catalog.facilities) {
+    for (const item of facilities) {
       map.set(item.id, item);
     }
     return map;
-  }, [catalog.facilities]);
+  }, [facilities]);
 
   const refetchSpots = spotsQuery.refetch;
   const refetchUserBadges = badgesQuery.refetch;
@@ -93,9 +224,9 @@ export function useFacilities(): UseFacilitiesResult {
     : null;
 
   return {
-    facilities: catalog.facilities,
+    facilities,
     facilitiesById,
-    categories: catalog.categories,
+    categories: baseCatalog.categories,
     hasLoadedSpots: spotsQuery.isSuccess,
     isLoading: spotsQuery.isLoading,
     isFetching: spotsQuery.isFetching || badgesQuery.isFetching,
@@ -103,5 +234,6 @@ export function useFacilities(): UseFacilitiesResult {
     badgeSyncError,
     refetchAll,
     refetchBadges,
+    prioritizeEnrichment,
   };
 }
