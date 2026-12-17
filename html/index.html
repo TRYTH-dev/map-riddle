@@ -284,12 +284,12 @@
           </div>
 
           <div class="relative">
-            <!-- 左スライドボタン（無限ループ対応） -->
+            <!-- 左スライドボタン（先頭で無効化） -->
             <button
               type="button"
               id="btn-preview-prev"
               aria-label="前のプレビューへ"
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute left-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute left-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-light-surface/95 disabled:active:scale-100"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6" />
@@ -301,18 +301,20 @@
               id="preview-carousel"
               class="flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth px-page-margin pb-1 no-scrollbar"
             >
-              <img src="indexdata/map.png?v=20261215" alt="1. マップで名所を探す" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/abata.png?v=20261215" alt="1. マップで名所を探す" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/badge.png?v=20261215" alt="2. 50m以内でクイズに挑戦" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/gacha.png?v=20261215" alt="3. スタンプ帳に記録" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/map.png?v=20261215" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/mypage.png?v=20261215" alt="1. マップで名所を探す" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
               <img src="indexdata/quiz.png?v=20261215" alt="2. 50m以内でクイズに挑戦" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
-              <img src="indexdata/badge.png?v=20261215" alt="3. スタンプ帳に記録" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
-              <img src="indexdata/mypage.png?v=20261215" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
             </div>
 
-            <!-- 右スライドボタン（無限ループ対応） -->
+            <!-- 右スライドボタン（末尾で無効化） -->
             <button
               type="button"
               id="btn-preview-next"
               aria-label="次のプレビューへ"
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute right-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute right-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-light-surface/95 disabled:active:scale-100"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
@@ -628,17 +630,6 @@
         const nextBtn = document.getElementById('btn-preview-next');
         if (!carousel || !prevBtn || !nextBtn) return;
 
-        const baseItems = Array.from(carousel.querySelectorAll('img'));
-        if (baseItems.length === 0) return;
-
-        // 無限ループ用に末尾へ複製を追加
-        baseItems.forEach(function (item) {
-          const clone = item.cloneNode(true);
-          clone.setAttribute('aria-hidden', 'true');
-          clone.draggable = false;
-          carousel.appendChild(clone);
-        });
-
         function getGap() {
           return parseFloat(getComputedStyle(carousel).columnGap || getComputedStyle(carousel).gap || '12') || 12;
         }
@@ -649,52 +640,33 @@
           return firstItem.getBoundingClientRect().width + getGap();
         }
 
-        function getLoopWidth() {
-          const step = getScrollStep();
-          return step * baseItems.length;
-        }
+        function updateButtonStates() {
+          const threshold = 2;
+          const maxScrollLeft = carousel.scrollWidth - carousel.clientWidth;
 
-        function normalizeInfiniteScroll() {
-          const loopWidth = getLoopWidth();
-          if (loopWidth <= 0) return;
-          if (carousel.scrollLeft >= loopWidth) {
-            carousel.scrollTo({ left: carousel.scrollLeft - loopWidth, behavior: 'instant' });
-          } else if (carousel.scrollLeft < 0) {
-            carousel.scrollTo({ left: carousel.scrollLeft + loopWidth, behavior: 'instant' });
-          }
+          prevBtn.disabled = carousel.scrollLeft <= threshold;
+          nextBtn.disabled = maxScrollLeft <= threshold || carousel.scrollLeft >= maxScrollLeft - threshold;
         }
 
         prevBtn.addEventListener('click', function () {
-          const loopWidth = getLoopWidth();
-          const step = getScrollStep();
-          if (carousel.scrollLeft <= 2) {
-            carousel.scrollTo({ left: loopWidth, behavior: 'instant' });
-            requestAnimationFrame(function () {
-              carousel.scrollTo({ left: Math.max(0, loopWidth - step), behavior: 'smooth' });
-            });
-          } else {
-            carousel.scrollBy({ left: -step, behavior: 'smooth' });
-          }
+          if (prevBtn.disabled) return;
+          carousel.scrollBy({ left: -getScrollStep(), behavior: 'smooth' });
         });
 
         nextBtn.addEventListener('click', function () {
-          const loopWidth = getLoopWidth();
-          const step = getScrollStep();
-          if (carousel.scrollLeft >= loopWidth - 2) {
-            carousel.scrollTo({ left: 0, behavior: 'instant' });
-            requestAnimationFrame(function () {
-              carousel.scrollTo({ left: step, behavior: 'smooth' });
-            });
-          } else {
-            carousel.scrollBy({ left: step, behavior: 'smooth' });
-          }
+          if (nextBtn.disabled) return;
+          carousel.scrollBy({ left: getScrollStep(), behavior: 'smooth' });
         });
 
-        let scrollTimer = null;
-        carousel.addEventListener('scroll', function () {
-          clearTimeout(scrollTimer);
-          scrollTimer = setTimeout(normalizeInfiniteScroll, 140);
-        }, { passive: true });
+        carousel.addEventListener('scroll', updateButtonStates, { passive: true });
+        window.addEventListener('resize', updateButtonStates);
+
+        updateButtonStates();
+        carousel.querySelectorAll('img').forEach(function (img) {
+          if (!img.complete) {
+            img.addEventListener('load', updateButtonStates, { once: true });
+          }
+        });
       })();
 
       if ('serviceWorker' in navigator) {
