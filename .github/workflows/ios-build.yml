@@ -1,7 +1,25 @@
 name: iOS Build
 
-# iOS ラッパー（ios/）のビルド確認。
+# iOS ラッパー（ios/）のビルド確認と TestFlight 配信。
 # ios/ と version.json（html/version.json）の変更時だけ動く。
+#
+# TestFlight ジョブについて:
+#   - 手動実行（workflow_dispatch）でのみ動く。通常の push / PR では
+#     署名なしビルド確認（build ジョブ）だけが走る。
+#   - 署名は App Store Connect API キーによる自動署名（クラウド署名）を使う。
+#     証明書・プロファイルの実物を Secrets に置く方式ではないため、
+#     必要な Secrets は次の3つだけ。
+#       ASC_KEY_ID        : App Store Connect API キーの Key ID
+#       ASC_ISSUER_ID     : 同 API キーの Issuer ID
+#       ASC_KEY_P8_BASE64 : .p8 ファイルを base64 化したもの
+#   - 実行方法: Actions タブ → 「iOS Build」→「Run workflow」で
+#     target を選んで実行する。
+#       staging    : 向き先をステージングにしてアップロード（既定）。
+#                    本番は Sign in with Apple が 2026-12-24 の週次リリース
+#                    まで無効なため、当面の実機テストはこちらを使う。
+#       production : 向き先を本番にする。12/24 リリース以降はこちら。
+#   - バージョンは html/version.json（sync_version.sh で反映）、
+#     ビルド番号は GitHub の run_number（単調増加）を使う。
 on:
   pull_request:
     paths:
@@ -16,6 +34,15 @@ on:
       - "html/version.json"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
+    inputs:
+      target:
+        description: "TestFlight ビルドの向き先"
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+        required: true
 
 permissions:
   contents: read
@@ -37,7 +64,7 @@ jobs:
         run: bash ios/scripts/sync_version.sh
 
       # 署名なしビルド（コンパイル確認）。署名・TestFlight は下の
-      # コメントアウト済みジョブを有効化してから使う。
+      # testflight ジョブ（手動実行専用）が担当する。
       - name: Build without signing
         working-directory: ios
         run: >
@@ -48,91 +75,86 @@ jobs:
           -destination "generic/platform=iOS"
           CODE_SIGNING_ALLOWED=NO
 
-# =====================================================================
-# TestFlight アップロード（雛形・無効化中）
-#
-# 有効化の条件: 以下の GitHub Secrets が登録されていること。
-#   ASC_KEY_ID            : App Store Connect API キーの Key ID
-#   ASC_ISSUER_ID         : 同 API キーの Issuer ID
-#   ASC_KEY_P8_BASE64     : .p8 ファイルを base64 化したもの
-#   BUILD_CERTIFICATE_BASE64 : Apple Distribution 証明書（.p12）を base64 化したもの
-#   P12_PASSWORD          : .p12 のパスワード
-#   PROVISIONING_PROFILE_BASE64 : App Store 用プロビジョニングプロファイルを base64 化したもの
-#   KEYCHAIN_PASSWORD     : CI 用キーチェーンの任意パスワード
-#
-# 有効化の手順:
-#   1. 上記 Secrets を登録する
-#   2. 以下のジョブのコメントアウトを外す
-#   3. ios/ExportOptions.plist の provisioningProfiles の値を
-#      実際のプロファイル名に書き換える
-# =====================================================================
-#  testflight:
-#    name: Archive & Upload to TestFlight
-#    needs: build
-#    runs-on: macos-15
-#    steps:
-#      - name: Checkout
-#        uses: actions/checkout@v4
-#
-#      - name: Select latest stable Xcode
-#        uses: maxim-lobanov/setup-xcode@v1
-#        with:
-#          xcode-version: latest-stable
-#
-#      - name: Sync version from html/version.json
-#        run: bash ios/scripts/sync_version.sh
-#
-#      - name: Install signing certificate and provisioning profile
-#        env:
-#          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-#          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-#          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE_BASE64 }}
-#          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-#        run: |
-#          CERT_PATH="$RUNNER_TEMP/build_certificate.p12"
-#          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
-#          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
-#          echo -n "$BUILD_CERTIFICATE_BASE64" | base64 --decode -o "$CERT_PATH"
-#          echo -n "$PROVISIONING_PROFILE_BASE64" | base64 --decode -o "$PROFILE_PATH"
-#          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-#          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-#          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-#          security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
-#          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-#          security list-keychain -d user -s "$KEYCHAIN_PATH"
-#          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-#          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/"
-#
-#      - name: Archive
-#        working-directory: ios
-#        run: >
-#          xcodebuild archive
-#          -project Kankore.xcodeproj
-#          -scheme Kankore
-#          -configuration Release
-#          -destination "generic/platform=iOS"
-#          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
-#          CODE_SIGN_STYLE=Manual
-#          DEVELOPMENT_TEAM=6Z3X3UN8R6
-#
-#      - name: Export IPA
-#        working-directory: ios
-#        run: >
-#          xcodebuild -exportArchive
-#          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
-#          -exportPath "$RUNNER_TEMP/export"
-#          -exportOptionsPlist ExportOptions.plist
-#
-#      - name: Upload to TestFlight
-#        env:
-#          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-#          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-#          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
-#        run: |
-#          mkdir -p "$HOME/.appstoreconnect/private_keys"
-#          echo -n "$ASC_KEY_P8_BASE64" | base64 --decode -o "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
-#          xcrun altool --upload-app \
-#            -f "$RUNNER_TEMP/export/Kankore.ipa" \
-#            -t ios \
-#            --apiKey "$ASC_KEY_ID" \
-#            --apiIssuer "$ASC_ISSUER_ID"
+  testflight:
+    name: Archive & Upload to TestFlight
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: macos-15
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      DEVELOPMENT_TEAM: "6Z3X3UN8R6"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Sync version from html/version.json
+        run: bash ios/scripts/sync_version.sh
+
+      - name: Resolve target base URL
+        run: |
+          if [ "${{ inputs.target }}" = "production" ]; then
+            echo "APP_BASE_URL=https://map-riddle.zyuuuukak1n.dev" >> "$GITHUB_ENV"
+          else
+            echo "APP_BASE_URL=https://stage-map-riddle.zyuuuukak1n.dev" >> "$GITHUB_ENV"
+          fi
+          echo "target=${{ inputs.target }} base_url=$APP_BASE_URL build=${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare App Store Connect API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/private_keys" "$HOME/.appstoreconnect/private_keys"
+          echo -n "$ASC_KEY_P8_BASE64" | base64 --decode -o "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          cp "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
+      # 自動署名（-allowProvisioningUpdates + API キー認証）。
+      # 証明書はクラウド署名で管理されるため、ランナーごとに証明書が
+      # 増えることはない。プロファイルも自動で用意される。
+      - name: Archive
+        run: >
+          xcodebuild archive
+          -project ios/Kankore.xcodeproj
+          -scheme Kankore
+          -configuration Release
+          -destination "generic/platform=iOS"
+          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
+          -allowProvisioningUpdates
+          -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          -authenticationKeyID "$ASC_KEY_ID"
+          -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          CODE_SIGN_STYLE=Automatic
+          DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM"
+          CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          APP_BASE_URL="$APP_BASE_URL"
+
+      - name: Export IPA
+        run: >
+          xcodebuild -exportArchive
+          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
+          -exportPath "$RUNNER_TEMP/export"
+          -exportOptionsPlist ios/ExportOptions.plist
+          -allowProvisioningUpdates
+          -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          -authenticationKeyID "$ASC_KEY_ID"
+          -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Upload IPA artifact (for debugging)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kankore-ipa-${{ github.run_number }}
+          path: ${{ runner.temp }}/export
+          retention-days: 7
+
+      - name: Upload to TestFlight
+        run: |
+          xcrun altool --upload-app \
+            -f "$RUNNER_TEMP/export/Kankore.ipa" \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID"
