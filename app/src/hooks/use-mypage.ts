@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useI18n, type ApiLangParam } from '@/i18n';
 import {
   checkSpotAdmin,
   deleteAccount,
@@ -27,8 +28,9 @@ export const MYPAGE_QUERY_KEYS = {
   profileSummary: ['profile', 'summary'] as const,
   adminCheck: ['profile', 'adminCheck'] as const,
   progressAll: ['progress'] as const,
-  progressSummary: ['progress', 'summary'] as const,
-  progressDetail: (prefecture: string) => ['progress', 'detail', prefecture] as const,
+  progressSummary: (lang: ApiLangParam = 'ja') => ['progress', 'summary', lang] as const,
+  progressDetail: (prefecture: string, lang: ApiLangParam = 'ja') =>
+    ['progress', 'detail', prefecture, lang] as const,
 };
 
 /**
@@ -79,9 +81,10 @@ export function useSpotAdminCheck(enabled = true) {
  * Loads national & per-prefecture progress summary (`GET /api/mypage_progress.php?mode=summary`).
  */
 export function useMypageProgressSummary(enabled = true) {
+  const { apiLang } = useI18n();
   return useQuery({
-    queryKey: MYPAGE_QUERY_KEYS.progressSummary,
-    queryFn: ({ signal }) => fetchMypageProgressSummary(signal),
+    queryKey: MYPAGE_QUERY_KEYS.progressSummary(apiLang),
+    queryFn: ({ signal }) => fetchMypageProgressSummary(apiLang, signal),
     enabled,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -90,12 +93,13 @@ export function useMypageProgressSummary(enabled = true) {
 
 /**
  * Lazy-loads spot-level quiz progress for an expanded prefecture row
- * (`GET /api/mypage_progress.php?mode=detail&prefecture=...`).
+ * (`GET /api/mypage_progress.php?mode=detail&prefecture=...&lang=...`).
  */
 export function usePrefectureProgressDetail(prefecture: string, enabled: boolean) {
+  const { apiLang } = useI18n();
   return useQuery({
-    queryKey: MYPAGE_QUERY_KEYS.progressDetail(prefecture),
-    queryFn: ({ signal }) => fetchMypagePrefectureDetail(prefecture, signal),
+    queryKey: MYPAGE_QUERY_KEYS.progressDetail(prefecture, apiLang),
+    queryFn: ({ signal }) => fetchMypagePrefectureDetail(prefecture, apiLang, signal),
     enabled: enabled && prefecture.trim().length > 0,
     staleTime: 30_000,
     retry: 0,

@@ -8,6 +8,7 @@ import {
   LOCATION_WATCH_DISTANCE_INTERVAL_M,
   LOCATION_WATCH_TIME_INTERVAL_MS,
 } from '@/constants/map';
+import { translate, tStatic, type LanguageCode } from '@/i18n';
 import type { Coordinates } from '@/types/map';
 
 export type LocationPermissionState = 'unknown' | 'granted' | 'denied';
@@ -30,25 +31,20 @@ export interface UseUserLocationResult {
   openDeviceSettings: () => Promise<void>;
 }
 
-const GPS_DENIED_STATUS_MSG =
-  '位置情報の利用が許可されていません。端末の設定で位置情報を許可してください。';
-const GPS_UNAVAILABLE_STATUS_MSG =
-  '現在地を特定できませんでした。電波の届く場所で再度お試しください。';
-const GPS_TIMEOUT_STATUS_MSG =
-  '現在地の取得がタイムアウトしました。しばらくして再度お試しください。';
-
 /**
  * Returns OS-specific location permission instructions equivalent to Web map.js
  * `getLocationPermissionSteps` (lines 2422-2440).
  */
-export function getLocationPermissionInstructions(): string {
+export function getLocationPermissionInstructions(lang?: LanguageCode): string {
+  const lookup = (key: 'location.instructionsIos' | 'location.instructionsAndroid' | 'location.instructionsGeneric') =>
+    lang ? translate(lang, key) : tStatic(key);
   if (Platform.OS === 'ios') {
-    return '「設定」アプリ→「プライバシーとセキュリティ」→「位置情報サービス」→「観コレ」で「このAppの使用中」を選択してください。';
+    return lookup('location.instructionsIos');
   }
   if (Platform.OS === 'android') {
-    return '「設定」アプリ→「アプリ」→「観コレ」→「権限」→「位置情報」で「アプリの使用中のみ許可」を選択してください。';
+    return lookup('location.instructionsAndroid');
   }
-  return '端末またはブラウザの設定で位置情報の利用を許可してください。';
+  return lookup('location.instructionsGeneric');
 }
 
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
@@ -141,7 +137,7 @@ export function useUserLocation(): UseUserLocationResult {
       watchSubscriptionRef.current = sub;
     } catch {
       if (!isMountedRef.current) return;
-      setGpsStatusMessage(GPS_UNAVAILABLE_STATUS_MSG);
+      setGpsStatusMessage(tStatic('location.unavailableStatus'));
       setInitialGeoResolved(true);
     }
   }, [applyLocationFix]);
@@ -167,7 +163,7 @@ export function useUserLocation(): UseUserLocationResult {
         if (perm.status !== Location.PermissionStatus.GRANTED) {
           clearInitialTimer();
           setPermissionState('denied');
-          setGpsStatusMessage(GPS_DENIED_STATUS_MSG);
+          setGpsStatusMessage(tStatic('location.deniedStatus'));
           setInitialGeoResolved(true);
           return;
         }
@@ -193,7 +189,7 @@ export function useUserLocation(): UseUserLocationResult {
       } catch {
         if (!isMountedRef.current) return;
         clearInitialTimer();
-        setGpsStatusMessage(GPS_UNAVAILABLE_STATUS_MSG);
+        setGpsStatusMessage(tStatic('location.unavailableStatus'));
         setInitialGeoResolved(true);
       }
     };
@@ -223,9 +219,9 @@ export function useUserLocation(): UseUserLocationResult {
 
       if (perm.status !== Location.PermissionStatus.GRANTED) {
         setPermissionState('denied');
-        setGpsStatusMessage(GPS_DENIED_STATUS_MSG);
+        setGpsStatusMessage(tStatic('location.deniedStatus'));
         setLocateErrorBanner({
-          message: '位置情報の利用が許可されていません。',
+          message: tStatic('location.deniedShort'),
           isPermissionDenied: true,
         });
         setInitialGeoResolved(true);
@@ -252,11 +248,13 @@ export function useUserLocation(): UseUserLocationResult {
     } catch (error) {
       if (!isMountedRef.current) return null;
       const isTimeout = error instanceof Error && error.message === 'LOCATION_TIMEOUT';
-      setGpsStatusMessage(isTimeout ? GPS_TIMEOUT_STATUS_MSG : GPS_UNAVAILABLE_STATUS_MSG);
+      setGpsStatusMessage(
+        isTimeout ? tStatic('location.timeoutStatus') : tStatic('location.unavailableStatus')
+      );
       setLocateErrorBanner({
         message: isTimeout
-          ? '現在地の取得がタイムアウトしました。'
-          : '現在地を特定できませんでした。',
+          ? tStatic('location.timeoutShort')
+          : tStatic('location.unavailableShort'),
         isPermissionDenied: false,
       });
       return null;

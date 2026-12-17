@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { ApiError, apiFetch, apiFetchRaw } from '@/lib/api';
 import { queryClient } from '@/lib/query-client';
 import { clearSessionToken, loadSessionToken, saveSessionToken } from '@/lib/session';
+import { useLanguageStore } from '@/stores/language-store';
 import type { AuthStatus, AuthUser, RetarnResponse } from '@/types/auth';
 
 interface AuthState {
@@ -49,6 +50,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
 
         if (isAuthenticatedRetarn(data)) {
+          useLanguageStore.getState().syncFromServerUserLanguage(data.user.language);
           set({ status: 'signedIn', token: storedToken, user: data.user });
           return;
         }
@@ -78,6 +80,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (prevUserId !== null && prevUserId !== user.id) {
       queryClient.clear();
     }
+    useLanguageStore.getState().syncFromServerUserLanguage(user.language);
     set({
       status: 'signedIn',
       token,

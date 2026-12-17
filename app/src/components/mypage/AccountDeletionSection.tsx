@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { DELETE_ACCOUNT_CONFIRM_TEXT } from '@/lib/mypage-api';
 
 export interface AccountDeletionSectionProps {
@@ -30,6 +31,7 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
   onConfirmDelete,
 }: AccountDeletionSectionProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t } = useI18n();
 
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [confirmInput, setConfirmInput] = useState('');
@@ -81,7 +83,7 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
     setErrorMessage(null);
     const outcome = await onConfirmDelete(confirmInput);
     if (!outcome.ok) {
-      setErrorMessage(outcome.errorMessage ?? 'アカウントの削除に失敗しました');
+      setErrorMessage(outcome.errorMessage ?? t('mypage.deleteFailErr'));
     }
   };
 
@@ -89,7 +91,7 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
     <View style={styles.wrapper}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="アカウントを削除"
+        accessibilityLabel={t('mypage.deleteBtn')}
         onPress={handleOpenConfirm}
         style={({ pressed }) => [
           styles.triggerButton,
@@ -101,7 +103,7 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
         ]}
       >
         <Text style={[styles.triggerButtonText, { color: palette.triggerText }]}>
-          アカウントを削除
+          {t('mypage.deleteBtn')}
         </Text>
       </Pressable>
 
@@ -117,11 +119,11 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
           ]}
         >
           <Text style={[styles.warningText, { color: palette.warningText }]}>
-            解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。
+            {t('mypage.deleteWarning')}
           </Text>
 
           <Text style={[styles.instructionText, { color: palette.instructionText }]}>
-            確認のため、下の欄に「{DELETE_ACCOUNT_CONFIRM_TEXT}」と入力してください。
+            {t('mypage.deleteInstruction', { keyword: DELETE_ACCOUNT_CONFIRM_TEXT })}
           </Text>
 
           <TextInput
@@ -132,7 +134,9 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
             editable={!isDeleting}
             autoCapitalize="none"
             autoCorrect={false}
-            accessibilityLabel={`確認入力（「${DELETE_ACCOUNT_CONFIRM_TEXT}」と入力）`}
+            accessibilityLabel={t('mypage.deleteInputA11y', {
+              keyword: DELETE_ACCOUNT_CONFIRM_TEXT,
+            })}
             style={[
               styles.confirmInput,
               {
@@ -155,7 +159,9 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
           <View style={styles.actionsRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={isDeleting ? '削除中' : '本当に削除する'}
+              accessibilityLabel={
+                isDeleting ? t('mypage.deleteDeletingA11y') : t('mypage.deleteConfirmBtn')
+              }
               accessibilityState={{ disabled: !canSubmit, busy: isDeleting }}
               disabled={!canSubmit}
               onPress={() => void handleSubmit()}
@@ -168,13 +174,13 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
               {isDeleting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.confirmDeleteBtnText}>本当に削除する</Text>
+                <Text style={styles.confirmDeleteBtnText}>{t('mypage.deleteConfirmBtn')}</Text>
               )}
             </Pressable>
 
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="キャンセル"
+              accessibilityLabel={t('common.cancel')}
               disabled={isDeleting}
               onPress={handleCancel}
               style={({ pressed }) => [
@@ -188,7 +194,7 @@ export const AccountDeletionSection = memo(function AccountDeletionSection({
               ]}
             >
               <Text style={[styles.cancelBtnText, { color: palette.cancelText }]}>
-                キャンセル
+                {t('common.cancel')}
               </Text>
             </Pressable>
           </View>

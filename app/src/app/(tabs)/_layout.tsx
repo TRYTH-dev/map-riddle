@@ -3,10 +3,12 @@ import { SymbolView } from 'expo-symbols';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useI18n } from '@/i18n';
 
 export default function TabsLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const { t } = useI18n();
 
   return (
     <Tabs
@@ -30,8 +32,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'マップ',
-          tabBarLabel: 'マップ',
+          title: t('nav.map'),
+          tabBarLabel: t('nav.map'),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{ ios: 'map.fill', android: 'map', web: 'map' }}
@@ -44,8 +46,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="stamps"
         options={{
-          title: 'スタンプ帳',
-          tabBarLabel: 'スタンプ帳',
+          title: t('nav.stamps'),
+          tabBarLabel: t('nav.stamps'),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{ ios: 'book.closed.fill', android: 'auto_stories', web: 'auto_stories' }}
@@ -58,8 +60,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="avatar"
         options={{
-          title: 'アバター',
-          tabBarLabel: 'アバター',
+          title: t('nav.avatar'),
+          tabBarLabel: t('nav.avatar'),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{ ios: 'tshirt.fill', android: 'checkroom', web: 'checkroom' }}
@@ -72,8 +74,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="mypage"
         options={{
-          title: 'マイページ',
-          tabBarLabel: 'マイページ',
+          title: t('nav.mypage'),
+          tabBarLabel: t('nav.mypage'),
           tabBarIcon: ({ color, size }) => (
             <SymbolView
               name={{ ios: 'person.fill', android: 'person', web: 'person' }}

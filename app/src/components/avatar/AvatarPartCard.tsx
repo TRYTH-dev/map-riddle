@@ -2,6 +2,7 @@ import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { AvatarCompositeView } from '@/components/avatar/AvatarCompositeView';
+import { useI18n } from '@/i18n';
 import { buildThumbnailLayers } from '@/lib/avatar-api';
 
 export interface AvatarPartCardProps {
@@ -34,6 +35,7 @@ export const AvatarPartCard = memo(function AvatarPartCard({
   onPress,
 }: AvatarPartCardProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t } = useI18n();
 
   const thumbLayers = useMemo(() => buildThumbnailLayers(imagePath), [imagePath]);
 
@@ -46,7 +48,9 @@ export const AvatarPartCard = memo(function AvatarPartCard({
         accessibilityRole="text"
         accessibilityState={{ disabled: true }}
         accessibilityLabel={
-          unlockConditionText ? `${name} 未解放 ${unlockConditionText}` : `${name} 未解放`
+          unlockConditionText
+            ? t('avatar.lockedWithCondA11y', { name, cond: unlockConditionText })
+            : t('avatar.lockedA11y', { name })
         }
         style={[
           styles.cardBase,
@@ -82,7 +86,7 @@ export const AvatarPartCard = memo(function AvatarPartCard({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: isPreview, disabled }}
-      accessibilityLabel={`${name}${isApplied ? ' 着用中' : ''}${isPreview ? ' 選択中' : ''}`}
+      accessibilityLabel={`${name}${isApplied ? ` ${t('avatar.equippedBadge')}` : ''}${isPreview ? t('avatar.selectedA11y') : ''}`}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -110,7 +114,7 @@ export const AvatarPartCard = memo(function AvatarPartCard({
     >
       {isApplied ? (
         <View style={styles.equippedBadge}>
-          <Text style={styles.equippedBadgeText}>着用中</Text>
+          <Text style={styles.equippedBadgeText}>{t('avatar.equippedBadge')}</Text>
         </View>
       ) : null}
 

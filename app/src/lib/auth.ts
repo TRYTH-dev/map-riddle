@@ -3,6 +3,7 @@ import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 
+import { tStatic } from '@/i18n';
 import { ApiError, apiFetchRaw, buildApiUrl } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth-store';
 import type {
@@ -222,7 +223,7 @@ async function pollForSession(
         return {
           ok: false,
           reason: 'error',
-          message: 'ログインに失敗しました。もう一度お試しください。',
+          message: tStatic('auth.loginFailed'),
         };
       }
 
@@ -233,7 +234,7 @@ async function pollForSession(
       return {
         ok: false,
         reason: 'error',
-        message: 'ログインに失敗しました。もう一度お試しください。',
+        message: tStatic('auth.loginFailed'),
       };
     } catch (error) {
       if (error instanceof ApiError && error.kind === 'aborted') {
@@ -246,7 +247,7 @@ async function pollForSession(
       return {
         ok: false,
         reason: 'error',
-        message: 'ログインに失敗しました。もう一度お試しください。',
+        message: tStatic('auth.loginFailed'),
       };
     }
   }
@@ -254,7 +255,7 @@ async function pollForSession(
   return {
     ok: false,
     reason: 'timeout',
-    message: 'ログインがタイムアウトしました。もう一度お試しください。',
+    message: tStatic('auth.loginTimeout'),
   };
 }
 
@@ -276,7 +277,7 @@ export async function signInWithProvider(
     return {
       ok: false,
       reason: 'error',
-      message: '現在サインイン処理を実行中です。',
+      message: tStatic('auth.inProgress'),
     };
   }
 
@@ -285,7 +286,7 @@ export async function signInWithProvider(
     return {
       ok: false,
       reason: 'error',
-      message: 'この端末ではアプリ認証を利用できません。',
+      message: tStatic('auth.platformUnsupported'),
     };
   }
 
@@ -349,8 +350,8 @@ export async function signInWithProvider(
     }
     const message =
       error instanceof ApiError && error.kind === 'config'
-        ? 'API接続先が設定されていません。'
-        : 'ログインを開始できませんでした。もう一度お試しください。';
+        ? tStatic('auth.apiConfigMissing')
+        : tStatic('auth.loginStartFailed');
     return {
       ok: false,
       reason: 'error',

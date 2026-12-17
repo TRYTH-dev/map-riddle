@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { tStatic } from '@/i18n';
 import {
   AVATAR_BASE_FRONT_PATH,
   AVATAR_LAYER_ORDER,
@@ -7,6 +8,7 @@ import {
   fetchAvatarList,
   fetchAvatarState,
   findPartBySlotAndCode,
+  getAvatarSlotLabel,
   isSlotModified,
   selectAvatarPart,
 } from '@/lib/avatar-api';
@@ -132,7 +134,9 @@ export function useSaveAvatarEquipped() {
         if (!outcome.ok || !outcome.equipped) {
           failedCount += 1;
           if (!firstErrorMessage) {
-            firstErrorMessage = outcome.message || `${slotDef.label}の保存に失敗しました`;
+            firstErrorMessage =
+              outcome.message ||
+              tStatic('avatar.saveSlotError', { slot: getAvatarSlotLabel(slotKey) });
           }
           continue;
         }

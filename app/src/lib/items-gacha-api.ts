@@ -1,3 +1,4 @@
+import { tStatic } from '@/i18n';
 import { apiFetch, apiFetchRaw } from '@/lib/api';
 import { resolveAvatarAssetUrl } from '@/lib/avatar-api';
 import { ITEMS_LIST_API_PATH } from '@/lib/map-api';
@@ -160,7 +161,7 @@ export async function fetchItemsList(signal?: AbortSignal): Promise<ItemsListDat
     const msg =
       response.status === 'error' && response.message
         ? response.message
-        : 'アイテム情報の取得に失敗しました';
+        : tStatic('items.fetchError');
     throw new Error(msg);
   }
 
@@ -209,7 +210,7 @@ export async function useXpBoostItem(): Promise<UseXpBoostOutcome> {
       return {
         ok: false,
         status: res.status,
-        message: serverMessage || 'アイテムの使用に失敗しました',
+        message: serverMessage || tStatic('items.useFailed'),
       };
     }
 
@@ -224,7 +225,7 @@ export async function useXpBoostItem(): Promise<UseXpBoostOutcome> {
     return {
       ok: false,
       status: 0,
-      message: '通信エラーによりアイテムを使用できませんでした',
+      message: tStatic('items.useNetworkError'),
     };
   }
 }
@@ -260,7 +261,7 @@ export async function exchangeItemWithCoins(itemCode: string): Promise<ExchangeI
       return {
         ok: false,
         status: res.status,
-        message: serverMessage || 'アイテムの交換に失敗しました',
+        message: serverMessage || tStatic('items.exchangeFailed'),
       };
     }
 
@@ -275,7 +276,7 @@ export async function exchangeItemWithCoins(itemCode: string): Promise<ExchangeI
     return {
       ok: false,
       status: 0,
-      message: '通信エラーによりアイテムを交換できませんでした',
+      message: tStatic('items.exchangeNetworkError'),
     };
   }
 }
@@ -306,7 +307,7 @@ export async function fetchGachaRates(signal?: AbortSignal): Promise<GachaRatesD
     const msg =
       response.status === 'error' && response.message
         ? response.message
-        : '提供割合の取得に失敗しました';
+        : tStatic('gacha.ratesFetchError');
     throw new Error(msg);
   }
 
@@ -349,7 +350,7 @@ export async function drawGacha(): Promise<DrawGachaOutcome> {
       return {
         ok: false,
         status: res.status,
-        message: serverMessage || 'ガチャの実行に失敗しました',
+        message: serverMessage || tStatic('gacha.drawFailed'),
       };
     }
 
@@ -377,7 +378,7 @@ export async function drawGacha(): Promise<DrawGachaOutcome> {
     return {
       ok: false,
       status: 0,
-      message: '通信エラーによりガチャを実行できませんでした',
+      message: tStatic('gacha.drawNetworkError'),
     };
   }
 }

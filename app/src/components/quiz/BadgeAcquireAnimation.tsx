@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { useI18n } from '@/i18n';
 import type { QuizBadgeInfo } from '@/types/quiz';
 
 const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
@@ -30,6 +31,7 @@ export function BadgeAcquireAnimation({
   spotTitle,
 }: BadgeAcquireAnimationProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t, formatBadgeName } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
 
   const popOpacity = useSharedValue(0);
@@ -132,7 +134,7 @@ export function BadgeAcquireAnimation({
     transform: [{ translateY: textTranslateY.value }],
   }));
 
-  const displayName = badgeInfo?.name || `${spotTitle} バッジ`;
+  const displayName = badgeInfo?.name || formatBadgeName(spotTitle);
   const imageUrl = badgeInfo?.imageUrl || '';
 
   return (
@@ -177,7 +179,7 @@ export function BadgeAcquireAnimation({
           textAnimatedStyle,
         ]}
       >
-        「{displayName}」を獲得しました！スタンプ帳で確認できます。
+        {t('quiz.badgeEarnedText', { name: displayName })}
       </Animated.Text>
     </View>
   );

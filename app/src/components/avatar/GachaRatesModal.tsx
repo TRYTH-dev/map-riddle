@@ -12,6 +12,7 @@ import {
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { useGachaRates } from '@/hooks/use-items-gacha';
+import { useI18n } from '@/i18n';
 import { formatCoinAmount } from '@/lib/items-gacha-api';
 
 export interface GachaRatesModalProps {
@@ -28,6 +29,7 @@ export interface GachaRatesModalProps {
  */
 export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t } = useI18n();
   const { data, isLoading, isError, refetch } = useGachaRates(visible);
 
   const palette = useMemo(
@@ -67,7 +69,7 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="提供割合モーダルを閉じる"
+            accessibilityLabel={t('gacha.ratesCloseA11y')}
             onPress={onClose}
             style={StyleSheet.absoluteFill}
           />
@@ -84,7 +86,9 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
             },
           ]}
         >
-          <Text style={[styles.title, { color: palette.textMain }]}>提供割合</Text>
+          <Text style={[styles.title, { color: palette.textMain }]}>
+            {t('gacha.ratesTitle')}
+          </Text>
 
           <ScrollView
             style={styles.scroll}
@@ -94,7 +98,9 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
             {isLoading && !data ? (
               <View style={styles.loadingBox}>
                 <ActivityIndicator size="small" color={palette.spinnerColor} />
-                <Text style={[styles.loadingText, { color: palette.textSub }]}>読み込み中…</Text>
+                <Text style={[styles.loadingText, { color: palette.textSub }]}>
+                  {t('common.loadingEllipsis')}
+                </Text>
               </View>
             ) : isError && !data ? (
               <View
@@ -107,11 +113,11 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                 ]}
               >
                 <Text style={[styles.errorText, { color: palette.errorText }]}>
-                  提供割合の取得に失敗しました
+                  {t('gacha.ratesFetchError')}
                 </Text>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="再試行"
+                  accessibilityLabel={t('common.retry')}
                   onPress={() => void refetch()}
                   style={({ pressed }) => [
                     styles.retryButton,
@@ -119,13 +125,13 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.retryButtonText}>再試行</Text>
+                  <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
                 </Pressable>
               </View>
             ) : data ? (
               <View style={styles.body}>
                 <Text style={[styles.costText, { color: palette.textSub }]}>
-                  {`1回 ${formatCoinAmount(data.costCoin)}コイン`}
+                  {t('gacha.ratesCost', { cost: formatCoinAmount(data.costCoin) })}
                 </Text>
 
                 <View style={styles.table}>
@@ -140,7 +146,7 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                     ]}
                   >
                     <Text style={[styles.thText, styles.colName, { color: palette.textSub }]}>
-                      対象
+                      {t('gacha.ratesColTarget')}
                     </Text>
                     <Text
                       style={[
@@ -150,7 +156,7 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                         { color: palette.textSub },
                       ]}
                     >
-                      個数
+                      {t('gacha.ratesColQty')}
                     </Text>
                     <Text
                       style={[
@@ -160,7 +166,7 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                         { color: palette.textSub },
                       ]}
                     >
-                      率
+                      {t('gacha.ratesColRate')}
                     </Text>
                   </View>
 
@@ -202,7 +208,7 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="閉じる"
+              accessibilityLabel={t('common.close')}
               onPress={onClose}
               style={({ pressed }) => [
                 styles.closeButton,
@@ -213,7 +219,9 @@ export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={[styles.closeButtonText, { color: palette.textMain }]}>閉じる</Text>
+              <Text style={[styles.closeButtonText, { color: palette.textMain }]}>
+                {t('common.close')}
+              </Text>
             </Pressable>
           </View>
         </Animated.View>

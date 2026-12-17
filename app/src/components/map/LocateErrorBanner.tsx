@@ -7,6 +7,7 @@ import {
   getLocationPermissionInstructions,
   type LocateErrorBanner as LocateErrorBannerState,
 } from '@/hooks/use-user-location';
+import { useI18n } from '@/i18n';
 
 export interface LocateErrorBannerProps {
   banner: LocateErrorBannerState;
@@ -29,6 +30,7 @@ export function LocateErrorBanner({
 }: LocateErrorBannerProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const { lang, t } = useI18n();
 
   return (
     <Animated.View
@@ -48,7 +50,7 @@ export function LocateErrorBanner({
         <Text style={[styles.title, { color: colors.error }]}>{banner.message}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="案内を閉じる"
+          accessibilityLabel={t('location.dismissBannerA11y')}
           onPress={onDismiss}
           hitSlop={8}
           style={({ pressed }) => [styles.closeBtn, pressed && styles.pressed]}
@@ -64,10 +66,12 @@ export function LocateErrorBanner({
       {banner.isPermissionDenied ? (
         <>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>
-            位置情報の許可手順：{getLocationPermissionInstructions()}
+            {t('location.instructionsPrefix', {
+              steps: getLocationPermissionInstructions(lang),
+            })}
           </Text>
           <Text style={[styles.detail, { color: colors.textSecondary }]}>
-            許可を変更したら「現在地を再取得」を押してください。
+            {t('location.retryAfterPermission')}
           </Text>
           <View style={styles.actions}>
             {!canAskAgain ? (
@@ -80,7 +84,9 @@ export function LocateErrorBanner({
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={[styles.secondaryBtnText, { color: colors.text }]}>設定を開く</Text>
+                <Text style={[styles.secondaryBtnText, { color: colors.text }]}>
+                  {t('common.openSettings')}
+                </Text>
               </Pressable>
             ) : null}
             <Pressable
@@ -88,13 +94,13 @@ export function LocateErrorBanner({
               onPress={() => void onRetry()}
               style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.retryBtnText}>現在地を再取得</Text>
+              <Text style={styles.retryBtnText}>{t('location.retryLocationBtn')}</Text>
             </Pressable>
           </View>
         </>
       ) : (
         <Text style={[styles.detail, { color: colors.textSecondary }]}>
-          電波の届く場所で、もう一度「現在地」ボタンを押してください。
+          {t('location.retrySignalHint')}
         </Text>
       )}
     </Animated.View>

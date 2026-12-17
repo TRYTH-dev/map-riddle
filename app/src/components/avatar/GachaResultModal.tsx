@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
+import { useI18n } from '@/i18n';
 import {
   GACHA_AVATAR_DUPLICATE_FALLBACK_COIN,
   isGachaAvatarResult,
@@ -33,6 +34,7 @@ export interface GachaResultModalProps {
  */
 export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -67,9 +69,11 @@ export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
 
   let conversionNote: string | null = null;
   if (isAvatar && result.duplicate === true) {
-    conversionNote = `既に持っている衣装のため、${convertedCoin || GACHA_AVATAR_DUPLICATE_FALLBACK_COIN}コインに変換されました`;
+    conversionNote = t('gacha.duplicateNote', {
+      coins: convertedCoin || GACHA_AVATAR_DUPLICATE_FALLBACK_COIN,
+    });
   } else if (!isAvatar && convertedCoin > 0) {
-    conversionNote = `所持上限のため、${convertedCoin}コインに変換されました`;
+    conversionNote = t('gacha.overflowNote', { coins: convertedCoin });
   }
 
   return (
@@ -87,7 +91,7 @@ export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="ガチャ結果モーダルを閉じる"
+            accessibilityLabel={t('gacha.resultCloseA11y')}
             onPress={onClose}
             style={StyleSheet.absoluteFill}
           />
@@ -104,7 +108,9 @@ export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
             },
           ]}
         >
-          <Text style={[styles.title, { color: palette.textMain }]}>ガチャ結果</Text>
+          <Text style={[styles.title, { color: palette.textMain }]}>
+            {t('gacha.resultTitle')}
+          </Text>
 
           <View style={styles.body}>
             {imageUri && !imageFailed ? (
@@ -159,7 +165,7 @@ export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="閉じる"
+              accessibilityLabel={t('common.close')}
               onPress={onClose}
               style={({ pressed }) => [
                 styles.closeButton,
@@ -170,7 +176,9 @@ export function GachaResultModal({ result, onClose }: GachaResultModalProps) {
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={[styles.closeButtonText, { color: palette.textMain }]}>閉じる</Text>
+              <Text style={[styles.closeButtonText, { color: palette.textMain }]}>
+                {t('common.close')}
+              </Text>
             </Pressable>
           </View>
         </Animated.View>

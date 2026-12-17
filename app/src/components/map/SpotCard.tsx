@@ -22,6 +22,7 @@ import {
   getLocationPermissionInstructions,
   type LocationPermissionState,
 } from '@/hooks/use-user-location';
+import { useI18n } from '@/i18n';
 import {
   calculateDistanceMeters,
   formatDistanceM,
@@ -72,6 +73,7 @@ export function SpotCard({
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
+  const { lang, t, localizeTerm } = useI18n();
 
   // Re-evaluate expiring ticket timers every 15s while the card is open.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -125,30 +127,50 @@ export function SpotCard({
     if (activeRangeEffect) {
       const mins = formatRemainingMinutes(rangeRemainingSec);
       statusText = gpsStatusMessage
-        ? `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得できませんでした。${gpsStatusMessage}`
-        : `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得中…`;
+        ? t('spotCard.statusTicketLocError', {
+            radius: effectiveAllowedRadiusM,
+            mins,
+            reason: gpsStatusMessage,
+          })
+        : t('spotCard.statusTicketLocating', {
+            radius: effectiveAllowedRadiusM,
+            mins,
+          });
     } else {
       statusText = gpsStatusMessage
-        ? `現在地を取得できませんでした。${gpsStatusMessage}`
-        : '現在地を取得中…（圏内で挑戦可能）';
+        ? t('spotCard.statusLocError', { reason: gpsStatusMessage })
+        : t('spotCard.statusLocating');
     }
   } else if (isWithinRange) {
     statusColor = isDark ? '#4ADE80' : '#15803D';
     statusBold = true;
     if (activeRangeEffect) {
       const mins = formatRemainingMinutes(rangeRemainingSec);
-      statusText = `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      statusText = t('spotCard.statusTicketInRange', {
+        radius: effectiveAllowedRadiusM,
+        mins,
+        distance: formatDistanceM(distanceM),
+      });
     } else {
-      statusText = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      statusText = t('spotCard.statusInRange', {
+        distance: formatDistanceM(distanceM),
+      });
     }
   } else {
     statusColor = isDark ? '#F87171' : '#B91C1C';
     const remainingM = Math.max(0, distanceM - effectiveAllowedRadiusM);
     if (activeRangeEffect) {
       const mins = formatRemainingMinutes(rangeRemainingSec);
-      statusText = `チケット効果中：あと ${formatDistanceM(remainingM)} 近づこう（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）`;
+      statusText = t('spotCard.statusTicketOutOfRange', {
+        remaining: formatDistanceM(remainingM),
+        radius: effectiveAllowedRadiusM,
+        mins,
+      });
     } else {
-      statusText = `あと ${formatDistanceM(remainingM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
+      statusText = t('spotCard.statusOutOfRange', {
+        remaining: formatDistanceM(remainingM),
+        distance: formatDistanceM(distanceM),
+      });
     }
   }
 
@@ -162,12 +184,12 @@ export function SpotCard({
   const handleUseRangeTicket = () => {
     if (isUsingRangeTicket) return;
     Alert.alert(
-      '範囲拡大チケット',
-      '範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？',
+      t('spotCard.rangeTicketTitle'),
+      t('spotCard.rangeTicketConfirm'),
       [
-        { text: 'キャンセル', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: '使う',
+          text: t('spotCard.useAction'),
           onPress: () => {
             void (async () => {
               setIsUsingRangeTicket(true);
@@ -176,16 +198,16 @@ export function SpotCard({
                 const data = outcome.data;
                 if (!outcome.ok || !data || data.status !== 'success') {
                   Alert.alert(
-                    'エラー',
-                    data?.message || '範囲拡大チケットの使用に失敗しました'
+                    t('common.error'),
+                    data?.message || t('spotCard.rangeTicketFailed')
                   );
                   return;
                 }
 
                 if (data.consumed === false) {
                   Alert.alert(
-                    'お知らせ',
-                    data.message || '管理者アカウントではチケットは消費されません'
+                    t('common.notice'),
+                    data.message || t('spotCard.rangeTicketAdminNotice')
                   );
                   return;
                 }
@@ -229,7 +251,7 @@ export function SpotCard({
                 setNowMs(now);
                 void invalidateAfterItemUse();
               } catch {
-                Alert.alert('エラー', '範囲拡大チケットの使用に失敗しました');
+                Alert.alert(t('common.error'), t('spotCard.rangeTicketFailed'));
               } finally {
                 setIsUsingRangeTicket(false);
               }
@@ -249,8 +271,8 @@ export function SpotCard({
     // Re-verify latest distance matching Web map.js `navigateToQuiz` (lines 953-966).
     if (!userLocation) {
       Alert.alert(
-        '現在地を取得できていません',
-        '位置情報を許可してください。'
+        t('spotCard.noLocationTitle'),
+        t('spotCard.noLocationBody')
       );
       return;
     }
@@ -263,8 +285,11 @@ export function SpotCard({
     );
     if (latestDistance > effectiveAllowedRadiusM) {
       Alert.alert(
-        '範囲外です',
-        `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${effectiveAllowedRadiusM}m 以内）。`
+        t('spotCard.outOfRangeTitle'),
+        t('spotCard.outOfRangeBody', {
+          distance: formatDistanceM(latestDistance),
+          radius: effectiveAllowedRadiusM,
+        })
       );
       return;
     }
@@ -296,7 +321,7 @@ export function SpotCard({
               placeholderContentFit="contain"
               contentFit="contain"
               style={styles.badgeThumb}
-              accessibilityLabel={`${spot.name} の獲得バッジ`}
+              accessibilityLabel={t('spotCard.badgeA11y', { name: spot.name })}
             />
           </View>
         ) : (
@@ -338,14 +363,14 @@ export function SpotCard({
               >
                 {spot.isAcquired
                   ? spot.earnedDate && spot.earnedDate !== '獲得済み'
-                    ? `獲得済み・${spot.earnedDate}`
-                    : '獲得済み'
-                  : '未獲得'}
+                    ? t('spotCard.acquiredWithDate', { date: spot.earnedDate })
+                    : t('common.collected')
+                  : t('common.uncollected')}
               </Text>
             </View>
             {spot.category ? (
               <Text style={[styles.categoryText, { color: colors.textSecondary }]} numberOfLines={1}>
-                {spot.category}
+                {localizeTerm(spot.category)}
               </Text>
             ) : null}
           </View>
@@ -363,7 +388,7 @@ export function SpotCard({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="スポットカードを閉じる"
+          accessibilityLabel={t('spotCard.closeA11y')}
           onPress={onClose}
           hitSlop={10}
           style={({ pressed }) => [
@@ -399,7 +424,7 @@ export function SpotCard({
           {statusText}
         </Text>
         <Text style={[styles.radiusNote, { color: colors.textSecondary }]}>
-          チェックイン半径: {effectiveAllowedRadiusM}m
+          {t('spotCard.checkinRadius', { radius: effectiveAllowedRadiusM })}
         </Text>
       </View>
 
@@ -415,7 +440,9 @@ export function SpotCard({
           ]}
         >
           <Text style={[styles.guideText, { color: colors.text }]}>
-            位置情報の許可手順：{getLocationPermissionInstructions()}
+            {t('location.instructionsPrefix', {
+              steps: getLocationPermissionInstructions(lang),
+            })}
           </Text>
           <View style={styles.guideActions}>
             {!canAskAgain ? (
@@ -429,7 +456,7 @@ export function SpotCard({
                 ]}
               >
                 <Text style={[styles.guideSecondaryBtnText, { color: colors.text }]}>
-                  設定を開く
+                  {t('common.openSettings')}
                 </Text>
               </Pressable>
             ) : null}
@@ -442,7 +469,7 @@ export function SpotCard({
                 pressed && styles.pressed,
               ]}
             >
-              <Text style={styles.guideRetryBtnText}>現在地を再取得</Text>
+              <Text style={styles.guideRetryBtnText}>{t('location.retryLocationBtn')}</Text>
             </Pressable>
           </View>
         </View>
@@ -465,7 +492,9 @@ export function SpotCard({
               { color: isDark ? '#93C5FD' : '#1D4ED8' },
             ]}
           >
-            範囲拡大チケット効果中（残り約{formatRemainingMinutes(rangeRemainingSec)}分）
+            {t('spotCard.rangeTicketActive', {
+              mins: formatRemainingMinutes(rangeRemainingSec),
+            })}
           </Text>
         </View>
       ) : canShowRangeTicketButton ? (
@@ -496,7 +525,7 @@ export function SpotCard({
                 { color: isDark ? '#FDE68A' : '#92400E' },
               ]}
             >
-              範囲拡大チケットを使う（残り{rangeTicketQty}枚）
+              {t('spotCard.rangeTicketUseBtn', { count: rangeTicketQty })}
             </Text>
           )}
         </Pressable>
@@ -532,10 +561,10 @@ export function SpotCard({
           ]}
         >
           {canChallenge
-            ? 'クイズへ進む'
+            ? t('spotCard.ctaChallenge')
             : canPeek
-              ? 'おためしで見る'
-              : `半径${effectiveAllowedRadiusM}m以内で挑戦可能`}
+              ? t('spotCard.ctaPeek')
+              : t('spotCard.ctaLocked', { radius: effectiveAllowedRadiusM })}
         </Text>
       </Pressable>
     </Animated.View>

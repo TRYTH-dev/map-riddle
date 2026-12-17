@@ -12,6 +12,7 @@ import {
 import { GachaRatesModal } from '@/components/avatar/GachaRatesModal';
 import { GachaResultModal } from '@/components/avatar/GachaResultModal';
 import { useDrawGacha } from '@/hooks/use-items-gacha';
+import { useI18n } from '@/i18n';
 import {
   formatCoinAmount,
   GACHA_COST_COIN,
@@ -69,6 +70,7 @@ export function GachaSection({
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
   const isCompactViewport = windowWidth <= 640;
+  const { t } = useI18n();
 
   const drawMutation = useDrawGacha();
 
@@ -131,7 +133,7 @@ export function GachaSection({
 
       if (!outcome.ok || !outcome.result) {
         setFeedback({
-          message: outcome.message || 'ガチャの実行に失敗しました',
+          message: outcome.message || t('gacha.drawFailed'),
           isError: true,
         });
         setDrawPhase('idle');
@@ -161,12 +163,12 @@ export function GachaSection({
         return;
       }
       setFeedback({
-        message: '通信エラーによりガチャを実行できませんでした',
+        message: t('gacha.drawNetworkError'),
         isError: true,
       });
       setDrawPhase('idle');
     }
-  }, [coinBalance, drawMutation, drawPhase, preResultPresenter]);
+  }, [coinBalance, drawMutation, drawPhase, preResultPresenter, t]);
 
   const handleCloseResultModal = useCallback(() => {
     setDrawnResult(null);
@@ -177,7 +179,7 @@ export function GachaSection({
     return (
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="読み込み中"
+        accessibilityLabel={t('common.loadingA11y')}
         style={[
           styles.loadingCard,
           {
@@ -187,7 +189,9 @@ export function GachaSection({
         ]}
       >
         <ActivityIndicator size="large" color={palette.spinnerColor} />
-        <Text style={[styles.loadingText, { color: palette.textSub }]}>読み込み中...</Text>
+        <Text style={[styles.loadingText, { color: palette.textSub }]}>
+          {t('common.loading')}
+        </Text>
       </View>
     );
   }
@@ -206,11 +210,11 @@ export function GachaSection({
         <Text style={[styles.errorCardText, { color: palette.errorText }]}>
           {error instanceof Error && error.message
             ? error.message
-            : 'ガチャ情報の取得に失敗しました'}
+            : t('gacha.fetchError')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="再試行"
+          accessibilityLabel={t('common.retry')}
           onPress={() => void onRetry()}
           style={({ pressed }) => [
             styles.retryButton,
@@ -218,7 +222,7 @@ export function GachaSection({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.retryButtonText}>再試行</Text>
+          <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
         </Pressable>
       </View>
     );
@@ -236,13 +240,15 @@ export function GachaSection({
           },
         ]}
       >
-        <Text style={[styles.emptyTitle, { color: palette.textMain }]}>ログインが必要です</Text>
+        <Text style={[styles.emptyTitle, { color: palette.textMain }]}>
+          {t('common.loginRequired')}
+        </Text>
         <Text style={[styles.emptySubtitle, { color: palette.textSub }]}>
-          ログインするとガチャを利用できます。
+          {t('gacha.loginSubtitle')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="再読み込み"
+          accessibilityLabel={t('common.reload')}
           onPress={() => void onRetry()}
           style={({ pressed }) => [
             styles.retryButton,
@@ -250,7 +256,7 @@ export function GachaSection({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.retryButtonText}>再読み込み</Text>
+          <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
         </Pressable>
       </View>
     );
@@ -258,8 +264,8 @@ export function GachaSection({
 
   const drawDisabled = isDrawingOrPresenting || hasInsufficientCoins;
   const drawButtonLabel = isDrawingOrPresenting
-    ? '抽選中…'
-    : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
+    ? t('gacha.drawingBtn')
+    : t('gacha.drawBtn', { cost: GACHA_COST_COIN });
 
   return (
     <View
@@ -274,7 +280,9 @@ export function GachaSection({
     >
       {/* Section header */}
       <View style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}>
-        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>ガチャ</Text>
+        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>
+          {t('gacha.sectionTitle')}
+        </Text>
       </View>
 
       {/* Coin balance summary row (matching .gacha-summary-row) */}
@@ -287,7 +295,9 @@ export function GachaSection({
           },
         ]}
       >
-        <Text style={[styles.coinLabel, { color: palette.textSub }]}>所持コイン</Text>
+        <Text style={[styles.coinLabel, { color: palette.textSub }]}>
+          {t('gacha.heldCoinsLabel')}
+        </Text>
         <View
           style={[
             styles.coinBalancePill,
@@ -298,7 +308,7 @@ export function GachaSection({
           ]}
         >
           <Text style={[styles.coinBalanceText, { color: palette.coinPillText }]}>
-            {`${formatCoinAmount(coinBalance)} コイン`}
+            {t('items.priceCoins', { coins: formatCoinAmount(coinBalance) })}
           </Text>
         </View>
       </View>
@@ -315,7 +325,7 @@ export function GachaSection({
           accessibilityLabel={drawButtonLabel}
           accessibilityHint={
             hasInsufficientCoins
-              ? `コインが不足しています（必要：${GACHA_COST_COIN}コイン）`
+              ? t('gacha.insufficientA11y', { cost: GACHA_COST_COIN })
               : undefined
           }
           accessibilityState={{
@@ -346,7 +356,7 @@ export function GachaSection({
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="提供割合"
+          accessibilityLabel={t('gacha.ratesBtn')}
           onPress={() => setRatesModalVisible(true)}
           style={({ pressed }) => [
             styles.ratesButton,
@@ -358,13 +368,17 @@ export function GachaSection({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={[styles.ratesButtonText, { color: palette.textMain }]}>提供割合</Text>
+          <Text style={[styles.ratesButtonText, { color: palette.textMain }]}>
+            {t('gacha.ratesBtn')}
+          </Text>
         </Pressable>
       </View>
 
       {hasInsufficientCoins && !isDrawingOrPresenting ? (
         <Text style={[styles.insufficientHint, { color: palette.textSub }]}>
-          {`コインが不足しています（あと ${formatCoinAmount(GACHA_COST_COIN - coinBalance)} コイン必要です）`}
+          {t('gacha.insufficientHint', {
+            remaining: formatCoinAmount(GACHA_COST_COIN - coinBalance),
+          })}
         </Text>
       ) : null}
 

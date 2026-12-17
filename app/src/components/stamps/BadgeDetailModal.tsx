@@ -14,6 +14,7 @@ import {
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { useQuizHistory } from '@/hooks/use-stamps';
+import { useI18n } from '@/i18n';
 import type { QuizHistoryApiItem, StampItem } from '@/types/stamps';
 
 export interface BadgeDetailModalProps {
@@ -36,6 +37,7 @@ export interface BadgeDetailModalProps {
  */
 export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t, formatBadgeName } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -52,9 +54,9 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
 
   const acquireStatusText = stamp.isCollected
     ? stamp.date && stamp.date !== '獲得済み'
-      ? `獲得済み（${stamp.date}）`
-      : '獲得済み'
-    : '未獲得';
+      ? t('stamps.modalCollectedWithDate', { date: stamp.date })
+      : t('common.collected')
+    : t('common.uncollected');
 
   const showQuizHistorySection =
     isHistoryLoading || (historyOutcome !== undefined && historyOutcome.kind === 'success');
@@ -75,7 +77,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="モーダルを閉じる"
+            accessibilityLabel={t('common.closeModal')}
             onPress={onClose}
             style={StyleSheet.absoluteFill}
           />
@@ -95,7 +97,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="閉じる"
+            accessibilityLabel={t('common.close')}
             onPress={onClose}
             hitSlop={8}
             style={({ pressed }) => [
@@ -160,7 +162,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
                     transition={200}
                     onError={() => setImageFailed(true)}
                     style={styles.badgeImage}
-                    accessibilityLabel={`${stamp.name} バッジ`}
+                    accessibilityLabel={formatBadgeName(stamp.name)}
                   />
                 ) : (
                   <Text style={styles.fallbackEmoji}>{stamp.icon || '🏅'}</Text>
@@ -252,7 +254,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
                     { color: isDark ? '#F8FAFC' : '#0F172A' },
                   ]}
                 >
-                  クイズの振り返り
+                  {t('stamps.modalQuizHistoryTitle')}
                 </Text>
 
                 {isHistoryLoading ? (
@@ -267,7 +269,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
                         { color: isDark ? '#94A3B8' : '#64748B' },
                       ]}
                     >
-                      読み込み中...
+                      {t('common.loading')}
                     </Text>
                   </View>
                 ) : historyOutcome?.kind === 'success' && historyOutcome.items.length === 0 ? (
@@ -277,7 +279,7 @@ export function BadgeDetailModal({ stamp, onClose }: BadgeDetailModalProps) {
                       { color: isDark ? '#94A3B8' : '#64748B' },
                     ]}
                   >
-                    まだクイズに挑戦していません
+                    {t('stamps.modalQuizHistoryEmpty')}
                   </Text>
                 ) : historyOutcome?.kind === 'success' ? (
                   <View>
@@ -307,6 +309,7 @@ interface QuizHistoryRowProps {
 }
 
 function QuizHistoryRow({ item, index, isDark }: QuizHistoryRowProps) {
+  const { t } = useI18n();
   const isCorrect = Boolean(item.is_correct);
   const explanation = item.explanation.trim();
 
@@ -357,7 +360,7 @@ function QuizHistoryRow({ item, index, isDark }: QuizHistoryRowProps) {
               },
             ]}
           >
-            {isCorrect ? '正解' : '不正解'}
+            {isCorrect ? t('stamps.modalQuizCorrect') : t('stamps.modalQuizWrong')}
           </Text>
         </View>
       </View>
@@ -439,7 +442,7 @@ function QuizHistoryRow({ item, index, isDark }: QuizHistoryRowProps) {
                 <View style={styles.choiceTags}>
                   {isCorrectChoice ? (
                     <View style={styles.tagCorrect}>
-                      <Text style={styles.tagCorrectText}>正解</Text>
+                      <Text style={styles.tagCorrectText}>{t('stamps.modalQuizCorrect')}</Text>
                     </View>
                   ) : null}
                   {isSelectedChoice ? (
@@ -466,7 +469,7 @@ function QuizHistoryRow({ item, index, isDark }: QuizHistoryRowProps) {
                             : styles.tagSelectedWrongText
                         }
                       >
-                        自分の回答
+                        {t('stamps.modalQuizYourAnswer')}
                       </Text>
                     </View>
                   ) : null}

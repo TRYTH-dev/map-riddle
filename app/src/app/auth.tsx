@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { Colors, Spacing } from '@/constants/theme';
+import { useI18n } from '@/i18n';
 import { useAuthStore } from '@/stores/auth-store';
 
 /**
@@ -15,6 +16,7 @@ export default function AuthCallbackScreen() {
   const router = useRouter();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const { t } = useI18n();
   const status = useAuthStore((state) => state.status);
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function AuthCallbackScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <ActivityIndicator size="large" color={colors.primary} />
       <Text style={[styles.label, { color: colors.textSecondary }]}>
-        サインインを完了しています...
+        {t('auth.phaseExchanging')}
       </Text>
     </View>
   );

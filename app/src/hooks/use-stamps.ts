@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
+import { tStatic } from '@/i18n';
 import { fetchUserBadges } from '@/lib/map-api';
 import {
   buildStampItems,
@@ -89,13 +90,13 @@ export function useStamps(): UseStampsResult {
     masterQuery.isError && !masterQuery.data
       ? masterQuery.error instanceof Error
         ? masterQuery.error
-        : new Error('スタンプデータの読み込みに失敗しました。')
+        : new Error(tStatic('stamps.masterLoadError'))
       : null;
 
   const badgeSyncError = badgesQuery.isError
     ? badgesQuery.error instanceof Error
       ? badgesQuery.error
-      : new Error('サーバーから獲得情報を取得できませんでした。')
+      : new Error(tStatic('stamps.syncError'))
     : null;
 
   return {
