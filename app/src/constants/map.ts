@@ -146,6 +146,62 @@ export const MAP_3D_USER_RANGE_LINE_COLOR = '#2563EB';
 export const MAP_3D_USER_RANGE_LINE_OPACITY = 0.6;
 
 /**
+ * Current-location composite avatar marker & grounding constants matching
+ * Web `html/script/map/map.js` (lines 1779-1806, 2150-2175, 4144-4148) and
+ * `html/css/map/style.css` (lines 433-531).
+ */
+export const AVATAR_CANVAS_WIDTH = 864;
+export const AVATAR_CANVAS_HEIGHT = 1152;
+export const AVATAR_ICON_WIDTH = 64.5;
+export const AVATAR_ICON_HEIGHT = 86;
+/** Feet contact anchor inside the 64.5x86 avatar icon box (map.js:1783: [32, 81]). */
+export const AVATAR_ICON_ANCHOR_X = 32;
+export const AVATAR_ICON_ANCHOR_Y = 81;
+/** Distance from bottom of the 64.5x86 avatar box to the feet contact point (86 - 81 = 5px, map.js:4147). */
+export const AVATAR_FEET_BOTTOM_INSET_PX = AVATAR_ICON_HEIGHT - AVATAR_ICON_ANCHOR_Y;
+/** Vertical transform-origin percentage matching `.user-avatar-scale` / `.user-avatar-tilt` / `.user-avatar-shadow` (style.css:450,457,470). */
+export const AVATAR_GROUND_ORIGIN_Y_RATIO = 0.944;
+
+/** Ground ellipse shadow dimensions matching `.user-avatar-shadow` (style.css:454-464). */
+export const AVATAR_SHADOW_WIDTH = 38;
+export const AVATAR_SHADOW_HEIGHT = 11;
+
+/** Grounding perspective tilt matching `.user-avatar-tilt` (style.css:466-471). */
+export const AVATAR_TILT_PERSPECTIVE = 480;
+export const AVATAR_TILT_ROTATE_X_DEG = 14;
+
+/** Zoom-scale transition duration matching `.user-avatar-scale` (style.css:451: 0.25s ease). */
+export const AVATAR_ZOOM_TRANSITION_MS = 250;
+
+/**
+ * 4-direction facing sector centers (degrees clockwise from North) and hysteresis matching
+ * `AVATAR_SECTOR_CENTERS` & `AVATAR_SECTOR_HYSTERESIS_DEG` (map.js:1787-1793, 2023-2038).
+ */
+export const AVATAR_SECTOR_CENTERS = {
+  back: 0,
+  right: 90,
+  front: 180,
+  left: 270,
+} as const;
+export const AVATAR_SECTOR_HALF_SPAN_DEG = 45;
+export const AVATAR_SECTOR_HYSTERESIS_DEG = 10;
+
+/** Heading low-pass vector smoothing & deadband matching `handleDeviceOrientation` (map.js:2158-2173). */
+export const AVATAR_HEADING_SMOOTH_PREV_WEIGHT = 0.75;
+export const AVATAR_HEADING_SMOOTH_NEXT_WEIGHT = 0.25;
+export const AVATAR_HEADING_DEADBAND_DEG = 2;
+
+/** Walk trigger distance & stop delay matching `map.js:1794-1795, 2009-2021, 2355-2360`. */
+export const AVATAR_WALK_DISTANCE_M = 3;
+export const AVATAR_WALK_STOP_DELAY_MS = 2500;
+
+/** Walk bobbing keyframes matching `@keyframes avatar-walk-bob` & `@keyframes avatar-shadow-bob` (style.css:481-507). */
+export const AVATAR_WALK_BOB_CYCLE_MS = 450;
+export const AVATAR_WALK_BOB_TRANSLATE_Y = -3;
+export const AVATAR_WALK_SHADOW_MIN_SCALE = 0.85;
+export const AVATAR_WALK_SHADOW_MIN_OPACITY = 0.75;
+
+/**
  * Minimal empty MapLibre style specification with OSM background color and OpenFreeMap glyphs.
  * Raster tiles are mounted via <RasterSource> + <Layer type="raster" /> inside <Map>.
  */

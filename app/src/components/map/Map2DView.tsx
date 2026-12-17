@@ -27,6 +27,10 @@ import {
 } from 'react-native';
 
 import {
+  UserAvatarMarker,
+  type UserAvatarMarkerHandle,
+} from '@/components/map/UserAvatarMarker';
+import {
   BADGE_FALLBACK_ICON_ID,
   BADGE_PIN_BORDER_COLOR,
   BADGE_PIN_CIRCLE_RADIUS,
@@ -95,6 +99,7 @@ export interface Map2DViewProps {
   focusTarget?: MapCameraFocusTarget | null;
   restoredViewport?: MapViewport | null;
   userLocation: Coordinates | null;
+  userCourseDeg?: number | null;
   initialGeoResolved: boolean;
   isLocating: boolean;
   onSelectSpot: (spot: MapSpot | null) => void;
@@ -109,7 +114,7 @@ export interface Map2DViewProps {
  * - Standard blue pin for unacquired spots; badge image marker for acquired spots
  * - Cluster tap expands cluster & cancels initial view
  * - Initial camera: waits up to 3s for user location (zoom 15), otherwise fits all spots (maxZoom 8)
- * - Simple current-location marker + 50m check-in range circle + recenter/follow & zoom controls
+ * - Grounded composite current-location avatar marker (blue-dot fallback) + 50m check-in range circle + recenter/follow & zoom controls
  */
 export function Map2DView({
   ref,
@@ -120,6 +125,7 @@ export function Map2DView({
   focusTarget,
   restoredViewport,
   userLocation,
+  userCourseDeg = null,
   initialGeoResolved,
   isLocating,
   onSelectSpot,
@@ -143,10 +149,23 @@ export function Map2DView({
   const initialViewCancelledRef = useRef<boolean>(Boolean(restoredViewport));
   const lastAppliedFocusKeyRef = useRef<string | null>(null);
   const currentZoomRef = useRef<number>(initialZoom);
+  const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
     zoom: initialZoom,
   });
+
+  const syncAvatarZoomScale = useCallback((zoom: number) => {
+    avatarMarkerRef.current?.setZoom(zoom);
+  }, []);
+
+  // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
+  const hasUserLocation = userLocation !== null;
+  useEffect(() => {
+    if (hasUserLocation) {
+      avatarMarkerRef.current?.setZoom(currentZoomRef.current);
+    }
+  }, [hasUserLocation]);
 
   useImperativeHandle(
     ref,
@@ -276,13 +295,14 @@ export function Map2DView({
       zoom: targetZoom,
     };
     currentZoomRef.current = targetZoom;
+    syncAvatarZoomScale(targetZoom);
     cameraRef.current?.easeTo({
       center: [focusTarget.lng, focusTarget.lat],
       zoom: targetZoom,
       duration: CAMERA_ANIMATION_DURATION_MS,
     });
     onConsumeFocusTarget?.(focusTarget.key);
-  }, [cancelInitialView, focusTarget, onConsumeFocusTarget]);
+  }, [cancelInitialView, focusTarget, onConsumeFocusTarget, syncAvatarZoomScale]);
 
   // Initial camera positioning matching map.js `applyInitialView` (lines 2272-2314).
   useEffect(() => {
@@ -353,6 +373,7 @@ export function Map2DView({
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
         currentZoomRef.current = zoom;
+        syncAvatarZoomScale(zoom);
       }
       if (
         Array.isArray(center) &&
@@ -367,7 +388,7 @@ export function Map2DView({
         };
       }
     },
-    []
+    [syncAvatarZoomScale]
   );
 
   // Handle tap on clusters and individual spot pins.
@@ -665,17 +686,16 @@ export function Map2DView({
           />
         </GeoJSONSource>
 
-        {/* Simple current-location marker (composite avatar marker is slice 3) */}
+        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
-          <Marker
-            id="user-location-marker"
-            lngLat={[userLocation.lng, userLocation.lat]}
-            anchor="center"
-          >
-            <View style={styles.userLocationOuter} pointerEvents="none">
-              <View style={styles.userLocationInner} />
-            </View>
-          </Marker>
+          <UserAvatarMarker
+            ref={avatarMarkerRef}
+            idPrefix="user-location"
+            userLocation={userLocation}
+            movementCourseDeg={userCourseDeg}
+            initialZoom={initialZoom}
+            mode="2d"
+          />
         ) : null}
 
         {/* Enlarged selected pin name pill tooltip matching map.js:3671-3730 */}
@@ -780,22 +800,6 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
-  },
-  userLocationOuter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(37, 99, 235, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userLocationInner: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#2563EB',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
   },
   selectedTooltipPill: {
     backgroundColor: '#1E293B',

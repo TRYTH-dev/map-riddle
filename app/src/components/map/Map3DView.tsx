@@ -32,6 +32,10 @@ import {
 } from 'react-native';
 
 import {
+  UserAvatarMarker,
+  type UserAvatarMarkerHandle,
+} from '@/components/map/UserAvatarMarker';
+import {
   BADGE_FALLBACK_ICON_ID,
   BADGE_PIN_BORDER_COLOR,
   BADGE_PIN_CIRCLE_RADIUS,
@@ -95,6 +99,7 @@ export interface Map3DViewProps {
   focusTarget?: MapCameraFocusTarget | null;
   initialViewport: MapViewport;
   userLocation: Coordinates | null;
+  userCourseDeg?: number | null;
   isLocating: boolean;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
@@ -108,7 +113,7 @@ export interface Map3DViewProps {
  * - Free OpenFreeMap `liberty` vector style with 3D building extrusion (`minzoom: 14`)
  * - Pitched camera matching Web default (`pitch: 55`, `bearing: -20` -> `340°` normalized)
  * - GPU-rendered spot pins with identical acquired/unacquired & selected styling and tap -> SpotCard flow
- * - Simple current-location marker (slice 3b upgrades both 2D & 3D to grounded composite avatar) + 50m circle
+ * - Grounded composite current-location avatar marker (blue-dot fallback) + 50m circle
  * - Right-side controls including the 3D-only `N` reset button (`bearing: -20 / 340°`, `pitch: 55`)
  */
 export function Map3DView({
@@ -119,6 +124,7 @@ export function Map3DView({
   focusTarget,
   initialViewport,
   userLocation,
+  userCourseDeg = null,
   isLocating,
   onSelectSpot,
   onRequestLocate,
@@ -140,10 +146,23 @@ export function Map3DView({
   const initialCenter = initialViewport.center;
 
   const currentZoomRef = useRef<number>(clampedInitialZoom);
+  const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
     zoom: clampedInitialZoom,
   });
+
+  const syncAvatarZoomScale = useCallback((zoom: number) => {
+    avatarMarkerRef.current?.setZoom(zoom);
+  }, []);
+
+  // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
+  const hasUserLocation = userLocation !== null;
+  useEffect(() => {
+    if (hasUserLocation) {
+      avatarMarkerRef.current?.setZoom(currentZoomRef.current);
+    }
+  }, [hasUserLocation]);
   const hasStyleLoadedRef = useRef<boolean>(false);
   const hasReportedErrorRef = useRef<boolean>(false);
   const lastAppliedFocusKeyRef = useRef<string | null>(null);
@@ -259,6 +278,7 @@ export function Map3DView({
       zoom: targetZoom,
     };
     currentZoomRef.current = targetZoom;
+    syncAvatarZoomScale(targetZoom);
 
     try {
       cameraRef.current?.easeTo({
@@ -270,7 +290,7 @@ export function Map3DView({
       // Camera may still be initializing; initialViewState already holds the starting viewport.
     }
     onConsumeFocusTarget?.(focusTarget.key);
-  }, [focusTarget, onConsumeFocusTarget]);
+  }, [focusTarget, onConsumeFocusTarget, syncAvatarZoomScale]);
 
   // Keep camera centered when follow mode is active and user moves.
   useEffect(() => {
@@ -312,6 +332,7 @@ export function Map3DView({
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
         currentZoomRef.current = zoom;
+        syncAvatarZoomScale(zoom);
       }
       if (
         Array.isArray(center) &&
@@ -326,7 +347,7 @@ export function Map3DView({
         };
       }
     },
-    []
+    [syncAvatarZoomScale]
   );
 
   const handleSourcePress = useCallback(
@@ -552,17 +573,16 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Simple current-location marker (composite grounded avatar marker is slice 3b) */}
+        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
-          <Marker
-            id="user-location-3d-marker"
-            lngLat={[userLocation.lng, userLocation.lat]}
-            anchor="center"
-          >
-            <View style={styles.userLocationOuter} pointerEvents="none">
-              <View style={styles.userLocationInner} />
-            </View>
-          </Marker>
+          <UserAvatarMarker
+            ref={avatarMarkerRef}
+            idPrefix="user-location-3d"
+            userLocation={userLocation}
+            movementCourseDeg={userCourseDeg}
+            initialZoom={clampedInitialZoom}
+            mode="3d"
+          />
         ) : null}
 
         {/* Enlarged selected pin name pill tooltip matching 2D & map.js:3671-3730 */}
@@ -685,22 +705,6 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
-  },
-  userLocationOuter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(37, 99, 235, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userLocationInner: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#2563EB',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
   },
   selectedTooltipPill: {
     backgroundColor: '#1E293B',

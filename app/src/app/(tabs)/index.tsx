@@ -64,6 +64,7 @@ export default function MapScreen() {
 
   const {
     userLocation,
+    userCourseDeg,
     permissionState,
     canAskAgain,
     gpsStatusMessage,
@@ -339,6 +340,7 @@ export default function MapScreen() {
           focusTarget={focusTarget}
           initialViewport={active3DInitialViewport}
           userLocation={userLocation}
+          userCourseDeg={userCourseDeg}
           isLocating={isLocating}
           onSelectSpot={handleSelectSpot}
           onRequestLocate={requestCurrentLocation}
@@ -356,6 +358,7 @@ export default function MapScreen() {
           focusTarget={focusTarget}
           restoredViewport={syncedViewport}
           userLocation={userLocation}
+          userCourseDeg={userCourseDeg}
           initialGeoResolved={initialGeoResolved}
           isLocating={isLocating}
           onSelectSpot={handleSelectSpot}
