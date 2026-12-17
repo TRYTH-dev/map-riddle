@@ -4604,3 +4604,311 @@ updateUserLocation = function(...args) {
   });
 
 })();
+
+// =====================================
+// 追加機能：混雑状況レイヤー（ON/OFF切替）
+// - map.js の末尾に追記するだけで動く想定（既存コードは変更しない）
+// - ヘッダーに「混雑 OFF/ON」ボタンを追加し、状態を localStorage に保存する
+// - ONのときだけ api/crowd.php を取得し、スポット周辺に混雑度を円＋ラベルで表示する
+//   想定APIレスポンス:
+//   { "status": "ok", "updated_at": "2026-12-17T15:00:00+09:00",
+//     "spots": [{ "spot_id": 1, "level": 2, "count": 34 }] }
+//   level: 1=空いている / 2=やや混雑 / 3=混雑 / 4=非常に混雑
+// - APIが未実装の間は、spots.php の各スポットに crowd_level があればそれを使う。
+//   どちらも無いスポットは「データなし」（グレー）として表示する。
+// - 動作確認用にデモ表示したい場合は CROWD_DEMO_MODE を true にする
+//   （その場合、凡例に「デモ表示」と明記される）
+// =====================================
+(function initCrowdLayer() {
+  const CROWD_API_URL = "api/crowd.php";
+  const CROWD_REFRESH_MS = 60 * 1000;
+  const CROWD_DEMO_MODE = true; // api/crowd.php 実装後は false に戻す
+  const CROWD_STORAGE_KEY = "crowdLayerEnabled";
+
+  const CROWD_LEVELS = {
+    1: { label: "空いている", color: "#16a34a" },
+    2: { label: "やや混雑", color: "#eab308" },
+    3: { label: "混雑", color: "#f97316" },
+    4: { label: "非常に混雑", color: "#dc2626" }
+  };
+  const CROWD_UNKNOWN = { label: "データなし", color: "#94a3b8" };
+
+  let crowdEnabled = false;
+  try {
+    crowdEnabled = localStorage.getItem(CROWD_STORAGE_KEY) === "true";
+  } catch (err) {
+    crowdEnabled = false;
+  }
+
+  const crowdLayer = L.layerGroup();
+  const crowdLabelLayer = L.layerGroup();
+  let crowdDataBySpotId = new Map();
+  let crowdUpdatedAt = null;
+  let crowdRefreshTimer = null;
+  let lastEntriesSignature = "";
+
+  // ---------- 凡例パネル ----------
+  const legend = document.createElement("div");
+  legend.id = "crowd-legend";
+  legend.style.cssText = [
+    "position: fixed",
+    "left: 12px",
+    "bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "z-index: 1100",
+    "padding: 10px 12px",
+    "background: rgba(255,255,255,0.97)",
+    "border: 1px solid #e2e8f0",
+    "border-radius: 12px",
+    "box-shadow: 0 8px 24px rgba(15,23,42,0.25)",
+    "color: #1e293b",
+    "font-size: 12px",
+    "display: none"
+  ].join(";");
+  document.body.appendChild(legend);
+
+  function renderCrowdLegend(statusText = "") {
+    if (!crowdEnabled) {
+      legend.style.display = "none";
+      return;
+    }
+    legend.style.display = "block";
+    legend.innerHTML = "";
+
+    const title = document.createElement("div");
+    title.style.cssText = "font-weight:700; margin-bottom:6px;";
+    title.textContent = CROWD_DEMO_MODE ? "混雑状況（デモ表示）" : "混雑状況";
+    legend.appendChild(title);
+
+    Object.values(CROWD_LEVELS).concat(CROWD_UNKNOWN).forEach(({ label, color }) => {
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex; align-items:center; gap:6px; margin-top:3px;";
+      const dot = document.createElement("span");
+      dot.style.cssText = `width:12px; height:12px; border-radius:9999px; background:${color}; opacity:0.75; flex-shrink:0;`;
+      const text = document.createElement("span");
+      text.textContent = label;
+      row.appendChild(dot);
+      row.appendChild(text);
+      legend.appendChild(row);
+    });
+
+    const note = document.createElement("div");
+    note.style.cssText = "margin-top:6px; color:#64748b;";
+    note.textContent = statusText ||
+      (crowdUpdatedAt ? `更新: ${crowdUpdatedAt}` : "");
+    legend.appendChild(note);
+  }
+
+  // ---------- 混雑データ取得 ----------
+  function demoCrowdLevel(spotId) {
+    const hour = new Date().getHours();
+    return ((Number(spotId) * 7 + hour) % 4) + 1;
+  }
+
+  async function fetchCrowdData() {
+    if (CROWD_DEMO_MODE) {
+      crowdDataBySpotId = new Map(
+        spotMarkerEntries.map(({ spot }) => [
+          Number(spot.spot_id),
+          { level: demoCrowdLevel(spot.spot_id), count: null }
+        ])
+      );
+      crowdUpdatedAt = null;
+      return true;
+    }
+
+    try {
+      const res = await fetch(CROWD_API_URL, {
+        credentials: "include",
+        cache: "no-store"
+      });
+      if (!res.ok) throw new Error(`crowd API error: ${res.status}`);
+      const data = await res.json();
+      if (data?.status !== "ok" || !Array.isArray(data.spots)) {
+        throw new Error("crowd API response is invalid");
+      }
+      crowdDataBySpotId = new Map(
+        data.spots.map((item) => [
+          Number(item.spot_id),
+          { level: Number(item.level) || null, count: item.count ?? null }
+        ])
+      );
+      crowdUpdatedAt = data.updated_at || null;
+      return true;
+    } catch (err) {
+      // API未実装・取得失敗時は、spots.php 側の crowd_level にフォールバックする
+      console.warn("混雑データ取得スキップ:", err);
+      crowdDataBySpotId = new Map(
+        spotMarkerEntries
+          .filter(({ spot }) => Number(spot.crowd_level) >= 1)
+          .map(({ spot }) => [
+            Number(spot.spot_id),
+            { level: Number(spot.crowd_level), count: spot.crowd_count ?? null }
+          ])
+      );
+      crowdUpdatedAt = null;
+      return crowdDataBySpotId.size > 0;
+    }
+  }
+
+  // ---------- 描画 ----------
+  function drawCrowdLayer() {
+    crowdLayer.clearLayers();
+    crowdLabelLayer.clearLayers();
+    if (!crowdEnabled) return;
+
+    const showLabels = map.getZoom() >= 15;
+
+    spotMarkerEntries.forEach(({ spot }) => {
+      const lat = Number(spot.latitude);
+      const lng = Number(spot.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      const crowd = crowdDataBySpotId.get(Number(spot.spot_id));
+      const levelInfo = CROWD_LEVELS[crowd?.level] || CROWD_UNKNOWN;
+      const radiusM = crowd?.level ? 30 + crowd.level * 25 : 40;
+
+      const circle = L.circle([lat, lng], {
+        radius: radiusM,
+        color: levelInfo.color,
+        weight: 2,
+        opacity: 0.8,
+        fillColor: levelInfo.color,
+        fillOpacity: 0.3,
+        interactive: false
+      });
+      crowdLayer.addLayer(circle);
+
+      if (showLabels) {
+        const labelEl = document.createElement("div");
+        labelEl.style.cssText = [
+          "transform: translate(-50%, -160%)",
+          "display: inline-block",
+          "white-space: nowrap",
+          "padding: 3px 9px",
+          "background: #ffffff",
+          `border: 2px solid ${levelInfo.color}`,
+          "border-radius: 9999px",
+          "box-shadow: 0 2px 8px rgba(15,23,42,0.25)",
+          "color: #1e293b",
+          "font-size: 11px",
+          "font-weight: 700"
+        ].join(";");
+        labelEl.textContent = crowd?.count != null
+          ? `${levelInfo.label}（${crowd.count}人）`
+          : levelInfo.label;
+
+        const labelMarker = L.marker([lat, lng], {
+          interactive: false,
+          keyboard: false,
+          icon: L.divIcon({
+            className: "crowd-label-icon",
+            html: labelEl.outerHTML,
+            iconSize: [0, 0],
+            iconAnchor: [0, 0]
+          })
+        });
+        crowdLabelLayer.addLayer(labelMarker);
+      }
+    });
+  }
+
+  async function refreshCrowdLayer() {
+    if (!crowdEnabled) return;
+    renderCrowdLegend("混雑状況を取得しています…");
+    const ok = await fetchCrowdData();
+    drawCrowdLayer();
+    renderCrowdLegend(ok ? "" : "混雑データを取得できませんでした");
+  }
+
+  // スポット一覧が再描画されたら、混雑レイヤーも追随させる
+  function syncCrowdLayerWithSpots() {
+    if (!crowdEnabled) return;
+    const signature = spotMarkerEntries
+      .map(({ spot }) => `${spot.spot_id}:${spot.latitude}:${spot.longitude}`)
+      .join("|");
+    if (signature !== lastEntriesSignature) {
+      lastEntriesSignature = signature;
+      drawCrowdLayer();
+    }
+  }
+
+  // ---------- ON/OFF切替 ----------
+  const toggleButton = document.createElement("button");
+  toggleButton.id = "crowd-toggle";
+  toggleButton.type = "button";
+  toggleButton.title = "混雑状況の表示切替";
+  toggleButton.style.cssText = [
+    "height: 30px",
+    "min-width: 64px",
+    "padding: 0 10px",
+    "border: 1px solid #cbd5e1",
+    "border-radius: 8px",
+    "background: #ffffff",
+    "color: #334155",
+    "font-size: 12px",
+    "font-weight: 700",
+    "cursor: pointer",
+    "display: inline-flex",
+    "align-items: center",
+    "justify-content: center",
+    "margin-left: 6px"
+  ].join(";");
+
+  function renderCrowdToggle() {
+    toggleButton.textContent = crowdEnabled ? "混雑 ON" : "混雑 OFF";
+    toggleButton.style.background = crowdEnabled ? "#f97316" : "#ffffff";
+    toggleButton.style.color = crowdEnabled ? "#ffffff" : "#334155";
+    toggleButton.style.borderColor = crowdEnabled ? "#f97316" : "#cbd5e1";
+    toggleButton.setAttribute("aria-pressed", crowdEnabled ? "true" : "false");
+  }
+
+  function setCrowdEnabled(enabled) {
+    crowdEnabled = enabled;
+    try {
+      localStorage.setItem(CROWD_STORAGE_KEY, String(enabled));
+    } catch (err) {
+      // localStorage が使えない環境では保存だけ諦める
+    }
+    renderCrowdToggle();
+
+    if (enabled) {
+      if (!map.hasLayer(crowdLayer)) crowdLayer.addTo(map);
+      if (!map.hasLayer(crowdLabelLayer)) crowdLabelLayer.addTo(map);
+      refreshCrowdLayer();
+      crowdRefreshTimer = setInterval(refreshCrowdLayer, CROWD_REFRESH_MS);
+    } else {
+      if (crowdRefreshTimer) {
+        clearInterval(crowdRefreshTimer);
+        crowdRefreshTimer = null;
+      }
+      crowdLayer.clearLayers();
+      crowdLabelLayer.clearLayers();
+      if (map.hasLayer(crowdLayer)) map.removeLayer(crowdLayer);
+      if (map.hasLayer(crowdLabelLayer)) map.removeLayer(crowdLabelLayer);
+      renderCrowdLegend("");
+    }
+  }
+
+  toggleButton.addEventListener("click", () => setCrowdEnabled(!crowdEnabled));
+
+  const headerControls = document.getElementById("top-header-controls");
+  if (headerControls) {
+    headerControls.appendChild(toggleButton);
+  } else {
+    toggleButton.style.position = "fixed";
+    toggleButton.style.top = "12px";
+    toggleButton.style.right = "12px";
+    toggleButton.style.zIndex = "1200";
+    document.body.appendChild(toggleButton);
+  }
+
+  // ズームでラベル表示を切り替え、スポット再描画にも追随する
+  map.on("zoomend", drawCrowdLayer);
+  setInterval(syncCrowdLayerWithSpots, 1000);
+
+  // 前回ONだった場合は、その状態で開始する
+  renderCrowdToggle();
+  if (crowdEnabled) {
+    setCrowdEnabled(true);
+  }
+})();
