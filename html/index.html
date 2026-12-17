@@ -681,5 +681,21 @@
         });
       }
     </script>
+    <script>
+      // アカウント削除完了後の通知（マイページの削除フローから遷移したときだけ表示）
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('account_deleted') !== '1') return;
+        var toast = document.getElementById('lp-toast');
+        if (toast) {
+          toast.textContent = 'アカウントを削除しました';
+          toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+          setTimeout(function () {
+            toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+          }, 4000);
+        }
+        window.history.replaceState(null, '', window.location.pathname);
+      })();
+    </script>
   </body>
 </html>
