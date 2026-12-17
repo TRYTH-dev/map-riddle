@@ -153,6 +153,12 @@ export const ko: TranslationDict = {
   'map.locateBtn': '현재 위치',
   'map.zoomInA11y': '확대',
   'map.zoomOutA11y': '축소',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': '로딩 중',
+  'map.toggle3dA11y': '2D / 3D 지도 전환',
+  'map.reset3dViewA11y': '3D 방향 및 기울기 초기화',
+  'map.mode3dLoadError': '3D 지도를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.',
 
   // SpotCard
   'spotCard.closeA11y': '스팟 카드 닫기',
@@ -305,6 +311,7 @@ export const ko: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 미획득 스팟',
   'facilities.modalOpenMapBtn': '📍 앱 내 지도에서 핀 위치 보기',
   'facilities.modalOpenMapA11y': '{{name}} 앱 내 지도에서 보기',
+  'facilities.modalMapPreviewA11y': '{{name}} 주변 미리보기 지도',
   'facilities.defaultExtractWithArea': '{{area}}의 관광 명소입니다.',
   'facilities.defaultExtractGeneric': '관광 명소입니다.',
 
@@ -384,6 +391,9 @@ export const ko: TranslationDict = {
   'gacha.loginSubtitle': '로그인하면 가챠를 이용할 수 있습니다.',
   'gacha.resultTitle': '가챠 결과',
   'gacha.resultCloseA11y': '가챠 결과 모달 닫기',
+  'gacha.videoModalA11y': '가챠 연출',
+  'gacha.videoSkipBtn': '건너뛰기',
+  'gacha.videoSkipBackdropA11y': '가챠 연출 건너뛰기',
   'gacha.duplicateNote': '이미 보유한 의상이어서 {{coins}}코인으로 변환되었습니다',
   'gacha.overflowNote': '보유 상한 초과로 {{coins}}코인으로 변환되었습니다',
   'gacha.ratesTitle': '제공 확률',

@@ -159,6 +159,12 @@ export const ja = {
   'map.locateBtn': '現在地',
   'map.zoomInA11y': '拡大',
   'map.zoomOutA11y': '縮小',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': '読込中',
+  'map.toggle3dA11y': '2D / 3D マップ切替',
+  'map.reset3dViewA11y': '3Dの向きと傾きをリセット',
+  'map.mode3dLoadError': '3Dマップを読み込めませんでした。通信環境を確認してください。',
 
   // SpotCard (map popup)
   'spotCard.closeA11y': 'スポットカードを閉じる',
@@ -312,6 +318,7 @@ export const ja = {
   'facilities.modalStatusUnacquired': '🔒 未獲得スポット',
   'facilities.modalOpenMapBtn': '📍 アプリ内マップでピンの場所を見る',
   'facilities.modalOpenMapA11y': '{{name}}をアプリ内マップで見る',
+  'facilities.modalMapPreviewA11y': '{{name}}の周辺プレビュー地図',
   'facilities.defaultExtractWithArea': '{{area}}の観光スポット。',
   'facilities.defaultExtractGeneric': '観光スポットです。',
 
@@ -391,6 +398,9 @@ export const ja = {
   'gacha.loginSubtitle': 'ログインするとガチャを利用できます。',
   'gacha.resultTitle': 'ガチャ結果',
   'gacha.resultCloseA11y': 'ガチャ結果モーダルを閉じる',
+  'gacha.videoModalA11y': 'ガチャ演出',
+  'gacha.videoSkipBtn': 'スキップ',
+  'gacha.videoSkipBackdropA11y': 'ガチャ演出をスキップ',
   'gacha.duplicateNote': '既に持っている衣装のため、{{coins}}コインに変換されました',
   'gacha.overflowNote': '所持上限のため、{{coins}}コインに変換されました',
   'gacha.ratesTitle': '提供割合',

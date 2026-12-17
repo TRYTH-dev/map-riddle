@@ -154,6 +154,12 @@ export const zhCN: TranslationDict = {
   'map.locateBtn': '当前位置',
   'map.zoomInA11y': '放大',
   'map.zoomOutA11y': '缩小',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': '加载中',
+  'map.toggle3dA11y': '切换 2D / 3D 地图',
+  'map.reset3dViewA11y': '重置 3D 方向与倾角',
+  'map.mode3dLoadError': '无法加载 3D 地图，请检查网络连接。',
 
   // SpotCard
   'spotCard.closeA11y': '关闭景点卡片',
@@ -305,6 +311,7 @@ export const zhCN: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 未获得景点',
   'facilities.modalOpenMapBtn': '📍 在应用内地图查看位置',
   'facilities.modalOpenMapA11y': '在应用内地图查看{{name}}',
+  'facilities.modalMapPreviewA11y': '{{name}}周边预览地图',
   'facilities.defaultExtractWithArea': '{{area}}的观光景点。',
   'facilities.defaultExtractGeneric': '观光景点。',
 
@@ -384,6 +391,9 @@ export const zhCN: TranslationDict = {
   'gacha.loginSubtitle': '登录后即可参与抽卡。',
   'gacha.resultTitle': '抽卡结果',
   'gacha.resultCloseA11y': '关闭抽卡结果弹窗',
+  'gacha.videoModalA11y': '抽卡动画',
+  'gacha.videoSkipBtn': '跳过',
+  'gacha.videoSkipBackdropA11y': '跳过抽卡动画',
   'gacha.duplicateNote': '已拥有该装扮，已转换为 {{coins}} 金币',
   'gacha.overflowNote': '超出持有上限，已转换为 {{coins}} 金币',
   'gacha.ratesTitle': '概率详情',

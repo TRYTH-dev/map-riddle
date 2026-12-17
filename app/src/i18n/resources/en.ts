@@ -156,6 +156,12 @@ export const en: TranslationDict = {
   'map.locateBtn': 'Location',
   'map.zoomInA11y': 'Zoom in',
   'map.zoomOutA11y': 'Zoom out',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': 'Loading',
+  'map.toggle3dA11y': 'Switch between 2D and 3D map',
+  'map.reset3dViewA11y': 'Reset 3D orientation and tilt',
+  'map.mode3dLoadError': 'Could not load the 3D map. Please check your connection.',
 
   // SpotCard
   'spotCard.closeA11y': 'Close spot card',
@@ -308,6 +314,7 @@ export const en: TranslationDict = {
   'facilities.modalStatusUnacquired': '🔒 Uncollected Spot',
   'facilities.modalOpenMapBtn': '📍 View pin on in-app map',
   'facilities.modalOpenMapA11y': 'View {{name}} on in-app map',
+  'facilities.modalMapPreviewA11y': 'Area preview map for {{name}}',
   'facilities.defaultExtractWithArea': 'Sightseeing spot in {{area}}.',
   'facilities.defaultExtractGeneric': 'Sightseeing spot.',
 
@@ -387,6 +394,9 @@ export const en: TranslationDict = {
   'gacha.loginSubtitle': 'Sign in to draw gacha.',
   'gacha.resultTitle': 'Gacha Result',
   'gacha.resultCloseA11y': 'Close gacha result modal',
+  'gacha.videoModalA11y': 'Gacha animation',
+  'gacha.videoSkipBtn': 'Skip',
+  'gacha.videoSkipBackdropA11y': 'Skip gacha animation',
   'gacha.duplicateNote': 'Already owned — converted into {{coins}} coins',
   'gacha.overflowNote': 'Holding limit reached — converted into {{coins}} coins',
   'gacha.ratesTitle': 'Drop Rates',

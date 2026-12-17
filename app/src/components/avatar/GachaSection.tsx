@@ -11,12 +11,15 @@ import {
 
 import { GachaRatesModal } from '@/components/avatar/GachaRatesModal';
 import { GachaResultModal } from '@/components/avatar/GachaResultModal';
+import {
+  GachaVideoModal,
+  useGachaVideoPresenter,
+} from '@/components/avatar/GachaVideoModal';
 import { useDrawGacha } from '@/hooks/use-items-gacha';
 import { useI18n } from '@/i18n';
 import {
   formatCoinAmount,
   GACHA_COST_COIN,
-  noopGachaVideoPresenter,
   type GachaPreResultPresenter,
 } from '@/lib/items-gacha-api';
 import type { GachaDrawResult, ItemsListData } from '@/types/items-gacha';
@@ -42,8 +45,9 @@ export interface GachaSectionProps {
   error: unknown;
   onRetry: () => Promise<unknown>;
   /**
-   * Optional Slice 3 video presentation hook run between draw completion and opening
-   * `GachaResultModal`. Defaults to `noopGachaVideoPresenter` in Slice 2c.
+   * Optional pre-result presentation hook run between draw completion and opening
+   * `GachaResultModal`. Defaults to the Slice 3c `expo-video` presenter (`useGachaVideoPresenter`)
+   * streaming server-delivered mp4s from `${getApiBaseUrl()}/assets/gacha/`.
    */
   preResultPresenter?: GachaPreResultPresenter;
 }
@@ -65,7 +69,7 @@ export function GachaSection({
   isError,
   error,
   onRetry,
-  preResultPresenter = noopGachaVideoPresenter,
+  preResultPresenter,
 }: GachaSectionProps) {
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
@@ -73,6 +77,11 @@ export function GachaSection({
   const { t } = useI18n();
 
   const drawMutation = useDrawGacha();
+  const {
+    presenter: defaultVideoPresenter,
+    modalProps: videoModalProps,
+  } = useGachaVideoPresenter();
+  const effectivePresenter = preResultPresenter ?? defaultVideoPresenter;
 
   const [drawPhase, setDrawPhase] = useState<GachaDrawPhase>('idle');
   const [drawnResult, setDrawnResult] = useState<GachaDrawResult | null>(null);
@@ -143,13 +152,11 @@ export function GachaSection({
       const result = outcome.result;
       setDrawnResult(result);
 
-      // Slice 3 video insertion point:
-      // `preResultPresenter` runs between server draw + cache refresh and opening `GachaResultModal`.
-      // In Slice 3, mount `<GachaVideoModal>` while `drawPhase === 'presenting_video'` and resolve
-      // on video completion, skip, or playback fallback.
+      // Server-delivered gacha video presentation (spec §5.6 & §11 decision 3):
+      // Runs between server draw + cache refresh and opening `GachaResultModal`.
       setDrawPhase('presenting_video');
       try {
-        await preResultPresenter(result);
+        await effectivePresenter(result);
       } catch {
         // Video playback failure must never block showing the result modal (spec §5.6).
       }
@@ -168,7 +175,7 @@ export function GachaSection({
       });
       setDrawPhase('idle');
     }
-  }, [coinBalance, drawMutation, drawPhase, preResultPresenter, t]);
+  }, [coinBalance, drawMutation, drawPhase, effectivePresenter, t]);
 
   const handleCloseResultModal = useCallback(() => {
     setDrawnResult(null);
@@ -405,7 +412,9 @@ export function GachaSection({
         </View>
       ) : null}
 
-      {/* Modals: result modal (after Slice 3 video slot) and probability rates modal */}
+      {/* Modals: server-delivered gacha video, result modal, and probability rates modal */}
+      <GachaVideoModal {...videoModalProps} />
+
       <GachaResultModal
         result={drawPhase === 'showing_result' ? drawnResult : null}
         onClose={handleCloseResultModal}

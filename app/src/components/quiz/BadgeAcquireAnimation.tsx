@@ -2,8 +2,10 @@ import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
+  useReducedMotion,
   useSharedValue,
   withDelay,
   withRepeat,
@@ -16,23 +18,53 @@ import type { QuizBadgeInfo } from '@/types/quiz';
 
 const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
 
+// Exact Web CSS cubic-bezier(0.22, 1.25, 0.36, 1) from html/css/quiz/quiz.css:139
+const STAMP_POP_EASING = Easing.bezier(0.22, 1.25, 0.36, 1);
+const GLOW_EASING = Easing.inOut(Easing.ease);
+const TEXT_FADE_EASING = Easing.out(Easing.ease);
+
+// Exact Web CSS timing: stampPopIn 850ms (0%->60% = 510ms, 60%->80% = 170ms, 80%->100% = 170ms)
+const STAMP_SEG_1_MS = 510;
+const STAMP_SEG_2_MS = 170;
+const STAMP_SEG_3_MS = 170;
+// Exact Web CSS timing: badgeGlow 2000ms infinite alternate; textFadeUp 500ms after 450ms delay
+const GLOW_CYCLE_MS = 2000;
+const TEXT_FADE_DELAY_MS = 450;
+const TEXT_FADE_DURATION_MS = 500;
+
 export interface BadgeAcquireAnimationProps {
   badgeInfo: QuizBadgeInfo | null;
   spotTitle: string;
 }
 
 /**
- * Reanimated (UI-thread) badge acquisition animation reproducing Web quiz.css
- * `@keyframes stampPopIn`, `@keyframes badgeGlow`, and `@keyframes textFadeUp`
- * (html/css/quiz/quiz.css:101-192) and quiz.js `renderBadgeAnimation` (lines 536-573).
+ * Reanimated (UI-thread) badge acquisition animation reproducing Web `html/css/quiz/quiz.css`
+ * (`@keyframes stampPopIn`, `@keyframes badgeGlow`, `@keyframes textFadeUp`, lines 101-192)
+ * and `html/script/quiz/quiz.js` (`renderBadgeAnimation`, lines 536-573):
+ * - Inline celebration card rendered after a quiz clear (`is_cleared === true`), matching Web's
+ *   non-modal placement above the "マップに戻る" CTA.
+ * - Badge pops in over 850ms with `cubic-bezier(0.22, 1.25, 0.36, 1)`:
+ *   opacity 0→1, scale 0.2→1.12→0.95→1.0, rotate -25deg→6deg→-3deg→0deg.
+ * - Layered 176×176 radial glow behind the 156×156 badge wrapper (`inset: -10px`) pulses
+ *   infinitely (2000ms ease-in-out alternate, scale 0.9↔1.15, opacity 0.65↔1.0).
+ * - Acquisition message fades upward after 450ms delay over 500ms (`translateY: 8→0`, `opacity: 0→1`).
+ * - Cleans up all Reanimated worklet animations on unmount and respects OS reduced-motion settings.
  */
 export function BadgeAcquireAnimation({
   badgeInfo,
   spotTitle,
 }: BadgeAcquireAnimationProps) {
   const isDark = useColorScheme() === 'dark';
+  const reducedMotion = useReducedMotion();
   const { t, formatBadgeName } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
+
+  const imageUrl = badgeInfo?.imageUrl || '';
+  const replayKey = `${badgeInfo?.spotId ?? 'none'}:${spotTitle}`;
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [imageUrl]);
 
   const popOpacity = useSharedValue(0);
   const popScale = useSharedValue(0.2);
@@ -45,53 +77,73 @@ export function BadgeAcquireAnimation({
   const textTranslateY = useSharedValue(8);
 
   useEffect(() => {
+    if (reducedMotion) {
+      popOpacity.value = 1;
+      popScale.value = 1;
+      popRotate.value = 0;
+      glowScale.value = 1;
+      glowOpacity.value = 0.85;
+      textOpacity.value = 1;
+      textTranslateY.value = 0;
+      return;
+    }
+
+    // Reset before playing so switching spots or re-triggering replays cleanly.
+    popOpacity.value = 0;
+    popScale.value = 0.2;
+    popRotate.value = -25;
+    glowScale.value = 0.9;
+    glowOpacity.value = 0.65;
+    textOpacity.value = 0;
+    textTranslateY.value = 8;
+
     // stampPopIn: 0% -> 60% (510ms) -> 80% (170ms) -> 100% (170ms) = 850ms
     popOpacity.value = withTiming(1, {
-      duration: 510,
-      easing: Easing.out(Easing.cubic),
+      duration: STAMP_SEG_1_MS,
+      easing: STAMP_POP_EASING,
     });
     popScale.value = withSequence(
       withTiming(1.12, {
-        duration: 510,
-        easing: Easing.out(Easing.back(1.25)),
+        duration: STAMP_SEG_1_MS,
+        easing: STAMP_POP_EASING,
       }),
       withTiming(0.95, {
-        duration: 170,
-        easing: Easing.inOut(Easing.ease),
+        duration: STAMP_SEG_2_MS,
+        easing: STAMP_POP_EASING,
       }),
       withTiming(1, {
-        duration: 170,
-        easing: Easing.out(Easing.ease),
+        duration: STAMP_SEG_3_MS,
+        easing: STAMP_POP_EASING,
       })
     );
     popRotate.value = withSequence(
       withTiming(6, {
-        duration: 510,
-        easing: Easing.out(Easing.cubic),
+        duration: STAMP_SEG_1_MS,
+        easing: STAMP_POP_EASING,
       }),
       withTiming(-3, {
-        duration: 170,
-        easing: Easing.inOut(Easing.ease),
+        duration: STAMP_SEG_2_MS,
+        easing: STAMP_POP_EASING,
       }),
       withTiming(0, {
-        duration: 170,
-        easing: Easing.out(Easing.ease),
+        duration: STAMP_SEG_3_MS,
+        easing: STAMP_POP_EASING,
       })
     );
 
-    // badgeGlow: infinite alternating pulse
+    // badgeGlow: 2000ms ease-in-out infinite alternate (0.9->1.15, 0.65->1.0)
     glowScale.value = withRepeat(
       withTiming(1.15, {
-        duration: 2000,
-        easing: Easing.inOut(Easing.ease),
+        duration: GLOW_CYCLE_MS,
+        easing: GLOW_EASING,
       }),
       -1,
       true
     );
     glowOpacity.value = withRepeat(
       withTiming(1, {
-        duration: 2000,
-        easing: Easing.inOut(Easing.ease),
+        duration: GLOW_CYCLE_MS,
+        easing: GLOW_EASING,
       }),
       -1,
       true
@@ -99,19 +151,31 @@ export function BadgeAcquireAnimation({
 
     // textFadeUp: 450ms delay, 500ms ease-out
     textOpacity.value = withDelay(
-      450,
-      withTiming(1, { duration: 500, easing: Easing.out(Easing.ease) })
+      TEXT_FADE_DELAY_MS,
+      withTiming(1, { duration: TEXT_FADE_DURATION_MS, easing: TEXT_FADE_EASING })
     );
     textTranslateY.value = withDelay(
-      450,
-      withTiming(0, { duration: 500, easing: Easing.out(Easing.ease) })
+      TEXT_FADE_DELAY_MS,
+      withTiming(0, { duration: TEXT_FADE_DURATION_MS, easing: TEXT_FADE_EASING })
     );
+
+    return () => {
+      cancelAnimation(popOpacity);
+      cancelAnimation(popScale);
+      cancelAnimation(popRotate);
+      cancelAnimation(glowScale);
+      cancelAnimation(glowOpacity);
+      cancelAnimation(textOpacity);
+      cancelAnimation(textTranslateY);
+    };
   }, [
     glowOpacity,
     glowScale,
     popOpacity,
     popRotate,
     popScale,
+    reducedMotion,
+    replayKey,
     textOpacity,
     textTranslateY,
   ]);
@@ -135,10 +199,10 @@ export function BadgeAcquireAnimation({
   }));
 
   const displayName = badgeInfo?.name || formatBadgeName(spotTitle);
-  const imageUrl = badgeInfo?.imageUrl || '';
 
   return (
     <View
+      accessibilityLiveRegion="polite"
       style={[
         styles.container,
         {
@@ -148,23 +212,51 @@ export function BadgeAcquireAnimation({
       ]}
     >
       <View style={styles.imageWrapper}>
+        {/* Concentric radial glow approximating Web `.badge-img-wrapper::before`
+            (`inset: -10px` = 176×176 radial-gradient gold -> emerald -> transparent) */}
         <Animated.View
-          style={[
-            styles.glowRing,
-            {
-              backgroundColor: isDark
-                ? 'rgba(250, 204, 21, 0.28)'
-                : 'rgba(250, 204, 21, 0.42)',
-            },
-            glowAnimatedStyle,
-          ]}
-        />
+          pointerEvents="none"
+          style={[styles.glowLayer, glowAnimatedStyle]}
+        >
+          <View
+            style={[
+              styles.glowOuter,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(16, 185, 129, 0.10)'
+                  : 'rgba(11, 102, 71, 0.08)',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.glowMid,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(250, 204, 21, 0.16)'
+                  : 'rgba(250, 204, 21, 0.24)',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.glowCore,
+              {
+                backgroundColor: isDark
+                  ? 'rgba(250, 204, 21, 0.26)'
+                  : 'rgba(250, 204, 21, 0.40)',
+              },
+            ]}
+          />
+        </Animated.View>
+
         <Animated.View style={[styles.badgePopHolder, badgeAnimatedStyle]}>
           <Image
             source={!imageFailed && imageUrl ? { uri: imageUrl } : BADGE_FALLBACK_ASSET}
             placeholder={BADGE_FALLBACK_ASSET}
             placeholderContentFit="contain"
             contentFit="contain"
+            cachePolicy="memory-disk"
             onError={() => setImageFailed(true)}
             style={styles.badgeImage}
             accessibilityLabel={displayName}
@@ -192,7 +284,7 @@ const styles = StyleSheet.create({
     paddingVertical: 20,
     paddingHorizontal: 16,
     borderWidth: 2,
-    borderRadius: 14,
+    borderRadius: 12,
   },
   imageWrapper: {
     width: 156,
@@ -201,21 +293,41 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 14,
   },
-  glowRing: {
+  glowLayer: {
     position: 'absolute',
-    width: 156,
-    height: 156,
-    borderRadius: 78,
+    width: 176,
+    height: 176,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  glowOuter: {
+    position: 'absolute',
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+  },
+  glowMid: {
+    position: 'absolute',
+    width: 136,
+    height: 136,
+    borderRadius: 68,
+  },
+  glowCore: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
   },
   badgePopHolder: {
     width: 144,
     height: 144,
+    borderRadius: 72,
     alignItems: 'center',
     justifyContent: 'center',
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.22,
-    shadowRadius: 12,
+    shadowRadius: 16,
     elevation: 6,
   },
   badgeImage: {

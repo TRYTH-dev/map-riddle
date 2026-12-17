@@ -15,7 +15,7 @@ import {
   type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import { SymbolView } from 'expo-symbols';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   type NativeSyntheticEvent,
@@ -26,6 +26,10 @@ import {
   View,
 } from 'react-native';
 
+import {
+  UserAvatarMarker,
+  type UserAvatarMarkerHandle,
+} from '@/components/map/UserAvatarMarker';
 import {
   BADGE_FALLBACK_ICON_ID,
   BADGE_PIN_BORDER_COLOR,
@@ -65,7 +69,15 @@ import {
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { computeSpotsBounds, createRangeCircleGeoJson } from '@/lib/geo';
-import type { Coordinates, MapSpot } from '@/types/map';
+import type {
+  Coordinates,
+  MapCameraFocusTarget,
+  MapSpot,
+  MapViewHandle,
+  MapViewport,
+} from '@/types/map';
+
+export type { MapCameraFocusTarget };
 
 const DEFAULT_PIN_ASSET = require('@/assets/images/pin-default.png');
 const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
@@ -78,24 +90,21 @@ interface SpotFeatureProperties {
   is_selected: boolean;
 }
 
-export interface MapCameraFocusTarget {
-  lat: number;
-  lng: number;
-  zoom?: number;
-  key: string;
-}
-
 export interface Map2DViewProps {
+  ref?: Ref<MapViewHandle>;
   spots: readonly MapSpot[];
   spotsById: ReadonlyMap<number, MapSpot>;
   hasLoadedSpots: boolean;
   selectedSpot: MapSpot | null;
   focusTarget?: MapCameraFocusTarget | null;
+  restoredViewport?: MapViewport | null;
   userLocation: Coordinates | null;
+  userCourseDeg?: number | null;
   initialGeoResolved: boolean;
   isLocating: boolean;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
+  onConsumeFocusTarget?: (key: string) => void;
 }
 
 /**
@@ -105,19 +114,23 @@ export interface Map2DViewProps {
  * - Standard blue pin for unacquired spots; badge image marker for acquired spots
  * - Cluster tap expands cluster & cancels initial view
  * - Initial camera: waits up to 3s for user location (zoom 15), otherwise fits all spots (maxZoom 8)
- * - Simple current-location marker + 50m check-in range circle + recenter/follow & zoom controls
+ * - Grounded composite current-location avatar marker (blue-dot fallback) + 50m check-in range circle + recenter/follow & zoom controls
  */
 export function Map2DView({
+  ref,
   spots,
   spotsById,
   hasLoadedSpots,
   selectedSpot,
   focusTarget,
+  restoredViewport,
   userLocation,
+  userCourseDeg = null,
   initialGeoResolved,
   isLocating,
   onSelectSpot,
   onRequestLocate,
+  onConsumeFocusTarget,
 }: Map2DViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
@@ -127,10 +140,62 @@ export function Map2DView({
   const cameraRef = useRef<CameraRef>(null);
   const spotsSourceRef = useRef<GeoJSONSourceRef>(null);
 
-  const initialViewAppliedRef = useRef<boolean>(false);
-  const initialViewCancelledRef = useRef<boolean>(false);
+  const initialCenter = restoredViewport?.center ?? DEFAULT_MAP_CENTER;
+  const initialZoom = restoredViewport
+    ? Math.max(OSM_MIN_ZOOM, Math.min(OSM_MAX_ZOOM, restoredViewport.zoom))
+    : INITIAL_USER_ZOOM;
+
+  const initialViewAppliedRef = useRef<boolean>(Boolean(restoredViewport));
+  const initialViewCancelledRef = useRef<boolean>(Boolean(restoredViewport));
   const lastAppliedFocusKeyRef = useRef<string | null>(null);
-  const currentZoomRef = useRef<number>(INITIAL_USER_ZOOM);
+  const currentZoomRef = useRef<number>(initialZoom);
+  const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
+  const viewportRef = useRef<MapViewport>({
+    center: initialCenter,
+    zoom: initialZoom,
+  });
+
+  const syncAvatarZoomScale = useCallback((zoom: number) => {
+    avatarMarkerRef.current?.setZoom(zoom);
+  }, []);
+
+  // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
+  const hasUserLocation = userLocation !== null;
+  useEffect(() => {
+    if (hasUserLocation) {
+      avatarMarkerRef.current?.setZoom(currentZoomRef.current);
+    }
+  }, [hasUserLocation]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      getViewport: async () => {
+        try {
+          const viewState = await mapRef.current?.getViewState();
+          if (
+            viewState &&
+            Array.isArray(viewState.center) &&
+            viewState.center.length === 2 &&
+            Number.isFinite(viewState.center[0]) &&
+            Number.isFinite(viewState.center[1]) &&
+            Number.isFinite(viewState.zoom)
+          ) {
+            const snapshot: MapViewport = {
+              center: [viewState.center[0], viewState.center[1]],
+              zoom: viewState.zoom,
+            };
+            viewportRef.current = snapshot;
+            return snapshot;
+          }
+        } catch {
+          // Fall back to last tracked viewport if native map view is not ready.
+        }
+        return viewportRef.current;
+      },
+    }),
+    []
+  );
 
   const [isFollowingUser, setIsFollowingUser] = useState<boolean>(false);
   const [missingBadgeKeys, setMissingBadgeKeys] = useState<Record<string, true>>({});
@@ -222,14 +287,22 @@ export function Map2DView({
     if (lastAppliedFocusKeyRef.current === focusTarget.key) return;
     lastAppliedFocusKeyRef.current = focusTarget.key;
 
+    const targetZoom = focusTarget.zoom ?? SPOT_FOCUS_ZOOM;
     cancelInitialView();
     setIsFollowingUser(false);
+    viewportRef.current = {
+      center: [focusTarget.lng, focusTarget.lat],
+      zoom: targetZoom,
+    };
+    currentZoomRef.current = targetZoom;
+    syncAvatarZoomScale(targetZoom);
     cameraRef.current?.easeTo({
       center: [focusTarget.lng, focusTarget.lat],
-      zoom: focusTarget.zoom ?? SPOT_FOCUS_ZOOM,
+      zoom: targetZoom,
       duration: CAMERA_ANIMATION_DURATION_MS,
     });
-  }, [cancelInitialView, focusTarget]);
+    onConsumeFocusTarget?.(focusTarget.key);
+  }, [cancelInitialView, focusTarget, onConsumeFocusTarget, syncAvatarZoomScale]);
 
   // Initial camera positioning matching map.js `applyInitialView` (lines 2272-2314).
   useEffect(() => {
@@ -297,11 +370,25 @@ export function Map2DView({
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
-      if (Number.isFinite(event.nativeEvent.zoom)) {
-        currentZoomRef.current = event.nativeEvent.zoom;
+      const { center, zoom } = event.nativeEvent;
+      if (Number.isFinite(zoom)) {
+        currentZoomRef.current = zoom;
+        syncAvatarZoomScale(zoom);
+      }
+      if (
+        Array.isArray(center) &&
+        center.length === 2 &&
+        Number.isFinite(center[0]) &&
+        Number.isFinite(center[1]) &&
+        Number.isFinite(zoom)
+      ) {
+        viewportRef.current = {
+          center: [center[0], center[1]],
+          zoom,
+        };
       }
     },
-    []
+    [syncAvatarZoomScale]
   );
 
   // Handle tap on clusters and individual spot pins.
@@ -426,8 +513,8 @@ export function Map2DView({
         <Camera
           ref={cameraRef}
           initialViewState={{
-            center: DEFAULT_MAP_CENTER,
-            zoom: INITIAL_USER_ZOOM,
+            center: initialCenter,
+            zoom: initialZoom,
           }}
           minZoom={OSM_MIN_ZOOM}
           maxZoom={OSM_MAX_ZOOM}
@@ -599,17 +686,16 @@ export function Map2DView({
           />
         </GeoJSONSource>
 
-        {/* Simple current-location marker (composite avatar marker is slice 3) */}
+        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
-          <Marker
-            id="user-location-marker"
-            lngLat={[userLocation.lng, userLocation.lat]}
-            anchor="center"
-          >
-            <View style={styles.userLocationOuter} pointerEvents="none">
-              <View style={styles.userLocationInner} />
-            </View>
-          </Marker>
+          <UserAvatarMarker
+            ref={avatarMarkerRef}
+            idPrefix="user-location"
+            userLocation={userLocation}
+            movementCourseDeg={userCourseDeg}
+            initialZoom={initialZoom}
+            mode="2d"
+          />
         ) : null}
 
         {/* Enlarged selected pin name pill tooltip matching map.js:3671-3730 */}
@@ -714,22 +800,6 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
-  },
-  userLocationOuter: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: 'rgba(37, 99, 235, 0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  userLocationInner: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: '#2563EB',
-    borderWidth: 2.5,
-    borderColor: '#FFFFFF',
   },
   selectedTooltipPill: {
     backgroundColor: '#1E293B',

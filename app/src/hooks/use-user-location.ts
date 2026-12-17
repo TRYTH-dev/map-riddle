@@ -20,6 +20,8 @@ export interface LocateErrorBanner {
 
 export interface UseUserLocationResult {
   userLocation: Coordinates | null;
+  /** GPS movement course in degrees clockwise from North (`[0, 360)`), or `null` when unavailable. */
+  userCourseDeg: number | null;
   permissionState: LocationPermissionState;
   canAskAgain: boolean;
   gpsStatusMessage: string | null;
@@ -74,12 +76,21 @@ function toCoordinates(location: Location.LocationObject): Coordinates | null {
   return { lat: latitude, lng: longitude };
 }
 
+function toCourseDeg(location: Location.LocationObject): number | null {
+  const { heading } = location.coords;
+  if (typeof heading !== 'number' || !Number.isFinite(heading) || heading < 0) {
+    return null;
+  }
+  return heading;
+}
+
 /**
  * Foreground location permission and continuous position tracking hook matching
  * html/script/map/map.js (lines 2382-2578).
  */
 export function useUserLocation(): UseUserLocationResult {
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
+  const [userCourseDeg, setUserCourseDeg] = useState<number | null>(null);
   const [permissionState, setPermissionState] = useState<LocationPermissionState>('unknown');
   const [canAskAgain, setCanAskAgain] = useState<boolean>(true);
   const [gpsStatusMessage, setGpsStatusMessage] = useState<string | null>(null);
@@ -99,10 +110,13 @@ export function useUserLocation(): UseUserLocationResult {
   }, []);
 
   const applyLocationFix = useCallback(
-    (coords: Coordinates) => {
+    (coords: Coordinates, courseDeg: number | null = null) => {
       if (!isMountedRef.current) return;
       clearInitialTimer();
       setUserLocation(coords);
+      if (courseDeg !== null) {
+        setUserCourseDeg(courseDeg);
+      }
       setPermissionState('granted');
       setGpsStatusMessage(null);
       setLocateErrorBanner(null);
@@ -125,7 +139,7 @@ export function useUserLocation(): UseUserLocationResult {
         (location) => {
           const coords = toCoordinates(location);
           if (coords) {
-            applyLocationFix(coords);
+            applyLocationFix(coords, toCourseDeg(location));
           }
         }
       );
@@ -178,7 +192,7 @@ export function useUserLocation(): UseUserLocationResult {
           if (lastKnown && isMountedRef.current) {
             const coords = toCoordinates(lastKnown);
             if (coords) {
-              applyLocationFix(coords);
+              applyLocationFix(coords, toCourseDeg(lastKnown));
             }
           }
         } catch {
@@ -243,7 +257,7 @@ export function useUserLocation(): UseUserLocationResult {
         throw new Error('INVALID_COORDS');
       }
 
-      applyLocationFix(coords);
+      applyLocationFix(coords, toCourseDeg(position));
       return coords;
     } catch (error) {
       if (!isMountedRef.current) return null;
@@ -279,6 +293,7 @@ export function useUserLocation(): UseUserLocationResult {
 
   return {
     userLocation,
+    userCourseDeg,
     permissionState,
     canAskAgain,
     gpsStatusMessage,

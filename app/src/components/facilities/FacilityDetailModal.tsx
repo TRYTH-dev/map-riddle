@@ -45,14 +45,24 @@ export function FacilityDetailModal({
 }: FacilityDetailModalProps) {
   const isDark = useColorScheme() === 'dark';
   const { t, formatBadgeName } = useI18n();
-  const [imageFailed, setImageFailed] = useState(false);
+  const [enrichedThumbFailed, setEnrichedThumbFailed] = useState(false);
+  const [badgeImageFailed, setBadgeImageFailed] = useState(false);
 
   const enrichedThumb = facility?.enrichment?.thumbnailUrl ?? null;
-  const visualUri = enrichedThumb || facility?.badgeImageUrl || null;
+  const useEnrichedThumb = Boolean(enrichedThumb) && !enrichedThumbFailed;
+  const visualUri = useEnrichedThumb
+    ? enrichedThumb
+    : !badgeImageFailed
+      ? (facility?.badgeImageUrl ?? null)
+      : null;
 
   useEffect(() => {
-    setImageFailed(false);
-  }, [facility?.id, visualUri]);
+    setEnrichedThumbFailed(false);
+  }, [facility?.id, enrichedThumb]);
+
+  useEffect(() => {
+    setBadgeImageFailed(false);
+  }, [facility?.id, facility?.badgeImageUrl]);
 
   if (!facility) {
     return null;
@@ -209,13 +219,19 @@ export function FacilityDetailModal({
                     },
                   ]}
                 >
-                  {visualUri && !imageFailed ? (
+                  {visualUri ? (
                     <Image
                       source={{ uri: visualUri }}
-                      contentFit={enrichedThumb ? 'cover' : 'contain'}
+                      contentFit={useEnrichedThumb ? 'cover' : 'contain'}
                       cachePolicy="memory-disk"
                       transition={180}
-                      onError={() => setImageFailed(true)}
+                      onError={() => {
+                        if (useEnrichedThumb) {
+                          setEnrichedThumbFailed(true);
+                        } else {
+                          setBadgeImageFailed(true);
+                        }
+                      }}
                       style={styles.badgeImage}
                       accessibilityLabel={formatBadgeName(facility.badgeName || facility.name)}
                     />
