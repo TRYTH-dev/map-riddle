@@ -384,19 +384,67 @@ export async function drawGacha(): Promise<DrawGachaOutcome> {
 }
 
 /**
- * Slice 3 video-playback insertion hook (spec §5.6 & §11 decision 3: server-delivered mp4).
+ * Server-delivered gacha presentation video paths keyed by prize code.
+ * Exact parity with `GACHA_VIDEO_BY_CODE` in `html/script/avatar/script.js` (lines 993-1002).
+ * Videos are streamed over HTTPS from the app server (`${getApiBaseUrl()}/${path}`);
+ * they are intentionally NOT bundled into the app (spec §11 decision 3).
+ */
+export const GACHA_VIDEO_BY_CODE: Readonly<Record<string, string>> = {
+  hair_starlong: 'assets/gacha/gacha_hair_starlong.mp4',
+  hat_festival: 'assets/gacha/gacha_hat_festival.mp4',
+  hat_snow: 'assets/gacha/gacha_hat_snow.mp4',
+  acc_starmuffler: 'assets/gacha/gacha_acc_starmuffler.mp4',
+  range_ticket: 'assets/gacha/gacha_range_ticket.mp4',
+  xp_boost: 'assets/gacha/gacha_xp_boost.mp4',
+  hint_ticket: 'assets/gacha/gacha_hint_ticket.mp4',
+  peek_ticket: 'assets/gacha/gacha_peek_ticket.mp4',
+};
+
+/**
+ * Hard upper-bound playback timeout matching Web `html/script/avatar/script.js` line 1066
+ * (`window.setTimeout(finish, 9000)`; videos are ~5.2s long).
+ */
+export const GACHA_VIDEO_TIMEOUT_MS = 9000;
+
+/**
+ * Resolves the server-delivered HTTPS video URL for a gacha draw prize code,
+ * or `null` if the prize code has no mapped video or API base URL is unavailable.
+ * Never throws so unknown codes or config issues fall through cleanly to the result modal.
+ */
+export function resolveGachaVideoUrl(code?: string | null): string | null {
+  if (typeof code !== 'string') {
+    return null;
+  }
+  const trimmed = code.trim();
+  if (trimmed.length === 0) {
+    return null;
+  }
+  const relativePath = Object.prototype.hasOwnProperty.call(GACHA_VIDEO_BY_CODE, trimmed)
+    ? GACHA_VIDEO_BY_CODE[trimmed]
+    : undefined;
+  if (!relativePath) {
+    return null;
+  }
+  try {
+    return resolveAvatarAssetUrl(relativePath);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Gacha pre-result presentation hook (spec §5.6 & §11 decision 3: server-delivered mp4).
  *
  * Mirrors Web `html/script/avatar/script.js` lines 1208-1209:
  *   await playGachaVideo(data.result);
  *   openGachaResultModal(data.result);
  *
- * In Slice 2c this resolves immediately so `GachaSection` transitions directly to
- * `GachaResultModal`. Slice 3 can replace or wrap this step (and mount a `<GachaVideoModal>`
- * during `GachaSection`'s `'presenting_video'` phase) using server-delivered URLs:
- *   `${getApiBaseUrl()}/assets/gacha/gacha_${result.code}.mp4`
+ * In Slice 3c, `GachaSection` uses `useGachaVideoPresenter` / `<GachaVideoModal>` by default
+ * to stream `${getApiBaseUrl()}/assets/gacha/gacha_${result.code}.mp4` via `expo-video`,
+ * while keeping `noopGachaVideoPresenter` exported for tests or explicit overrides.
  */
 export type GachaPreResultPresenter = (result: GachaDrawResult) => Promise<void>;
 
 export const noopGachaVideoPresenter: GachaPreResultPresenter = async () => {
-  // Intentionally empty in Slice 2c; Slice 3 inserts server-delivered video playback here.
+  // No-op presenter retained for tests and explicit caller overrides.
 };
