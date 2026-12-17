@@ -33,7 +33,13 @@ if ($userId === null) {
 
 $rawBody = file_get_contents('php://input');
 $body = json_decode($rawBody !== false ? $rawBody : '', true);
-if (!is_array($body) || ($body['confirm'] ?? null) !== true) {
+// 誤操作防止のため、確認フラグに加えて確認画面で「削除」と入力したことまで
+// サーバー側でも必須とする（UI 側の制御だけに頼らない）。
+if (
+    !is_array($body) ||
+    ($body['confirm'] ?? null) !== true ||
+    ($body['confirm_text'] ?? null) !== '削除'
+) {
     http_response_code(400);
     echo json_encode(['status' => 'error', 'message' => 'confirmation required'], JSON_UNESCAPED_UNICODE);
     exit;
@@ -45,6 +51,29 @@ try {
     $pdo = getDbConnection();
     $pdo->beginTransaction();
 
+    // 外部キー（ON DELETE CASCADE）が無いテーブルは、先に明示的に削除する。
+    // - app_login_codes: アプリ向けワンタイムコード（FK なし）
+    // - user_unlocked_parts / user_avatar_parts: アバター部位の所持・装着（FK なし）
+    foreach (['app_login_codes', 'user_unlocked_parts', 'user_avatar_parts'] as $table) {
+        $stmt = $pdo->prepare("DELETE FROM {$table} WHERE user_id = :id");
+        $stmt->execute([':id' => $userId]);
+    }
+
+    // 認証プロバイダ分離テーブル（Sign in with Apple 対応で追加される）。
+    // 未適用の環境もあり得るため、存在する場合のみ削除する。
+    $hasIdentities = $pdo->query(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'auth_identities'"
+    )->fetchColumn();
+    if ((int)$hasIdentities > 0) {
+        $stmt = $pdo->prepare('DELETE FROM auth_identities WHERE user_id = :id');
+        $stmt->execute([':id' => $userId]);
+    }
+
+    // 残りの関連データは users への外部キー ON DELETE CASCADE で一緒に削除される:
+    // user_badges / quiz_logs / user_progress / xp_events / user_avatar /
+    // user_unlocked_avatars / user_items / user_item_logs / user_item_effects /
+    // quiz_hint_uses / coin_logs / gacha_logs
     $stmt = $pdo->prepare('DELETE FROM users WHERE id = :id');
     $stmt->execute([':id' => $userId]);
 
