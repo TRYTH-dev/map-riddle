@@ -2,11 +2,26 @@ SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    google_sub VARCHAR(255) NOT NULL UNIQUE,
+    google_sub VARCHAR(255) NULL UNIQUE,
     name VARCHAR(100) NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL,
     language VARCHAR(10) NOT NULL DEFAULT 'ja',
-    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 認証プロバイダ分離テーブル: (provider, provider_sub) → user_id の対応表。
+-- 本人識別はこのテーブルのみで行い、メールアドレスは識別子として使わない。
+-- Google と Apple で同じメールアドレスでも、連携せず別アカウントになる。
+CREATE TABLE IF NOT EXISTS auth_identities (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL,
+    provider VARCHAR(20) NOT NULL,
+    provider_sub VARCHAR(255) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_auth_provider_sub (provider, provider_sub),
+    KEY idx_auth_user_id (user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS spots (

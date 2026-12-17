@@ -206,6 +206,19 @@
         window.location.href = '/api/auth/google/login.php';
       });
     }
+
+    const appleBtn = document.getElementById('apple-signin-btn');
+    const appleSpinner = document.getElementById('apple-loading-spinner');
+
+    if (appleBtn) {
+      appleBtn.addEventListener('click', () => {
+        if (appleSpinner) {
+          appleSpinner.classList.remove('hidden');
+        }
+        appleBtn.classList.add('opacity-90', 'pointer-events-none');
+        window.location.href = '/api/auth/apple/login.php';
+      });
+    }
   }
 
   // お知らせバナー描画
