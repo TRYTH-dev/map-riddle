@@ -232,7 +232,7 @@
   -->
   <script>
     (function () {
-      const CACHE_VERSION = "v11_db_image_intro";
+      const CACHE_VERSION = "v12_wiki_verify_strict";
       const EXCLUDED_SPOT_NAMES = ["ハーバーセンター", "新世界"];
 
       const MAX_CONCURRENCY = 3;
@@ -439,9 +439,41 @@
         const matchedName = variants.some((v) => {
           const nv = normalizeText(v);
           if (!nv || nv.length < 2) return false;
-          return normTitle === nv || normTitle.includes(nv) || nv.includes(normTitle);
+          if (normTitle === nv || normTitle.includes(nv)) return true;
+          // スポット名の一部だけがタイトルになっているページ（例：「萌黄の館」に
+          // 対する色名「萌黄」、「梅田スカイビル」に対する地名「梅田」）は、
+          // 一般用語・地名の記事である可能性が高いため、短いタイトルでは
+          // 部分一致を採用しない（Issue #289）。
+          return normTitle.length >= 4 && nv.includes(normTitle);
         });
         if (!matchedName) return false;
+
+        // 概要冒頭での裏付けを必須にする：スポット名そのものが冒頭に含まれるか、
+        // 記事タイトル（4文字以上）と所在地（都道府県・市区町村）の両方が
+        // 冒頭に含まれる場合だけ採用する。一般用語・国名・地名の記事は
+        // 所在地を含まないため、ここで除外される（Issue #289）。
+        const opening = normalizeText(extract.slice(0, 120));
+        const locationTokens = String(spot.shortArea || "")
+          .split(/[\s・/]+/)
+          .flatMap((t) => {
+            const tokens = [t];
+            const cityCore = t.replace(/^(.*?[市区町村])[^市区町村]*$/, "$1");
+            if (cityCore && cityCore !== t) tokens.push(cityCore);
+            return tokens;
+          })
+          .map((t) => normalizeText(t))
+          .filter((t) => t.length >= 2);
+        // 括弧内の補足（例：「ハルカス300（展望台）」の「展望台」）は一般名詞で
+        // あることが多いため、裏付けにはスポット名本体（括弧を除いた形）を使う。
+        const baseNorm = normalizeText(
+          String(spot.name || "").replace(/（.*?）|\(.*?\)/g, "")
+        );
+        const nameInOpening = baseNorm.length >= 3 && opening.includes(baseNorm);
+        const titleWithLocation =
+          normTitle.length >= 4 &&
+          opening.includes(normTitle) &&
+          locationTokens.some((t) => opening.includes(t));
+        if (!nameInOpening && !titleWithLocation) return false;
 
         const foreignHints = [
           "アメリカ合衆国", "カナダ", "イギリス", "フランス", "ドイツ", "イタリア",
