@@ -1,6 +1,7 @@
 import { memo, useMemo } from 'react';
 import { StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { computeAchievementTiers } from '@/lib/mypage-api';
 import type { AchievementTierState } from '@/types/mypage';
 
@@ -28,6 +29,7 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
   const columns = windowWidth >= 680 ? 4 : 2;
+  const { t, localeTag } = useI18n();
 
   const tiers = useMemo(() => computeAchievementTiers(clearedSpots), [clearedSpots]);
   const rows = useMemo(() => chunkItems(tiers, columns), [tiers, columns]);
@@ -78,10 +80,12 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
       ]}
     >
       <View style={[styles.header, { borderBottomColor: palette.borderLight }]}>
-        <Text style={[styles.title, { color: palette.textMain }]}>累計クリア実績</Text>
+        <Text style={[styles.title, { color: palette.textMain }]}>
+          {t('mypage.achievementsTitle')}
+        </Text>
         <View style={[styles.countBadge, { backgroundColor: palette.secondarySoftBg }]}>
           <Text style={[styles.countBadgeText, { color: palette.secondary }]}>
-            {reachedCount} / {tiers.length} 達成
+            {t('mypage.achievementsCount', { reached: reachedCount, total: tiers.length })}
           </Text>
         </View>
       </View>
@@ -98,11 +102,14 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
         <View style={styles.summaryRow}>
           <Text style={[styles.summaryText, { color: palette.textMain }]}>
             {nextTarget
-              ? `次の実績（${nextTarget.threshold.toLocaleString('ja-JP')}スポット）まであと ${nextTarget.remaining.toLocaleString('ja-JP')} スポット`
-              : 'すべての累計クリア実績を達成しました！'}
+              ? t('mypage.achievementsNext', {
+                  threshold: nextTarget.threshold.toLocaleString(localeTag),
+                  remaining: nextTarget.remaining.toLocaleString(localeTag),
+                })
+              : t('mypage.achievementsAllReached')}
           </Text>
           <Text style={[styles.summaryCount, { color: palette.secondary }]}>
-            現在 {clearedSpots.toLocaleString('ja-JP')}件
+            {t('mypage.achievementsCurrent', { count: clearedSpots.toLocaleString(localeTag) })}
           </Text>
         </View>
         {nextTarget ? (
@@ -136,10 +143,10 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                   ? palette.nextBorder
                   : palette.lockedBorder;
               const statusLabel = tier.reached
-                ? '達成済'
+                ? t('mypage.achievementsReached')
                 : tier.isNextTarget
-                  ? `あと${tier.remaining}件`
-                  : '未達成';
+                  ? t('mypage.achievementsRemaining', { remaining: tier.remaining })
+                  : t('mypage.achievementsLocked');
               const statusColor = tier.reached
                 ? palette.reachedText
                 : tier.isNextTarget
@@ -150,7 +157,11 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                 <View
                   key={tier.threshold}
                   accessible
-                  accessibilityLabel={`${tier.threshold}スポットクリア ボーナス+${tier.bonusXp}XP ${statusLabel}`}
+                  accessibilityLabel={t('mypage.achievementsTileA11y', {
+                    threshold: tier.threshold,
+                    bonus: tier.bonusXp,
+                    status: statusLabel,
+                  })}
                   style={[
                     styles.tierTile,
                     {
@@ -161,7 +172,9 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                 >
                   <View style={styles.tierTop}>
                     <Text style={[styles.tierThreshold, { color: palette.textMain }]}>
-                      {tier.threshold.toLocaleString('ja-JP')}件
+                      {t('mypage.achievementsTileUnit', {
+                        threshold: tier.threshold.toLocaleString(localeTag),
+                      })}
                     </Text>
                     <Text style={[styles.tierStatus, { color: statusColor }]}>{statusLabel}</Text>
                   </View>
@@ -171,7 +184,7 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                       { color: tier.reached ? palette.reachedText : palette.textSub },
                     ]}
                   >
-                    +{tier.bonusXp.toLocaleString('ja-JP')} XP
+                    +{tier.bonusXp.toLocaleString(localeTag)} XP
                   </Text>
                 </View>
               );

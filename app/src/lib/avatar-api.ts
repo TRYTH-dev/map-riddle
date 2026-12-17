@@ -1,3 +1,4 @@
+import { translate, tStatic, type LanguageCode, type TranslationKey } from '@/i18n';
 import { apiFetch, apiFetchRaw, getApiBaseUrl } from '@/lib/api';
 import type {
   AvatarCompositeLayer,
@@ -127,23 +128,40 @@ export function resolveAvatarAssetUrl(imagePath?: string | null): string | null 
   return `${baseUrl}/${normalizedPath}`;
 }
 
+export const AVATAR_SLOT_LABEL_KEYS: Readonly<Record<AvatarSlotKey, TranslationKey>> = {
+  tops: 'avatar.slotTops',
+  bottoms: 'avatar.slotBottoms',
+  shoes: 'avatar.slotShoes',
+  hat: 'avatar.slotHat',
+  accessory: 'avatar.slotAccessory',
+  hair: 'avatar.slotHair',
+};
+
+export function getAvatarSlotLabel(slotKey: AvatarSlotKey, lang?: LanguageCode): string {
+  const key = AVATAR_SLOT_LABEL_KEYS[slotKey];
+  return lang ? translate(lang, key) : tStatic(key);
+}
+
 /**
  * Formats the unlock condition hint text for a locked avatar part.
  * Exact copy of `formatAvatarUnlockCondition` in `html/script/avatar/script.js` (lines 166-179).
  */
 export function formatAvatarUnlockCondition(
-  part: Pick<AvatarPartItem, 'unlock_type' | 'unlock_value'>
+  part: Pick<AvatarPartItem, 'unlock_type' | 'unlock_value'>,
+  lang?: LanguageCode
 ): string {
   const type = String(part.unlock_type || '');
   const val = Number(part.unlock_value || 0);
+  const lookup = (key: TranslationKey, params?: Record<string, string | number>) =>
+    lang ? translate(lang, key, params) : tStatic(key, params);
   if (type === 'level') {
-    return `Lv${val}で解放`;
+    return lookup('avatar.unlockLevel', { level: val });
   }
   if (type === 'badge_count') {
-    return `バッジ${val}個で解放`;
+    return lookup('avatar.unlockBadgeCount', { count: val });
   }
   if (type === 'gacha') {
-    return 'ガチャで入手';
+    return lookup('avatar.unlockGacha');
   }
   return '';
 }
@@ -279,7 +297,7 @@ export async function fetchAvatarList(signal?: AbortSignal): Promise<AvatarListD
     const msg =
       response.status === 'error' && response.message
         ? response.message
-        : 'アバター一覧の取得に失敗しました';
+        : tStatic('avatar.listFetchError');
     throw new Error(msg);
   }
 
@@ -327,7 +345,7 @@ export async function fetchAvatarState(signal?: AbortSignal): Promise<AvatarStat
     const msg =
       response.status === 'error' && response.message
         ? response.message
-        : 'アバター状態の取得に失敗しました';
+        : tStatic('avatar.stateFetchError');
     throw new Error(msg);
   }
 
@@ -401,7 +419,7 @@ export async function selectAvatarPart(
   } catch {
     return {
       ok: false,
-      message: '通信エラーにより一部の装備を保存できませんでした',
+      message: tStatic('avatar.saveNetworkError'),
     };
   }
 }

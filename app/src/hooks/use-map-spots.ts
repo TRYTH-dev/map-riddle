@@ -6,6 +6,7 @@ import {
   fetchMapItemEffects,
   fetchSpots,
   fetchUserBadges,
+  type UserBadgesResult,
 } from '@/lib/map-api';
 import type { MapItemEffects, MapSpot } from '@/types/map';
 
@@ -25,6 +26,8 @@ const EMPTY_ITEM_EFFECTS: MapItemEffects = {
 export interface UseMapSpotsResult {
   spots: MapSpot[];
   spotsById: ReadonlyMap<number, MapSpot>;
+  userBadges: UserBadgesResult | undefined;
+  hasLoadedBadges: boolean;
   itemEffects: MapItemEffects;
   isLoading: boolean;
   isFetching: boolean;
@@ -86,6 +89,8 @@ export function useMapSpots(): UseMapSpotsResult {
   return {
     spots,
     spotsById,
+    userBadges: badgesQuery.data,
+    hasLoadedBadges: badgesQuery.isSuccess,
     itemEffects: itemsQuery.data ?? EMPTY_ITEM_EFFECTS,
     isLoading: spotsQuery.isLoading,
     isFetching: spotsQuery.isFetching || badgesQuery.isFetching,

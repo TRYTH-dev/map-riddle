@@ -1,3 +1,4 @@
+import { tStatic, type ApiLangParam } from '@/i18n';
 import { apiFetch, apiFetchRaw, buildApiUrl } from '@/lib/api';
 import type { AuthUser, RetarnResponse } from '@/types/auth';
 import type {
@@ -159,7 +160,7 @@ export function validateDisplayName(rawValue: string): DisplayNameValidationResu
     return {
       valid: false,
       trimmed: '',
-      errorMessage: '使用できない文字が含まれています',
+      errorMessage: tStatic('mypage.nameInvalidErr'),
     };
   }
 
@@ -168,7 +169,7 @@ export function validateDisplayName(rawValue: string): DisplayNameValidationResu
     return {
       valid: false,
       trimmed: '',
-      errorMessage: '表示名を入力してください',
+      errorMessage: tStatic('mypage.nameEmptyErr'),
     };
   }
 
@@ -176,7 +177,7 @@ export function validateDisplayName(rawValue: string): DisplayNameValidationResu
     return {
       valid: false,
       trimmed,
-      errorMessage: '50文字以内で入力してください',
+      errorMessage: tStatic('mypage.nameTooLongErr'),
     };
   }
 
@@ -236,7 +237,7 @@ export async function fetchProfileSummary(signal?: AbortSignal): Promise<Profile
   }
 
   if (response.status !== 'success') {
-    throw new Error(response.message || 'プロフィール進捗の取得に失敗しました');
+    throw new Error(response.message || tStatic('mypage.profileProgressApiError'));
   }
 
   const xpTotal = Math.max(0, Number(response.xp_total || 0));
@@ -288,19 +289,20 @@ export async function fetchProfileSummary(signal?: AbortSignal): Promise<Profile
  * on the authenticated `PHPSESSID` session cookie so other users' progress can never be requested.
  */
 export async function fetchMypageProgressSummary(
+  lang: ApiLangParam = 'ja',
   signal?: AbortSignal
 ): Promise<MypageProgressSummaryResponse> {
   const response = await apiFetch<MypageProgressSummaryResponse>(MYPAGE_PROGRESS_API_PATH, {
     method: 'GET',
     query: {
       mode: 'summary',
-      lang: 'ja',
+      lang,
     },
     signal,
   });
 
   if (!response || response.status !== 'ok') {
-    throw new Error('データの読み込みに失敗しました');
+    throw new Error(tStatic('mypage.progressLoadError'));
   }
 
   return response;
@@ -308,12 +310,13 @@ export async function fetchMypageProgressSummary(
 
 /**
  * Fetches the signed-in user's spot-level quiz progress for a single prefecture via
- * `GET /api/mypage_progress.php?mode=detail&prefecture=<pref>&lang=ja`.
+ * `GET /api/mypage_progress.php?mode=detail&prefecture=<pref>&lang=<lang>`.
  *
  * Security rule: NEVER passes `user_id` or `email` query parameters.
  */
 export async function fetchMypagePrefectureDetail(
   prefecture: string,
+  lang: ApiLangParam = 'ja',
   signal?: AbortSignal
 ): Promise<MypagePrefectureDetailResponse> {
   const response = await apiFetch<MypagePrefectureDetailResponse>(MYPAGE_PROGRESS_API_PATH, {
@@ -321,13 +324,13 @@ export async function fetchMypagePrefectureDetail(
     query: {
       mode: 'detail',
       prefecture,
-      lang: 'ja',
+      lang,
     },
     signal,
   });
 
   if (!response || response.status !== 'ok' || !Array.isArray(response.spots)) {
-    throw new Error('詳細の読み込みに失敗しました。');
+    throw new Error(tStatic('mypage.prefDetailError'));
   }
 
   return response;
@@ -367,7 +370,7 @@ export async function updateProfileName(rawName: string): Promise<UpdateProfileO
   if (!validation.valid) {
     return {
       ok: false,
-      errorMessage: validation.errorMessage ?? '表示名の変更に失敗しました',
+      errorMessage: validation.errorMessage ?? tStatic('mypage.nameFailErr'),
     };
   }
 
@@ -383,9 +386,9 @@ export async function updateProfileName(rawName: string): Promise<UpdateProfileO
           ? res.data.message
           : '';
       if (res.status === 400 && serverMsg.includes('50')) {
-        return { ok: false, errorMessage: '50文字以内で入力してください' };
+        return { ok: false, errorMessage: tStatic('mypage.nameTooLongErr') };
       }
-      return { ok: false, errorMessage: '表示名の変更に失敗しました' };
+      return { ok: false, errorMessage: tStatic('mypage.nameFailErr') };
     }
 
     return {
@@ -395,7 +398,7 @@ export async function updateProfileName(rawName: string): Promise<UpdateProfileO
   } catch {
     return {
       ok: false,
-      errorMessage: '表示名の変更に失敗しました',
+      errorMessage: tStatic('mypage.nameFailErr'),
     };
   }
 }
@@ -416,7 +419,9 @@ export async function deleteAccount(confirmText: string): Promise<DeleteAccountO
   if (confirmText !== DELETE_ACCOUNT_CONFIRM_TEXT) {
     return {
       ok: false,
-      errorMessage: '確認のため「削除」と入力してください',
+      errorMessage: tStatic('mypage.deleteKeywordErr', {
+        keyword: DELETE_ACCOUNT_CONFIRM_TEXT,
+      }),
     };
   }
 
@@ -433,7 +438,7 @@ export async function deleteAccount(confirmText: string): Promise<DeleteAccountO
       const serverMsg =
         res.data && res.data.status === 'error' && typeof res.data.message === 'string'
           ? res.data.message
-          : 'アカウントの削除に失敗しました';
+          : tStatic('mypage.deleteFailErr');
       return {
         ok: false,
         errorMessage: serverMsg,
@@ -444,7 +449,7 @@ export async function deleteAccount(confirmText: string): Promise<DeleteAccountO
   } catch {
     return {
       ok: false,
-      errorMessage: 'アカウントの削除に失敗しました',
+      errorMessage: tStatic('mypage.deleteFailErr'),
     };
   }
 }

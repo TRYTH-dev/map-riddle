@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 
 import { AvatarCompositeView } from '@/components/avatar/AvatarCompositeView';
+import { useI18n } from '@/i18n';
 import { AVATAR_BASE_FRONT_PATH, resolveAvatarAssetUrl } from '@/lib/avatar-api';
 import { DISPLAY_NAME_MAX_LENGTH, validateDisplayName } from '@/lib/mypage-api';
 import type { AuthUser } from '@/types/auth';
@@ -85,6 +86,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   onOpenAvatarTab,
 }: ProfileHeaderCardProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t, localeTag } = useI18n();
 
   const [isEditingName, setIsEditingName] = useState(false);
   const [draftName, setDraftName] = useState('');
@@ -153,18 +155,22 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   );
 
   const displayName = isLoadingUser && !user
-    ? '読み込み中…'
+    ? t('common.loadingEllipsis')
     : isLinked && user
-      ? user.name || '名前未設定'
-      : 'ゲストユーザー';
+      ? user.name || t('mypage.nameUnset')
+      : t('mypage.guestUser');
 
-  const displayEmail = isLinked && user ? user.email || '' : isLoadingUser ? '' : '未連携';
+  const displayEmail = isLinked && user
+    ? user.email || ''
+    : isLoadingUser
+      ? ''
+      : t('mypage.notLinked');
 
   const linkStatusText = isLoadingUser && !user
-    ? '読み込み中…'
+    ? t('common.loadingEllipsis')
     : isLinked
-      ? 'Googleアカウント連携中'
-      : '未連携';
+      ? t('mypage.googleLinked')
+      : t('mypage.notLinked');
 
   const clearFeedbackTimer = () => {
     if (feedbackTimerRef.current) {
@@ -201,7 +207,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
 
     const validation = validateDisplayName(draftName);
     if (!validation.valid) {
-      showNameFeedback(validation.errorMessage ?? '表示名の変更に失敗しました', true);
+      showNameFeedback(validation.errorMessage ?? t('mypage.nameFailErr'), true);
       return;
     }
 
@@ -209,12 +215,12 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
     setNameFeedback(null);
     const outcome = await onSaveDisplayName(draftName);
     if (!outcome.ok) {
-      showNameFeedback(outcome.errorMessage ?? '表示名の変更に失敗しました', true);
+      showNameFeedback(outcome.errorMessage ?? t('mypage.nameFailErr'), true);
       return;
     }
 
     setIsEditingName(false);
-    showNameFeedback('変更しました', false);
+    showNameFeedback(t('mypage.nameUpdated'), false);
   };
 
   const resolvedLevel = profileSummary?.loggedIn
@@ -227,13 +233,13 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
     if (!profileSummary || !profileSummary.loggedIn) {
       return '0 XP';
     }
-    const formattedTotal = profileSummary.xpTotal.toLocaleString('ja-JP');
+    const formattedTotal = profileSummary.xpTotal.toLocaleString(localeTag);
     if (profileSummary.nextLevelXp === null) {
-      return `${formattedTotal} XP（最大レベル到達）`;
+      return t('mypage.xpMaxLevel', { total: formattedTotal });
     }
-    const remaining = Math.max(0, profileSummary.xpToNext ?? 0).toLocaleString('ja-JP');
-    return `${formattedTotal} XP（次のレベルまであと ${remaining} XP）`;
-  }, [profileSummary]);
+    const remaining = Math.max(0, profileSummary.xpToNext ?? 0).toLocaleString(localeTag);
+    return t('mypage.xpToNext', { total: formattedTotal, remaining });
+  }, [localeTag, profileSummary, t]);
 
   const progressBarPercent = profileSummary?.loggedIn ? profileSummary.xpProgressPercent : 0;
   const showProgressBlock = isLinked && Boolean(profileSummary?.loggedIn);
@@ -258,7 +264,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               contentFit="cover"
               cachePolicy="memory-disk"
               onError={() => setPhotoLoadFailed(true)}
-              accessibilityLabel="プロフィール画像"
+              accessibilityLabel={t('mypage.profilePhotoA11y')}
             />
           ) : (
             <SymbolView
@@ -280,7 +286,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
             {isLinked && !isEditingName ? (
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="表示名を変更"
+                accessibilityLabel={t('mypage.editNameBtn')}
                 onPress={handleOpenEditName}
                 style={({ pressed }) => [
                   styles.editNameBtn,
@@ -292,7 +298,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
                 ]}
               >
                 <Text style={[styles.editNameBtnText, { color: palette.textMain }]}>
-                  表示名を変更
+                  {t('mypage.editNameBtn')}
                 </Text>
               </Pressable>
             ) : null}
@@ -304,12 +310,12 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
                 value={draftName}
                 onChangeText={setDraftName}
                 maxLength={DISPLAY_NAME_MAX_LENGTH}
-                placeholder="新しい表示名（50文字以内）"
+                placeholder={t('mypage.editNamePlaceholder')}
                 placeholderTextColor={palette.textSub}
                 editable={!isSavingName}
                 returnKeyType="done"
                 onSubmitEditing={() => void handleSubmitDisplayName()}
-                accessibilityLabel="新しい表示名"
+                accessibilityLabel={t('mypage.editNameA11y')}
                 style={[
                   styles.editNameInput,
                   {
@@ -322,7 +328,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               <View style={styles.editNameActions}>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={isSavingName ? '保存中' : '保存'}
+                  accessibilityLabel={isSavingName ? t('common.savingA11y') : t('common.save')}
                   accessibilityState={{ disabled: isSavingName, busy: isSavingName }}
                   disabled={isSavingName}
                   onPress={() => void handleSubmitDisplayName()}
@@ -334,12 +340,12 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
                   ]}
                 >
                   <Text style={styles.saveNameBtnText}>
-                    {isSavingName ? '保存中…' : '保存'}
+                    {isSavingName ? t('common.saving') : t('common.save')}
                   </Text>
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel="キャンセル"
+                  accessibilityLabel={t('common.cancel')}
                   disabled={isSavingName}
                   onPress={handleCancelEditName}
                   style={({ pressed }) => [
@@ -352,7 +358,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
                   ]}
                 >
                   <Text style={[styles.cancelNameBtnText, { color: palette.textSub }]}>
-                    キャンセル
+                    {t('common.cancel')}
                   </Text>
                 </Pressable>
               </View>
@@ -402,7 +408,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
         {isSpotAdmin ? (
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="スポット管理をブラウザで開く"
+            accessibilityLabel={t('mypage.spotAdminA11y')}
             onPress={onOpenSpotAdmin}
             style={({ pressed }) => [
               styles.actionButton,
@@ -414,14 +420,14 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
             ]}
           >
             <Text style={[styles.actionButtonText, { color: palette.textMain }]}>
-              スポット管理
+              {t('mypage.spotAdmin')}
             </Text>
           </Pressable>
         ) : null}
 
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="アカウント切替"
+          accessibilityLabel={t('mypage.switchAccount')}
           accessibilityState={{ disabled: isSwitchingAccount, busy: isSwitchingAccount }}
           disabled={isSwitchingAccount || isLoggingOut}
           onPress={onSwitchAccount}
@@ -439,7 +445,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
             <ActivityIndicator size="small" color={palette.secondary} />
           ) : (
             <Text style={[styles.actionButtonText, { color: palette.textMain }]}>
-              アカウント切替
+              {t('mypage.switchAccount')}
             </Text>
           )}
         </Pressable>
@@ -447,7 +453,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
         {isLinked ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="ログアウト"
+            accessibilityLabel={t('mypage.logout')}
             accessibilityState={{ disabled: isLoggingOut, busy: isLoggingOut }}
             disabled={isLoggingOut || isSwitchingAccount}
             onPress={onLogout}
@@ -465,7 +471,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               <ActivityIndicator size="small" color={palette.logoutText} />
             ) : (
               <Text style={[styles.actionButtonText, { color: palette.logoutText }]}>
-                ログアウト
+                {t('mypage.logout')}
               </Text>
             )}
           </Pressable>
@@ -487,7 +493,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
             >
               <AvatarCompositeView
                 layers={frontAvatarLayers}
-                accessibilityLabel="現在のアバター"
+                accessibilityLabel={t('mypage.currentAvatarA11y')}
               />
             </View>
 
@@ -507,7 +513,9 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
                   ]}
                 >
                   <Text style={[styles.coinsPillText, { color: palette.coinsText }]}>
-                    観コレコイン：{profileSummary.coinBalance.toLocaleString('ja-JP')}
+                    {t('mypage.coinsPill', {
+                      coins: profileSummary.coinBalance.toLocaleString(localeTag),
+                    })}
                   </Text>
                 </View>
               </View>
@@ -538,7 +546,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="アバターを着せ替える"
+            accessibilityLabel={t('mypage.dressAvatarCta')}
             onPress={onOpenAvatarTab}
             style={({ pressed }) => [
               styles.avatarCtaButton,
@@ -546,7 +554,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.avatarCtaText}>アバターを着せ替える</Text>
+            <Text style={styles.avatarCtaText}>{t('mypage.dressAvatarCta')}</Text>
           </Pressable>
         </View>
       ) : isLinked && profileSummaryError ? (
@@ -560,11 +568,11 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           ]}
         >
           <Text style={[styles.progressErrorText, { color: palette.errorText }]}>
-            レベル・XP・コイン情報の取得に失敗しました
+            {t('mypage.profileProgressError')}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="進捗を再読み込み"
+            accessibilityLabel={t('mypage.retryProgressA11y')}
             onPress={onRetryProfileSummary}
             style={({ pressed }) => [
               styles.retrySmallBtn,
@@ -572,7 +580,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.retrySmallBtnText}>再試行</Text>
+            <Text style={styles.retrySmallBtnText}>{t('common.retry')}</Text>
           </Pressable>
         </View>
       ) : null}

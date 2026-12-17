@@ -6,8 +6,10 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useI18n } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
 import { useAuthStore } from '@/stores/auth-store';
+import { useLanguageStore } from '@/stores/language-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -15,12 +17,17 @@ export default function RootLayout() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
 
+  const { t } = useI18n();
   const status = useAuthStore((state) => state.status);
   const hydrate = useAuthStore((state) => state.hydrate);
+  const hydrateLanguage = useLanguageStore((state) => state.hydrate);
 
   useEffect(() => {
-    void hydrate();
-  }, [hydrate]);
+    void (async () => {
+      await hydrateLanguage();
+      await hydrate();
+    })();
+  }, [hydrate, hydrateLanguage]);
 
   useEffect(() => {
     if (status !== 'unknown') {
@@ -46,8 +53,8 @@ export default function RootLayout() {
                 name="quiz"
                 options={{
                   headerShown: true,
-                  title: '観光クイズ',
-                  headerBackTitle: 'マップ',
+                  title: t('nav.quiz'),
+                  headerBackTitle: t('nav.map'),
                 }}
               />
             </Stack.Protected>

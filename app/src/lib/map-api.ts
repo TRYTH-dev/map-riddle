@@ -1,4 +1,5 @@
 import { DEFAULT_CHECKIN_RADIUS_M, EXPANDED_CHECKIN_RADIUS_M } from '@/constants/map';
+import { tStatic } from '@/i18n';
 import { apiFetch, getApiBaseUrl } from '@/lib/api';
 import type {
   Coordinates,
@@ -62,7 +63,7 @@ export async function fetchSpots(
   });
 
   if (response.status !== 'success' || !Array.isArray(response.spots)) {
-    throw new Error('スポット一覧の取得に失敗しました。');
+    throw new Error(tStatic('map.spotsApiError'));
   }
 
   return response.spots;

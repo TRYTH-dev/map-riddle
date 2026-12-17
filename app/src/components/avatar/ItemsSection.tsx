@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 
 import { useExchangeItem, useUseXpBoost } from '@/hooks/use-items-gacha';
+import { useI18n } from '@/i18n';
 import { formatRemainingMinutes } from '@/lib/geo';
 import {
   formatCoinAmount,
@@ -52,6 +53,7 @@ export function ItemsSection({
 }: ItemsSectionProps) {
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
+  const { t } = useI18n();
   const isCompactViewport = windowWidth <= 640;
   const isWideViewport = windowWidth >= 769;
 
@@ -109,12 +111,12 @@ export function ItemsSection({
     if (isBusy) return;
 
     Alert.alert(
-      'XPブースト',
-      'XPブーストを使います。30分間、獲得XPが1.5倍になります。よろしいですか？',
+      t('items.xpBoostTitle'),
+      t('items.xpBoostConfirm'),
       [
-        { text: 'キャンセル', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: '使う',
+          text: t('items.useBtn'),
           onPress: () => {
             void (async () => {
               setFeedback(null);
@@ -122,19 +124,19 @@ export function ItemsSection({
                 const outcome = await useXpBoostMutation.mutateAsync();
                 if (!outcome.ok) {
                   setFeedback({
-                    message: outcome.message || 'アイテムの使用に失敗しました',
+                    message: outcome.message || t('items.useFailed'),
                     isError: true,
                   });
                   return;
                 }
                 setNowMs(Date.now());
                 setFeedback({
-                  message: 'XPブーストを使用しました（30分間、獲得XPが1.5倍になります）',
+                  message: t('items.xpBoostSuccess'),
                   isError: false,
                 });
               } catch {
                 setFeedback({
-                  message: '通信エラーによりアイテムを使用できませんでした',
+                  message: t('items.useNetworkError'),
                   isError: true,
                 });
               }
@@ -143,7 +145,7 @@ export function ItemsSection({
         },
       ]
     );
-  }, [isBusy, useXpBoostMutation]);
+  }, [isBusy, t, useXpBoostMutation]);
 
   const handleExchangeItem = useCallback(
     async (item: ItemListEntry) => {
@@ -156,32 +158,32 @@ export function ItemsSection({
         const outcome = await exchangeMutation.mutateAsync(item.code);
         if (!outcome.ok) {
           setFeedback({
-            message: outcome.message || 'アイテムの交換に失敗しました',
+            message: outcome.message || t('items.exchangeFailed'),
             isError: true,
           });
           return;
         }
         setFeedback({
-          message: `「${targetName}」を交換しました`,
+          message: t('items.exchangeSuccess', { name: targetName }),
           isError: false,
         });
       } catch {
         setFeedback({
-          message: '通信エラーによりアイテムを交換できませんでした',
+          message: t('items.exchangeNetworkError'),
           isError: true,
         });
       } finally {
         setExchangingCode(null);
       }
     },
-    [exchangeMutation, isBusy]
+    [exchangeMutation, isBusy, t]
   );
 
   if (isLoading && !data) {
     return (
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="読み込み中"
+        accessibilityLabel={t('common.loadingA11y')}
         style={[
           styles.loadingCard,
           {
@@ -191,7 +193,9 @@ export function ItemsSection({
         ]}
       >
         <ActivityIndicator size="large" color={palette.spinnerColor} />
-        <Text style={[styles.loadingText, { color: palette.textSub }]}>読み込み中...</Text>
+        <Text style={[styles.loadingText, { color: palette.textSub }]}>
+          {t('common.loading')}
+        </Text>
       </View>
     );
   }
@@ -210,11 +214,11 @@ export function ItemsSection({
         <Text style={[styles.errorCardText, { color: palette.errorText }]}>
           {error instanceof Error && error.message
             ? error.message
-            : 'アイテム情報の取得に失敗しました'}
+            : t('items.fetchError')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="再試行"
+          accessibilityLabel={t('common.retry')}
           onPress={() => void onRetry()}
           style={({ pressed }) => [
             styles.retryButton,
@@ -222,7 +226,7 @@ export function ItemsSection({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.retryButtonText}>再試行</Text>
+          <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
         </Pressable>
       </View>
     );
@@ -240,13 +244,15 @@ export function ItemsSection({
           },
         ]}
       >
-        <Text style={[styles.emptyTitle, { color: palette.textMain }]}>ログインが必要です</Text>
+        <Text style={[styles.emptyTitle, { color: palette.textMain }]}>
+          {t('common.loginRequired')}
+        </Text>
         <Text style={[styles.emptySubtitle, { color: palette.textSub }]}>
-          ログインするとアイテムの確認や交換を利用できます。
+          {t('items.loginSubtitle')}
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="再読み込み"
+          accessibilityLabel={t('common.reload')}
           onPress={() => void onRetry()}
           style={({ pressed }) => [
             styles.retryButton,
@@ -254,7 +260,7 @@ export function ItemsSection({
             pressed && styles.buttonPressed,
           ]}
         >
-          <Text style={styles.retryButtonText}>再読み込み</Text>
+          <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
         </Pressable>
       </View>
     );
@@ -278,7 +284,9 @@ export function ItemsSection({
     >
       {/* Section header */}
       <View style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}>
-        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>アイテム</Text>
+        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>
+          {t('items.sectionTitle')}
+        </Text>
       </View>
 
       {/* Feedback banner (matching .item-feedback) */}
@@ -306,11 +314,13 @@ export function ItemsSection({
 
       {/* Subsection 1: Owned items (所持アイテム) */}
       <View style={styles.subsection}>
-        <Text style={[styles.subsectionTitle, { color: palette.textMain }]}>所持アイテム</Text>
+        <Text style={[styles.subsectionTitle, { color: palette.textMain }]}>
+          {t('items.ownedTitle')}
+        </Text>
 
         {items.length === 0 ? (
           <Text style={[styles.emptyListText, { color: palette.textSub }]}>
-            表示できるアイテムがありません
+            {t('items.emptyOwned')}
           </Text>
         ) : (
           <View style={styles.itemList}>
@@ -324,7 +334,7 @@ export function ItemsSection({
 
               const isXpBoost = item.code === 'xp_boost';
               const useDisabled = isBusy || qty <= 0 || isEffectActive;
-              const useLabel = isEffectActive ? '効果中' : '使う';
+              const useLabel = isEffectActive ? t('items.activeShort') : t('items.useBtn');
 
               return (
                 <View
@@ -356,7 +366,9 @@ export function ItemsSection({
                           <Text
                             style={[styles.activeBadgeText, { color: palette.activeBadgeText }]}
                           >
-                            {`効果中（残り約${formatRemainingMinutes(maxRemainingSec)}分）`}
+                            {t('items.activeBadge', {
+                              mins: formatRemainingMinutes(maxRemainingSec),
+                            })}
                           </Text>
                         </View>
                       ) : null}
@@ -390,7 +402,10 @@ export function ItemsSection({
                     {isXpBoost ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`${item.name || item.code}を${useLabel}`}
+                        accessibilityLabel={t('items.useA11y', {
+                          name: item.name || item.code,
+                          action: useLabel,
+                        })}
                         accessibilityState={{
                           disabled: useDisabled,
                           busy: useXpBoostMutation.isPending,
@@ -424,7 +439,9 @@ export function ItemsSection({
       {/* Subsection 2: Coin exchange shop (コイン交換所) */}
       <View style={styles.subsection}>
         <View style={styles.subsectionHeaderRow}>
-          <Text style={[styles.subsectionTitle, { color: palette.textMain }]}>コイン交換所</Text>
+          <Text style={[styles.subsectionTitle, { color: palette.textMain }]}>
+            {t('items.exchangeTitle')}
+          </Text>
           <View
             style={[
               styles.coinPill,
@@ -435,14 +452,14 @@ export function ItemsSection({
             ]}
           >
             <Text style={[styles.coinPillText, { color: palette.coinPillText }]}>
-              {`所持 ${formatCoinAmount(data.coinBalance)} コイン`}
+              {t('items.heldCoins', { coins: formatCoinAmount(data.coinBalance) })}
             </Text>
           </View>
         </View>
 
         {exchangeableItems.length === 0 ? (
           <Text style={[styles.emptyListText, { color: palette.textSub }]}>
-            交換できるアイテムがありません
+            {t('items.emptyExchange')}
           </Text>
         ) : (
           <View
@@ -461,9 +478,9 @@ export function ItemsSection({
               const isThisExchanging = exchangeMutation.isPending && exchangingCode === item.code;
 
               const disabledReason = isAtLimit
-                ? '所持上限に達しています'
+                ? t('items.atLimitHint')
                 : !isAffordable
-                  ? 'コインが不足しています'
+                  ? t('items.insufficientCoinsHint')
                   : undefined;
 
               return (
@@ -484,17 +501,21 @@ export function ItemsSection({
                     </Text>
                     <View style={styles.exchangeMeta}>
                       <Text style={[styles.exchangePrice, { color: palette.priceText }]}>
-                        {`${formatCoinAmount(price)} コイン`}
+                        {t('items.priceCoins', { coins: formatCoinAmount(price) })}
                       </Text>
                       <Text style={[styles.exchangeHolding, { color: palette.textSub }]}>
-                        {`所持：×${qty}${maxHold > 0 ? ` / ${maxHold}` : ''}`}
+                        {maxHold > 0
+                          ? t('items.holdingCountWithMax', { qty, max: maxHold })
+                          : t('items.holdingCount', { qty })}
                       </Text>
                     </View>
                   </View>
 
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`${item.name || item.code}を交換する`}
+                    accessibilityLabel={t('items.exchangeA11y', {
+                      name: item.name || item.code,
+                    })}
                     accessibilityHint={disabledReason}
                     accessibilityState={{
                       disabled: btnDisabled,
@@ -515,7 +536,7 @@ export function ItemsSection({
                     {isThisExchanging ? (
                       <ActivityIndicator size="small" color="#FFFFFF" />
                     ) : (
-                      <Text style={styles.actionButtonText}>交換する</Text>
+                      <Text style={styles.actionButtonText}>{t('items.exchangeBtn')}</Text>
                     )}
                   </Pressable>
                 </View>

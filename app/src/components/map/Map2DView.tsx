@@ -55,6 +55,7 @@ import {
   OSM_TILE_SIZE,
   OSM_USER_AGENT,
   SELECTED_PIN_ICON_SIZE,
+  SPOT_FOCUS_ZOOM,
   USER_RANGE_CIRCLE_FILL_COLOR,
   USER_RANGE_CIRCLE_FILL_OPACITY,
   USER_RANGE_CIRCLE_STROKE_COLOR,
@@ -62,6 +63,7 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { Colors } from '@/constants/theme';
+import { useI18n } from '@/i18n';
 import { computeSpotsBounds, createRangeCircleGeoJson } from '@/lib/geo';
 import type { Coordinates, MapSpot } from '@/types/map';
 
@@ -76,11 +78,19 @@ interface SpotFeatureProperties {
   is_selected: boolean;
 }
 
+export interface MapCameraFocusTarget {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  key: string;
+}
+
 export interface Map2DViewProps {
   spots: readonly MapSpot[];
   spotsById: ReadonlyMap<number, MapSpot>;
   hasLoadedSpots: boolean;
   selectedSpot: MapSpot | null;
+  focusTarget?: MapCameraFocusTarget | null;
   userLocation: Coordinates | null;
   initialGeoResolved: boolean;
   isLocating: boolean;
@@ -102,6 +112,7 @@ export function Map2DView({
   spotsById,
   hasLoadedSpots,
   selectedSpot,
+  focusTarget,
   userLocation,
   initialGeoResolved,
   isLocating,
@@ -110,6 +121,7 @@ export function Map2DView({
 }: Map2DViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const { t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
@@ -117,6 +129,7 @@ export function Map2DView({
 
   const initialViewAppliedRef = useRef<boolean>(false);
   const initialViewCancelledRef = useRef<boolean>(false);
+  const lastAppliedFocusKeyRef = useRef<string | null>(null);
   const currentZoomRef = useRef<number>(INITIAL_USER_ZOOM);
 
   const [isFollowingUser, setIsFollowingUser] = useState<boolean>(false);
@@ -203,8 +216,24 @@ export function Map2DView({
     };
   }, [userLocation]);
 
+  // Focus a specific spot when jumped to from the Facility page (matching map.js:1246-1285).
+  useEffect(() => {
+    if (!focusTarget) return;
+    if (lastAppliedFocusKeyRef.current === focusTarget.key) return;
+    lastAppliedFocusKeyRef.current = focusTarget.key;
+
+    cancelInitialView();
+    setIsFollowingUser(false);
+    cameraRef.current?.easeTo({
+      center: [focusTarget.lng, focusTarget.lat],
+      zoom: focusTarget.zoom ?? SPOT_FOCUS_ZOOM,
+      duration: CAMERA_ANIMATION_DURATION_MS,
+    });
+  }, [cancelInitialView, focusTarget]);
+
   // Initial camera positioning matching map.js `applyInitialView` (lines 2272-2314).
   useEffect(() => {
+    if (focusTarget) return;
     if (initialViewAppliedRef.current || initialViewCancelledRef.current) return;
     if (!hasLoadedSpots) return;
 
@@ -245,7 +274,7 @@ export function Map2DView({
         });
       }, CAMERA_ANIMATION_DURATION_MS + 60);
     }
-  }, [hasLoadedSpots, userLocation, initialGeoResolved, spots]);
+  }, [focusTarget, hasLoadedSpots, userLocation, initialGeoResolved, spots]);
 
   // Keep camera centered when follow mode is active and user moves.
   useEffect(() => {
@@ -604,7 +633,7 @@ export function Map2DView({
       <View style={styles.controlStack} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="現在地を取得して移動"
+          accessibilityLabel={t('map.locateBtnA11y')}
           accessibilityState={{ disabled: isLocating, selected: isFollowingUser }}
           disabled={isLocating}
           onPress={() => void handleLocatePress()}
@@ -636,7 +665,7 @@ export function Map2DView({
                   { color: isFollowingUser ? '#FFFFFF' : colors.text },
                 ]}
               >
-                現在地
+                {t('map.locateBtn')}
               </Text>
             </>
           )}
@@ -653,7 +682,7 @@ export function Map2DView({
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="拡大"
+            accessibilityLabel={t('map.zoomInA11y')}
             onPress={() => void handleZoomStep(ZOOM_CONTROL_STEP)}
             style={({ pressed }) => [
               styles.zoomButton,
@@ -666,7 +695,7 @@ export function Map2DView({
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="縮小"
+            accessibilityLabel={t('map.zoomOutA11y')}
             onPress={() => void handleZoomStep(-ZOOM_CONTROL_STEP)}
             style={({ pressed }) => [styles.zoomButton, pressed && styles.controlPressed]}
           >

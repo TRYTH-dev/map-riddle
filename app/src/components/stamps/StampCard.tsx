@@ -3,6 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import type { StampItem } from '@/types/stamps';
 
 export interface StampCardProps {
@@ -20,6 +21,7 @@ export interface StampCardProps {
  */
 export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t, formatBadgeName } = useI18n();
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -30,11 +32,17 @@ export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardPr
     onPress(stamp.id);
   };
 
+  const displayDate =
+    stamp.date && stamp.date !== '獲得済み' ? stamp.date : t('common.collected');
+
   if (stamp.isCollected && stamp.badgeImageUrl) {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${stamp.name} 獲得済み ${stamp.date ?? ''}`}
+        accessibilityLabel={t('stamps.cardCollectedA11y', {
+          name: stamp.name,
+          date: displayDate,
+        })}
         onPress={handlePress}
         style={({ pressed }) => [
           styles.cardBase,
@@ -86,7 +94,7 @@ export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardPr
               recyclingKey={`stamp-badge-${stamp.id}`}
               onError={() => setImageFailed(true)}
               style={styles.badgeImage}
-              accessibilityLabel={`${stamp.name} バッジ`}
+              accessibilityLabel={formatBadgeName(stamp.name)}
             />
           ) : (
             <Text style={styles.fallbackEmoji}>{stamp.icon || '🏅'}</Text>
@@ -108,7 +116,7 @@ export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardPr
               { color: isDark ? '#34D399' : '#059669' },
             ]}
           >
-            {stamp.date || '獲得済み'}
+            {displayDate}
           </Text>
         </View>
       </Pressable>
@@ -118,7 +126,7 @@ export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardPr
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${stamp.name} 未獲得`}
+      accessibilityLabel={t('stamps.cardUncollectedA11y', { name: stamp.name })}
       onPress={handlePress}
       style={({ pressed }) => [
         styles.cardBase,
@@ -180,7 +188,7 @@ export const StampCard = memo(function StampCard({ stamp, onPress }: StampCardPr
             { color: isDark ? '#64748B' : '#94A3B8' },
           ]}
         >
-          未獲得・接近で解放
+          {t('stamps.cardLockedSubtitle')}
         </Text>
       </View>
     </Pressable>

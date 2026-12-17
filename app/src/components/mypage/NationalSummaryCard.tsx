@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 
+import { useI18n } from '@/i18n';
 import { clampProgressPercent } from '@/lib/mypage-api';
 import type { MypageNationalSummary } from '@/types/mypage';
 
@@ -32,13 +33,18 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
 }: NationalSummaryCardProps) {
   const { width: windowWidth } = useWindowDimensions();
   const isTwoColumn = windowWidth >= 520;
+  const { t } = useI18n();
 
   if (isLoading && !national) {
     return (
-      <View style={styles.heroCard} accessibilityRole="progressbar" accessibilityLabel="読み込み中">
+      <View
+        style={styles.heroCard}
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('common.loadingA11y')}
+      >
         <View style={styles.centeredBox}>
           <ActivityIndicator size="small" color="#FFFFFF" />
-          <Text style={styles.loadingText}>読み込み中...</Text>
+          <Text style={styles.loadingText}>{t('common.loading')}</Text>
         </View>
       </View>
     );
@@ -47,14 +53,14 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
   if (isError && !national) {
     return (
       <View style={styles.errorCard} accessibilityRole="alert">
-        <Text style={styles.errorText}>データの読み込みに失敗しました</Text>
+        <Text style={styles.errorText}>{t('mypage.progressLoadError')}</Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="再読み込み"
+          accessibilityLabel={t('common.reload')}
           onPress={onRetry}
           style={({ pressed }) => [styles.reloadBtn, pressed && styles.pressed]}
         >
-          <Text style={styles.reloadBtnText}>再読み込み</Text>
+          <Text style={styles.reloadBtnText}>{t('common.reload')}</Text>
         </Pressable>
       </View>
     );
@@ -63,7 +69,7 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
   if (!national || (!hasPrefectures && national.total_spots === 0)) {
     return (
       <View style={styles.heroCard}>
-        <Text style={styles.emptyText}>スポット・クイズデータが登録されていません。</Text>
+        <Text style={styles.emptyText}>{t('mypage.progressEmpty')}</Text>
       </View>
     );
   }
@@ -73,11 +79,11 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
 
   return (
     <View style={styles.heroCard}>
-      <Text style={styles.title}>全国進捗サマリー</Text>
+      <Text style={styles.title}>{t('mypage.nationalTitle')}</Text>
 
       <View style={[styles.kpiGrid, isTwoColumn && styles.kpiGridRow]}>
         <View style={[styles.kpiBox, isTwoColumn && styles.kpiBoxHalf]}>
-          <Text style={styles.kpiLabel}>獲得スポット</Text>
+          <Text style={styles.kpiLabel}>{t('mypage.earnedSpotsLabel')}</Text>
           <View style={styles.kpiRow}>
             <Text style={styles.kpiValue}>
               {Number(national.earned_spots || 0)} / {Number(national.total_spots || 0)}
@@ -87,7 +93,7 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
         </View>
 
         <View style={[styles.kpiBox, isTwoColumn && styles.kpiBoxHalf]}>
-          <Text style={styles.kpiLabel}>達成クイズ</Text>
+          <Text style={styles.kpiLabel}>{t('mypage.correctQuizzesLabel')}</Text>
           <View style={styles.kpiRow}>
             <Text style={styles.kpiValue}>
               {Number(national.correct_quizzes || 0)} / {Number(national.total_quizzes || 0)}
@@ -99,7 +105,7 @@ export const NationalSummaryCard = memo(function NationalSummaryCard({
 
       <View style={styles.progressWrap}>
         <View style={styles.progressMeta}>
-          <Text style={styles.progressLabel}>全体進捗（クイズ達成率）</Text>
+          <Text style={styles.progressLabel}>{t('mypage.overallProgressLabel')}</Text>
           <Text style={styles.progressPercent}>{quizRate}%</Text>
         </View>
         <View

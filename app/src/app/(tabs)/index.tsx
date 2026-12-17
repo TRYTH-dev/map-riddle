@@ -1,5 +1,5 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -11,26 +11,40 @@ import {
 } from 'react-native';
 
 import { LocateErrorBanner } from '@/components/map/LocateErrorBanner';
-import { Map2DView } from '@/components/map/Map2DView';
+import { Map2DView, type MapCameraFocusTarget } from '@/components/map/Map2DView';
 import { SpotCard } from '@/components/map/SpotCard';
+import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
+import { SPOT_FOCUS_ZOOM } from '@/constants/map';
 import { Colors } from '@/constants/theme';
 import { useMapSpots } from '@/hooks/use-map-spots';
 import { useUserLocation } from '@/hooks/use-user-location';
+import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
+import { useI18n } from '@/i18n';
+import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
+import type { MapJumpTarget } from '@/types/facilities';
 import type { Coordinates, MapSpot } from '@/types/map';
 
 export default function MapScreen() {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  const { t } = useI18n();
 
   const {
     spots,
     spotsById,
+    userBadges,
+    hasLoadedBadges,
     itemEffects,
     isLoading,
     hasLoadedSpots,
     error,
     refetchAll,
   } = useMapSpots();
+
+  const { visible: showWelcomeGuide, dismiss: dismissWelcomeGuide } = useWelcomeGuide({
+    userBadges,
+    hasLoadedBadges,
+  });
 
   const {
     userLocation,
@@ -45,8 +59,82 @@ export default function MapScreen() {
     openDeviceSettings,
   } = useUserLocation();
 
+  const jumpParams = useLocalSearchParams<{
+    spotId?: string;
+    lat?: string;
+    lng?: string;
+    name?: string;
+    focus?: string;
+    jumpTs?: string;
+  }>();
+
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
+  const [focusTarget, setFocusTarget] = useState<MapCameraFocusTarget | null>(null);
   const hasFocusedOnceRef = useRef<boolean>(false);
+  const lastHandledJumpKeyRef = useRef<string | null>(null);
+
+  // Parse facility-to-map jump params matching Web `readKankouJumpParams` (map.js:1168-1194).
+  const pendingJump = useMemo<MapJumpTarget | null>(() => {
+    const spotIdRaw = typeof jumpParams.spotId === 'string' ? jumpParams.spotId.trim() : '';
+    const latRaw = typeof jumpParams.lat === 'string' ? jumpParams.lat.trim() : '';
+    const lngRaw = typeof jumpParams.lng === 'string' ? jumpParams.lng.trim() : '';
+    const nameRaw = typeof jumpParams.name === 'string' ? jumpParams.name.trim() : '';
+    const focusRaw = typeof jumpParams.focus === 'string' ? jumpParams.focus.trim() : '';
+    const jumpTsRaw = typeof jumpParams.jumpTs === 'string' ? jumpParams.jumpTs.trim() : '';
+
+    const hasTarget = Boolean(spotIdRaw || (latRaw && lngRaw) || nameRaw);
+    if (!hasTarget) return null;
+
+    const spotId = spotIdRaw ? Number(spotIdRaw) : NaN;
+    const lat = latRaw ? Number(latRaw) : NaN;
+    const lng = lngRaw ? Number(lngRaw) : NaN;
+
+    return {
+      spotId: Number.isFinite(spotId) ? spotId : null,
+      lat: Number.isFinite(lat) ? lat : null,
+      lng: Number.isFinite(lng) ? lng : null,
+      name: nameRaw,
+      focus: focusRaw === '1' || focusRaw === 'true' || hasTarget,
+      jumpKey: `${jumpTsRaw}|${spotIdRaw}|${latRaw}|${lngRaw}|${nameRaw}`,
+    };
+  }, [
+    jumpParams.focus,
+    jumpParams.jumpTs,
+    jumpParams.lat,
+    jumpParams.lng,
+    jumpParams.name,
+    jumpParams.spotId,
+  ]);
+
+  // Apply facility-to-map focus once spots are available (matching map.js:1246-1285).
+  useEffect(() => {
+    if (!pendingJump || !pendingJump.focus) return;
+    if (lastHandledJumpKeyRef.current === pendingJump.jumpKey) return;
+    if (!hasLoadedSpots) return;
+
+    const matched = findMatchingSpotForMapJump(spots, spotsById, pendingJump);
+    if (matched) {
+      lastHandledJumpKeyRef.current = pendingJump.jumpKey;
+      setSelectedSpotId(matched.spotId);
+      setFocusTarget({
+        lat: matched.latitude,
+        lng: matched.longitude,
+        zoom: SPOT_FOCUS_ZOOM,
+        key: pendingJump.jumpKey,
+      });
+      return;
+    }
+
+    if (pendingJump.lat !== null && pendingJump.lng !== null) {
+      lastHandledJumpKeyRef.current = pendingJump.jumpKey;
+      setFocusTarget({
+        lat: pendingJump.lat,
+        lng: pendingJump.lng,
+        zoom: SPOT_FOCUS_ZOOM,
+        key: pendingJump.jumpKey,
+      });
+    }
+  }, [hasLoadedSpots, pendingJump, spots, spotsById]);
 
   const selectedSpot =
     selectedSpotId !== null ? (spotsById.get(selectedSpotId) ?? null) : null;
@@ -107,6 +195,7 @@ export default function MapScreen() {
         spotsById={spotsById}
         hasLoadedSpots={hasLoadedSpots}
         selectedSpot={selectedSpot}
+        focusTarget={focusTarget}
         userLocation={userLocation}
         initialGeoResolved={initialGeoResolved}
         isLocating={isLocating}
@@ -127,7 +216,7 @@ export default function MapScreen() {
         >
           <ActivityIndicator size="small" color={colors.primary} />
           <Text style={[styles.loadingText, { color: colors.text }]}>
-            施設を読み込んでいます…
+            {t('map.loadingSpots')}
           </Text>
         </View>
       ) : null}
@@ -145,7 +234,7 @@ export default function MapScreen() {
           ]}
         >
           <Text style={[styles.errorText, { color: colors.error }]}>
-            スポット情報の読み込みに失敗しました。通信環境を確認してください。
+            {t('map.spotsFetchError')}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -157,7 +246,7 @@ export default function MapScreen() {
             ]}
           >
             <Text style={[styles.retryButtonText, { color: colors.error }]}>
-              再試行
+              {t('common.retry')}
             </Text>
           </Pressable>
         </View>
@@ -172,6 +261,11 @@ export default function MapScreen() {
           onRetry={requestCurrentLocation}
           onOpenSettings={openDeviceSettings}
         />
+      ) : null}
+
+      {/* First-login welcome guidance banner (conservative new-user inference; hidden while SpotCard is open) */}
+      {showWelcomeGuide && !selectedSpot ? (
+        <WelcomeGuideBanner onDismiss={dismissWelcomeGuide} />
       ) : null}
 
       {/* Selected spot popup card */}

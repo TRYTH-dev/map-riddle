@@ -20,12 +20,14 @@ import { ItemsSection } from '@/components/avatar/ItemsSection';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarList, useSaveAvatarEquipped } from '@/hooks/use-avatar';
 import { useItemsList } from '@/hooks/use-items-gacha';
+import { useI18n, type TranslationKey } from '@/i18n';
 import {
   AVATAR_SLOT_DEFINITIONS,
   buildPreviewLayersFromEquipped,
   createEmptyEquippedMap,
   findPartBySlotAndCode,
   formatAvatarUnlockCondition,
+  getAvatarSlotLabel,
   hasPendingAvatarChanges,
   isSlotModified,
 } from '@/lib/avatar-api';
@@ -38,13 +40,13 @@ import type {
 
 interface AvatarSubTabDef {
   readonly key: AvatarPageSubTab;
-  readonly label: string;
+  readonly labelKey: TranslationKey;
 }
 
 const AVATAR_PAGE_SUB_TABS: readonly AvatarSubTabDef[] = [
-  { key: 'avatar', label: '着せ替え' },
-  { key: 'item', label: 'アイテム' },
-  { key: 'gacha', label: 'ガチャ' },
+  { key: 'avatar', labelKey: 'avatar.subTabDressing' },
+  { key: 'item', labelKey: 'avatar.subTabItems' },
+  { key: 'gacha', labelKey: 'avatar.subTabGacha' },
 ] as const;
 
 type GridEntry =
@@ -77,6 +79,7 @@ function chunkEntries<T>(items: readonly T[], columns: number): T[][] {
 export default function AvatarScreen() {
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
+  const { t, lang } = useI18n();
 
   const { data, isLoading, isError, error, refetch } = useAvatarList();
   const {
@@ -166,13 +169,16 @@ export default function AvatarScreen() {
 
   const previewSummaryText = useMemo(() => {
     if (!data || !data.loggedIn) {
-      return '部位ごとに着せ替えを選べます';
+      return t('avatar.previewPlaceholder');
     }
     const previewCode = previewEquipped[activeSlotDef.key] ?? null;
     const part = findPartBySlotAndCode(data.slots, activeSlotDef.key, previewCode);
-    const itemName = part ? part.name : 'なし';
-    return `${activeSlotDef.label}：${itemName}`;
-  }, [activeSlotDef, data, previewEquipped]);
+    const itemName = part ? part.name : t('avatar.none');
+    return t('avatar.previewSummary', {
+      slot: getAvatarSlotLabel(activeSlotDef.key, lang),
+      item: itemName,
+    });
+  }, [activeSlotDef, data, lang, previewEquipped, t]);
 
   const pendingChanges = useMemo(
     () => hasPendingAvatarChanges(previewEquipped, appliedEquipped),
@@ -244,13 +250,13 @@ export default function AvatarScreen() {
 
       if (result.failedCount > 0) {
         setFeedback({
-          message: result.firstErrorMessage || '一部の装備の保存に失敗しました',
+          message: result.firstErrorMessage || t('avatar.savePartialError'),
           isError: true,
         });
       } else {
         setPreviewEquipped({ ...result.appliedEquipped });
         setFeedback({
-          message: '着せ替えを保存しました',
+          message: t('avatar.saveSuccess'),
           isError: false,
         });
       }
@@ -258,10 +264,10 @@ export default function AvatarScreen() {
       const message =
         err instanceof Error && err.message
           ? err.message
-          : '通信エラーにより一部の装備を保存できませんでした';
+          : t('avatar.saveNetworkError');
       setFeedback({ message, isError: true });
     }
-  }, [appliedEquipped, isSaving, pendingChanges, previewEquipped, saveMutation]);
+  }, [appliedEquipped, isSaving, pendingChanges, previewEquipped, saveMutation, t]);
 
   const handlePullRefresh = useCallback(async () => {
     setIsManualRefreshing(true);
@@ -313,7 +319,7 @@ export default function AvatarScreen() {
         {/* Sub-tab bar: 着せ替え / アイテム / ガチャ (matching Web .avatar-page-tabs) */}
         <View
           accessibilityRole="tablist"
-          accessibilityLabel="アバターメニュー"
+          accessibilityLabel={t('avatar.menuA11y')}
           style={[
             styles.subTabBar,
             {
@@ -324,12 +330,13 @@ export default function AvatarScreen() {
         >
           {AVATAR_PAGE_SUB_TABS.map((tab) => {
             const isActive = activeSubTab === tab.key;
+            const tabLabel = t(tab.labelKey);
             return (
               <Pressable
                 key={tab.key}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: isActive }}
-                accessibilityLabel={tab.label}
+                accessibilityLabel={tabLabel}
                 onPress={() => setActiveSubTab(tab.key)}
                 style={({ pressed }) => [
                   styles.subTabButton,
@@ -346,7 +353,7 @@ export default function AvatarScreen() {
                     { color: isActive ? '#FFFFFF' : palette.textSub },
                   ]}
                 >
-                  {tab.label}
+                  {tabLabel}
                 </Text>
               </Pressable>
             );
@@ -358,7 +365,7 @@ export default function AvatarScreen() {
           isLoading && !data ? (
             <View
               accessibilityRole="progressbar"
-              accessibilityLabel="読み込み中"
+              accessibilityLabel={t('common.loadingA11y')}
               style={[
                 styles.loadingCard,
                 {
@@ -368,7 +375,9 @@ export default function AvatarScreen() {
               ]}
             >
               <ActivityIndicator size="large" color={palette.spinnerColor} />
-              <Text style={[styles.loadingText, { color: palette.textSub }]}>読み込み中...</Text>
+              <Text style={[styles.loadingText, { color: palette.textSub }]}>
+                {t('common.loading')}
+              </Text>
             </View>
           ) : isError && !data ? (
             <View
@@ -383,11 +392,11 @@ export default function AvatarScreen() {
               <Text style={[styles.errorText, { color: palette.errorText }]}>
                 {error instanceof Error && error.message
                   ? error.message
-                  : 'アバター一覧の取得に失敗しました'}
+                  : t('avatar.listFetchError')}
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="再試行"
+                accessibilityLabel={t('common.retry')}
                 onPress={() => void refetch()}
                 style={({ pressed }) => [
                   styles.retryButton,
@@ -395,7 +404,7 @@ export default function AvatarScreen() {
                   pressed && styles.buttonPressed,
                 ]}
               >
-                <Text style={styles.retryButtonText}>再試行</Text>
+                <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
               </Pressable>
             </View>
           ) : data && !data.loggedIn ? (
@@ -410,14 +419,14 @@ export default function AvatarScreen() {
               ]}
             >
               <Text style={[styles.emptyTitle, { color: palette.textMain }]}>
-                ログインが必要です
+                {t('common.loginRequired')}
               </Text>
               <Text style={[styles.emptySubtitle, { color: palette.textSub }]}>
-                ログインするとアバターの着せ替えを利用できます。
+                {t('avatar.loginSubtitle')}
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="再読み込み"
+                accessibilityLabel={t('common.reload')}
                 onPress={() => void refetch()}
                 style={({ pressed }) => [
                   styles.retryButton,
@@ -425,7 +434,7 @@ export default function AvatarScreen() {
                   pressed && styles.buttonPressed,
                 ]}
               >
-                <Text style={styles.retryButtonText}>再読み込み</Text>
+                <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
               </Pressable>
             </View>
           ) : (
@@ -444,7 +453,7 @@ export default function AvatarScreen() {
                 style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}
               >
                 <Text style={[styles.sectionTitle, { color: palette.textMain }]}>
-                  アバター・着せ替え
+                  {t('avatar.sectionTitle')}
                 </Text>
               </View>
 
@@ -470,7 +479,7 @@ export default function AvatarScreen() {
                 >
                   <AvatarCompositeView
                     layers={previewLayers}
-                    accessibilityLabel="選択中のアバタープレビュー"
+                    accessibilityLabel={t('avatar.previewA11y')}
                   />
                 </View>
 
@@ -482,7 +491,7 @@ export default function AvatarScreen() {
                   <View style={styles.previewActions}>
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={isSaving ? '保存中' : '決定'}
+                      accessibilityLabel={isSaving ? t('common.savingA11y') : t('avatar.applyBtn')}
                       accessibilityState={{ disabled: isSaving || !pendingChanges, busy: isSaving }}
                       disabled={isSaving || !pendingChanges}
                       onPress={() => void handleApplyChanges()}
@@ -497,7 +506,7 @@ export default function AvatarScreen() {
                       ]}
                     >
                       <Text style={styles.applyButtonText}>
-                        {isSaving ? '保存中…' : '決定'}
+                        {isSaving ? t('common.saving') : t('avatar.applyBtn')}
                       </Text>
                     </Pressable>
                   </View>
@@ -519,18 +528,23 @@ export default function AvatarScreen() {
               {/* 6 Slot tabs */}
               <View
                 accessibilityRole="tablist"
-                accessibilityLabel="着せ替え部位"
+                accessibilityLabel={t('avatar.slotTabsA11y')}
                 style={styles.slotTabs}
               >
                 {AVATAR_SLOT_DEFINITIONS.map((slotDef) => {
                   const isActive = activeSlot === slotDef.key;
                   const modified = isSlotModified(slotDef.key, previewEquipped, appliedEquipped);
+                  const slotLabel = getAvatarSlotLabel(slotDef.key, lang);
                   return (
                     <Pressable
                       key={slotDef.key}
                       accessibilityRole="tab"
                       accessibilityState={{ selected: isActive, disabled: isSaving }}
-                      accessibilityLabel={`${slotDef.label}${modified ? ' 変更あり' : ''}`}
+                      accessibilityLabel={
+                        modified
+                          ? t('avatar.slotModifiedA11y', { label: slotLabel })
+                          : slotLabel
+                      }
                       disabled={isSaving}
                       onPress={() => handleSelectSlotTab(slotDef.key)}
                       style={({ pressed }) => [
@@ -552,7 +566,7 @@ export default function AvatarScreen() {
                           { color: isActive ? '#FFFFFF' : palette.textSub },
                         ]}
                       >
-                        {slotDef.label}
+                        {slotLabel}
                       </Text>
                       {modified ? (
                         <View
@@ -571,7 +585,7 @@ export default function AvatarScreen() {
               {gridEntries.length === 0 ? (
                 <View style={styles.emptySlotBox}>
                   <Text style={[styles.emptySlotText, { color: palette.textSub }]}>
-                    表示できるパーツがありません
+                    {t('avatar.emptySlot')}
                   </Text>
                 </View>
               ) : (
@@ -586,7 +600,7 @@ export default function AvatarScreen() {
                           return (
                             <AvatarPartCard
                               key={entry.key}
-                              name="なし"
+                              name={t('avatar.none')}
                               imagePath={null}
                               unlocked
                               isApplied={appliedForActiveSlot === null}
@@ -607,7 +621,7 @@ export default function AvatarScreen() {
                             isApplied={appliedForActiveSlot === part.code}
                             isPreview={previewForActiveSlot === part.code}
                             unlockConditionText={
-                              part.unlocked ? undefined : formatAvatarUnlockCondition(part)
+                              part.unlocked ? undefined : formatAvatarUnlockCondition(part, lang)
                             }
                             disabled={isSaving}
                             onPress={() => handleSelectPart(part)}

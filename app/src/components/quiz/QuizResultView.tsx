@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native'
 
 import { BadgeAcquireAnimation } from '@/components/quiz/BadgeAcquireAnimation';
 import { Colors, Spacing } from '@/constants/theme';
+import { useI18n } from '@/i18n';
 import type {
   QuizAnswerRecord,
   QuizBadgeInfo,
@@ -41,14 +42,17 @@ export function QuizResultView({
 }: QuizResultViewProps) {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
+  const { t } = useI18n();
 
   // Peek mode completion (matches quiz.js:679-686 — never calls save_quiz_result.php)
   if (mode === 'peek') {
     return (
       <View style={styles.container}>
-        <Text style={[styles.heading, { color: colors.text }]}>クイズ終了！</Text>
+        <Text style={[styles.heading, { color: colors.text }]}>
+          {t('quiz.finishedHeading')}
+        </Text>
         <Text style={[styles.scoreText, { color: isDark ? '#FDBA74' : '#E65100' }]}>
-          おためしが終了しました
+          {t('quiz.peekFinishedScore')}
         </Text>
         <View
           style={[
@@ -60,7 +64,7 @@ export function QuizResultView({
           ]}
         >
           <Text style={[styles.infoBoxText, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-            おためし中はバッジを獲得できません。現地で挑戦してみよう！
+            {t('quiz.peekFinishedNote')}
           </Text>
         </View>
         <Pressable
@@ -68,7 +72,7 @@ export function QuizResultView({
           onPress={onReturnToMap}
           style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
         >
-          <Text style={styles.primaryButtonText}>マップに戻る</Text>
+          <Text style={styles.primaryButtonText}>{t('quiz.backToMap')}</Text>
         </Pressable>
       </View>
     );
@@ -78,12 +82,14 @@ export function QuizResultView({
   if (!submitOk) {
     const errorMessage =
       submitStatus === 403
-        ? 'スポットから離れているため結果を保存できませんでした'
-        : '結果を保存できませんでした。';
+        ? t('quiz.submitOutOfRange')
+        : t('quiz.submitError');
 
     return (
       <View style={styles.container}>
-        <Text style={[styles.heading, { color: colors.text }]}>クイズ終了！</Text>
+        <Text style={[styles.heading, { color: colors.text }]}>
+          {t('quiz.finishedHeading')}
+        </Text>
         <View
           accessibilityRole="alert"
           style={[
@@ -110,7 +116,7 @@ export function QuizResultView({
             ]}
           >
             <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
-              もう一度送信する
+              {t('quiz.retrySubmit')}
             </Text>
           </Pressable>
         ) : null}
@@ -119,7 +125,7 @@ export function QuizResultView({
           onPress={onReturnToMap}
           style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
         >
-          <Text style={styles.primaryButtonText}>マップに戻る</Text>
+          <Text style={styles.primaryButtonText}>{t('quiz.backToMap')}</Text>
         </Pressable>
       </View>
     );
@@ -153,9 +159,11 @@ export function QuizResultView({
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.heading, { color: colors.text }]}>クイズ終了！</Text>
+      <Text style={[styles.heading, { color: colors.text }]}>
+        {t('quiz.finishedHeading')}
+      </Text>
       <Text style={[styles.scoreText, { color: isDark ? '#FDBA74' : '#E65100' }]}>
-        {quizzes.length} 問中 {correctCount} 問正解！
+        {t('quiz.scoreSummary', { total: quizzes.length, correct: correctCount })}
       </Text>
 
       {/* XP, coins, and level-up rewards returned by save_quiz_result.php */}
@@ -190,7 +198,7 @@ export function QuizResultView({
                 ]}
               >
                 <Text style={[styles.rewardPillText, { color: isDark ? '#FDE047' : '#A16207' }]}>
-                  +{rewardCoins} コイン
+                  {t('quiz.rewardCoins', { coins: rewardCoins })}
                 </Text>
               </View>
             ) : null}
@@ -210,20 +218,21 @@ export function QuizResultView({
 
           {xpGained === 0 && correctCount > 0 ? (
             <Text style={[styles.rewardNote, { color: colors.textSecondary }]}>
-              ※XP・クリア報酬は初回達成時のみ付与されます
+              {t('quiz.rewardFirstTimeNote')}
             </Text>
           ) : null}
 
           {rewardItems.length > 0 ? (
             <Text style={[styles.rewardDetail, { color: colors.text }]}>
-              獲得アイテム：
-              {rewardItems.map((item) => `${item.name} ×${item.quantity}`).join('、')}
+              {t('quiz.rewardItemsPrefix', {
+                items: rewardItems.map((item) => `${item.name} ×${item.quantity}`).join('、'),
+              })}
             </Text>
           ) : null}
 
           {newlyUnlocked.length > 0 ? (
             <Text style={[styles.rewardDetail, { color: colors.text }]}>
-              新しいアバターパーツが解放されました！
+              {t('quiz.rewardAvatarUnlocked')}
             </Text>
           ) : null}
         </View>
@@ -286,10 +295,14 @@ export function QuizResultView({
             >
               <View style={styles.reviewHeader}>
                 <Text style={[styles.reviewNumber, { color: colors.text }]}>
-                  第{idx + 1}問
+                  {t('quiz.questionNumber', { num: idx + 1 })}
                 </Text>
                 <Text style={[styles.reviewStatus, { color: statusColor }]}>
-                  {matched ? (isCorrect ? '⭕ 正解' : '❌ 不正解') : '未判定'}
+                  {matched
+                    ? isCorrect
+                      ? t('quiz.correctMark')
+                      : t('quiz.wrongMark')
+                    : t('quiz.ungradedMark')}
                 </Text>
               </View>
 
@@ -299,8 +312,13 @@ export function QuizResultView({
 
               <Text style={[styles.reviewAnswer, { color: isDark ? '#CBD5E1' : '#334155' }]}>
                 {matched
-                  ? `あなたの回答：${selectedNum}番 ${selectedText} / 正解：${correctNum}番 ${correctText}`
-                  : `あなたの回答：${selectedNum}番 ${selectedText}`}
+                  ? t('quiz.answerReviewFull', {
+                      selectedNum,
+                      selectedText,
+                      correctNum,
+                      correctText,
+                    })
+                  : t('quiz.answerReviewOnly', { selectedNum, selectedText })}
               </Text>
 
               {matched?.explanation ? (
@@ -332,7 +350,7 @@ export function QuizResultView({
           ]}
         >
           <Text style={[styles.failText, { color: colors.text }]}>
-            今回はバッジ未獲得です。もう一度挑戦してみよう！
+            {t('quiz.badgeNotEarned')}
           </Text>
         </View>
       )}
@@ -342,7 +360,7 @@ export function QuizResultView({
         onPress={onReturnToMap}
         style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
       >
-        <Text style={styles.primaryButtonText}>マップに戻る</Text>
+        <Text style={styles.primaryButtonText}>{t('quiz.backToMap')}</Text>
       </Pressable>
     </View>
   );

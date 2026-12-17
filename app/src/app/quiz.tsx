@@ -16,6 +16,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { QuizResultView } from '@/components/quiz/QuizResultView';
 import { Colors, Spacing } from '@/constants/theme';
 import { getLocationPermissionInstructions } from '@/hooks/use-user-location';
+import { useI18n } from '@/i18n';
 import { formatDistanceM } from '@/lib/geo';
 import {
   fetchSpotQuizzes,
@@ -79,6 +80,7 @@ interface SubmitResultState {
 export default function QuizScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
+  const { lang, t } = useI18n();
 
   const params = useLocalSearchParams<{
     spot_id?: string;
@@ -93,7 +95,7 @@ export default function QuizScreen() {
   const fallbackLng = typeof params.lng === 'string' ? params.lng : undefined;
 
   const [phase, setPhase] = useState<QuizPhase>('locating');
-  const [spotTitle, setSpotTitle] = useState<string>(paramSpotName || '読み込み中...');
+  const [spotTitle, setSpotTitle] = useState<string>(paramSpotName || t('common.loading'));
   const [quizMode, setQuizMode] = useState<QuizMode>('challenge');
   const [quizzes, setQuizzes] = useState<QuizQuestion[]>([]);
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -137,7 +139,7 @@ export default function QuizScreen() {
         const msg =
           typeof errData?.message === 'string' && errData.message.trim().length > 0
             ? errData.message.trim()
-            : 'スポットから離れています';
+            : t('quiz.outOfRangeDefault');
 
         let detail: string | null = null;
         if (
@@ -146,12 +148,15 @@ export default function QuizScreen() {
           typeof errData?.effective_radius_m === 'number' &&
           Number.isFinite(errData.effective_radius_m)
         ) {
-          detail = `現在 ${formatDistanceM(errData.distance_m)} / 許可 ${errData.effective_radius_m}m 以内`;
+          detail = t('quiz.gateDistanceDetail', {
+            distance: formatDistanceM(errData.distance_m),
+            radius: errData.effective_radius_m,
+          });
         }
 
         setSpotTitle((prev) =>
-          prev === '読み込み中...'
-            ? paramSpotName || `スポット ID: ${spotId}`
+          prev === t('common.loading')
+            ? paramSpotName || t('quiz.spotIdFallback', { id: spotId })
             : prev
         );
         setGateBlocked({
@@ -176,7 +181,7 @@ export default function QuizScreen() {
           apiResult.quizzes[0].spotName ||
           paramSpotName ||
           resolvedBadge?.name ||
-          `スポット ID: ${spotId}`;
+          t('quiz.spotIdFallback', { id: spotId });
 
         setSpotTitle(canonicalName);
         setQuizMode(apiResult.mode);
@@ -191,15 +196,15 @@ export default function QuizScreen() {
       }
 
       if (apiResult.kind === 'ok') {
-        setSpotTitle(paramSpotName || resolvedBadge?.name || `スポット ID: ${spotId}`);
+        setSpotTitle(paramSpotName || resolvedBadge?.name || t('quiz.spotIdFallback', { id: spotId }));
         setPhase('empty');
         return;
       }
 
-      setSpotTitle('読み込みエラー');
+      setSpotTitle(t('quiz.loadErrorTitle'));
       setPhase('error');
     },
-    [paramSpotName, spotId]
+    [paramSpotName, spotId, t]
   );
 
   const initQuizSession = useCallback(async () => {
@@ -209,7 +214,7 @@ export default function QuizScreen() {
 
     setPhase('locating');
     setGateBlocked(null);
-    setSpotTitle(paramSpotName || '読み込み中...');
+    setSpotTitle(paramSpotName || t('common.loading'));
     setSelectedChoice(null);
     setAnswerRecords([]);
 
@@ -222,10 +227,9 @@ export default function QuizScreen() {
     if (controller.signal.aborted) return;
 
     if (!locResult.coords) {
-      setSpotTitle(paramSpotName || `スポット ID: ${spotId}`);
+      setSpotTitle(paramSpotName || t('quiz.spotIdFallback', { id: spotId }));
       setGateBlocked({
-        message:
-          '位置情報が取得できないためクイズを開始できません。位置情報を許可して再読み込みしてください。',
+        message: t('quiz.locationRequired'),
         detail: null,
         loggedIn: false,
         peekTicketCount: 0,
@@ -243,15 +247,15 @@ export default function QuizScreen() {
       await loadQuizzesAndStart(locResult.coords, badgePromise, controller.signal);
     } catch {
       if (controller.signal.aborted) return;
-      setSpotTitle('読み込みエラー');
+      setSpotTitle(t('quiz.loadErrorTitle'));
       setPhase('error');
     }
-  }, [fallbackLat, fallbackLng, loadQuizzesAndStart, paramSpotName, spotId]);
+  }, [fallbackLat, fallbackLng, loadQuizzesAndStart, paramSpotName, spotId, t]);
 
   useEffect(() => {
     if (!Number.isFinite(spotId) || spotId <= 0) {
-      Alert.alert('エラー', 'スポットが指定されていません', [
-        { text: 'OK', onPress: navigateBackToMap },
+      Alert.alert(t('common.error'), t('quiz.missingSpotError'), [
+        { text: t('common.ok'), onPress: navigateBackToMap },
       ]);
       return;
     }
@@ -261,7 +265,7 @@ export default function QuizScreen() {
     return () => {
       abortControllerRef.current?.abort();
     };
-  }, [initQuizSession, navigateBackToMap, spotId]);
+  }, [initQuizSession, navigateBackToMap, spotId, t]);
 
   const handleUsePeekOnGate = async () => {
     if (isUsingPeek) return;
@@ -270,8 +274,8 @@ export default function QuizScreen() {
       const outcome = await usePeekTicket(spotId);
       if (!outcome.ok || !outcome.data || outcome.data.status !== 'success') {
         Alert.alert(
-          'エラー',
-          outcome.data?.message || 'おためしチケットの使用に失敗しました'
+          t('common.error'),
+          outcome.data?.message || t('quiz.peekTicketFailed')
         );
         return;
       }
@@ -288,7 +292,7 @@ export default function QuizScreen() {
         controller.signal
       );
     } catch {
-      Alert.alert('エラー', 'おためしチケットの使用に失敗しました');
+      Alert.alert(t('common.error'), t('quiz.peekTicketFailed'));
     } finally {
       setIsUsingPeek(false);
     }
@@ -328,8 +332,8 @@ export default function QuizScreen() {
           );
         }
         Alert.alert(
-          'ヒント',
-          data?.message || 'ヒントチケットの使用に失敗しました'
+          t('quiz.hintTitle'),
+          data?.message || t('quiz.hintFailed')
         );
         return;
       }
@@ -340,7 +344,7 @@ export default function QuizScreen() {
         eliminatedChoice < 1 ||
         eliminatedChoice > 4
       ) {
-        Alert.alert('ヒント', 'ヒントチケットの使用に失敗しました');
+        Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
         return;
       }
 
@@ -364,7 +368,7 @@ export default function QuizScreen() {
 
       void invalidateAfterItemUse();
     } catch {
-      Alert.alert('ヒント', 'ヒントチケットの使用に失敗しました');
+      Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
     } finally {
       setIsUsingHint(false);
     }
@@ -459,9 +463,9 @@ export default function QuizScreen() {
 
   const progressText =
     phase === 'playing' && quizzes.length > 0
-      ? `${currentIndex + 1} / ${quizzes.length} 問目`
+      ? t('quiz.progress', { current: currentIndex + 1, total: quizzes.length })
       : phase === 'submitting' || phase === 'result'
-        ? '完了'
+        ? t('quiz.progressComplete')
         : '';
 
   const currentQuestion = phase === 'playing' ? quizzes[currentIndex] : null;
@@ -511,7 +515,7 @@ export default function QuizScreen() {
             ]}
           >
             <Text style={[styles.peekBannerText, { color: isDark ? '#FDE68A' : '#92400E' }]}>
-              おためし中：このモードでは解答は保存されず、XPやバッジは獲得できません
+              {t('quiz.peekBanner')}
             </Text>
           </View>
         ) : null}
@@ -521,7 +525,7 @@ export default function QuizScreen() {
           <View style={styles.centerBlock}>
             <ActivityIndicator size="large" color={accentGreen} />
             <Text style={[styles.statusMessage, { color: colors.text }]}>
-              現在地を確認中…
+              {t('quiz.checkingLocation')}
             </Text>
           </View>
         ) : null}
@@ -549,7 +553,9 @@ export default function QuizScreen() {
                 ]}
               >
                 <Text style={[styles.guideText, { color: colors.text }]}>
-                  位置情報の許可手順：{getLocationPermissionInstructions()}
+                  {t('location.instructionsPrefix', {
+                    steps: getLocationPermissionInstructions(lang),
+                  })}
                 </Text>
               </View>
             ) : null}
@@ -571,7 +577,7 @@ export default function QuizScreen() {
                     <ActivityIndicator size="small" color="#FFFFFF" />
                   ) : (
                     <Text style={styles.actionButtonText}>
-                      おためしチケットを使う（残り{gateBlocked.peekTicketCount}枚）
+                      {t('quiz.peekTicketUseBtn', { count: gateBlocked.peekTicketCount })}
                     </Text>
                   )}
                 </Pressable>
@@ -588,7 +594,7 @@ export default function QuizScreen() {
                   ]}
                 >
                   <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
-                    設定を開く
+                    {t('common.openSettings')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -604,7 +610,7 @@ export default function QuizScreen() {
                   ]}
                 >
                   <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
-                    再読み込み
+                    {t('common.reload')}
                   </Text>
                 </Pressable>
               ) : null}
@@ -614,7 +620,7 @@ export default function QuizScreen() {
                 onPress={navigateBackToMap}
                 style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
               >
-                <Text style={styles.actionButtonText}>マップに戻る</Text>
+                <Text style={styles.actionButtonText}>{t('quiz.backToMap')}</Text>
               </Pressable>
             </View>
           </View>
@@ -624,14 +630,14 @@ export default function QuizScreen() {
         {phase === 'empty' ? (
           <View style={styles.stateBlock}>
             <Text style={[styles.questionText, { color: colors.text }]}>
-              このスポットのクイズは登録されていません。
+              {t('quiz.emptyMessage')}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={navigateBackToMap}
               style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
             >
-              <Text style={styles.actionButtonText}>マップに戻る</Text>
+              <Text style={styles.actionButtonText}>{t('quiz.backToMap')}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -640,7 +646,7 @@ export default function QuizScreen() {
         {phase === 'error' ? (
           <View style={styles.stateBlock}>
             <Text style={[styles.questionText, { color: colors.text }]}>
-              クイズデータの読み込みに失敗しました。通信環境を確認して、もう一度お試しください。
+              {t('quiz.loadErrorBody')}
             </Text>
             <View style={styles.actionStack}>
               <Pressable
@@ -648,7 +654,7 @@ export default function QuizScreen() {
                 onPress={() => void initQuizSession()}
                 style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
               >
-                <Text style={styles.actionButtonText}>再読み込み</Text>
+                <Text style={styles.actionButtonText}>{t('common.reload')}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -660,7 +666,7 @@ export default function QuizScreen() {
                 ]}
               >
                 <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
-                  マップに戻る
+                  {t('quiz.backToMap')}
                 </Text>
               </Pressable>
             </View>
@@ -750,7 +756,7 @@ export default function QuizScreen() {
               <View style={styles.hintArea}>
                 {currentQuestion.hintUsed ? (
                   <Text style={[styles.hintStatus, { color: colors.textSecondary }]}>
-                    ヒント使用済み
+                    {t('quiz.hintUsed')}
                   </Text>
                 ) : hintTicketCount > 0 ? (
                   <Pressable
@@ -780,13 +786,13 @@ export default function QuizScreen() {
                           { color: isDark ? '#E2E8F0' : '#334155' },
                         ]}
                       >
-                        ヒントチケットを使う（残り{hintTicketCount}枚）
+                        {t('quiz.hintUseBtn', { count: hintTicketCount })}
                       </Text>
                     )}
                   </Pressable>
                 ) : (
                   <Text style={[styles.hintStatus, { color: colors.textSecondary }]}>
-                    ヒントチケットがありません
+                    {t('quiz.hintNone')}
                   </Text>
                 )}
               </View>
@@ -807,7 +813,9 @@ export default function QuizScreen() {
                   style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
                 >
                   <Text style={styles.actionButtonText}>
-                    {currentIndex + 1 < quizzes.length ? '次の問題へ' : '結果を見る'}
+                    {currentIndex + 1 < quizzes.length
+                      ? t('quiz.nextQuestion')
+                      : t('quiz.viewResults')}
                   </Text>
                 </Pressable>
               </Animated.View>
@@ -819,11 +827,11 @@ export default function QuizScreen() {
         {phase === 'submitting' ? (
           <View style={styles.centerBlock}>
             <Text style={[styles.submittingHeading, { color: colors.text }]}>
-              クイズ終了！
+              {t('quiz.finishedHeading')}
             </Text>
             <ActivityIndicator size="large" color={accentGreen} />
             <Text style={[styles.submittingText, { color: isDark ? '#FDBA74' : '#E65100' }]}>
-              採点中…
+              {t('quiz.grading')}
             </Text>
           </View>
         ) : null}

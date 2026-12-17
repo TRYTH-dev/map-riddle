@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,6 +18,7 @@ import {
   View,
 } from 'react-native';
 
+import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
 import { NationalSummaryCard } from '@/components/mypage/NationalSummaryCard';
@@ -34,6 +35,7 @@ import {
   useSpotAdminCheck,
   useUpdateProfileName,
 } from '@/hooks/use-mypage';
+import { useI18n } from '@/i18n';
 import { signInWithGoogle } from '@/lib/auth';
 import { getPrivacyUrl, getSpotAdminUrl, getTermsUrl } from '@/lib/mypage-api';
 import { useAuthStore } from '@/stores/auth-store';
@@ -55,6 +57,14 @@ import { useAuthStore } from '@/stores/auth-store';
 export default function MyPageScreen() {
   const isDark = useColorScheme() === 'dark';
   const queryClient = useQueryClient();
+  const navigation = useNavigation();
+  const { t } = useI18n();
+
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerRight: () => <LanguageSelector compact />,
+    });
+  }, [navigation]);
 
   const storeUser = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
@@ -165,9 +175,9 @@ export default function MyPageScreen() {
       const url = getSpotAdminUrl();
       await Linking.openURL(url);
     } catch {
-      Alert.alert('エラー', 'スポット管理ページを開けませんでした。');
+      Alert.alert(t('common.error'), t('mypage.spotAdminOpenFailed'));
     }
-  }, []);
+  }, [t]);
 
   const handleOpenLegalUrl = useCallback(async (url: string, label: string) => {
     try {
@@ -176,10 +186,10 @@ export default function MyPageScreen() {
       try {
         await Linking.openURL(url);
       } catch {
-        Alert.alert('エラー', `${label}を開けませんでした。`);
+        Alert.alert(t('common.error'), t('common.openLinkFailed', { label }));
       }
     }
-  }, []);
+  }, [t]);
 
   const handleSwitchAccount = useCallback(async () => {
     if (isSwitchingAccount || isLoggingOut) return;
@@ -190,12 +200,12 @@ export default function MyPageScreen() {
         setOpenPrefectures(new Set());
         await refetchAll();
       } else if (result.reason !== 'cancelled') {
-        Alert.alert('アカウント切替', result.message);
+        Alert.alert(t('mypage.switchAccount'), result.message);
       }
     } finally {
       setIsSwitchingAccount(false);
     }
-  }, [isLoggingOut, isSwitchingAccount, refetchAll]);
+  }, [isLoggingOut, isSwitchingAccount, refetchAll, t]);
 
   const executeLogout = useCallback(async () => {
     if (isLoggingOut) return;
@@ -210,28 +220,28 @@ export default function MyPageScreen() {
   const handleLogoutPress = useCallback(() => {
     if (isLoggingOut || isSwitchingAccount) return;
     Alert.alert(
-      'ログアウト',
-      'Googleアカウントの連携を解除してログアウトしますか？',
+      t('mypage.logout'),
+      t('mypage.logoutConfirm'),
       [
-        { text: 'キャンセル', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: 'ログアウト',
+          text: t('mypage.logout'),
           style: 'destructive',
           onPress: () => void executeLogout(),
         },
       ]
     );
-  }, [executeLogout, isLoggingOut, isSwitchingAccount]);
+  }, [executeLogout, isLoggingOut, isSwitchingAccount, t]);
 
   const handleConfirmDeleteAccount = useCallback(
     async (confirmText: string) => {
       const outcome = await deleteAccountMutation.mutateAsync(confirmText);
       if (outcome.ok) {
-        Alert.alert('アカウントを削除しました', 'ご利用ありがとうございました。');
+        Alert.alert(t('mypage.deleteSuccessTitle'), t('mypage.deleteSuccessBody'));
       }
       return outcome;
     },
-    [deleteAccountMutation]
+    [deleteAccountMutation, t]
   );
 
   const handleOpenAvatarTab = useCallback(() => {
@@ -281,7 +291,7 @@ export default function MyPageScreen() {
           {isInitialLoading ? (
             <View
               accessibilityRole="progressbar"
-              accessibilityLabel="読み込み中"
+              accessibilityLabel={t('common.loadingA11y')}
               style={[
                 styles.loadingCard,
                 {
@@ -292,7 +302,7 @@ export default function MyPageScreen() {
             >
               <ActivityIndicator size="large" color={palette.spinnerColor} />
               <Text style={[styles.loadingText, { color: palette.textSub }]}>
-                読み込み中...
+                {t('common.loading')}
               </Text>
             </View>
           ) : (
@@ -357,14 +367,14 @@ export default function MyPageScreen() {
                   ]}
                 >
                   <Text style={[styles.guestTitle, { color: palette.textMain }]}>
-                    ログインが必要です
+                    {t('common.loginRequired')}
                   </Text>
                   <Text style={[styles.guestSubtitle, { color: palette.textSub }]}>
-                    アカウントを連携すると、レベル・コイン・全国進捗・累計クリア実績を確認できます。
+                    {t('mypage.guestSubtitle')}
                   </Text>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel="再読み込み"
+                    accessibilityLabel={t('common.reload')}
                     onPress={() => void refetchAll()}
                     style={({ pressed }) => [
                       styles.retryButton,
@@ -372,7 +382,7 @@ export default function MyPageScreen() {
                       pressed && styles.pressed,
                     ]}
                   >
-                    <Text style={styles.retryButtonText}>再読み込み</Text>
+                    <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
                   </Pressable>
                 </View>
               )}
@@ -381,13 +391,13 @@ export default function MyPageScreen() {
               <View style={styles.footer}>
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel="利用規約"
-                  onPress={() => void handleOpenLegalUrl(getTermsUrl(), '利用規約')}
+                  accessibilityLabel={t('common.terms')}
+                  onPress={() => void handleOpenLegalUrl(getTermsUrl(), t('common.terms'))}
                   hitSlop={8}
                   style={({ pressed }) => [pressed && styles.pressed]}
                 >
                   <Text style={[styles.footerLink, { color: palette.footerLink }]}>
-                    利用規約
+                    {t('common.terms')}
                   </Text>
                 </Pressable>
 
@@ -395,15 +405,15 @@ export default function MyPageScreen() {
 
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel="プライバシーポリシー"
+                  accessibilityLabel={t('common.privacy')}
                   onPress={() =>
-                    void handleOpenLegalUrl(getPrivacyUrl(), 'プライバシーポリシー')
+                    void handleOpenLegalUrl(getPrivacyUrl(), t('common.privacy'))
                   }
                   hitSlop={8}
                   style={({ pressed }) => [pressed && styles.pressed]}
                 >
                   <Text style={[styles.footerLink, { color: palette.footerLink }]}>
-                    プライバシーポリシー
+                    {t('common.privacy')}
                   </Text>
                 </Pressable>
               </View>

@@ -1,7 +1,9 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
+import { LANGUAGE_STORAGE_KEY } from '@/i18n/types';
 import { getCachedSessionToken } from '@/lib/session';
+import { getCurrentLanguage } from '@/stores/language-store';
 
 export type ApiErrorKind = 'config' | 'network' | 'http' | 'parse' | 'aborted';
 
@@ -152,8 +154,18 @@ export async function apiFetchRaw<T = unknown>(
         ? options.sessionToken
         : getCachedSessionToken();
 
-  if (token && Platform.OS !== 'web') {
-    headers.Cookie = `PHPSESSID=${token}`;
+  if (Platform.OS !== 'web') {
+    const cookieParts: string[] = [];
+    if (token) {
+      cookieParts.push(`PHPSESSID=${token}`);
+    }
+    const lang = getCurrentLanguage();
+    if (lang) {
+      cookieParts.push(`${LANGUAGE_STORAGE_KEY}=${lang}`);
+    }
+    if (cookieParts.length > 0) {
+      headers.Cookie = cookieParts.join('; ');
+    }
   }
 
   let response: Response;

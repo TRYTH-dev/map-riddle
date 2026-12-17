@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 
 import { usePrefectureProgressDetail } from '@/hooks/use-mypage';
+import { useI18n } from '@/i18n';
 import { clampProgressPercent } from '@/lib/mypage-api';
 import type { MypagePrefectureSummary, MypageSpotDetail } from '@/types/mypage';
 
@@ -32,6 +33,7 @@ const SpotProgressCard = memo(function SpotProgressCard({
   spot,
   isDark,
 }: SpotProgressCardProps) {
+  const { t } = useI18n();
   const statusKind = spot.passed
     ? 'pass'
     : spot.answered_count > 0
@@ -39,7 +41,11 @@ const SpotProgressCard = memo(function SpotProgressCard({
       : 'unattempted';
 
   const statusText =
-    statusKind === 'pass' ? '合格' : statusKind === 'retry' ? '再挑戦' : '未挑戦';
+    statusKind === 'pass'
+      ? t('mypage.statusPass')
+      : statusKind === 'retry'
+        ? t('mypage.statusRetry')
+        : t('mypage.statusUnattempted');
 
   const badgeColors =
     statusKind === 'pass'
@@ -85,20 +91,20 @@ const SpotProgressCard = memo(function SpotProgressCard({
                 bg: isDark ? '#064E3B' : '#ECFDF5',
                 border: isDark ? '#10B981' : '#6EE7B7',
                 text: isDark ? '#6EE7B7' : '#059669',
-                label: `Q${q.question_order} ◯ 正解`,
+                label: t('mypage.qCorrect', { order: q.question_order }),
               }
             : q.answered
               ? {
                   bg: isDark ? '#450A0A' : '#FEE2E2',
                   border: isDark ? '#B91C1C' : '#FCA5A5',
                   text: isDark ? '#FCA5A5' : '#DC2626',
-                  label: `Q${q.question_order} ✕ 不正解`,
+                  label: t('mypage.qWrong', { order: q.question_order }),
                 }
               : {
                   bg: isDark ? '#0F172A' : '#F1F5F9',
                   border: isDark ? '#475569' : '#CBD5E1',
                   text: isDark ? '#94A3B8' : '#64748B',
-                  label: `Q${q.question_order} 未解答`,
+                  label: t('mypage.qUnanswered', { order: q.question_order }),
                 };
 
           return (
@@ -115,18 +121,29 @@ const SpotProgressCard = memo(function SpotProgressCard({
         })}
 
         <Text style={[styles.qSummary, { color: textSub }]}>
-          {spot.total_count}問中{spot.correct_count}問正解（全{spot.total_count}問）
+          {t('mypage.spotQuizSummary', {
+            total: spot.total_count,
+            correct: spot.correct_count,
+          })}
         </Text>
       </View>
 
       <View style={[styles.spotCardFooter, { borderTopColor: footerBorder }]}>
         <Text style={[styles.spotFooterText, { color: textSub }]}>
-          得点：<Text style={[styles.scoreHighlight, { color: primaryBlue }]}>{spot.score}点</Text> / 100点
+          {t('mypage.scorePrefix')}
+          <Text style={[styles.scoreHighlight, { color: primaryBlue }]}>
+            {t('mypage.scorePoints', { score: spot.score })}
+          </Text>
+          {t('mypage.scoreOutOf')}
         </Text>
         <Text style={[styles.spotFooterText, { color: textSub }]}>・</Text>
-        <Text style={[styles.spotFooterText, { color: textSub }]}>{spot.achieved_count}回達成</Text>
+        <Text style={[styles.spotFooterText, { color: textSub }]}>
+          {t('mypage.achievedCount', { count: spot.achieved_count })}
+        </Text>
         <Text style={[styles.spotFooterText, { color: textSub }]}>・</Text>
-        <Text style={[styles.spotFooterText, { color: textSub }]}>{spot.taken_count}回受験</Text>
+        <Text style={[styles.spotFooterText, { color: textSub }]}>
+          {t('mypage.takenCount', { count: spot.taken_count })}
+        </Text>
       </View>
     </View>
   );
@@ -141,6 +158,7 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
   prefecture,
   isDark,
 }: PrefectureDetailSectionProps) {
+  const { t } = useI18n();
   const { data, isLoading, isError, refetch } = usePrefectureProgressDetail(prefecture, true);
 
   const surfaceBg = isDark ? '#0F172A' : '#F8F9FF';
@@ -155,7 +173,7 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
         <View style={styles.detailLoadingBox}>
           <ActivityIndicator size="small" color={secondary} />
           <Text style={[styles.detailLoadingText, { color: textSub }]}>
-            スポット詳細を読み込み中…
+            {t('mypage.prefLoadingDetail')}
           </Text>
         </View>
       </View>
@@ -172,11 +190,11 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
           ]}
         >
           <Text style={[styles.detailErrorText, { color: isDark ? '#FCA5A5' : '#DC2626' }]}>
-            詳細の読み込みに失敗しました。
+            {t('mypage.prefDetailError')}
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="再試行"
+            accessibilityLabel={t('common.retry')}
             onPress={() => void refetch()}
             style={({ pressed }) => [
               styles.retryBtn,
@@ -184,7 +202,7 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
               pressed && styles.pressed,
             ]}
           >
-            <Text style={styles.retryBtnText}>再試行</Text>
+            <Text style={styles.retryBtnText}>{t('common.retry')}</Text>
           </Pressable>
         </View>
       </View>
@@ -196,7 +214,7 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
     return (
       <View style={[styles.prefDetails, { backgroundColor: surfaceBg, borderTopColor: borderLight }]}>
         <Text style={[styles.detailEmptyText, { color: textSub }]}>
-          この都道府県のスポットは登録されていません。
+          {t('mypage.prefEmptyDetail')}
         </Text>
       </View>
     );
@@ -205,8 +223,11 @@ const PrefectureDetailSection = memo(function PrefectureDetailSection({
   return (
     <View style={[styles.prefDetails, { backgroundColor: surfaceBg, borderTopColor: borderLight }]}>
       <Text style={[styles.detailsHeader, { color: textMain }]}>
-        {prefecture}のスポットクイズ（全{data?.total_quizzes ?? 0}問 / {data?.correct_quizzes ?? 0}
-        問達成）
+        {t('mypage.prefHeaderInfo', {
+          name: prefecture,
+          total: data?.total_quizzes ?? 0,
+          correct: data?.correct_quizzes ?? 0,
+        })}
       </Text>
       <View style={styles.spotList}>
         {spots.map((spot) => (
@@ -228,6 +249,7 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
   onTogglePrefecture,
 }: PrefectureProgressCardProps) {
   const isDark = useColorScheme() === 'dark';
+  const { t, localizeRegion } = useI18n();
 
   const regionGroups = useMemo<RegionGroup[]>(() => {
     const groups: RegionGroup[] = [];
@@ -282,17 +304,19 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
       ]}
     >
       <View style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}>
-        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>都道府県別の進捗</Text>
+        <Text style={[styles.sectionTitle, { color: palette.textMain }]}>
+          {t('mypage.prefListTitle')}
+        </Text>
       </View>
 
       {regionGroups.map((group) => (
         <View key={group.region} style={styles.regionGroup}>
           <View style={styles.regionGroupHeader}>
             <Text style={[styles.regionGroupTitle, { color: palette.secondary }]}>
-              {group.region}
+              {localizeRegion(group.region)}
             </Text>
             <Text style={[styles.regionGroupCount, { color: palette.textSub }]}>
-              {group.items.length}都道府県
+              {t('mypage.prefCount', { count: group.items.length })}
             </Text>
           </View>
 
@@ -300,6 +324,7 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
             const prefName = String(pref.prefecture || '');
             const isOpen = openPrefectures.has(prefName);
             const prefQuizRate = clampProgressPercent(pref.quiz_rate);
+            const toggleLabel = isOpen ? t('common.close') : t('common.open');
 
             return (
               <View
@@ -315,7 +340,7 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: isOpen }}
-                  accessibilityLabel={`${prefName} ${isOpen ? '閉じる' : '開く'}`}
+                  accessibilityLabel={`${prefName} ${toggleLabel}`}
                   onPress={() => onTogglePrefecture(prefName)}
                   style={({ pressed }) => [
                     styles.prefRow,
@@ -343,7 +368,7 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
                         { backgroundColor: palette.secondarySolid },
                       ]}
                     >
-                      <Text style={styles.togglePillText}>{isOpen ? '閉じる' : '開く'}</Text>
+                      <Text style={styles.togglePillText}>{toggleLabel}</Text>
                     </View>
                   </View>
 
@@ -358,7 +383,10 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
                       ]}
                     >
                       <Text style={[styles.spotPillText, { color: palette.spotPillText }]}>
-                        スポット {pref.earned_spots ?? 0}/{pref.total_spots ?? 0}
+                        {t('mypage.prefSpotPill', {
+                          earned: pref.earned_spots ?? 0,
+                          total: pref.total_spots ?? 0,
+                        })}
                       </Text>
                     </View>
 
@@ -366,7 +394,11 @@ export const PrefectureProgressCard = memo(function PrefectureProgressCard({
                       style={[styles.ratePill, { backgroundColor: palette.ratePillBg }]}
                     >
                       <Text style={[styles.ratePillText, { color: palette.ratePillText }]}>
-                        🎯 {pref.correct_quizzes ?? 0}/{pref.total_quizzes ?? 0}問 ({prefQuizRate}%)
+                        {t('mypage.prefRatePill', {
+                          correct: pref.correct_quizzes ?? 0,
+                          total: pref.total_quizzes ?? 0,
+                          rate: prefQuizRate,
+                        })}
                       </Text>
                     </View>
                   </View>

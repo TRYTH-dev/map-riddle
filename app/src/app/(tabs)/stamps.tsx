@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,10 +22,13 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { FacilityListView } from '@/components/facilities/FacilityListView';
 import { BadgeDetailModal } from '@/components/stamps/BadgeDetailModal';
 import { StampCard } from '@/components/stamps/StampCard';
+import { StampsSectionSwitcher } from '@/components/stamps/StampsSectionSwitcher';
 import { Colors, MaxContentWidth } from '@/constants/theme';
 import { useStamps } from '@/hooks/use-stamps';
+import { useI18n, type TranslationKey } from '@/i18n';
 import {
   ALL_SPOTS_BATCH_SIZE,
   ALL_SPOTS_INITIAL_COUNT,
@@ -36,6 +39,7 @@ import {
   groupStampsByRegionAndPrefecture,
   resolveStampPrefecture,
 } from '@/lib/stamps-api';
+import type { StampsSectionTab } from '@/types/facilities';
 import type {
   PrefectureStats,
   StampBrowseMode,
@@ -66,10 +70,10 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
   return chunks;
 }
 
-const STATUS_OPTIONS: readonly { value: StampStatusFilter; label: string }[] = [
-  { value: 'all', label: 'すべて' },
-  { value: 'collected', label: '獲得済み' },
-  { value: 'uncollected', label: '未獲得' },
+const STATUS_OPTIONS: readonly { value: StampStatusFilter; labelKey: TranslationKey }[] = [
+  { value: 'all', labelKey: 'common.all' },
+  { value: 'collected', labelKey: 'common.collected' },
+  { value: 'uncollected', labelKey: 'common.uncollected' },
 ];
 
 /**
@@ -89,6 +93,27 @@ export default function StampsScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const { width: windowWidth } = useWindowDimensions();
+  const navigation = useNavigation();
+  const { t, localizeRegion, localizeTerm } = useI18n();
+  const { section } = useLocalSearchParams<{ section?: string }>();
+
+  const [activeSection, setActiveSection] = useState<StampsSectionTab>(() =>
+    section === 'facilities' ? 'facilities' : 'stamps'
+  );
+
+  useEffect(() => {
+    if (section === 'facilities' || section === 'stamps') {
+      setActiveSection(section);
+    }
+  }, [section]);
+
+  // Mirror Web badge.html / kankoupage.html: update page header title while keeping
+  // the bottom navigation tab label fixed as 「スタンプ帳」.
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: activeSection === 'facilities' ? t('nav.facilities') : t('nav.stamps'),
+    });
+  }, [activeSection, navigation, t]);
 
   const {
     stamps,
@@ -139,18 +164,20 @@ export default function StampsScreen() {
         hasFocusedOnceRef.current = true;
         return;
       }
-      void refetchBadges();
-    }, [refetchBadges])
+      if (activeSection === 'stamps') {
+        void refetchBadges();
+      }
+    }, [activeSection, refetchBadges])
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
+      if (nextState === 'active' && activeSection === 'stamps') {
         void refetchBadges();
       }
     });
     return () => subscription.remove();
-  }, [refetchBadges]);
+  }, [activeSection, refetchBadges]);
 
   const scrollToTop = useCallback(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -225,12 +252,15 @@ export default function StampsScreen() {
       parts.push(`「${searchQuery.trim()}」`);
     }
     if (statusFilter === 'collected') {
-      parts.push('獲得済み');
+      parts.push(t('common.collected'));
     } else if (statusFilter === 'uncollected') {
-      parts.push('未獲得');
+      parts.push(t('common.uncollected'));
     }
-    return `絞り込み中：${parts.join(' ・ ')}（${filteredStamps.length}件）`;
-  }, [filterActive, filteredStamps.length, hasLoadedMaster, searchQuery, statusFilter]);
+    return t('stamps.activeFilterBanner', {
+      parts: parts.join(' ・ '),
+      count: filteredStamps.length,
+    });
+  }, [filterActive, filteredStamps.length, hasLoadedMaster, searchQuery, statusFilter, t]);
 
   // If the selected prefecture no longer has any stamps after a reload, fall back to prefecture list
   // (matches Web `renderPrefectureDetailView` lines 611-616).
@@ -262,7 +292,7 @@ export default function StampsScreen() {
         {
           type: 'error',
           key: 'master-error',
-          message: 'スタンプデータの読み込みに失敗しました。',
+          message: t('stamps.masterLoadError'),
         },
       ];
     }
@@ -400,6 +430,7 @@ export default function StampsScreen() {
     stamps,
     summary.collected,
     summary.total,
+    t,
   ]);
 
   const handleEndReached = useCallback(() => {
@@ -414,10 +445,10 @@ export default function StampsScreen() {
   const pageBg = isDark ? colors.background : '#F8FAFC';
 
   const summaryRemainingText = !hasLoadedMaster
-    ? '読み込み中...'
+    ? t('common.loading')
     : summary.remaining > 0
-      ? `全国完全制覇まであと ${summary.remaining} 箇所`
-      : '🎉 全国完全制覇達成！';
+      ? t('stamps.remaining', { count: summary.remaining })
+      : t('stamps.allCompleted');
 
   // Passed as a React element (not an inline render function) so TextInput preserves focus.
   const listHeader = (
@@ -432,23 +463,23 @@ export default function StampsScreen() {
         <View style={styles.summaryGlowCircle} pointerEvents="none" />
         <View style={styles.summaryTop}>
           <View style={styles.summaryKickerPill}>
-            <Text style={styles.summaryKickerText}>LANDMARK COLLECTION</Text>
+            <Text style={styles.summaryKickerText}>{t('stamps.heroKicker')}</Text>
           </View>
-          <Text style={styles.summaryTitle}>観コレ スタンプ帳</Text>
+          <Text style={styles.summaryTitle}>{t('stamps.heroTitle')}</Text>
         </View>
 
         <View style={styles.summaryStatsBox}>
           <View style={styles.summaryCountRow}>
-            <Text style={styles.summaryLabel}>獲得状況:</Text>
+            <Text style={styles.summaryLabel}>{t('stamps.collectedLabel')}</Text>
             <Text style={styles.summaryCollected}>
               {hasLoadedMaster ? summary.collected : '-'}
             </Text>
             <Text style={styles.summaryTotal}>
-              / {hasLoadedMaster ? summary.total : '-'} 箇所
+              {t('stamps.totalSuffix', { total: hasLoadedMaster ? summary.total : '-' })}
             </Text>
           </View>
           <View style={styles.summaryPercentBlock}>
-            <Text style={styles.summaryLabel}>達成率</Text>
+            <Text style={styles.summaryLabel}>{t('stamps.percentLabel')}</Text>
             <Text style={styles.summaryPercent}>
               {hasLoadedMaster ? `${summary.percent}%` : '-%'}
             </Text>
@@ -492,12 +523,12 @@ export default function StampsScreen() {
             ref={searchInputRef}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="スポット名・都道府県・市区町村・タグで検索"
+            placeholder={t('stamps.searchPlaceholder')}
             placeholderTextColor={isDark ? '#64748B' : '#94A3B8'}
             returnKeyType="search"
             autoCorrect={false}
             autoCapitalize="none"
-            accessibilityLabel="スポットを検索"
+            accessibilityLabel={t('stamps.searchA11y')}
             style={[
               styles.searchInput,
               { color: isDark ? '#F1F5F9' : '#1E293B' },
@@ -506,7 +537,7 @@ export default function StampsScreen() {
           {searchQuery.length > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="検索キーワードをクリア"
+              accessibilityLabel={t('common.clearSearch')}
               onPress={handleClearSearch}
               hitSlop={8}
               style={({ pressed }) => [
@@ -526,7 +557,7 @@ export default function StampsScreen() {
 
         <View
           accessibilityRole="radiogroup"
-          accessibilityLabel="獲得状態フィルタ"
+          accessibilityLabel={t('stamps.statusFilterA11y')}
           style={[
             styles.statusGroup,
             { backgroundColor: isDark ? '#0F172A' : '#F1F5F9' },
@@ -562,7 +593,7 @@ export default function StampsScreen() {
                         },
                   ]}
                 >
-                  {option.label}
+                  {t(option.labelKey)}
                 </Text>
               </Pressable>
             );
@@ -599,7 +630,7 @@ export default function StampsScreen() {
                   { color: isDark ? '#E2E8F0' : '#334155' },
                 ]}
               >
-                条件を解除
+                {t('common.clearFilters')}
               </Text>
             </Pressable>
           </View>
@@ -624,14 +655,14 @@ export default function StampsScreen() {
               { color: isDark ? '#FDE68A' : '#92400E' },
             ]}
           >
-            サーバーから獲得情報を取得できませんでした。
+            {t('stamps.syncError')}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void refetchAll()}
             style={({ pressed }) => [styles.syncErrorRetry, pressed && styles.pressed]}
           >
-            <Text style={styles.syncErrorRetryText}>再読み込み</Text>
+            <Text style={styles.syncErrorRetryText}>{t('common.reload')}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -646,7 +677,7 @@ export default function StampsScreen() {
             <View style={styles.loadingState}>
               <ActivityIndicator size="small" color={isDark ? '#34D399' : '#059669'} />
               <Text style={[styles.loadingText, { color: colors.textSecondary }]}>
-                バッジを読み込み中...
+                {t('stamps.loadingBadges')}
               </Text>
             </View>
           );
@@ -671,7 +702,7 @@ export default function StampsScreen() {
                 onPress={() => void refetchAll()}
                 style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.retryButtonText}>再読み込み</Text>
+                <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
               </Pressable>
             </View>
           );
@@ -688,14 +719,14 @@ export default function StampsScreen() {
               ]}
             >
               <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                スポットデータがありません
+                {t('stamps.emptyMaster')}
               </Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => void refetchAll()}
                 style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.retryButtonText}>再読み込み</Text>
+                <Text style={styles.retryButtonText}>{t('common.reload')}</Text>
               </Pressable>
             </View>
           );
@@ -704,7 +735,7 @@ export default function StampsScreen() {
           return (
             <View style={styles.sectionTopRow}>
               <Text style={[styles.sectionTopTitle, { color: colors.text }]}>
-                都道府県から探す
+                {t('stamps.browseByPrefecture')}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -724,7 +755,7 @@ export default function StampsScreen() {
                     { color: isDark ? '#34D399' : '#047857' },
                   ]}
                 >
-                  すべてのスポットを見る
+                  {t('stamps.viewAllSpots')}
                 </Text>
                 <SymbolView
                   name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
@@ -740,7 +771,9 @@ export default function StampsScreen() {
             <View style={styles.regionHeaderRow}>
               <View style={styles.accentTitleGroup}>
                 <View style={styles.emeraldAccentBar} />
-                <Text style={[styles.regionTitle, { color: colors.text }]}>{item.region}</Text>
+                <Text style={[styles.regionTitle, { color: colors.text }]}>
+                  {localizeRegion(item.region)}
+                </Text>
               </View>
               <Text style={[styles.regionCount, { color: colors.textSecondary }]}>
                 {item.collected} / {item.total}
@@ -800,7 +833,7 @@ export default function StampsScreen() {
                                 { color: isDark ? '#6EE7B7' : '#047857' },
                               ]}
                             >
-                              制覇
+                              {t('stamps.prefCompleteShort')}
                             </Text>
                           </View>
                         ) : null}
@@ -865,7 +898,7 @@ export default function StampsScreen() {
                               { color: isDark ? '#FDE68A' : '#92400E' },
                             ]}
                           >
-                            ★ 制覇済み
+                            {t('stamps.prefCompletedBadge')}
                           </Text>
                         </View>
                       ) : (
@@ -875,7 +908,10 @@ export default function StampsScreen() {
                             { color: isDark ? '#94A3B8' : '#64748B' },
                           ]}
                         >
-                          {pref.prefecture}制覇まであと{pref.remaining}件
+                          {t('stamps.prefRemaining', {
+                            prefecture: localizeTerm(pref.prefecture),
+                            remaining: pref.remaining,
+                          })}
                         </Text>
                       )}
                       <Text
@@ -935,7 +971,7 @@ export default function StampsScreen() {
                     { color: isDark ? '#E2E8F0' : '#334155' },
                   ]}
                 >
-                  都道府県一覧に戻る
+                  {t('stamps.backToPrefectures')}
                 </Text>
               </Pressable>
 
@@ -978,7 +1014,7 @@ export default function StampsScreen() {
                         { color: isDark ? '#94A3B8' : '#64748B' },
                       ]}
                     >
-                      / {stats.total} 箇所
+                      {t('stamps.totalSuffix', { total: stats.total })}
                     </Text>
                   </View>
                 </View>
@@ -1014,7 +1050,7 @@ export default function StampsScreen() {
                           { color: isDark ? '#FDE68A' : '#92400E' },
                         ]}
                       >
-                        ★ 制覇済み
+                        {t('stamps.prefCompletedBadge')}
                       </Text>
                     </View>
                   ) : (
@@ -1024,7 +1060,10 @@ export default function StampsScreen() {
                         { color: isDark ? '#94A3B8' : '#64748B' },
                       ]}
                     >
-                      {stats.prefecture}制覇まであと{stats.remaining}件
+                      {t('stamps.prefRemaining', {
+                        prefecture: localizeTerm(stats.prefecture),
+                        remaining: stats.remaining,
+                      })}
                     </Text>
                   )}
                   <Text
@@ -1058,7 +1097,7 @@ export default function StampsScreen() {
                   numberOfLines={1}
                   style={[styles.regionTitle, { color: colors.text }]}
                 >
-                  {item.name}
+                  {localizeTerm(item.name)}
                 </Text>
               </View>
               <View
@@ -1105,12 +1144,15 @@ export default function StampsScreen() {
                     { color: isDark ? '#E2E8F0' : '#334155' },
                   ]}
                 >
-                  都道府県一覧に戻る
+                  {t('stamps.backToPrefectures')}
                 </Text>
               </Pressable>
 
               <Text style={[styles.allSpotsCountText, { color: colors.textSecondary }]}>
-                すべてのスポット（{item.collected} / {item.total}）
+                {t('stamps.allSpotsTitle', {
+                  collected: item.collected,
+                  total: item.total,
+                })}
               </Text>
             </View>
           );
@@ -1119,7 +1161,10 @@ export default function StampsScreen() {
           return (
             <View style={styles.allSpotsFooter}>
               <Text style={[styles.allSpotsProgressText, { color: colors.textSecondary }]}>
-                {item.visibleCount} / {item.total} 件を表示中
+                {t('stamps.showingCount', {
+                  visible: item.visibleCount,
+                  total: item.total,
+                })}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -1139,7 +1184,7 @@ export default function StampsScreen() {
                     { color: isDark ? '#34D399' : '#047857' },
                   ]}
                 >
-                  もっと見る（残り{item.remaining}件）
+                  {t('stamps.loadMore', { remaining: item.remaining })}
                 </Text>
               </Pressable>
             </View>
@@ -1151,7 +1196,7 @@ export default function StampsScreen() {
               <View style={styles.accentTitleGroup}>
                 <View style={styles.emeraldAccentBar} />
                 <Text style={[styles.regionTitle, { color: colors.text }]}>
-                  {item.prefecture}
+                  {localizeTerm(item.prefecture)}
                 </Text>
               </View>
               <View
@@ -1169,7 +1214,7 @@ export default function StampsScreen() {
                     { color: isDark ? '#6EE7B7' : '#047857' },
                   ]}
                 >
-                  {item.total}件
+                  {t('stamps.filterCount', { count: item.total })}
                 </Text>
               </View>
             </View>
@@ -1199,17 +1244,17 @@ export default function StampsScreen() {
                 />
               </View>
               <Text style={[styles.emptyTitle, { color: colors.text }]}>
-                該当するスポットがありません
+                {t('stamps.emptyFilterTitle')}
               </Text>
               <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-                検索キーワードや獲得状態の条件を変更してお試しください。
+                {t('stamps.emptyFilterSubtitle')}
               </Text>
               <Pressable
                 accessibilityRole="button"
                 onPress={handleClearFilters}
                 style={({ pressed }) => [styles.retryButton, pressed && styles.pressed]}
               >
-                <Text style={styles.retryButtonText}>条件を解除</Text>
+                <Text style={styles.retryButtonText}>{t('common.clearFilters')}</Text>
               </Pressable>
             </View>
           );
@@ -1245,38 +1290,52 @@ export default function StampsScreen() {
       handleOpenPrefecture,
       handleOpenStampModal,
       isDark,
+      localizeRegion,
+      localizeTerm,
       prefColumns,
       refetchAll,
+      t,
     ]
   );
 
   return (
     <View style={[styles.screen, { backgroundColor: pageBg }]}>
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyExtractor={(row) => row.key}
-        renderItem={renderItem}
-        ListHeaderComponent={listHeader}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        initialNumToRender={12}
-        maxToRenderPerBatch={10}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.4}
-        refreshControl={
-          <RefreshControl
-            refreshing={isManualRefreshing}
-            onRefresh={() => void handlePullRefresh()}
-            tintColor={isDark ? '#34D399' : '#059669'}
-            colors={['#059669']}
-          />
-        }
+      <StampsSectionSwitcher
+        activeSection={activeSection}
+        onChangeSection={setActiveSection}
       />
 
-      <BadgeDetailModal stamp={selectedStamp} onClose={handleCloseStampModal} />
+      {activeSection === 'facilities' ? (
+        <FacilityListView />
+      ) : (
+        <>
+          <FlatList
+            ref={listRef}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderItem}
+            ListHeaderComponent={listHeader}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={12}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.4}
+            refreshControl={
+              <RefreshControl
+                refreshing={isManualRefreshing}
+                onRefresh={() => void handlePullRefresh()}
+                tintColor={isDark ? '#34D399' : '#059669'}
+                colors={['#059669']}
+              />
+            }
+          />
+
+          <BadgeDetailModal stamp={selectedStamp} onClose={handleCloseStampModal} />
+        </>
+      )}
     </View>
   );
 }
@@ -1290,7 +1349,7 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 32,
   },
   headerWrapper: {
