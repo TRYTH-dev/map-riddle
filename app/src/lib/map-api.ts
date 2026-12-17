@@ -120,15 +120,23 @@ export async function fetchMapItemEffects(signal?: AbortSignal): Promise<MapItem
     signal,
   });
 
+  const quantities: Record<string, number> = {};
   const radiusExpandBySpotId: MapItemEffects['radiusExpandBySpotId'] = {};
   const peekBySpotId: MapItemEffects['peekBySpotId'] = {};
 
   if (response.status !== 'success' || !response.logged_in) {
     return {
       loggedIn: false,
+      quantities,
       radiusExpandBySpotId,
       peekBySpotId,
     };
+  }
+
+  for (const item of response.items ?? []) {
+    if (item && typeof item.code === 'string' && item.code.length > 0) {
+      quantities[item.code] = Math.max(0, Number(item.quantity || 0));
+    }
   }
 
   const nowMs = Date.now();
@@ -157,6 +165,7 @@ export async function fetchMapItemEffects(signal?: AbortSignal): Promise<MapItem
 
   return {
     loggedIn: true,
+    quantities,
     radiusExpandBySpotId,
     peekBySpotId,
   };

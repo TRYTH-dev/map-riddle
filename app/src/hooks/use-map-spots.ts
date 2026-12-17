@@ -17,6 +17,7 @@ export const MAP_QUERY_KEYS = {
 
 const EMPTY_ITEM_EFFECTS: MapItemEffects = {
   loggedIn: false,
+  quantities: {},
   radiusExpandBySpotId: {},
   peekBySpotId: {},
 };

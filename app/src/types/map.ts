@@ -86,6 +86,7 @@ export interface SpotPeekEffect {
 
 export interface MapItemEffects {
   loggedIn: boolean;
+  quantities: Record<string, number>;
   radiusExpandBySpotId: Record<number, SpotRangeExpandEffect>;
   peekBySpotId: Record<number, SpotPeekEffect>;
 }

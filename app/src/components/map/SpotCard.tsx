@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   StyleSheet,
@@ -11,8 +12,12 @@ import {
 } from 'react-native';
 import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 
-import { DEFAULT_CHECKIN_RADIUS_M } from '@/constants/map';
+import {
+  DEFAULT_CHECKIN_RADIUS_M,
+  EXPANDED_CHECKIN_RADIUS_M,
+} from '@/constants/map';
 import { Colors, Spacing } from '@/constants/theme';
+import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
 import {
   getLocationPermissionInstructions,
   type LocationPermissionState,
@@ -22,6 +27,8 @@ import {
   formatDistanceM,
   formatRemainingMinutes,
 } from '@/lib/geo';
+import { queryClient } from '@/lib/query-client';
+import { invalidateAfterItemUse, useRangeTicket } from '@/lib/quiz-api';
 import type { Coordinates, MapItemEffects, MapSpot } from '@/types/map';
 
 const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
@@ -68,6 +75,7 @@ export function SpotCard({
 
   // Re-evaluate expiring ticket timers every 15s while the card is open.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const [isUsingRangeTicket, setIsUsingRangeTicket] = useState<boolean>(false);
   useEffect(() => {
     const interval = setInterval(() => {
       setNowMs(Date.now());
@@ -76,6 +84,7 @@ export function SpotCard({
   }, []);
 
   const baseAllowedRadiusM = spot.allowedRadiusM || DEFAULT_CHECKIN_RADIUS_M;
+  const rangeTicketQty = Math.max(0, Number(itemEffects.quantities.range_ticket || 0));
   const rawRangeEffect = itemEffects.radiusExpandBySpotId[spot.spotId];
   const rangeRemainingSec =
     rawRangeEffect !== undefined
@@ -142,6 +151,94 @@ export function SpotCard({
       statusText = `あと ${formatDistanceM(remainingM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
     }
   }
+
+  const canShowRangeTicketButton =
+    !activeRangeEffect &&
+    itemEffects.loggedIn &&
+    distanceM !== null &&
+    distanceM > baseAllowedRadiusM &&
+    rangeTicketQty >= 1;
+
+  const handleUseRangeTicket = () => {
+    if (isUsingRangeTicket) return;
+    Alert.alert(
+      '範囲拡大チケット',
+      '範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？',
+      [
+        { text: 'キャンセル', style: 'cancel' },
+        {
+          text: '使う',
+          onPress: () => {
+            void (async () => {
+              setIsUsingRangeTicket(true);
+              try {
+                const outcome = await useRangeTicket(spot.spotId);
+                const data = outcome.data;
+                if (!outcome.ok || !data || data.status !== 'success') {
+                  Alert.alert(
+                    'エラー',
+                    data?.message || '範囲拡大チケットの使用に失敗しました'
+                  );
+                  return;
+                }
+
+                if (data.consumed === false) {
+                  Alert.alert(
+                    'お知らせ',
+                    data.message || '管理者アカウントではチケットは消費されません'
+                  );
+                  return;
+                }
+
+                const remSec = Math.max(1, Number(data.effect?.remaining_sec || 1800));
+                const effRadiusM =
+                  Number(data.effect?.radius_m) || EXPANDED_CHECKIN_RADIUS_M;
+                const nextRemaining =
+                  typeof data.remaining === 'number' && Number.isFinite(data.remaining)
+                    ? Math.max(0, data.remaining)
+                    : Math.max(0, rangeTicketQty - 1);
+
+                const now = Date.now();
+                queryClient.setQueryData<MapItemEffects>(
+                  MAP_QUERY_KEYS.itemEffects,
+                  (prev) => {
+                    const base: MapItemEffects = prev ?? {
+                      loggedIn: true,
+                      quantities: {},
+                      radiusExpandBySpotId: {},
+                      peekBySpotId: {},
+                    };
+                    return {
+                      ...base,
+                      loggedIn: true,
+                      quantities: {
+                        ...base.quantities,
+                        range_ticket: nextRemaining,
+                      },
+                      radiusExpandBySpotId: {
+                        ...base.radiusExpandBySpotId,
+                        [spot.spotId]: {
+                          radiusM: effRadiusM,
+                          expiresAt: data.effect?.expires_at || '',
+                          expiresAtMs: now + remSec * 1000,
+                        },
+                      },
+                    };
+                  }
+                );
+                setNowMs(now);
+                void invalidateAfterItemUse();
+              } catch {
+                Alert.alert('エラー', '範囲拡大チケットの使用に失敗しました');
+              } finally {
+                setIsUsingRangeTicket(false);
+              }
+            })();
+          },
+        },
+      ]
+    );
+  };
 
   const handleQuizPress = () => {
     if (canPeek) {
@@ -351,6 +448,60 @@ export function SpotCard({
         </View>
       ) : null}
 
+      {/* Range expansion ticket area matching map.js:1040-1134 */}
+      {activeRangeEffect ? (
+        <View
+          style={[
+            styles.ticketStatusBox,
+            {
+              backgroundColor: isDark ? '#172554' : '#EFF6FF',
+              borderColor: isDark ? '#1D4ED8' : '#BFDBFE',
+            },
+          ]}
+        >
+          <Text
+            style={[
+              styles.ticketStatusText,
+              { color: isDark ? '#93C5FD' : '#1D4ED8' },
+            ]}
+          >
+            範囲拡大チケット効果中（残り約{formatRemainingMinutes(rangeRemainingSec)}分）
+          </Text>
+        </View>
+      ) : canShowRangeTicketButton ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{
+            disabled: isUsingRangeTicket,
+            busy: isUsingRangeTicket,
+          }}
+          disabled={isUsingRangeTicket}
+          onPress={handleUseRangeTicket}
+          style={({ pressed }) => [
+            styles.ticketUseButton,
+            {
+              backgroundColor: isDark ? '#1E293B' : '#FFFBEB',
+              borderColor: isDark ? '#D97706' : '#F59E0B',
+            },
+            isUsingRangeTicket && styles.disabledTicketBtn,
+            pressed && !isUsingRangeTicket && styles.pressed,
+          ]}
+        >
+          {isUsingRangeTicket ? (
+            <ActivityIndicator size="small" color={isDark ? '#FBBF24' : '#B45309'} />
+          ) : (
+            <Text
+              style={[
+                styles.ticketUseButtonText,
+                { color: isDark ? '#FDE68A' : '#92400E' },
+              ]}
+            >
+              範囲拡大チケットを使う（残り{rangeTicketQty}枚）
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+
       {/* Quiz CTA matching map.js:1136-1158 */}
       <Pressable
         accessibilityRole="button"
@@ -526,6 +677,33 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#2563EB',
+  },
+  ticketStatusBox: {
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  ticketStatusText: {
+    fontSize: 12,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  ticketUseButton: {
+    minHeight: 38,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ticketUseButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  disabledTicketBtn: {
+    opacity: 0.6,
   },
   quizButton: {
     height: 44,
