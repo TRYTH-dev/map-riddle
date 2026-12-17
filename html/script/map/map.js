@@ -1686,7 +1686,43 @@ map.on("popupopen", (e) => {
   cancelInitialView();
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
+  // 画面端のピンを開くとポップアップが検索パネルに重なり、スポット名が
+  // 読めなくなることがある（Issue #270）。Leaflet の autoPan はパネルの
+  // 占有領域を知らないため、表示後に実測で重なりを検出してずらす。
+  ensurePopupClearOfSearchPanel(e.popup);
 });
+
+// ポップアップと検索パネルが重なっていたら、パネルと反対方向へ地図をパンして
+// ポップアップ全体が見える位置へずらす。パネルが下配置（search-bottom）の
+// ときは上方向へずらす。
+function ensurePopupClearOfSearchPanel(popup) {
+  if (!popup || typeof popup.getElement !== "function") return;
+  requestAnimationFrame(() => {
+    const popupEl = popup.getElement();
+    const panelEl = document.querySelector(".search-panel");
+    if (!popupEl || !panelEl) return;
+    const popupRect = popupEl.getBoundingClientRect();
+    const panelRect = panelEl.getBoundingClientRect();
+    const overlaps =
+      popupRect.top < panelRect.bottom &&
+      popupRect.bottom > panelRect.top &&
+      popupRect.left < panelRect.right &&
+      popupRect.right > panelRect.left;
+    if (!overlaps) return;
+    const margin = 12;
+    // パネルが画面の上半分にある場合はポップアップを下へ、下半分にある場合は上へ。
+    // panBy は地図の中心をずらす操作で、表示物は逆方向へ動く。
+    const panelInUpperHalf =
+      panelRect.top + panelRect.height / 2 < window.innerHeight / 2;
+    if (panelInUpperHalf) {
+      const shiftDown = panelRect.bottom - popupRect.top + margin;
+      if (shiftDown > 0) map.panBy([0, -shiftDown], { animate: true });
+    } else {
+      const shiftUp = popupRect.bottom - panelRect.top + margin;
+      if (shiftUp > 0) map.panBy([0, shiftUp], { animate: true });
+    }
+  });
+}
 map.on("popupclose", () => {
   openPopupMarkerKey = null;
 });
