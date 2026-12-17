@@ -2899,23 +2899,32 @@ if (allMatchedMarkers.length === 0) {
   // 前回の検索で引いたルートも消す
   clearRoute();
 
-  // 検索キーワードを解除
-  if (keyword) {
-    keyword.value = "";
+  // カテゴリ絞り込みが有効な場合の0件は、キーワード自体が未登録なのではなく
+  // 「そのカテゴリ内には一致がない」だけの可能性がある（Issue #269）。
+  // この場合は検索語を消さず、地図も絞り込み表示のまま維持し、文言で原因を伝える。
+  const isCategoryFilteredZero = activeAreaFilter !== "all";
+
+  if (!isCategoryFilteredZero) {
+    // 検索キーワードを解除
+    if (keyword) {
+      keyword.value = "";
+    }
   }
 
-  // 通常のピン表示に戻す
+  // 通常のピン表示に戻す（絞り込み有効時は renderSpots 側でカテゴリ外を除外する）
   renderSpots(activeSpots, null);
 
-  // 現在地があれば現在地を中心に戻す
-  // なければ神戸中心部に戻す
-  if (currentUserPos) {
-    map.setView(
-      [currentUserPos.lat, currentUserPos.lng],
-      18
-    );
-  } else {
-    map.setView([34.7025, 135.1955], 15);
+  if (!isCategoryFilteredZero) {
+    // 現在地があれば現在地を中心に戻す
+    // なければ神戸中心部に戻す
+    if (currentUserPos) {
+      map.setView(
+        [currentUserPos.lat, currentUserPos.lng],
+        18
+      );
+    } else {
+      map.setView([34.7025, 135.1955], 15);
+    }
   }
 
   // 通常の近くのスポット一覧を再表示
@@ -2926,7 +2935,9 @@ if (allMatchedMarkers.length === 0) {
 
   // ステータス表示（検索語を含む0件メッセージを保持し、通常表示への
   // 復帰後に再描画されても上書きされずに残るようにする）
-  searchNoResultMessage = `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
+  searchNoResultMessage = isCategoryFilteredZero
+    ? `選択中のカテゴリ「${activeAreaFilter}」には「${rawKeyword}」に一致するスポットがありません`
+    : `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
   if (status) {
     status.textContent = searchNoResultMessage;
   }
