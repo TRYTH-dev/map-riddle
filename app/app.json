@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.mapriddle.ios",
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.mapriddle.android",
@@ -52,7 +55,10 @@
       "reactCompiler": true
     },
     "extra": {
-      "apiBaseUrl": "https://stage-map-riddle.zyuuuukak1n.dev"
+      "apiBaseUrl": "https://stage-map-riddle.zyuuuukak1n.dev",
+      "eas": {
+        "projectId": "5a783728-8650-42b1-bfa1-cffabe8903c3"
+      }
     }
   }
 }
