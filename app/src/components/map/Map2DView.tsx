@@ -96,6 +96,7 @@ export interface Map2DViewProps {
   spotsById: ReadonlyMap<number, MapSpot>;
   hasLoadedSpots: boolean;
   selectedSpot: MapSpot | null;
+  highlightedSpotIds?: ReadonlySet<number> | null;
   focusTarget?: MapCameraFocusTarget | null;
   restoredViewport?: MapViewport | null;
   userLocation: Coordinates | null;
@@ -105,6 +106,7 @@ export interface Map2DViewProps {
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
   onConsumeFocusTarget?: (key: string) => void;
+  onViewportIdle?: (viewport: MapViewport) => void;
 }
 
 /**
@@ -122,6 +124,7 @@ export function Map2DView({
   spotsById,
   hasLoadedSpots,
   selectedSpot,
+  highlightedSpotIds = null,
   focusTarget,
   restoredViewport,
   userLocation,
@@ -131,6 +134,7 @@ export function Map2DView({
   onSelectSpot,
   onRequestLocate,
   onConsumeFocusTarget,
+  onViewportIdle,
 }: Map2DViewProps) {
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
@@ -263,11 +267,12 @@ export function Map2DView({
           name: spot.name,
           is_acquired: spot.isAcquired,
           badge_icon_id: spot.isAcquired ? `badge_${spot.spotId}` : DEFAULT_PIN_ICON_ID,
-          is_selected: selectedSpotId === spot.spotId,
+          is_selected:
+            selectedSpotId === spot.spotId || Boolean(highlightedSpotIds?.has(spot.spotId)),
         },
       })),
     }),
-    [spots, selectedSpotId]
+    [spots, selectedSpotId, highlightedSpotIds]
   );
 
   // 50m check-in radius polygon around user location (matches map.js:2332-2339).
@@ -281,15 +286,36 @@ export function Map2DView({
     };
   }, [userLocation]);
 
-  // Focus a specific spot when jumped to from the Facility page (matching map.js:1246-1285).
+  // Focus a specific spot or fit bounds (facility jump, search match, area filter, return view).
   useEffect(() => {
     if (!focusTarget) return;
     if (lastAppliedFocusKeyRef.current === focusTarget.key) return;
     lastAppliedFocusKeyRef.current = focusTarget.key;
 
-    const targetZoom = focusTarget.zoom ?? SPOT_FOCUS_ZOOM;
     cancelInitialView();
     setIsFollowingUser(false);
+
+    if (focusTarget.bounds) {
+      const pad = focusTarget.padding ?? FIT_BOUNDS_PADDING.top;
+      cameraRef.current?.fitBounds(focusTarget.bounds, {
+        padding: { top: pad, right: pad, bottom: pad, left: pad },
+        duration: CAMERA_ANIMATION_DURATION_MS,
+      });
+      if (typeof focusTarget.maxZoom === 'number' && Number.isFinite(focusTarget.maxZoom)) {
+        const maxZoomCap = focusTarget.maxZoom;
+        setTimeout(() => {
+          void mapRef.current?.getZoom().then((zoom) => {
+            if (Number.isFinite(zoom) && zoom > maxZoomCap) {
+              cameraRef.current?.zoomTo(maxZoomCap, { duration: 180 });
+            }
+          });
+        }, CAMERA_ANIMATION_DURATION_MS + 60);
+      }
+      onConsumeFocusTarget?.(focusTarget.key);
+      return;
+    }
+
+    const targetZoom = focusTarget.zoom ?? SPOT_FOCUS_ZOOM;
     viewportRef.current = {
       center: [focusTarget.lng, focusTarget.lat],
       zoom: targetZoom,
@@ -386,9 +412,10 @@ export function Map2DView({
           center: [center[0], center[1]],
           zoom,
         };
+        onViewportIdle?.(viewportRef.current);
       }
     },
-    [syncAvatarZoomScale]
+    [onViewportIdle, syncAvatarZoomScale]
   );
 
   // Handle tap on clusters and individual spot pins.
@@ -823,7 +850,7 @@ const styles = StyleSheet.create({
   controlStack: {
     position: 'absolute',
     right: 12,
-    top: 12,
+    bottom: 20,
     alignItems: 'flex-end',
     gap: 8,
   },

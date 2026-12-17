@@ -110,9 +110,9 @@ export function LocateErrorBanner({
 const styles = StyleSheet.create({
   banner: {
     position: 'absolute',
-    top: 12,
+    bottom: 196,
     left: 12,
-    right: 100,
+    right: 12,
     borderRadius: 12,
     borderWidth: 1,
     padding: 12,
@@ -122,6 +122,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.16,
     shadowRadius: 10,
     elevation: 6,
+    zIndex: 22,
   },
   headerRow: {
     flexDirection: 'row',

@@ -163,6 +163,36 @@ export const en: TranslationDict = {
   'map.reset3dViewA11y': 'Reset 3D orientation and tilt',
   'map.mode3dLoadError': 'Could not load the 3D map. Please check your connection.',
 
+  // Map Player HUD
+  'mapHud.regionA11y': 'Player info',
+  'mapHud.level': 'Lv {{level}}',
+  'mapHud.levelPlaceholder': 'Lv -',
+  'mapHud.xpToNext': '{{xp}} XP left',
+  'mapHud.xpMax': '{{xp}} XP',
+  'mapHud.coinsA11y': 'Coins: {{coins}}',
+
+  // Map Search Panel
+  'mapSearch.keywordPlaceholder': 'Landmarks, parks, shrines…',
+  'mapSearch.keywordA11y': 'Search attractions',
+  'mapSearch.searchBtn': 'Search',
+  'mapSearch.areaFilterA11y': 'Filter by area',
+  'mapSearch.showList': 'Show list',
+  'mapSearch.hideList': 'Hide list',
+  'mapSearch.nearbyTitle': '📍 Nearby attractions',
+  'mapSearch.nearbyNoteUser': 'Closest to your location',
+  'mapSearch.nearbyNoteCenter': 'Closest to map center',
+  'mapSearch.nearbyEmpty': 'No matching attractions',
+  'mapSearch.spotFallbackName': 'Sightseeing spot',
+  'mapSearch.statusLoading': 'Loading nearby places…',
+  'mapSearch.statusSearching': 'Searching for "{{keyword}}"…',
+  'mapSearch.statusShowingCount': 'Nearby places shown: {{count}}',
+  'mapSearch.statusEmpty': 'No places found.',
+  'mapSearch.statusMatched': 'Found {{count}} registered spots for "{{keyword}}"',
+  'mapSearch.statusNoResult': 'No spots found matching "{{keyword}}"',
+  'mapSearch.statusNoResultInCategory':
+    'No spots matching "{{keyword}}" in category "{{category}}"',
+  'mapSearch.statusExternalError': 'External search failed.',
+
   // SpotCard
   'spotCard.closeA11y': 'Close spot card',
   'spotCard.badgeA11y': '{{name}} earned badge',

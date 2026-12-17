@@ -22,6 +22,12 @@ export interface MapCameraFocusTarget {
   lat: number;
   lng: number;
   zoom?: number;
+  /** Optional [west, south, east, north] bounds for multi-spot fitBounds framing. */
+  bounds?: [number, number, number, number];
+  /** Optional maxZoom cap applied after fitBounds (e.g. 16 for search/area fit). */
+  maxZoom?: number;
+  /** Optional uniform fitBounds padding in points (e.g. 50 for search/area fit). */
+  padding?: number;
   key: string;
 }
 

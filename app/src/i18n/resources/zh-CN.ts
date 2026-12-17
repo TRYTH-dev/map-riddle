@@ -161,6 +161,36 @@ export const zhCN: TranslationDict = {
   'map.reset3dViewA11y': '重置 3D 方向与倾角',
   'map.mode3dLoadError': '无法加载 3D 地图，请检查网络连接。',
 
+  // Map Player HUD
+  'mapHud.regionA11y': '玩家信息',
+  'mapHud.level': 'Lv {{level}}',
+  'mapHud.levelPlaceholder': 'Lv -',
+  'mapHud.xpToNext': '还差 {{xp}} XP',
+  'mapHud.xpMax': '{{xp}} XP',
+  'mapHud.coinsA11y': '持有金币 {{coins}}',
+
+  // Map Search Panel
+  'mapSearch.keywordPlaceholder': '景点、公园、神社等',
+  'mapSearch.keywordA11y': '搜索景点',
+  'mapSearch.searchBtn': '搜索',
+  'mapSearch.areaFilterA11y': '区域筛选',
+  'mapSearch.showList': '显示列表',
+  'mapSearch.hideList': '隐藏列表',
+  'mapSearch.nearbyTitle': '📍 附近景点',
+  'mapSearch.nearbyNoteUser': '按距当前位置由近到远',
+  'mapSearch.nearbyNoteCenter': '按距地图中心由近到远',
+  'mapSearch.nearbyEmpty': '暂无符合条件的景点',
+  'mapSearch.spotFallbackName': '观光景点',
+  'mapSearch.statusLoading': '正在加载附近的地点…',
+  'mapSearch.statusSearching': '正在搜索「{{keyword}}」…',
+  'mapSearch.statusShowingCount': '正在显示 {{count}} 个地点',
+  'mapSearch.statusEmpty': '未找到地点。',
+  'mapSearch.statusMatched': '找到 {{count}} 处与「{{keyword}}」匹配的已注册景点',
+  'mapSearch.statusNoResult': '未找到与「{{keyword}}」匹配的景点',
+  'mapSearch.statusNoResultInCategory':
+    '所选分类「{{category}}」中没有与「{{keyword}}」匹配的景点',
+  'mapSearch.statusExternalError': '外部搜索获取失败。',
+
   // SpotCard
   'spotCard.closeA11y': '关闭景点卡片',
   'spotCard.badgeA11y': '{{name}} 的已获徽章',
