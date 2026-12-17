@@ -15,8 +15,11 @@ import {
 
 import { AvatarCompositeView } from '@/components/avatar/AvatarCompositeView';
 import { AvatarPartCard } from '@/components/avatar/AvatarPartCard';
+import { GachaSection } from '@/components/avatar/GachaSection';
+import { ItemsSection } from '@/components/avatar/ItemsSection';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarList, useSaveAvatarEquipped } from '@/hooks/use-avatar';
+import { useItemsList } from '@/hooks/use-items-gacha';
 import {
   AVATAR_SLOT_DEFINITIONS,
   buildPreviewLayersFromEquipped,
@@ -62,22 +65,27 @@ function chunkEntries<T>(items: readonly T[], columns: number): T[][] {
 }
 
 /**
- * Avatar dressing screen reproducing Web `html/avatar.html`, `html/script/avatar/script.js`,
- * and `html/css/mypage/style.css` (slice 2a: parts & dressing):
- * - Sub-tab bar (`着せ替え` / `アイテム` / `ガチャ`; items and gacha are next-slice placeholders)
- * - Live composite preview stacking `base_front.png` + `bottoms -> shoes -> tops -> hair -> hat -> accessory`
- * - Draft preview selection with modified slot dots and `決定` save button (`POST /api/avatar/select.php`)
- * - 6 slot tabs (`トップス`, `ボトムス`, `靴`, `帽子`, `アクセサリー`, `髪型`) with `なし` unequip card for
- *   nullable slots (`hat`, `accessory`)
- * - Owned parts equippable with green `着用中` badge; unowned parts rendered as dashed 35%-opacity
- *   silhouettes with unlock condition hint (`LvNで解放` / `バッジN個で解放` / `ガチャで入手`)
- * - Shared TanStack Query cache (`AVATAR_QUERY_KEYS.list` & `AVATAR_QUERY_KEYS.state`) ready for Slice 3.
+ * Avatar screen reproducing Web `html/avatar.html`, `html/script/avatar/script.js`,
+ * and `html/css/mypage/style.css` (slice 2a parts & dressing + slice 2c items & gacha):
+ * - Sub-tab bar (`着せ替え` / `アイテム` / `ガチャ`)
+ * - Dressing subtab: live composite preview, 6 slot tabs, draft selection + `決定` save
+ * - Items subtab: owned items with live active-effect badges, `xp_boost` use flow, and coin exchange
+ * - Gacha subtab: coin balance, draw action (`POST /api/gacha/draw.php`), probability rates modal
+ *   (`GET /api/gacha/rates.php`), result modal (with Slice 3 video insertion hook), and shared cache
+ *   refreshes across `['avatar']`, `['items']`, `['map', 'itemEffects']`, and `['profile']`
  */
 export default function AvatarScreen() {
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
 
   const { data, isLoading, isError, error, refetch } = useAvatarList();
+  const {
+    data: itemsData,
+    isLoading: isItemsLoading,
+    isError: isItemsError,
+    error: itemsError,
+    refetch: refetchItems,
+  } = useItemsList();
   const saveMutation = useSaveAvatarEquipped();
 
   const [activeSubTab, setActiveSubTab] = useState<AvatarPageSubTab>('avatar');
@@ -123,26 +131,26 @@ export default function AvatarScreen() {
     }
   }, [data]);
 
-  // Refetch on returning to the Avatar tab or foregrounding the app so level/badge unlocks
-  // earned in Quiz/Map appear immediately.
+  // Refetch on returning to the Avatar tab or foregrounding the app so level/badge unlocks,
+  // coin changes, and active item effects from Quiz/Map appear immediately.
   useFocusEffect(
     useCallback(() => {
       if (!hasFocusedOnceRef.current) {
         hasFocusedOnceRef.current = true;
         return;
       }
-      void refetch();
-    }, [refetch])
+      void Promise.all([refetch(), refetchItems()]);
+    }, [refetch, refetchItems])
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
-        void refetch();
+        void Promise.all([refetch(), refetchItems()]);
       }
     });
     return () => subscription.remove();
-  }, [refetch]);
+  }, [refetch, refetchItems]);
 
   const activeSlotDef = useMemo(
     () => AVATAR_SLOT_DEFINITIONS.find((s) => s.key === activeSlot) ?? AVATAR_SLOT_DEFINITIONS[0],
@@ -258,11 +266,11 @@ export default function AvatarScreen() {
   const handlePullRefresh = useCallback(async () => {
     setIsManualRefreshing(true);
     try {
-      await refetch();
+      await Promise.all([refetch(), refetchItems()]);
     } finally {
       setIsManualRefreshing(false);
     }
-  }, [refetch]);
+  }, [refetch, refetchItems]);
 
   const palette = useMemo(
     () => ({
@@ -621,41 +629,21 @@ export default function AvatarScreen() {
             </View>
           )
         ) : activeSubTab === 'item' ? (
-          <View
-            style={[
-              styles.card,
-              styles.placeholderCard,
-              {
-                backgroundColor: palette.cardBg,
-                borderColor: palette.cardBorder,
-              },
-            ]}
-          >
-            <View style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}>
-              <Text style={[styles.sectionTitle, { color: palette.textMain }]}>アイテム</Text>
-            </View>
-            <Text style={[styles.placeholderNote, { color: palette.textSub }]}>
-              アイテム機能は次スライスで実装予定です。
-            </Text>
-          </View>
+          <ItemsSection
+            data={itemsData}
+            isLoading={isItemsLoading}
+            isError={isItemsError}
+            error={itemsError}
+            onRetry={refetchItems}
+          />
         ) : (
-          <View
-            style={[
-              styles.card,
-              styles.placeholderCard,
-              {
-                backgroundColor: palette.cardBg,
-                borderColor: palette.cardBorder,
-              },
-            ]}
-          >
-            <View style={[styles.sectionHeader, { borderBottomColor: palette.borderLight }]}>
-              <Text style={[styles.sectionTitle, { color: palette.textMain }]}>ガチャ</Text>
-            </View>
-            <Text style={[styles.placeholderNote, { color: palette.textSub }]}>
-              ガチャ機能は次スライスで実装予定です。
-            </Text>
-          </View>
+          <GachaSection
+            data={itemsData}
+            isLoading={isItemsLoading}
+            isError={isItemsError}
+            error={itemsError}
+            onRetry={refetchItems}
+          />
         )}
       </View>
     </ScrollView>
@@ -891,14 +879,6 @@ const styles = StyleSheet.create({
   emptySlotText: {
     fontSize: 13,
     fontWeight: '500',
-  },
-  placeholderCard: {
-    padding: 20,
-    gap: 16,
-  },
-  placeholderNote: {
-    fontSize: 14,
-    lineHeight: 20,
   },
   buttonPressed: {
     opacity: 0.82,
