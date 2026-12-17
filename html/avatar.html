@@ -31,6 +31,13 @@
   <!-- メインコンテンツ -->
   <main class="container">
 
+    <!-- ページ初期読み込み表示（Issue #271: #244／PR #258 の共通スピナーを適用。
+         各セクションは読み込み完了まで display:none で、従来は白画面になっていた） -->
+    <div id="pageLoading" class="page-loading" role="status" aria-live="polite">
+      <div class="app-spinner" aria-hidden="true"></div>
+      <p class="page-loading-text">読み込み中...</p>
+    </div>
+
     <!-- 画面内サブタブ（着せ替え／アイテム／ガチャ） -->
     <div class="avatar-page-tabs" id="avatarPageTabs" role="tablist" aria-label="アバターメニュー">
       <button
@@ -160,7 +167,7 @@
   </div>
 
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/avatar/script.js?v=1"></script>
+  <script src="script/avatar/script.js?v=2"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
