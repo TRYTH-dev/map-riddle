@@ -46,7 +46,7 @@ export default function RootLayout() {
                 name="quiz"
                 options={{
                   headerShown: true,
-                  title: 'クイズ',
+                  title: '観光クイズ',
                   headerBackTitle: 'マップ',
                 }}
               />
