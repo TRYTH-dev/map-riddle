@@ -62,49 +62,51 @@ function resolveBadgeImagePath(int $spotId, ?string $dbImageUrl): string
     }
 
     $defaultMap = [
-        1  => 'badgepng/01_神戸ポートタワー.png',
-        2  => 'badgepng/02_メリケンパーク.png',
-        3  => 'badgepng/03_ハーバーランド_umie.png',
-        4  => 'badgepng/04_南京町.png',
-        5  => 'badgepng/05_神戸旧居留地.png',
-        6  => 'badgepng/06_生田神社.png',
-        7  => 'badgepng/07_風見鶏の館.png',
-        8  => 'badgepng/08_布引ハーブ園.png',
-        9  => 'badgepng/09_神戸どうぶつ王国.png',
-        10 => 'badgepng/10_摩耶山_掬星台.png',
-        11 => 'badgepng/11_六甲ガーデンテラス.png',
-        12 => 'badgepng/12_有馬温泉.png',
-        13 => 'badgepng/13_須磨シーワールド.png',
-        14 => 'badgepng/14_王子動物園.png',
-        15 => 'badgepng/15_灘浜サイエンススクエア.png',
-        16 => 'badgepng/16_神戸海洋博物館.png',
-        17 => 'badgepng/17_萌黄の館.png',
-        18 => 'badgepng/18_ラインの館.png',
-        19 => 'badgepng/19_うろこの家.png',
-        20 => 'badgepng/20_英国館.png',
-        21 => 'badgepng/21_ベンの家.png',
-        22 => 'badgepng/22_洋館長屋.png',
-        23 => 'badgepng/23_山手八番館.png',
-        24 => 'badgepng/24_北野外国人倶楽部.png',
-        25 => 'badgepng/25_坂の上の異人館.png',
-        26 => 'badgepng/26_トリックアート館.png',
-        27 => 'badgepng/27_神戸北野美術館.png',
-        28 => 'badgepng/28_オランダ館.png',
-        29 => 'badgepng/29_デンマーク館.png',
-        30 => 'badgepng/30_オーストリアの家.png',
-        31 => 'badgepng/31_KOTO_no_HAKO_KOBE.png',
-        32 => 'badgepng/32_アトア_atoa.png',
-        33 => 'badgepng/33_市章山.png',
-        34 => 'badgepng/34_錨山.png',
-        35 => 'badgepng/35_堂徳山.png',
-        36 => 'badgepng/36_青少年科学館.png',
-        37 => 'badgepng/37_モザイク_mosaic.png',
-        38 => 'badgepng/38_ハーバーセンター.png',
-        39 => 'badgepng/39_プロメナ神戸.png',
+        1 => 'assets/badges/spot_01.png',
+        2 => 'assets/badges/spot_02.png',
+        3 => 'assets/badges/spot_03.png',
+        4 => 'assets/badges/spot_04.png',
+        5 => 'assets/badges/spot_05.png',
+        6 => 'assets/badges/spot_06.png',
+        7 => 'assets/badges/spot_07.png',
+        8 => 'assets/badges/spot_08.png',
+        9 => 'assets/badges/spot_09.png',
+        10 => 'assets/badges/spot_10.png',
+        11 => 'assets/badges/spot_11.png',
+        12 => 'assets/badges/spot_12.png',
+        13 => 'assets/badges/spot_13.png',
+        14 => 'assets/badges/spot_14.png',
+        15 => 'assets/badges/spot_15.png',
+        16 => 'assets/badges/spot_16.png',
+        17 => 'assets/badges/spot_17.png',
+        18 => 'assets/badges/spot_18.png',
+        19 => 'assets/badges/spot_19.png',
+        20 => 'assets/badges/spot_20.png',
+        21 => 'assets/badges/spot_21.png',
+        22 => 'assets/badges/spot_22.png',
+        23 => 'assets/badges/spot_23.png',
+        24 => 'assets/badges/spot_24.png',
+        25 => 'assets/badges/spot_25.png',
+        26 => 'assets/badges/spot_26.png',
+        27 => 'assets/badges/spot_27.png',
+        28 => 'assets/badges/spot_28.png',
+        29 => 'assets/badges/spot_29.png',
+        30 => 'assets/badges/spot_30.png',
+        31 => 'assets/badges/spot_31.png',
+        32 => 'assets/badges/spot_32.png',
+        33 => 'assets/badges/spot_33.png',
+        34 => 'assets/badges/spot_34.png',
+        35 => 'assets/badges/spot_35.png',
+        36 => 'assets/badges/spot_36.png',
+        37 => 'assets/badges/spot_37.png',
+        38 => 'assets/badges/spot_38.png',
+        39 => 'assets/badges/spot_39.png',
     ];
 
-    return $defaultMap[$spotId] ?? sprintf('badgepng/%02d_spot.png', $spotId);
+    return $defaultMap[$spotId] ?? sprintf('assets/badges/spot_%02d.png', $spotId);
 }
+
+require_once __DIR__ . '/lib/spot_master.php';
 
 /**
  * テーブル存在チェック（未作成テーブルがあってもエラーで落とさないため）
@@ -416,11 +418,22 @@ try {
             ], JSON_UNESCAPED_UNICODE);
             break;
 
+        // -----------------------------------------------------------------
+        // 5. スタンプ帳向け全スポット＋分類メタデータ一覧を取得（クイズ・正答除外）
+        // GET /api/app_get_data.php?type=stamps
+        // -----------------------------------------------------------------
+        case 'stamps':
+            echo json_encode([
+                'status' => 'success',
+                'data'   => fetchSpotsMaster($pdo),
+            ], JSON_UNESCAPED_UNICODE);
+            break;
+
         default:
             http_response_code(400);
             echo json_encode([
                 'status'  => 'error',
-                'message' => '不正な type パラメータです（spots / spot / user_progress / areas）',
+                'message' => '不正な type パラメータです（spots / spot / stamps / user_progress / areas）',
             ], JSON_UNESCAPED_UNICODE);
             break;
     }

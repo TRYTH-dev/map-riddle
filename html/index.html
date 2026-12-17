@@ -90,6 +90,11 @@
       html, body {
         -webkit-tap-highlight-color: transparent;
       }
+      .lp-top-bar {
+        /* #176: ヘッダーを独立したコンポジットレイヤーで描画し、iOS PWA で
+           画面上部の帯が曇って描画される現象を防ぐ（レイアウトは変えない） */
+        transform: translateZ(0);
+      }
       .pt-safe {
         padding-top: max(env(safe-area-inset-top, 12px), 12px);
       }
@@ -112,13 +117,13 @@
     </style>
     <script src="script/i18n/catalog.js"></script>
     <script src="script/i18n/language.js"></script>
-    <link rel="stylesheet" href="script/debug/debug.css?v=1" />
+    <link rel="stylesheet" href="script/debug/debug.css?v=2" />
   </head>
   <body class="bg-light-surface md:bg-light-surface-container text-light-on-surface font-body antialiased md:py-8 md:px-4">
     <div class="min-h-screen md:min-h-0 w-full max-w-[430px] md:max-w-[740px] mx-auto bg-light-surface md:rounded-xl md:border md:border-light-outline-variant md:shadow-sm flex flex-col overflow-x-hidden">
 
       <!-- Top Utility Bar -->
-      <header class="px-page-margin pt-safe pb-gutter-sm flex items-center justify-between gap-gutter-md">
+      <header class="lp-top-bar px-page-margin pt-safe pb-gutter-sm flex items-center justify-between gap-gutter-md">
         <div class="flex items-center gap-gutter-xs text-light-on-surface-variant min-w-0">
           <svg class="w-4 h-4 text-light-primary shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="10" />
@@ -170,7 +175,7 @@
               <div>
                 <h1 class="font-headline text-headline-lg text-light-on-surface text-balance">観コレ</h1>
                 <p class="font-title text-title-md text-light-on-surface-variant">観光地コレクション</p>
-                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">神戸の観光地クイズ＆スタンプ収集</p>
+                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">全国の観光地クイズ＆バッジ収集</p>
               </div>
 
               <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm">
@@ -257,7 +262,7 @@
 
             <div class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
               <span class="font-label text-label-sm text-light-on-surface-variant">スポット</span>
-              <span data-lp-spot-count class="font-title text-title-md text-light-on-surface tabular-nums">39</span>
+              <span data-lp-spot-count class="font-title text-title-md text-light-on-surface tabular-nums">—</span>
               <span class="font-label text-label-sm text-light-on-surface-variant">箇所</span>
             </div>
 
@@ -296,10 +301,10 @@
               id="preview-carousel"
               class="flex items-stretch gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth px-page-margin pb-1 no-scrollbar"
             >
-              <img src="indexdata/map.png" alt="1. 神戸マップで名所を探す" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
-              <img src="indexdata/quiz.png" alt="2. 50m以内でクイズに挑戦" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
-              <img src="indexdata/badge.png" alt="3. スタンプ帳に記録" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
-              <img src="indexdata/mypage.png" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/map.png?v=20261215" alt="1. マップで名所を探す" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/quiz.png?v=20261215" alt="2. 50m以内でクイズに挑戦" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/badge.png?v=20261215" alt="3. スタンプ帳に記録" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/mypage.png?v=20261215" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
             </div>
 
             <!-- 右スライドボタン（無限ループ対応） -->
@@ -336,11 +341,11 @@
             <!-- Fallback prior to JSON load -->
             <article class="flex flex-col gap-gutter-xs">
               <div class="flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 1.1</span>
-                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2026年12月10日</span>
+                <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 2.0</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2026年12月17日</span>
               </div>
               <p class="font-body text-body-md text-light-on-surface text-pretty">
-                ログイン画面をリニューアルし、更新情報やメンテナンスのお知らせを配信できるようになりました。
+                全国のスポットが157件に増えました。全国版への改修に加え、レベルやコインが貯まるやり込み要素、3Dマップ、アバターの着せ替えなどが加わりました。
               </p>
             </article>
           </div>
@@ -354,7 +359,7 @@
           <h2 class="font-headline text-headline-md text-light-on-surface">説明</h2>
 
           <p class="font-body text-body-md text-light-on-surface text-pretty">
-            神戸の街を巡って、観光地クイズとスタンプを集めよう。マップで神戸の名所を探し、現地に近づいてクイズに挑戦。全問正解するとスポットごとのオリジナルバッジがスタンプ帳に記録されます。
+            全国の街を巡ってマップで名所を探し、現地近くで観光地クイズに全問正解すると、スポットごとのオリジナルバッジがスタンプ帳に記録されます。
           </p>
 
           <!-- Feature Bullets -->
@@ -400,7 +405,7 @@
               <div class="flex flex-col gap-gutter-xs">
                 <span class="font-title text-title-md text-light-on-surface">バッジ収集</span>
                 <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
-                  全問正解で獲得したスタンプをエリア別にコレクションできます
+                  全問正解で獲得したバッジをエリア別にコレクションできます
                 </p>
               </div>
             </li>
@@ -512,7 +517,7 @@
             </div>
             <div class="py-gutter-md flex items-baseline justify-between gap-gutter-lg">
               <dt class="font-body text-body-sm text-light-on-surface-variant shrink-0">対応エリア</dt>
-              <dd class="font-body text-body-sm text-light-on-surface text-right">神戸市内 観光スポット</dd>
+              <dd class="font-body text-body-sm text-light-on-surface text-right">全国の観光スポット</dd>
             </div>
           </dl>
         </section>
@@ -526,6 +531,9 @@
           <span class="text-light-outline-variant" aria-hidden="true">|</span>
           <a href="privacy.html" class="font-label text-label-md text-light-primary hover:underline">プライバシーポリシー</a>
         </div>
+        <p class="font-label text-label-sm text-light-on-surface-variant">
+          観コレは神戸生まれのアプリです
+        </p>
         <p class="font-label text-label-sm text-light-on-surface-variant">
           © 2026 観コレ
         </p>
@@ -612,7 +620,7 @@
     ></div>
 
     <script src="script/debug/debug.js?v=1"></script>
-    <script src="script/lp/app-store.js?v=1"></script>
+    <script src="script/lp/app-store.js?v=2"></script>
     <script>
       (function () {
         const carousel = document.getElementById('preview-carousel');

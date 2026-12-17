@@ -4,7 +4,7 @@
       // 共通・ナビゲーション
       app_title: "観コレ",
       nav_map: "マップ",
-      nav_stamp_history: "スタンプ履歴",
+      nav_stamp_history: "スタンプ帳",
       nav_mypage: "マイページ",
       btn_back: "戻る",
       btn_open: "開く",
@@ -19,6 +19,7 @@
       switch_account: "アカウント切替",
       link_account: "Google連携",
       logout: "ログアウト",
+      spot_admin: "スポット管理",
 
       // エリア一覧
       area1_num: "第1エリア",
@@ -54,10 +55,10 @@
       filter_all: "すべて",
 
       // スタンプ履歴・バッジ画面（badge.html）
-      page_title_badge: "スタンプ履歴 - 観コレ",
-      badge_title: "スタンプ履歴",
-      stamp_book_title: "神戸市観光スタンプ帳",
-      stamp_hero_sub: "スポットを訪れて全問正解するとスタンプ（バッジ）が貯まります",
+      page_title_badge: "スタンプ帳 - 観コレ",
+      badge_title: "スタンプ帳",
+      stamp_book_title: "観コレ スタンプ帳",
+      stamp_hero_sub: "スポットを訪れて全問正解するとバッジが貯まります",
       stamp_locked: "未獲得",
       stamp_unlocked: "獲得済み",
       badge_count_label: "獲得バッジ数",
@@ -68,7 +69,7 @@
       // Common & Navigation
       app_title: "Landmark Collection",
       nav_map: "Map",
-      nav_stamp_history: "Stamp History",
+      nav_stamp_history: "Stamp Book",
       nav_mypage: "My Page",
       btn_back: "Back",
       btn_open: "Open",
@@ -83,6 +84,7 @@
       switch_account: "Switch Account",
       link_account: "Link Google",
       logout: "Log Out",
+      spot_admin: "Spot Management",
 
       // Areas
       area1_num: "Area 1",
@@ -118,9 +120,9 @@
       filter_all: "All",
 
       // Stamp / Badge Page
-      page_title_badge: "Stamp History - Landmark Collection",
-      badge_title: "Stamp History",
-      stamp_book_title: "Kobe Sightseeing Stamp Book",
+      page_title_badge: "Stamp Book - Landmark Collection",
+      badge_title: "Stamp Book",
+      stamp_book_title: "Landmark Collection Stamp Book",
       stamp_hero_sub: "Answer all quiz questions correctly at each spot to earn stamps",
       stamp_locked: "Locked",
       stamp_unlocked: "Collected",
@@ -132,7 +134,7 @@
       // 通用与导航
       app_title: "観コレ",
       nav_map: "地图",
-      nav_stamp_history: "印章记录",
+      nav_stamp_history: "印章册",
       nav_mypage: "个人中心",
       btn_back: "返回",
       btn_open: "展开",
@@ -147,6 +149,7 @@
       switch_account: "切换账号",
       link_account: "绑定 Google",
       logout: "退出登录",
+      spot_admin: "景点管理",
 
       // 区域列表
       area1_num: "第1区域",
@@ -183,9 +186,9 @@
       filter_all: "全部",
 
       // 印章记录页面
-      page_title_badge: "印章记录 - 観コレ",
-      badge_title: "印章记录",
-      stamp_book_title: "神户观光印章册",
+      page_title_badge: "印章册 - 観コレ",
+      badge_title: "印章册",
+      stamp_book_title: "观光印章册",
       stamp_hero_sub: "在各景点全部答对问答即可获得印章（徽章）",
       stamp_locked: "未获得",
       stamp_unlocked: "已获得",

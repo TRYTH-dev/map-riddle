@@ -1,13 +1,15 @@
 /* ステージング専用デバッグUI（既存スタイルと衝突しないよう debug- 接頭辞・高z-indexで隔離） */
+/* STAGINGバッジ：以前は左上固定で全画面のヘッダー（戻るボタン／タイトル）に
+   重なっていたため、左下（下部ナビの上）へ移動し、不透明にした（Issue #176） */
 .debug-staging-banner {
   position: fixed;
-  top: 6px;
-  left: 6px;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  left: 8px;
   z-index: 99990;
   pointer-events: none;
   padding: 2px 7px;
   border-radius: 9999px;
-  background: rgba(15, 23, 42, 0.58);
+  background: #0f172a;
   color: rgba(248, 250, 252, 0.92);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 11px;
@@ -19,8 +21,8 @@
 
 .debug-toggle-btn {
   position: fixed;
-  right: 12px;
-  bottom: 84px;
+  left: 8px;
+  bottom: calc(84px + 28px + env(safe-area-inset-bottom, 0px));
   z-index: 99995;
   display: inline-flex;
   align-items: center;
@@ -226,7 +228,7 @@
 .debug-info-overlay {
   position: fixed;
   left: 8px;
-  bottom: 80px;
+  bottom: 116px; /* STAGINGバッジ（左下）と重ならないよう上方へずらす */
   width: 248px;
   z-index: 99990;
   pointer-events: none;

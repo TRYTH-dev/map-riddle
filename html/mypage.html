@@ -2,14 +2,14 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title data-i18n="page_title">マイページ - 観コレ</title>
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=7">
+  <link rel="stylesheet" href="css/mypage/style.css?v=15">
   <link rel="stylesheet" href="script/i18n/language.css">
-  <link rel="stylesheet" href="script/debug/debug.css?v=1">
+  <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
   <script src="script/i18n/language.js"></script>
   <script src="/script/auth-guard.js?v=7"></script>
@@ -30,6 +30,11 @@
 
   <!-- メインコンテンツ -->
   <main class="container">
+
+    <div id="pageLoading" class="page-loading" role="status" aria-live="polite">
+      <div class="app-spinner" aria-hidden="true"></div>
+      <p class="page-loading-text">読み込み中...</p>
+    </div>
 
     <!-- ユーザー情報カード -->
     <section class="card profile-card" id="profileCard">
@@ -65,6 +70,16 @@
 
       <!-- 右側の操作エリア（連携中はログアウト／切り替え、未連携時は連携） -->
       <div id="accountActions" class="account-actions">
+        <a
+          id="spotAdminLink"
+          href="spot_admin.php"
+          class="account-btn switch-btn"
+          style="display: none; text-decoration: none;"
+          data-i18n="spot_admin"
+        >
+          スポット管理
+        </a>
+
         <button
           type="button"
           id="switchGoogleAccountBtn"
@@ -85,16 +100,36 @@
           ログアウト
         </button>
       </div>
+
+      <!-- やり込み進捗サマリー（ログイン時のみ表示） -->
+      <div class="profile-progress-block" id="profileProgressBlock" style="display: none;">
+        <div class="game-avatar-thumb-wrap">
+          <div id="gameAvatarPreview" class="avatar-layer-stack game-avatar-stack" role="img" aria-label="現在のアバター"></div>
+        </div>
+        <div class="profile-progress-details">
+          <div class="profile-progress-top">
+            <span class="progress-level-badge" id="progressLevel">Lv 1</span>
+            <span class="progress-coins-pill" id="progressCoins">観コレコイン：0</span>
+          </div>
+          <div class="progress-xp-bar-wrap" id="progressXpBarWrap" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-xp-bar" id="progressXpBar" style="width: 0%;"></div>
+          </div>
+          <div class="progress-xp-text" id="progressXpText">0 XP</div>
+        </div>
+        <a href="avatar.html" class="avatar-page-link">アバターを着せ替える</a>
+      </div>
     </section>
 
-    
-
-    <!-- エリア別達成状況リスト（DBから取得した履歴をJSがここに描画） -->
-    <section class="card area-list-card" id="areaListCard">
+    <!-- 全国サマリーカード（JSが描画） -->
+    <section class="card national-summary-card" id="nationalSummaryCard" aria-live="polite">
       <div class="loading-message" style="padding: 24px; text-align: center; color: #64748b;" data-i18n="loading">
         読み込み中...
       </div>
     </section>
+
+    <!-- 都道府県別進捗リスト（地方見出し＋都道府県行、遅延詳細展開） -->
+    <section class="card pref-progress-card" id="prefectureProgressCard" style="display: none;"></section>
+
     <div style="display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 16px; width: 100%;">
   <!-- 元々のボタン（初期表示されるように display: none; は外しています） -->
   <button
@@ -133,7 +168,12 @@
 
     <a href="badge.html" class="nav-item">
       <span class="nav-icon">▤</span>
-      <span data-i18n="nav_stamp_history">スタンプ履歴</span>
+      <span data-i18n="nav_stamp_history">スタンプ帳</span>
+    </a>
+
+    <a href="avatar.html" class="nav-item">
+      <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
+      <span>アバター</span>
     </a>
 
     <a href="mypage.html" class="nav-item active">
@@ -144,8 +184,8 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/mypage/script.js?v=12"></script>
-  <script src="script/mypage/lang.js?v=6"></script>
+  <script src="script/mypage/script.js?v=19"></script>
+  <script src="script/mypage/lang.js?v=7"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

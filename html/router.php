@@ -8,8 +8,10 @@ $allowed_pages = [
     '/index.html',
     '/map.html',
     '/badge.html',
+    '/kankoupage.html',
     '/dashboard.html',
     '/mypage.html',
+    '/avatar.html',
     '/privacy.html',
     '/terms.html',
     '/share.html',
@@ -38,9 +40,22 @@ $is_google_auth = (strpos($referer, 'https://accounts.google.com') === 0)
                || (strpos($query, 'code=') !== false)
                || (strpos($query, 'state=') !== false);
 
-// 1. 許可されたページリストに含まれていないURLの場合 -> 現在地へ強制リダイレクト
+// ★追加: badge.sql の読み込みを許可する（kankoupage.html 等の同期用）
+if ($path === '/badge.sql' && file_exists(__DIR__ . '/badge.sql')) {
+    header('Content-Type: text/plain; charset=utf-8');
+    readfile(__DIR__ . '/badge.sql');
+    exit;
+}
+
+// 1. 許可されたページリストに含まれていないURLの場合 -> 404ページを返す（Issue #150 A案）
 if (!in_array($path, $allowed_pages, true)) {
-    header('Location: ' . $_SESSION['current_page']);
+    http_response_code(404);
+    $not_found_file = __DIR__ . '/404.html';
+    if (file_exists($not_found_file)) {
+        readfile($not_found_file);
+    } else {
+        echo '404 Not Found';
+    }
     exit;
 }
 
@@ -52,6 +67,12 @@ if (file_exists($target_file)) {
     exit;
 }
 
-// 3. ファイルが存在しない場合 -> 記憶している現在地へ強制リダイレクト
-header('Location: ' . $_SESSION['current_page']);
+// 3. ファイルが存在しない場合 -> 404ページを返す（Issue #150 A案）
+http_response_code(404);
+$not_found_file = __DIR__ . '/404.html';
+if (file_exists($not_found_file)) {
+    readfile($not_found_file);
+} else {
+    echo '404 Not Found';
+}
 exit;

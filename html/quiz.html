@@ -2,14 +2,14 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>観光クイズ</title>
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/quiz/quiz.css?v=5">
+  <link rel="stylesheet" href="css/quiz/quiz.css?v=7">
 <link rel="stylesheet" href="script/i18n/language.css">
-<link rel="stylesheet" href="script/debug/debug.css?v=1">
+<link rel="stylesheet" href="script/debug/debug.css?v=2">
 <script src="script/i18n/catalog.js"></script>
 <script src="script/i18n/language.js"></script>
 <script src="/script/auth-guard.js?v=7"></script>
@@ -25,9 +25,12 @@
       <span id="question-progress" style="font-size: 0.9rem; color: #666; font-weight: bold;"></span>
     </div>
 
+    <div id="peek-banner" class="peek-banner" style="display: none;">おためし中：このモードでは解答は保存されず、XPやバッジは獲得できません</div>
+
     <div id="quiz-body">
       <p id="question-text" class="question-text"></p>
       <div id="choices-box" class="choices-box"></div>
+      <div id="hint-area" class="hint-area"></div>
 
       <div id="feedback-box" class="feedback-box">
         <p id="feedback-result" style="font-weight: bold; font-size: 1.1rem; margin: 0 0 8px 0;"></p>
@@ -44,9 +47,8 @@
       <a href="map.html" class="action-btn">マップに戻る</a>
     </div>
   </div>
-<script src="script/common/sql-utils.js?v=2"></script>
 <script src="script/debug/debug.js?v=1"></script>
-<script src="script/quiz/quiz.js?v=13"></script>
+<script src="script/quiz/quiz.js?v=17"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

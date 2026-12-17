@@ -52,7 +52,7 @@ function parseBadgeSqlRow(cols) {
       id: Number(cols[0]),
       name: cols[1] || "",
       fileName: cols[2] || "",
-      imagePath: col3, // 例: "badgepng/01_神戸ポートタワー.png"
+      imagePath: col3, // 例: "assets/badges/spot_01.png"
       description: "",
       icon: "🏅"
     };

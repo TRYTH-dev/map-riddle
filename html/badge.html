@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>神戸市観光スタンプ帳</title>
+  <title>観コレ スタンプ帳</title>
   <link rel="icon" type="image/png" href="../ico/ico.png?v=1"/>
   <link rel="apple-touch-icon" href="../ico/ico.png?v=1"/>
   <link rel="manifest" href="/manifest.json"/>
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script src="script/badge/tailwind-config.js"></script>
-  <link rel="stylesheet" href="css/badge/style.css">
+  <link rel="stylesheet" href="css/badge/style.css?v=5">
 <link rel="stylesheet" href="script/i18n/language.css">
-<link rel="stylesheet" href="script/debug/debug.css?v=1">
+<link rel="stylesheet" href="script/debug/debug.css?v=2">
 <script src="script/i18n/catalog.js"></script>
 <script src="script/i18n/language.js"></script>
 <script src="/script/auth-guard.js?v=7"></script>
@@ -20,7 +20,7 @@
 <body class="text-slate-800 font-sans antialiased">
   <main id="app-shell" class="app-shell">
 
-   <header class="bg-white/95 backdrop-blur-md sticky top-0 z-40 border-b border-slate-200/60 shrink-0">
+   <header class="bg-white sticky top-0 z-40 border-b border-slate-200/60 shrink-0">
   <div class="px-5 py-2.5 flex items-center justify-between w-full">
     <div class="flex items-center space-x-3">
       <button type="button" onclick="history.back()" aria-label="戻る" class="p-1.5 -ml-1 text-slate-700 hover:text-slate-900 rounded-full hover:bg-slate-100 transition active:scale-95">
@@ -28,12 +28,27 @@
           <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"></path>
         </svg>
       </button>
-      <h1 class="text-lg font-bold tracking-tight text-slate-900">神戸市観光スタンプ帳</h1>
+      <h1 class="text-lg font-bold tracking-tight text-slate-900">観コレ スタンプ帳</h1>
     </div>
 <select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
   </div>
 </header>
-
+  <div class="bg-[#F8FAFC] sticky top-[53px] z-10 px-4 pt-3 pb-2">
+      <div class="bg-[#E8F3EE] p-1.5 rounded-2xl flex items-center gap-1.5 border border-[#13805B]/25 shadow-sm">
+        <button onclick="location.href='badge.html'"class="flex-1 py-2.5 text-[13px] font-extrabold text-white bg-gradient-to-r from-[#13805B] to-[#0E6648] flex items-center justify-center gap-1.5 rounded-xl shadow-md shadow-[#13805B]/30 ring-2 ring-white transform scale-[1.02] transition-all duration-200">
+          <svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+          </svg>
+          スタンプ帳
+        </button>
+            <button onclick="location.href='kankoupage.html'"class="flex-1 py-2.5 text-[13px] font-bold text-[#13805B]/75 hover:text-[#13805B] hover:bg-white/60 flex items-center justify-center gap-1.5 rounded-xl transition-all duration-200">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"></path>
+          </svg>
+          施設情報
+        </button>
+      </div>
+    </div>
     <div class="badge-scroll">
       <div class="px-4 py-4 space-y-4 max-w-4xl mx-auto w-full">
         <!-- 達成サマリーカード -->
@@ -41,8 +56,8 @@
           <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
           <div class="flex justify-between items-start mb-3 relative z-10">
             <div>
-              <span class="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full inline-block mb-1">KOBE COLLECTION</span>
-              <h2 class="text-lg font-bold">神戸市観光スタンプ帳</h2>
+              <span class="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full inline-block mb-1">Landmark Collection</span>
+              <h2 class="text-lg font-bold">観コレ スタンプ帳</h2>
             </div>
           </div>
           <div class="bg-white/15 backdrop-blur-sm rounded-xl p-3 mb-3 relative z-10 flex items-center justify-between">
@@ -66,14 +81,36 @@
           </div>
         </section>
 
-        <!-- エリア別フィルタータブ -->
-        <div id="filter-container" class="flex items-center space-x-2 overflow-x-auto pb-1 scrollbar-none">
-          <!-- JSでボタンが生成されます -->
-        </div>
+        <!-- 検索・獲得状態フィルタ -->
+        <section id="stamp-filter-bar" class="bg-white rounded-2xl p-3 shadow-xs border border-slate-200/80 space-y-2.5" aria-label="スポット検索・絞り込み">
+          <div class="relative">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="M21 21l-4.35-4.35" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <input id="stamp-search-input" type="search" autocomplete="off" placeholder="スポット名・都道府県・市区町村・タグで検索" aria-label="スポットを検索" class="w-full pl-9 pr-9 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl text-slate-800 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition">
+            <button id="stamp-search-clear" type="button" aria-label="検索キーワードをクリア" class="hidden absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-slate-200/80 hover:bg-slate-300 text-slate-600 items-center justify-center transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+              </svg>
+            </button>
+          </div>
+          <div id="status-filter-group" role="group" aria-label="獲得状態フィルタ" class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <button type="button" data-status-filter="all" aria-pressed="true" class="py-1.5 px-2 rounded-lg text-xs font-bold bg-white text-emerald-700 shadow-xs transition cursor-pointer">すべて</button>
+            <button type="button" data-status-filter="collected" aria-pressed="false" class="py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">獲得済み</button>
+            <button type="button" data-status-filter="uncollected" aria-pressed="false" class="py-1.5 px-2 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">未獲得</button>
+          </div>
+          <div id="active-filter-banner" class="hidden items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+            <span id="active-filter-summary" class="text-emerald-700 font-semibold leading-snug"></span>
+            <button id="clear-filters-btn" type="button" class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition cursor-pointer">条件を解除</button>
+          </div>
+        </section>
 
-        <!-- スタンプ一覧グリッド -->
-        <div id="stamp-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5">
-          <div class="col-span-full py-10 text-center text-sm font-medium text-slate-500">スタンプを読み込み中...</div>
+        <div id="badge-sync-error-slot" class="hidden"></div>
+
+        <!-- スタンプ帳ビュー（都道府県一覧 / 県内スポット / 全件 / 検索結果） -->
+        <div id="stamp-view" class="space-y-4">
+          <div class="py-10 text-center text-sm font-medium text-slate-500">バッジを読み込み中...</div>
         </div>
       </div>
     </div>
@@ -87,7 +124,12 @@
 
       <a href="badge.html" class="nav-item active">
         <span class="nav-icon">▤</span>
-        <span>スタンプ履歴</span>
+        <span>スタンプ帳</span>
+      </a>
+
+      <a href="avatar.html" class="nav-item">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
+        <span>アバター</span>
       </a>
 
       <a href="mypage.html" class="nav-item">
@@ -111,13 +153,17 @@
       <h2 id="modal-spot-name" class="text-base font-bold text-slate-900 mb-1.5"></h2>
       <p id="modal-acquire-status" class="text-xs font-semibold px-3 py-1 rounded-full mb-2"></p>
       <p id="modal-spot-desc" class="text-xs text-slate-600 leading-relaxed hidden"></p>
+      <div id="modal-quiz-history" class="modal-quiz-history" style="display: none;">
+        <h4 class="modal-quiz-history-title">クイズの振り返り</h4>
+        <div id="modal-quiz-history-body"></div>
+      </div>
     </div>
   </div>
 
   <!-- 動的処理用 JavaScript -->
   <script src="script/common/sql-utils.js?v=2"></script>
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/badge/script.js?v=6"></script>
+  <script src="script/badge/script.js?v=9"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

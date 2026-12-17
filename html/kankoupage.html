@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>観コレ 施設情報一覧</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png?v=1"/>
+  <link rel="apple-touch-icon" href="../ico/ico.png?v=1"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script src="script/badge/tailwind-config.js"></script>
+  <link rel="stylesheet" href="css/badge/style.css">
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <link rel="stylesheet" href="script/debug/debug.css?v=1">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <script src="/script/auth-guard.js?v=7"></script>
+  <style>
+    /* カテゴリ横スライド強制・スクロールバー非表示 */
+    #filter-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-width: 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    #filter-container::-webkit-scrollbar {
+      display: none;
+    }
+    #filter-container > button {
+      flex: 0 0 auto !important;
+      white-space: nowrap !important;
+    }
+    .app-spinner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid #cbd5e1;
+      border-top-color: #15803d;
+      animation: app-spin 0.8s linear infinite;
+    }
+    @keyframes app-spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  </style>
+</head>
+<body class="text-slate-800 font-sans antialiased bg-[#F8FAFC]">
+  <main id="app-shell" class="app-shell">
+
+    <!-- ヘッダー -->
+    <header class="bg-white sticky top-0 z-40 border-b border-slate-200/60 shrink-0">
+      <div class="px-5 py-2.5 flex items-center justify-between w-full">
+        <div class="flex items-center space-x-3">
+          <button type="button" onclick="history.back()" aria-label="戻る" class="p-1.5 -ml-1 text-slate-700 hover:text-slate-900 rounded-full hover:bg-slate-100 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900">観コレ 施設情報</h1>
+        </div>
+        <select class="kobe-language" aria-label="言語" data-language>
+          <option lang="ja" value="ja">日本語</option>
+          <option lang="zh-CN" value="zh-CN">简体中文</option>
+          <option lang="ko" value="ko">한국어</option>
+          <option lang="en" value="en">English</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- 上部切り替えタブ（スタンプ帳 / 施設情報） -->
+    <div class="bg-[#F8FAFC] sticky top-[53px] z-20 px-4 pt-3 pb-2">
+      <div class="bg-[#E8F3EE] p-1.5 rounded-2xl flex items-center gap-1.5 border border-[#13805B]/25 shadow-sm max-w-4xl mx-auto">
+        <button type="button" onclick="location.href='badge.html'" class="flex-1 py-2.5 text-[13px] font-bold text-[#13805B]/75 hover:text-[#13805B] hover:bg-white/60 flex items-center justify-center gap-1.5 rounded-xl transition-all duration-200">
+          <svg class="w-4 h-4 stroke-[2.5]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
+          </svg>
+          スタンプ帳
+        </button>
+        <button type="button" onclick="location.href='kankoupage.html'" class="flex-1 py-2.5 text-[13px] font-extrabold text-white bg-gradient-to-r from-[#13805B] to-[#0E6648] flex items-center justify-center gap-1.5 rounded-xl shadow-md shadow-[#13805B]/30 ring-2 ring-white transform scale-[1.02] transition-all duration-200">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"></path>
+          </svg>
+          施設情報
+        </button>
+      </div>
+    </div>
+
+    <!-- メインスクロール領域 -->
+    <div class="badge-scroll">
+      <div class="px-4 py-3 space-y-4 max-w-4xl mx-auto w-full pb-24">
+
+        <!-- サマリー＆検索バー -->
+        <section class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
+          <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+          <div class="flex items-center justify-between mb-2 relative z-10">
+            <div>
+              <span class="text-[11px] font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full inline-block mb-1">Spot Directory</span>
+              <h2 class="text-base sm:text-lg font-bold">登録スポット・観光地ガイド</h2>
+            </div>
+            <div class="text-right bg-white/15 backdrop-blur-xs px-3 py-1.5 rounded-xl">
+              <span class="text-[11px] text-white/80 block">掲載スポット</span>
+              <span class="text-base font-extrabold text-amber-300"><span id="spot-total-count">-</span> 箇所</span>
+            </div>
+          </div>
+
+          <!-- キーワード検索ボックス（オートフィル抑止対応） -->
+          <div class="relative z-10 mt-2">
+            <input
+              id="spot-search-input"
+              name="spot_filter_keyword"
+              type="search"
+              autocomplete="off"
+              autocorrect="off"
+              autocapitalize="off"
+              spellcheck="false"
+              placeholder="施設名・エリア・キーワードで検索（例：ポートタワー、動物園、夜景）"
+              class="w-full rounded-xl border-0 bg-white/95 text-slate-800 placeholder-slate-400 text-xs sm:text-sm py-2.5 pl-9 pr-3 shadow-inner focus:ring-2 focus:ring-amber-300"
+            />
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M16.65 10.5a6.15 6.15 0 11-12.3 0 6.15 6.15 0 0112.3 0z"></path>
+            </svg>
+          </div>
+        </section>
+
+        <!-- エリア別フィルタータブ（横スライド） -->
+        <div id="filter-container" class="flex items-center space-x-2 w-full min-w-0 overflow-x-auto pb-1 scrollbar-none touch-pan-x">
+          <!-- JSで自動生成 -->
+        </div>
+
+        <!-- 観光地情報カード一覧 -->
+        <div id="spot-list-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div class="col-span-full py-12 flex flex-col items-center justify-center gap-3 text-center text-sm font-medium text-slate-500">
+            <span class="app-spinner" aria-hidden="true"></span>
+            <span>観光情報を確認中...</span>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- 下部メニュー -->
+    <nav class="bottom-nav">
+      <a href="map.html" class="nav-item">
+        <span class="nav-icon">⌖</span>
+        <span>マップ</span>
+      </a>
+      <a href="badge.html" class="nav-item active">
+        <span class="nav-icon">▤</span>
+        <span>スタンプ帳</span>
+      </a>
+      <a href="avatar.html" class="nav-item">
+        <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
+        <span>アバター</span>
+      </a>
+      <a href="mypage.html" class="nav-item">
+        <span class="nav-icon">♙</span>
+        <span>マイページ</span>
+      </a>
+    </nav>
+
+  </main>
+
+  <!-- 施設詳細＆プレビューモーダル -->
+  <div id="spot-map-modal" class="fixed inset-0 z-[700] hidden items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5" role="dialog" aria-modal="true">
+    <div class="bg-white rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200 flex flex-col max-h-[90vh]">
+      <!-- モーダル上部 -->
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="modal-spot-icon" class="text-xl shrink-0"></span>
+          <div class="min-w-0">
+            <h3 id="modal-spot-title" class="text-sm sm:text-base font-extrabold text-slate-900 truncate"></h3>
+            <p id="modal-spot-area" class="text-[11px] text-slate-500"></p>
+          </div>
+        </div>
+        <button id="spot-modal-close" type="button" aria-label="閉じる" class="w-8 h-8 rounded-full bg-white hover:bg-slate-200 text-slate-600 flex items-center justify-center border border-slate-200 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- モーダル中身 -->
+      <div class="p-4 overflow-y-auto space-y-3">
+        <!-- 周辺プレビュー地図 -->
+        <div class="w-full h-56 sm:h-64 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 relative">
+          <iframe
+            id="modal-gmap-iframe"
+            title="周辺プレビュー地図"
+            class="w-full h-full border-0"
+            loading="lazy"
+            referrerpolicy="no-referrer-when-downgrade"
+          ></iframe>
+        </div>
+
+        <!-- 施設概要 -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-bold text-emerald-700">📍 スポット概要</span>
+            <span id="modal-badge-status" class="text-[11px] font-bold px-2 py-0.5 rounded-full"></span>
+          </div>
+          <p id="modal-spot-summary" class="text-xs text-slate-700 leading-relaxed">
+            情報を取得中...
+          </p>
+        </div>
+
+        <!-- アプリ内マップ画面への遷移ボタン -->
+        <div class="pt-1">
+          <a id="modal-app-map-link" href="map.html"
+             class="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#13805B] hover:bg-[#0E6648] text-white text-xs font-bold shadow-sm transition">
+            <span>📍 アプリ内マップでピンの場所を見る</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 共通スクリプト -->
+  <script src="script/debug/debug.js?v=1"></script>
+
+  <!--
+    ★ スポットAPI 同期ローダー
+    観光情報があるスポットのみを表示し、除外指定スポットは一覧に表示しません。
+    「マップで見る」遷移時に目的地ピン拡大用パラメータ（focus=1, pinScale=large, scale=1.6）を付与します。
+  -->
+  <script>
+    (function () {
+      const CACHE_VERSION = "v11_db_image_intro";
+      const EXCLUDED_SPOT_NAMES = ["ハーバーセンター", "新世界"];
+
+      const MAX_CONCURRENCY = 3;
+      let activeRequests = 0;
+      const requestQueue = [];
+
+      function enqueueTask(fn) {
+        return new Promise((resolve, reject) => {
+          const run = async () => {
+            activeRequests++;
+            try {
+              resolve(await fn());
+            } catch (e) {
+              reject(e);
+            } finally {
+              activeRequests--;
+              if (requestQueue.length > 0) {
+                const next = requestQueue.shift();
+                next();
+              }
+            }
+          };
+
+          if (activeRequests < MAX_CONCURRENCY) {
+            run();
+          } else {
+            requestQueue.push(run);
+          }
+        });
+      }
+
+      function normalizeText(str) {
+        return String(str || "")
+          .replace(/[！-～]/g, (s) => String.fromCharCode(s.charCodeAt(0) - 0xfee0))
+          .replace(/ /g, " ")
+          .replace(/[・･\s]/g, "")
+          .trim();
+      }
+
+      function isExcludedSpotName(name) {
+        const norm = normalizeText(name);
+        if (!norm) return true;
+        return EXCLUDED_SPOT_NAMES.some((ex) => {
+          const normEx = normalizeText(ex);
+          return norm === normEx || norm.includes(normEx);
+        });
+      }
+
+      function toSafeCoord(val) {
+        if (val == null || val === "") return null;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : null;
+      }
+
+      function normalizeSpotRow(obj, fallbackIndex) {
+        const id = Number(
+          obj.id ?? obj.badge_id ?? obj.spot_id ?? obj.stamp_id ?? fallbackIndex
+        );
+        const categoryId = Number(
+          obj.category_id ?? obj.categoryid ?? obj.area_id ?? obj.cat_id ?? 1
+        );
+        const name = String(
+          obj.name ?? obj.title ?? obj.spot_name ?? obj.badge_name ?? obj.place_name ?? ""
+        ).trim();
+
+        if (!name || /^\d+(\.\d+)?$/.test(name) || isExcludedSpotName(name)) return null;
+
+        const lat = toSafeCoord(obj.lat ?? obj.latitude);
+        const lng = toSafeCoord(obj.lng ?? obj.lon ?? obj.longitude);
+
+        return {
+          id: Number.isNaN(id) ? fallbackIndex : id,
+          categoryId: Number.isNaN(categoryId) ? 1 : categoryId,
+          name,
+          shortArea: String(
+            obj.short_area ?? obj.shortarea ?? obj.area ?? obj.area_name ?? obj.city ?? ""
+          ).trim(),
+          icon: String(obj.icon ?? obj.emoji ?? obj.symbol ?? "📍").trim(),
+          lat,
+          lng,
+          tags: String(obj.tags ?? obj.keywords ?? obj.tag ?? "").trim(),
+          imagePath: String(
+            obj.badge_image_path ?? obj.image_path ?? obj.imagePath ?? ""
+          ).trim(),
+          sqlDescription: String(
+            obj.description ?? obj.desc ?? obj.summary ?? obj.detail ?? obj.comment ?? ""
+          ).trim()
+        };
+      }
+
+      // スポットデータはマップ等と同じ DB 連動 API（api/spots.php）から取得する。
+      // 以前の静的ファイル badge.sql 方式は DB の追加・更新が反映されず件数・内容が
+      // 他画面と食い違ったため廃止した（Issue #243）。
+      async function syncSpotsFromApi() {
+        const res = await fetch("api/spots.php?q=", {
+          credentials: "include",
+          cache: "no-store"
+        });
+        if (!res.ok) throw new Error("spots api fetch failed: " + res.status);
+        const data = await res.json();
+        const apiSpots = Array.isArray(data?.spots) ? data.spots : [];
+
+        // カテゴリは DB の category の出現順で採番する（全スポット分がタブに出る）
+        const categories = [];
+        const categoryIdByName = new Map();
+        for (const s of apiSpots) {
+          const catName = String(s?.category || "").trim();
+          if (catName && !categoryIdByName.has(catName)) {
+            const id = categories.length + 1;
+            categoryIdByName.set(catName, id);
+            categories.push({ id, name: catName });
+          }
+        }
+
+        const stamps = [];
+        apiSpots.forEach((s, idx) => {
+          const catName = String(s?.category || "").trim();
+          const normalized = normalizeSpotRow(
+            {
+              id: s?.spot_id,
+              category_id: categoryIdByName.get(catName) || 1,
+              name: s?.name,
+              city: [s?.prefecture, s?.city].filter(Boolean).join(" "),
+              icon: "📍",
+              lat: s?.latitude,
+              lng: s?.longitude,
+              tags: s?.tags,
+              description: s?.description,
+              badge_image_path: s?.badge_image_path
+            },
+            idx + 1
+          );
+          if (normalized) stamps.push(normalized);
+        });
+
+        return { stamps, categories };
+      }
+
+      function getUnlockedIds() {
+        try {
+          const keys = ["unlockedBadges", "earnedBadges", "stamps", "kankore_badges"];
+          for (const k of keys) {
+            const raw = localStorage.getItem(k);
+            if (!raw) continue;
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) {
+              return parsed
+                .map((v) => (typeof v === "object" && v !== null ? Number(v.id) : Number(v)))
+                .filter((n) => !Number.isNaN(n));
+            }
+            if (parsed && typeof parsed === "object") {
+              return Object.keys(parsed).filter((id) => parsed[id]).map(Number);
+            }
+          }
+        } catch (_) {}
+        return [];
+      }
+
+      function hasJapaneseChar(str) {
+        return /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(String(str || ""));
+      }
+
+      function buildNameVariants(spotName) {
+        const variants = new Set();
+        const raw = String(spotName || "").trim();
+        if (!raw) return [];
+
+        const noParen = raw.replace(/（.*?）|\(.*?\)/g, "").trim();
+        const parenInner = (raw.match(/[（(]([^）)]+)[）)]/) || [])[1] || "";
+
+        [raw, noParen, normalizeText(raw), normalizeText(noParen)].forEach((v) => {
+          if (v && v.length >= 2) variants.add(v);
+        });
+
+        if (parenInner && parenInner.length >= 2) {
+          variants.add(parenInner.trim());
+        }
+
+        return Array.from(variants);
+      }
+
+      function isDisambiguationPage(page) {
+        const title = String(page?.title || "");
+        const extract = String(page?.extract || "");
+        return (
+          /曖昧さ回避|の同音異義語|の一覧$/.test(title) ||
+          /は、曖昧さ回避|曖昧さ回避のためのページ/.test(extract)
+        );
+      }
+
+      function isVerifiedSpotWikiPage(page, variants, spot, categoryName) {
+        if (!page || page.missing || !page.extract || isDisambiguationPage(page)) return false;
+
+        const title = String(page.title || "");
+        const extract = String(page.extract || "");
+
+        if (!hasJapaneseChar(title)) return false;
+        const jpCharCount = (extract.match(/[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/g) || []).length;
+        if (jpCharCount < 15) return false;
+
+        const normTitle = normalizeText(title);
+        const matchedName = variants.some((v) => {
+          const nv = normalizeText(v);
+          if (!nv || nv.length < 2) return false;
+          return normTitle === nv || normTitle.includes(nv) || nv.includes(normTitle);
+        });
+        if (!matchedName) return false;
+
+        const foreignHints = [
+          "アメリカ合衆国", "カナダ", "イギリス", "フランス", "ドイツ", "イタリア",
+          "オーストラリア", "ニュージーランド", "中国", "韓国", "台湾", "シンガポール",
+          "シアトル", "バンクーバー", "サンフランシスコ", "ニューヨーク", "ロンドン"
+        ];
+        const domesticHints = [
+          spot.shortArea,
+          categoryName,
+          "日本", "兵庫", "神戸", "大阪", "明石", "姫路", "赤穂", "西宮", "尼崎", "高砂", "淡路", "関西", "近畿", "港", "埠頭", "ビル", "施設", "公園", "神社", "寺", "タワー", "館", "駅"
+        ]
+          .filter(Boolean)
+          .flatMap((s) => s.split(/[・\s/]+/))
+          .filter((w) => w.length >= 2);
+
+        const combined = `${title} ${extract}`;
+        const hasDomesticHint = domesticHints.some((h) => combined.includes(h));
+        const hasForeignHint = foreignHints.some((fh) => extract.slice(0, 140).includes(fh));
+
+        if (hasForeignHint && !hasDomesticHint) return false;
+
+        const outsidePrefectures = [
+          "北海道", "青森県", "岩手県", "宮城県", "秋田県", "山形県", "福島県",
+          "茨城県", "栃木県", "群馬県", "埼玉県", "千葉県", "東京都", "神奈川県",
+          "新潟県", "富山県", "石川県", "福井県", "山梨県", "長野県", "岐阜県",
+          "静岡県", "愛知県", "三重県", "滋賀県", "京都府", "奈良県", "和歌山県",
+          "鳥取県", "島根県", "岡山県", "広島県", "山口県", "徳島県", "香川県",
+          "愛媛県", "高知県", "福岡県", "佐賀県", "長崎県", "熊本県", "大分県",
+          "宮崎県", "鹿児島県", "沖縄県"
+        ];
+        const hasOutsidePref = outsidePrefectures.some((pref) => extract.slice(0, 120).includes(pref));
+        if (hasOutsidePref && !hasDomesticHint) return false;
+
+        return true;
+      }
+
+      async function searchVerifiedSpotWiki(query, variants, spot, categoryName) {
+        const url =
+          `https://ja.wikipedia.org/w/api.php?action=query` +
+          `&generator=search&gsrsearch=${encodeURIComponent(query)}` +
+          `&gsrlimit=6&redirects=1` +
+          `&prop=extracts|pageimages` +
+          `&exintro=1&explaintext=1&exchars=260` +
+          `&piprop=thumbnail&pithumbsize=640` +
+          `&format=json&origin=*`;
+
+        const res = await fetch(url);
+        if (!res.ok) return null;
+        const data = await res.json();
+        const pagesObj = data?.query?.pages;
+        if (!pagesObj) return null;
+
+        const candidates = Object.values(pagesObj).filter((p) =>
+          isVerifiedSpotWikiPage(p, variants, spot, categoryName)
+        );
+        if (candidates.length === 0) return null;
+
+        candidates.sort((a, b) => {
+          const aExact = variants.some((v) => normalizeText(v) === normalizeText(a.title)) ? -1 : 0;
+          const bExact = variants.some((v) => normalizeText(v) === normalizeText(b.title)) ? -1 : 0;
+          if (aExact !== bExact) return aExact - bExact;
+          return String(a.title).length - String(b.title).length;
+        });
+
+        const best = candidates[0];
+        return {
+          hasInfo: true,
+          extract: best.extract.trim(),
+          thumbnail: best.thumbnail?.source || null
+        };
+      }
+
+      const infoCache = new Map();
+      async function fetchWebSummary(spot, categoryName = "") {
+        if (isExcludedSpotName(spot.name)) {
+          return { hasInfo: false, extract: "", thumbnail: null };
+        }
+
+        const cacheKey = `${CACHE_VERSION}_${spot.id}_${spot.name}`;
+        if (infoCache.has(cacheKey)) return infoCache.get(cacheKey);
+
+        // DBの紹介文が「（都道府県）（市区町村）の観光スポット。」という自動生成の
+        // 定型文だけの場合は、実質的な紹介文は未登録とみなし、切替前と同じ
+        // Wikipedia照合へフォールバックする。
+        const dbDescription =
+          spot.sqlDescription && !/^.{1,15}の観光スポット。$/.test(spot.sqlDescription)
+            ? spot.sqlDescription
+            : "";
+        const badgeThumbnail = spot.imagePath || null;
+
+        if (dbDescription) {
+          const dbOnly = { hasInfo: true, extract: dbDescription, thumbnail: badgeThumbnail };
+          infoCache.set(cacheKey, dbOnly);
+          return dbOnly;
+        }
+
+        const sessionKey = `kankou_spot_${CACHE_VERSION}_${spot.id}`;
+        try {
+          const saved = sessionStorage.getItem(sessionKey);
+          if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && typeof parsed.hasInfo === "boolean") {
+              infoCache.set(cacheKey, parsed);
+              return parsed;
+            }
+          }
+        } catch (_) {}
+
+        return enqueueTask(async () => {
+          if (infoCache.has(cacheKey)) return infoCache.get(cacheKey);
+
+          const variants = buildNameVariants(spot.name);
+          const primaryName = variants[0] || spot.name;
+          const areaWord = spot.shortArea || (categoryName ? categoryName.split("・")[0] : "") || "";
+
+          let result = null;
+
+          if (!result && areaWord) {
+            result = await searchVerifiedSpotWiki(
+              `${primaryName} ${areaWord}`,
+              variants,
+              spot,
+              categoryName
+            );
+          }
+
+          if (!result) {
+            result = await searchVerifiedSpotWiki(
+              primaryName,
+              variants,
+              spot,
+              categoryName
+            );
+          }
+
+          if (!result) {
+            // Wikipediaで確認できなかった場合も、DBのバッジ画像と紹介文
+            // （定型文を含む）でカード自体は表示し、一覧から落とさない。
+            result = {
+              hasInfo: true,
+              extract: spot.sqlDescription || "",
+              thumbnail: badgeThumbnail
+            };
+          } else if (!result.thumbnail && badgeThumbnail) {
+            result = { ...result, thumbnail: badgeThumbnail };
+          }
+
+          try {
+            sessionStorage.setItem(sessionKey, JSON.stringify(result));
+          } catch (_) {}
+          infoCache.set(cacheKey, result);
+          return result;
+        });
+      }
+
+      // アプリ内マップ画面（map.html）への遷移URL・埋め込みURL生成（目的地ピン拡大指定付き）
+      function buildAppMapUrls(spot) {
+        const params = new URLSearchParams();
+        if (spot.id != null) params.set("spotId", spot.id);
+        if (spot.lat != null && spot.lng != null) {
+          params.set("lat", spot.lat);
+          params.set("lng", spot.lng);
+        }
+        params.set("name", spot.name);
+        params.set("focus", "1");
+        params.set("pinScale", "large");
+        params.set("scale", "1.6");
+
+        const query = encodeURIComponent(`${spot.name} ${spot.shortArea || ""}`.trim());
+        return {
+          appMapUrl: `map.html?${params.toString()}`,
+          embedUrl:
+            spot.lat != null && spot.lng != null
+              ? `https://maps.google.com/maps?q=${encodeURIComponent(spot.name)}@${spot.lat},${spot.lng}&z=16&output=embed&hl=ja`
+              : `https://maps.google.com/maps?q=${query}&z=15&output=embed&hl=ja`
+        };
+      }
+
+      document.addEventListener("DOMContentLoaded", async () => {
+        const filterContainer = document.getElementById("filter-container");
+        const listGrid = document.getElementById("spot-list-grid");
+        const totalCountEl = document.getElementById("spot-total-count");
+        const searchInput = document.getElementById("spot-search-input");
+
+        if (searchInput) {
+          searchInput.value = "";
+          setTimeout(() => {
+            searchInput.value = "";
+          }, 100);
+        }
+
+        const modal = document.getElementById("spot-map-modal");
+        const modalClose = document.getElementById("spot-modal-close");
+        const modalIcon = document.getElementById("modal-spot-icon");
+        const modalTitle = document.getElementById("modal-spot-title");
+        const modalArea = document.getElementById("modal-spot-area");
+        const modalIframe = document.getElementById("modal-gmap-iframe");
+        const modalSummary = document.getElementById("modal-spot-summary");
+        const modalBadgeStatus = document.getElementById("modal-badge-status");
+        const modalAppMapLink = document.getElementById("modal-app-map-link");
+
+        let rawStamps;
+        let categories;
+        try {
+          ({ stamps: rawStamps, categories } = await syncSpotsFromApi());
+        } catch (err) {
+          console.error("スポットデータの読み込みに失敗しました:", err);
+          if (listGrid) {
+            listGrid.innerHTML = `
+              <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200/70">
+                <p class="text-sm font-bold text-slate-600">スポットデータを読み込めませんでした</p>
+                <p class="text-xs text-slate-400 mt-1">通信環境を確認して、再読み込みをお試しください</p>
+                <button type="button" onclick="location.reload()" class="mt-3 px-4 py-2 rounded-xl bg-[#13805B] text-white text-xs font-extrabold">再読み込み</button>
+              </div>
+            `;
+          }
+          return;
+        }
+        const unlockedIds = getUnlockedIds();
+        const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
+
+        function isTemplateDescription(desc) {
+          return !desc || /^.{1,15}の観光スポット。$/.test(desc);
+        }
+
+        function buildInitialInfo(spot, catName) {
+          const areaLabel = spot.shortArea || catName || "";
+          const fallbackExtract = areaLabel
+            ? `${areaLabel}の観光スポット。`
+            : "観光スポットです。";
+          return {
+            hasInfo: true,
+            extract: spot.sqlDescription || fallbackExtract,
+            thumbnail: spot.imagePath || null
+          };
+        }
+
+        const infoMap = new Map();
+        const stamps = [];
+        for (const spot of rawStamps) {
+          if (isExcludedSpotName(spot.name)) continue;
+          const catName = categoryNameMap.get(spot.categoryId) || "";
+          infoMap.set(spot.id, buildInitialInfo(spot, catName));
+          stamps.push(spot);
+        }
+
+        let activeCategoryId = 0;
+        let searchKeyword = "";
+
+        if (totalCountEl) totalCountEl.textContent = stamps.length;
+
+        async function openSpotModal(spot) {
+          const urls = buildAppMapUrls(spot);
+          const isUnlocked = unlockedIds.includes(spot.id);
+          const catName = categoryNameMap.get(spot.categoryId) || "";
+
+          modalIcon.textContent = spot.icon || "📍";
+          modalTitle.textContent = spot.name;
+          modalArea.textContent = [catName, spot.shortArea].filter(Boolean).join(" / ");
+          modalIframe.src = urls.embedUrl;
+          if (modalAppMapLink) modalAppMapLink.href = urls.appMapUrl;
+
+          if (isUnlocked) {
+            modalBadgeStatus.textContent = "✅ バッジ獲得済み";
+            modalBadgeStatus.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+          } else {
+            modalBadgeStatus.textContent = "🔒 未獲得スポット";
+            modalBadgeStatus.className = "text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800";
+          }
+
+          modalSummary.textContent = "施設情報を読み込み中...";
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+
+          const webInfo = infoMap.get(spot.id) || (await fetchWebSummary(spot, catName));
+          modalSummary.textContent = webInfo.extract;
+        }
+
+        function closeSpotModal() {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+          modalIframe.src = "about:blank";
+          if (modalAppMapLink) {
+            modalAppMapLink.href = "map.html";
+          }
+        }
+        modalClose.addEventListener("click", closeSpotModal);
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) closeSpotModal();
+        });
+
+        function renderCategoryTabs() {
+          if (!filterContainer) return;
+          filterContainer.innerHTML = "";
+
+          const usedCatIds = new Set(stamps.map((s) => s.categoryId));
+          const displayCategories = [
+            { id: 0, name: `すべて (${stamps.length})` },
+            ...categories.filter((c) => usedCatIds.has(c.id))
+          ];
+
+          displayCategories.forEach((cat) => {
+            const isActive = cat.id === activeCategoryId;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = cat.name;
+            btn.className = isActive
+              ? "shrink-0 whitespace-nowrap px-4 py-2 text-[13px] font-extrabold text-white bg-gradient-to-r from-[#13805B] to-[#0E6648] rounded-xl shadow-md transition-all"
+              : "shrink-0 whitespace-nowrap px-4 py-2 text-[13px] font-bold text-slate-600 bg-white border border-slate-200/80 hover:bg-emerald-50/60 hover:text-[#13805B] rounded-xl transition-all";
+
+            btn.addEventListener("click", () => {
+              activeCategoryId = cat.id;
+              renderCategoryTabs();
+              renderSpotCards();
+              btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+            });
+
+            filterContainer.appendChild(btn);
+          });
+        }
+
+        function renderSpotCards() {
+          if (!listGrid) return;
+
+          const kw = searchKeyword.trim().toLowerCase();
+          const filtered = stamps.filter((spot) => {
+            if (isExcludedSpotName(spot.name)) return false;
+            const webInfo = infoMap.get(spot.id);
+            if (!webInfo || !webInfo.hasInfo || !webInfo.extract) return false;
+
+            const matchCat = activeCategoryId === 0 || spot.categoryId === activeCategoryId;
+            if (!matchCat) return false;
+            if (!kw) return true;
+            const catName = categoryNameMap.get(spot.categoryId) || "";
+            const haystack = `${spot.name} ${spot.shortArea} ${spot.tags || ""} ${catName} ${webInfo.extract}`.toLowerCase();
+            return haystack.includes(kw);
+          });
+
+          if (filtered.length === 0) {
+            listGrid.innerHTML = `
+              <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200/70">
+                <p class="text-sm font-bold text-slate-600">表示できる観光スポット情報がありません</p>
+                <p class="text-xs text-slate-400 mt-1">別のエリアタブやキーワードでお試しください</p>
+              </div>
+            `;
+            return;
+          }
+
+          listGrid.innerHTML = "";
+
+          filtered.forEach((spot) => {
+            const isUnlocked = unlockedIds.includes(spot.id);
+            const urls = buildAppMapUrls(spot);
+            const catName = categoryNameMap.get(spot.categoryId) || spot.shortArea;
+            const badgeAreaLabel = [catName, spot.shortArea]
+              .filter(Boolean)
+              .filter((v, i, arr) => arr.indexOf(v) === i)
+              .join("・");
+            const webInfo = infoMap.get(spot.id);
+
+            const card = document.createElement("article");
+            card.dataset.spotId = spot.id;
+            card.className =
+              "bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-md transition overflow-hidden flex flex-col justify-between";
+
+            const thumbHtml = webInfo.thumbnail
+              ? `<img src="${webInfo.thumbnail}" alt="${spot.name}" class="w-full h-full object-cover" loading="lazy" onerror="this.remove()" />`
+              : `<span class="text-4xl select-none">${spot.icon || "📍"}</span>`;
+
+            card.innerHTML = `
+              <div>
+                <!-- 上部ビジュアル＆ステータス -->
+                <div class="relative h-32 bg-gradient-to-br from-emerald-50 to-teal-100 flex items-center justify-center overflow-hidden spot-thumb-box">
+                  ${thumbHtml}
+                  <span class="absolute top-2.5 left-2.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-white/90 text-slate-700 shadow-xs">
+                    ${badgeAreaLabel}
+                  </span>
+                  <span class="absolute top-2.5 right-2.5 text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                    isUnlocked
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-800/75 text-white"
+                  }">
+                    ${isUnlocked ? "✅ 獲得済" : "未獲得"}
+                  </span>
+                </div>
+
+                <!-- 施設名・説明文・タグ -->
+                <div class="p-3.5">
+                  <h3 class="text-base font-extrabold text-slate-900 leading-snug mb-1.5">
+                    ${spot.icon} ${spot.name}
+                  </h3>
+                  <p class="spot-desc text-xs text-slate-600 leading-relaxed line-clamp-3 mb-2.5">
+                    ${webInfo.extract}
+                  </p>
+                  <div class="flex flex-wrap gap-1">
+                    ${(spot.tags || "")
+                      .split(/\s+/)
+                      .filter(Boolean)
+                      .slice(0, 3)
+                      .map(
+                        (tag) =>
+                          `<span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">#${tag}</span>`
+                      )
+                      .join("")}
+                  </div>
+                </div>
+              </div>
+
+              <!-- 下部アクション（詳細モーダル / アプリ内マップへ遷移） -->
+              <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 flex items-center gap-2">
+                <button type="button"
+                  class="btn-open-gmap flex-1 py-2 px-2.5 rounded-xl bg-[#E8F3EE] hover:bg-[#d5ebe1] text-[#13805B] text-xs font-extrabold transition flex items-center justify-center gap-1">
+                  <span>ℹ️ 詳細</span>
+                </button>
+                <a href="${urls.appMapUrl}"
+                   class="flex-1 py-2 px-2.5 rounded-xl bg-[#13805B] hover:bg-[#0E6648] text-white text-xs font-extrabold text-center shadow-xs transition">
+                  📍 マップで見る
+                </a>
+              </div>
+            `;
+
+            card.querySelector(".btn-open-gmap").addEventListener("click", () => {
+              openSpotModal(spot);
+            });
+
+            listGrid.appendChild(card);
+          });
+        }
+
+        if (filterContainer) {
+          filterContainer.addEventListener(
+            "wheel",
+            (e) => {
+              if (e.deltaY !== 0) {
+                e.preventDefault();
+                filterContainer.scrollLeft += e.deltaY;
+              }
+            },
+            { passive: false }
+          );
+        }
+
+        if (searchInput) {
+          searchInput.addEventListener("input", (e) => {
+            searchKeyword = e.target.value;
+            renderSpotCards();
+          });
+        }
+
+        function updateSpotCardDom(spot, info) {
+          if (!listGrid || !info) return;
+          const spotIdSelector =
+            typeof CSS !== "undefined" && typeof CSS.escape === "function"
+              ? CSS.escape(String(spot.id))
+              : String(spot.id);
+          const card = listGrid.querySelector(`article[data-spot-id="${spotIdSelector}"]`);
+          if (!card) return;
+
+          const descEl = card.querySelector(".spot-desc");
+          if (descEl && info.extract && descEl.textContent.trim() !== info.extract) {
+            descEl.textContent = info.extract;
+          }
+
+          if (info.thumbnail) {
+            const thumbBox = card.querySelector(".spot-thumb-box");
+            if (thumbBox) {
+              const existingImg = thumbBox.querySelector("img");
+              if (existingImg) {
+                if (existingImg.getAttribute("src") !== info.thumbnail) {
+                  existingImg.src = info.thumbnail;
+                }
+              } else {
+                const placeholder = thumbBox.querySelector("span.text-4xl");
+                if (placeholder) placeholder.remove();
+                const img = document.createElement("img");
+                img.src = info.thumbnail;
+                img.alt = spot.name;
+                img.className = "w-full h-full object-cover";
+                img.loading = "lazy";
+                img.onerror = function () {
+                  this.remove();
+                };
+                thumbBox.insertBefore(img, thumbBox.firstChild);
+              }
+            }
+          }
+        }
+
+        const spotsToEnrich = stamps.filter((spot) => isTemplateDescription(spot.sqlDescription));
+
+        function startBackgroundEnrichment() {
+          if (spotsToEnrich.length === 0) return;
+
+          const ENRICH_CONCURRENCY = 4;
+          let nextIndex = 0;
+
+          async function worker() {
+            while (nextIndex < spotsToEnrich.length) {
+              const spot = spotsToEnrich[nextIndex++];
+              const catName = categoryNameMap.get(spot.categoryId) || "";
+              try {
+                const fetched = await fetchWebSummary(spot, catName);
+                if (!fetched || !fetched.hasInfo) continue;
+
+                const prev = infoMap.get(spot.id);
+                const updated = {
+                  hasInfo: true,
+                  extract: fetched.extract || (prev && prev.extract) || "",
+                  thumbnail: fetched.thumbnail || (prev && prev.thumbnail) || null
+                };
+                infoMap.set(spot.id, updated);
+                updateSpotCardDom(spot, updated);
+              } catch (err) {
+                console.warn("観光情報の遅延取得に失敗しました:", spot.name, err);
+              }
+            }
+          }
+
+          const workerCount = Math.min(ENRICH_CONCURRENCY, spotsToEnrich.length);
+          for (let i = 0; i < workerCount; i++) {
+            worker();
+          }
+        }
+
+        renderCategoryTabs();
+        renderSpotCards();
+
+        if (typeof window.requestIdleCallback === "function") {
+          window.requestIdleCallback(() => startBackgroundEnrichment());
+        } else {
+          setTimeout(startBackgroundEnrichment, 0);
+        }
+      });
+    })();
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        try {
+          navigator.serviceWorker.register('/sw.js').catch(function (err) {
+            console.warn('ServiceWorker registration failed:', err);
+          });
+        } catch (err) {
+          console.warn('ServiceWorker registration error:', err);
+        }
+      });
+    }
+  </script>
+</body>
+</html>

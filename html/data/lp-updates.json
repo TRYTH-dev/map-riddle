@@ -24,7 +24,6 @@
     }
   },
   "meta": {
-    "spotCount": 39,
     "provider": {
       "ja": "観光地コレクション運営事務局",
       "en": "Landmark Collection Team",
@@ -40,6 +39,60 @@
   },
   "updates": [
     {
+      "version": "2.0",
+      "date": {
+        "ja": "2026年12月17日",
+        "en": "Dec 17, 2026",
+        "zh-CN": "2026年12月17日",
+        "ko": "2026년 12월 17일"
+      },
+      "isNew": true,
+      "summary": {
+        "ja": "全国のスポットが157件に増えました。全国版への改修に加え、レベルやコインが貯まるやり込み要素、3Dマップ、アバターの着せ替えなどが加わりました。",
+        "en": "Spots across Japan have grown to 157. Along with the nationwide update, we added progression features with XP, levels and coins, a 3D map, and avatar customization.",
+        "zh-CN": "全国景点已增至157处。除全国版改版外，还新增了经验值、等级与金币等养成要素、3D地图和头像换装功能。",
+        "ko": "전국 명소가 157곳으로 늘었습니다. 전국판 개편과 함께 XP·레벨·코인을 모으는 육성 요소, 3D 지도, 아바타 꾸미기를 추가했습니다."
+      },
+      "highlights": [
+        {
+          "ja": "スポットが39件から157件へ拡大しました",
+          "en": "Spots expanded from 39 to 157",
+          "zh-CN": "景点从39处扩大到157处",
+          "ko": "명소가 39곳에서 157곳으로 확대되었습니다"
+        },
+        {
+          "ja": "スタンプ帳が地方・都道府県ごとに探せるようになり、マイページで都道府県別の進捗が見られます",
+          "en": "Browse the stamp book by region and prefecture, and check per-prefecture progress on My Page",
+          "zh-CN": "印章册可按地区和都道府县查找，我的页面可查看各都道府县的进度",
+          "ko": "스탬프북을 지역·도도부현별로 찾을 수 있고, 마이페이지에서 도도부현별 진행 상황을 확인할 수 있습니다"
+        },
+        {
+          "ja": "やり込み要素を追加しました（XP・レベル・コイン、アイテム、ガチャ）",
+          "en": "Added progression features: XP, levels, coins, items, and gacha",
+          "zh-CN": "新增养成要素（经验值、等级、金币、道具、抽卡）",
+          "ko": "육성 요소를 추가했습니다 (XP·레벨·코인, 아이템, 가챠)"
+        },
+        {
+          "ja": "マップの3D表示への切り替えとルート検索に対応しました",
+          "en": "Added a 3D map view toggle and route search",
+          "zh-CN": "地图支持切换3D显示和路线搜索",
+          "ko": "지도 3D 표시 전환과 경로 검색을 지원합니다"
+        },
+        {
+          "ja": "アバターの着せ替えと専用のアバタータブを追加しました",
+          "en": "Added avatar customization and a dedicated avatar tab",
+          "zh-CN": "新增头像换装和专用的头像标签页",
+          "ko": "아바타 꾸미기와 전용 아바타 탭을 추가했습니다"
+        },
+        {
+          "ja": "軽微な修正と改善を行いました",
+          "en": "Minor fixes and improvements",
+          "zh-CN": "进行了细节修正与改善",
+          "ko": "사소한 수정과 개선을 했습니다"
+        }
+      ]
+    },
+    {
       "version": "1.1",
       "date": {
         "ja": "2026年12月10日",
@@ -47,7 +100,7 @@
         "zh-CN": "2026年12月10日",
         "ko": "2026년 12월 10일"
       },
-      "isNew": true,
+      "isNew": false,
       "summary": {
         "ja": "ログイン画面をリニューアルし、更新情報やメンテナンスのお知らせを配信できるようになりました。",
         "en": "Redesigned the login screen with dynamic release notes and announcements.",
@@ -85,7 +138,7 @@
       },
       "isNew": false,
       "summary": {
-        "ja": "観コレ（観光地コレクション）を公開しました。神戸市内39スポットの観光地クイズとスタンプ収集が楽しめます。",
+        "ja": "観コレ（観光地コレクション）を公開しました。神戸市内39スポットの観光地クイズとバッジ収集が楽しめます。",
         "en": "Released Landmark Collection featuring sightseeing quizzes and stamp collection across 39 Kobe spots.",
         "zh-CN": "正式上线観コレ（観光地コレクション），畅玩神户市内39个景点的观光问答与印章收集。",
         "ko": "観コレ(観光地コレクション)을 공개했습니다. 고베 시내 39개 명소의 관광 퀴즈와 스탬프 수집을 즐길 수 있습니다."
@@ -98,7 +151,7 @@
           "ko": "고베 시내 39개 명소 지도 및 반경 50m GPS 체크인 지원"
         },
         {
-          "ja": "利用規約・プライバシーポリシーページおよびスタンプ詳細表示を追加",
+          "ja": "利用規約・プライバシーポリシーページおよびバッジ詳細表示を追加",
           "en": "Added Terms of Use, Privacy Policy, and stamp detail modal",
           "zh-CN": "新增使用条款、隐私政策页面及印章详情弹窗",
           "ko": "이용약관·개인정보 처리방침 페이지 및 스탬프 상세 보기를 추가했습니다"

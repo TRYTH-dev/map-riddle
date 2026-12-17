@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v4';
+const CACHE_NAME = 'map-riddle-v8';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -97,7 +97,51 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // それ以外の同一オリジン GET（CSS・JS・画像・SQL等）は cache-first
+  // JS・CSS は network-first（デプロイした更新を既存ブラウザへ確実に届けるため。
+  // オフライン時のみキャッシュへフォールバックする）
+  // ※ CSS を cache-first にしていたため、インストール済み PWA に CSS 修正が
+  //    届かない問題があった（Issue #176）。CSS も network-first に統一する。
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = await caches.match(req);
+          if (cached) return cached;
+          throw new Error('Network unavailable and script not cached');
+        })
+    );
+    return;
+  }
+
+  // LPプレビュー画像（/indexdata/）は network-first（差し替えを既存ブラウザへ
+  // 確実に届けるため。オフライン時のみキャッシュへフォールバックする）
+  if (url.pathname.startsWith('/indexdata/')) {
+    event.respondWith(
+      fetch(req, { cache: 'no-cache' })
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+          }
+          return res;
+        })
+        .catch(async () => {
+          const cached = (await caches.match(req)) || (await caches.match(url.pathname));
+          if (cached) return cached;
+          throw new Error('Network unavailable and image not cached');
+        })
+    );
+    return;
+  }
+
+  // それ以外の同一オリジン GET（画像・SQL等）は cache-first
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

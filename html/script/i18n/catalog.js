@@ -6,9 +6,9 @@ window.KobeMessages = {
   "Sign in"
  ],
  "観光客サイトログインへ": [
-  "登录神户观光平台",
-  "고베 관광 서비스 로그인",
-  "Sign in to explore Kobe"
+  "登录观光平台",
+  "관광 서비스 로그인",
+  "Sign in to explore landmarks"
  ],
  "Googleアカウントで安全にログインしてください": [
   "请使用 Google 账号安全登录",
@@ -58,7 +58,7 @@ window.KobeMessages = {
  "観光クイズマップ": [
   "观光答题地图",
   "관광 퀴즈 지도",
-  "Kobe Quiz Map"
+  "Sightseeing Quiz Map"
  ],
  "画面位置・サイズを調整": [
   "调整界面位置和大小",
@@ -155,25 +155,20 @@ window.KobeMessages = {
   "지도",
   "Map"
  ],
- "スタンプ履歴": [
-  "徽章记录",
-  "스탬프 기록",
-  "Stamp collection"
- ],
  "マイページ": [
   "个人中心",
   "마이페이지",
   "My profile"
  ],
- "神戸市観光スタンプ帳": [
-  "神户观光徽章册",
-  "고베 관광 스탬프북",
-  "Kobe Stamp Book"
+ "観コレ スタンプ帳": [
+  "观光印章册",
+  "관광 스탬프북",
+  "Landmark Collection Stamp Book"
  ],
- "KOBE COLLECTION": [
-  "神户集章册",
-  "고베 컬렉션",
-  "KOBE COLLECTION"
+ "Landmark Collection": [
+  "地标收藏",
+  "랜드마크 컬렉션",
+  "Landmark Collection"
  ],
  "戻る": [
   "返回",
@@ -435,10 +430,10 @@ window.KobeMessages = {
   "획득 완료",
   "Collected"
  ],
- "🎉 神戸完全制覇達成！": [
-  "🎉 已集齐所有神户徽章！",
-  "🎉 고베의 모든 배지를 모았어요!",
-  "🎉 You’ve collected every Kobe badge!"
+ "🎉 全国完全制覇達成！": [
+  "🎉 已集齐日本全国的徽章！",
+  "🎉 전국의 모든 배지를 모았어요!",
+  "🎉 You’ve collected every badge across Japan!"
  ],
  "未獲得": [
   "未获得",
@@ -3415,11 +3410,6 @@ window.KobeMessages = {
   "쇼핑",
   "Shopping"
  ],
- "神戸観光エリア": [
-  "神户观光区域",
-  "고베 관광 지역",
-  "Kobe Sightseeing Area"
- ],
  "観光地コレクション": [
   "観光地コレクション",
   "観光地コレクション",
@@ -3550,10 +3540,10 @@ window.KobeMessages = {
   "観コレ 앱 아이콘",
   "Landmark Collection app icon"
  ],
- "神戸の観光地クイズ＆スタンプ収集": [
-  "神户观光地问答与印章收集",
-  "고베 관광지 퀴즈 & 스탬프 수집",
-  "Kobe Sightseeing Quiz & Stamp Collection"
+ "全国の観光地クイズ＆バッジ収集": [
+  "全国观光地问答与印章收集",
+  "전국 관광지 퀴즈 & 스탬프 수집",
+  "Sightseeing Quiz & Stamp Collection across Japan"
  ],
  "ホーム画面に追加": [
   "添加到主屏幕",
@@ -3619,11 +3609,6 @@ window.KobeMessages = {
   "预览",
   "미리보기",
   "Preview"
- ],
- "神戸市内 39スポット": [
-  "神户市内 39个景点",
-  "고베 시내 39개 명소",
-  "39 Spots in Kobe"
  ],
  "現在地から 32m・挑戦可能": [
   "距当前位置 32m・可挑战",
@@ -3750,11 +3735,6 @@ window.KobeMessages = {
   "설명",
   "Description"
  ],
- "神戸の街を巡って、観光地クイズとスタンプを集めよう。マップで神戸の名所を探し、現地に近づいてクイズに挑戦。全問正解するとスポットごとのオリジナルバッジがスタンプ帳に記録されます。": [
-  "漫步神户街头，挑战观光问答并收集印章吧！在地图上寻找神户名胜，靠近现场即可挑战问答。全部答对后，各景点的专属徽章将记录在你的印章册中。",
-  "고베 거리를 누비며 관광지 퀴즈와 스탬프를 모아보세요. 지도에서 고베 명소를 찾고 현장에 다가가 퀴즈에 도전하면, 전 문항 정답 시 명소별 오리지널 배지가 스탬프북에 기록됩니다.",
-  "Explore Kobe, answer sightseeing quizzes, and collect stamps. Find landmarks on the map, walk within range to unlock the quiz, and answer every question correctly to earn each spot's original badge."
- ],
  "GPSチェックイン": [
   "GPS 签到",
   "GPS 체크인",
@@ -3780,7 +3760,7 @@ window.KobeMessages = {
   "배지 수집",
   "Badge Collection"
  ],
- "全問正解で獲得したスタンプをエリア別にコレクションできます": [
+ "全問正解で獲得したバッジをエリア別にコレクションできます": [
   "将全对获得的印章按区域分类收藏",
   "모두 정답으로 획득한 스탬프를 구역별로 수집할 수 있습니다",
   "Organize earned stamps by Kobe sightseeing area"
@@ -3834,11 +3814,6 @@ window.KobeMessages = {
   "支持区域",
   "지원 지역",
   "Coverage Area"
- ],
- "神戸市内 観光スポット39箇所": [
-  "神户市内 观光景点 39 处",
-  "고베 시내 관광 명소 39곳",
-  "39 sightseeing spots in Kobe"
  ],
  "ブラウザからホーム画面へ追加すると、アプリのようにフルスクリーンですばやく起動できます。": [
   "从浏览器添加到主屏幕后，即可像原生应用一样全屏快速启动。",
@@ -4060,7 +4035,7 @@ window.KobeMessages = {
   "기타 당 운영이 부적절하다고 판단하는 행위",
   "Any other acts that the Operator deems inappropriate"
  ],
- "本サービスに含まれるクイズ問題、解説文、スタンプ・バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。": [
+ "本サービスに含まれるクイズ問題、解説文、バッジ画像、プログラム、UIデザイン等に関する著作権その他の知的財産権は、当運営または正当な権利を有する第三者に帰属します。": [
   "本服务中包含的问答题库、解说文本、印章及徽章图像、程序、UI设计等相关的著作权及其他知识产权，均归属于本运营方或拥有合法权利的第三方。",
   "본 서비스에 포함된 퀴즈 문제, 해설문, 스탬프·배지 이미지, 프로그램, UI 디자인 등에 관한 저작권 및 기타 지식재산권은 당 운영 또는 정당한 권리를 가진 제3자에게 귀속됩니다.",
   "Copyrights and other intellectual property rights in quiz questions, explanations, stamp/badge images, programs, and UI designs included in the Service belong to the Operator or rightful third-party owners."
@@ -4225,7 +4200,7 @@ window.KobeMessages = {
   "（3）서비스 이용 이력 및 설정 정보",
   "(3) Service Usage History and Settings Information"
  ],
- "クイズの解答履歴、正誤・スコア、獲得したスタンプ・バッジ情報、画面レイアウト設定、選択された表示言語、およびアクセス日時・IPアドレス等の技術的ログを取得します。": [
+ "クイズの解答履歴、正誤・スコア、獲得したバッジ情報、画面レイアウト設定、選択された表示言語、およびアクセス日時・IPアドレス等の技術的ログを取得します。": [
   "将获取问答作答记录、正误与得分、已获得的印章及徽章信息、界面布局设置、所选显示语言，以及访问时间、IP 地址等技术日志。",
   "퀴즈 풀이 이력, 정오·점수, 획득한 스탬프·배지 정보, 화면 레이아웃 설정, 선택한 표시 언어 및 접속 일시·IP 주소 등의 기술 로그를 수집합니다.",
   "We collect quiz answer history, correctness and scores, earned stamp and badge information, screen layout settings, selected display language, and technical logs such as access timestamps and IP addresses."
@@ -4295,7 +4270,7 @@ window.KobeMessages = {
   "로컬 스토리지(localStorage):",
   "Local storage (localStorage):"
  ],
- "画面レイアウト調整値（検索バーの位置・余白・サイズ）、表示言語設定、スタンプ・バッジ表示データ等を端末内に保持するために使用します。": [
+ "画面レイアウト調整値（検索バーの位置・余白・サイズ）、表示言語設定、バッジ表示データ等を端末内に保持するために使用します。": [
   "用于在设备内保存界面布局调整值（搜索栏位置、边距、大小）、显示语言设置、印章与徽章显示数据等。",
   "화면 레이아웃 설정값(검색창 위치·여백·크기), 표시 언어 설정, 스탬프·배지 표시 데이터 등을 기기 내에 저장하기 위해 사용합니다.",
   "Used to store screen layout adjustments (search bar position, margins, and size), display language settings, stamp/badge display data, and similar items on your device."

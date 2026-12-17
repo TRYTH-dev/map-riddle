@@ -1,3 +1,10 @@
+function formatDistanceM(meters) {
+  if (meters >= 1000) {
+    return `${(meters / 1000).toFixed(1)}km`;
+  }
+  return `${meters.toFixed(1)}m`;
+}
+
 // =====================================
 // 0. 画面レイアウト位置・サイズ調整機能 & ヘッダー制御
 // =====================================
@@ -200,7 +207,7 @@ async function initAdminRadiusToggle() {
       isRadius50mEnabled = initialEnabled;
       updateRadiusStatusLabel(initialEnabled);
       syncRadiusCircleVisibility(initialEnabled);
-      refreshKobeSpotPopups(currentUserPos);
+      refreshSpotPopups(currentUserPos);
       updateChallengeableSpotDock();
       loadPlaces(false);
 
@@ -211,7 +218,7 @@ async function initAdminRadiusToggle() {
         updateRadiusStatusLabel(enabled);
         syncRadiusCircleVisibility(enabled);
 
-        refreshKobeSpotPopups(currentUserPos);
+        refreshSpotPopups(currentUserPos);
         loadPlaces(false);
       });
     } else {
@@ -232,6 +239,8 @@ const map = L.map("map", {
   zoomControl: false
 }).setView([34.7025, 135.1955], 15);
 
+map.attributionControl.setPosition("bottomleft");
+
 applyLayoutPrefs();
 
 setTimeout(() => {
@@ -245,16 +254,129 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
     'OpenStreetMap 貢献者</a>'
 }).addTo(map);
 
-L.control.zoom({
-  zoomInTitle: "拡大",
-  zoomOutTitle: "縮小",
-  position: "bottomright"
-}).addTo(map);
-
 // =====================================
 // 距離判定・ポップアップ生成の共通ヘルパー
 // =====================================
 const DEFAULT_ALLOWED_RADIUS_M = 50;
+
+// =====================================
+// アイテム所持・有効効果の状態管理
+// =====================================
+const mapItemState = {
+  loggedIn: false,
+  quantities: {},
+  radiusExpandEffects: new Map(),
+  peekEffects: new Map()
+};
+
+function formatItemRemainingMinutes(remainingSec) {
+  return Math.max(1, Math.ceil(Math.max(0, Number(remainingSec || 0)) / 60));
+}
+
+function getActiveRadiusExpandEffect(spotId) {
+  const numId = Number(spotId);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const eff = mapItemState.radiusExpandEffects.get(numId);
+  if (!eff) return null;
+  const remainingSec = Math.floor((eff.expiresAtMs - Date.now()) / 1000);
+  if (remainingSec <= 0) {
+    mapItemState.radiusExpandEffects.delete(numId);
+    return null;
+  }
+  return {
+    radius_m: Number(eff.radius_m) || 200,
+    expires_at: eff.expires_at,
+    remaining_sec: remainingSec
+  };
+}
+
+function getActivePeekEffect(spotId) {
+  const numId = Number(spotId);
+  if (!Number.isFinite(numId) || numId <= 0) return null;
+  const eff = mapItemState.peekEffects.get(numId);
+  if (!eff) return null;
+  const remainingSec = Math.floor((eff.expiresAtMs - Date.now()) / 1000);
+  if (remainingSec <= 0) {
+    mapItemState.peekEffects.delete(numId);
+    return null;
+  }
+  return {
+    expires_at: eff.expires_at,
+    remaining_sec: remainingSec
+  };
+}
+
+function resetMapItemState() {
+  mapItemState.loggedIn = false;
+  mapItemState.quantities = {};
+  mapItemState.radiusExpandEffects.clear();
+  mapItemState.peekEffects.clear();
+}
+
+async function loadMapItemState() {
+  try {
+    const res = await fetch("api/items/list.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!res.ok) {
+      resetMapItemState();
+      refreshSpotPopups(currentUserPos);
+      return;
+    }
+    const data = await res.json().catch(() => null);
+    if (!data || data.status !== "success" || !data.logged_in) {
+      resetMapItemState();
+      refreshSpotPopups(currentUserPos);
+      return;
+    }
+
+    mapItemState.loggedIn = true;
+    const nextQuantities = {};
+    if (Array.isArray(data.items)) {
+      data.items.forEach((item) => {
+        if (item && typeof item.code === "string") {
+          nextQuantities[item.code] = Math.max(0, Number(item.quantity || 0));
+        }
+      });
+    }
+    mapItemState.quantities = nextQuantities;
+
+    mapItemState.radiusExpandEffects.clear();
+    mapItemState.peekEffects.clear();
+    const nowMs = Date.now();
+    if (Array.isArray(data.active_effects)) {
+      data.active_effects.forEach((ef) => {
+        const spotIdNum = ef?.spot_id !== null && ef?.spot_id !== undefined ? Number(ef.spot_id) : NaN;
+        const remainingSec = Math.max(0, Number(ef?.remaining_sec || 0));
+        if (!Number.isFinite(spotIdNum) || spotIdNum <= 0 || remainingSec <= 0) return;
+
+        const expiresAtMs = nowMs + remainingSec * 1000;
+        if (ef.effect_type === "radius_expand") {
+          const radiusM = Number(ef?.effect_params?.radius_m) || 200;
+          mapItemState.radiusExpandEffects.set(spotIdNum, {
+            radius_m: radiusM,
+            expires_at: ef.expires_at || "",
+            remaining_sec: remainingSec,
+            expiresAtMs
+          });
+        } else if (ef.effect_type === "peek") {
+          mapItemState.peekEffects.set(spotIdNum, {
+            expires_at: ef.expires_at || "",
+            remaining_sec: remainingSec,
+            expiresAtMs
+          });
+        }
+      });
+    }
+
+    refreshSpotPopups(currentUserPos);
+  } catch (err) {
+    console.warn("アイテム状態取得スキップ:", err);
+    resetMapItemState();
+    refreshSpotPopups(currentUserPos);
+  }
+}
 
 function localizeSpotName(name) {
   if (!name) return "";
@@ -267,6 +389,527 @@ function getDistanceMeters(lat1, lng1, lat2, lng2) {
   return map.distance([lat1, lng1], [lat2, lng2]);
 }
 
+// =====================================
+// ルート検索（GPSがON＝現在地を取得できている場合のみ）
+// - スポットのポップアップに「現在地からルート検索」ボタンを追加する
+// - GPSがOFF／未許可の間はボタンを無効化し、現在地が取れた時点で有効化する
+// - 検索で施設がヒットしたら自動でルートを引き、Googleマップのように
+//   ルート上へ「徒歩○分 ・ 自転車○分」の時間ラベルを表示する
+// - ルート取得には OpenStreetMap 系の OSRM ルーティングサーバーを使う
+//   （本番でアクセス数が多い場合は ROUTE_PROFILES のURLを自前サーバー等に差し替える）
+// =====================================
+const ROUTE_PROFILES = {
+  foot: {
+    label: "徒歩",
+    url: "https://routing.openstreetmap.de/routed-foot/route/v1/driving"
+  },
+  bike: {
+    label: "自転車",
+    url: "https://routing.openstreetmap.de/routed-bike/route/v1/driving"
+  },
+  car: {
+    label: "車",
+    url: "https://routing.openstreetmap.de/routed-car/route/v1/driving"
+  }
+};
+
+let activeRoute = null; // { destination, profile, geojson, distanceM, durationSec, origin, fetchedAt }
+let routeLayerGroup = null;
+let routePanelEl = null;
+let routeAbortController = null;
+let routeSearchInProgress = false;
+let gpsRouteUnavailable = false; // 直近の現在地取得が失敗しているか
+const routeSearchButtons = new Set();
+
+// GPSがONで、現在地が使える状態かどうか
+// （ブラウザからは端末のGPSスイッチ自体は読めないため、
+//   「現在地を取得できていて、直近の取得エラーがない」ことをONとみなす）
+function isGpsOnForRoute() {
+  return Boolean(
+    currentUserPos &&
+    Number.isFinite(currentUserPos.lat) &&
+    Number.isFinite(currentUserPos.lng) &&
+    !gpsStatusMessage &&
+    !gpsPermissionDenied &&
+    !gpsRouteUnavailable
+  );
+}
+
+function formatRouteDuration(durationSec) {
+  const totalMinutes = Math.max(1, Math.round(durationSec / 60));
+  if (totalMinutes < 60) return `約${totalMinutes}分`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `約${hours}時間` : `約${hours}時間${minutes}分`;
+}
+
+// ルート上のラベルや移動手段ボタン用の短い表記（例: 21分 / 1時間5分）
+function formatRouteDurationShort(durationSec) {
+  const totalMinutes = Math.max(1, Math.round(durationSec / 60));
+  if (totalMinutes < 60) return `${totalMinutes}分`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? `${hours}時間` : `${hours}時間${minutes}分`;
+}
+
+function updateRouteSearchButtons() {
+  const gpsOn = isGpsOnForRoute();
+  routeSearchButtons.forEach((button) => {
+    button.disabled = !gpsOn;
+    button.textContent = gpsOn
+      ? "現在地からルート検索"
+      : "GPSをONにするとルート検索できます";
+    button.style.background = gpsOn ? "#ffffff" : "#f1f5f9";
+    button.style.color = gpsOn ? "#2563eb" : "#94a3b8";
+    button.style.borderColor = gpsOn ? "#2563eb" : "#cbd5e1";
+    button.style.cursor = gpsOn ? "pointer" : "not-allowed";
+  });
+}
+
+function createRouteSearchButton({ name, lat, lng }) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.style.width = "100%";
+  button.style.padding = "6px 10px";
+  button.style.marginBottom = "8px";
+  button.style.borderRadius = "6px";
+  button.style.border = "1px solid #2563eb";
+  button.style.fontWeight = "bold";
+
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
+    // 押した時点でもGPSの状態を再確認する（表示後にOFFになった場合に備える）
+    if (!isGpsOnForRoute()) {
+      updateRouteSearchButtons();
+      alert("GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。");
+      return;
+    }
+    searchRouteToSpot({ name, lat: Number(lat), lng: Number(lng) });
+  });
+
+  routeSearchButtons.add(button);
+  // ポップアップ再描画で増え続けないよう、古いボタンから上限で間引く
+  while (routeSearchButtons.size > 1000) {
+    routeSearchButtons.delete(routeSearchButtons.values().next().value);
+  }
+  updateRouteSearchButtons();
+  return button;
+}
+
+function ensureRoutePanel() {
+  if (routePanelEl) return routePanelEl;
+
+  routePanelEl = document.createElement("div");
+  routePanelEl.id = "route-panel";
+  routePanelEl.style.cssText = [
+    "position: fixed",
+    "left: 12px",
+    "bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "z-index: 1200",
+    "width: min(420px, calc(100vw - 24px))",
+    "box-sizing: border-box",
+    "padding: 12px 14px",
+    "background: rgba(255,255,255,0.97)",
+    "border: 1px solid #e2e8f0",
+    "border-radius: 12px",
+    "box-shadow: 0 8px 24px rgba(15,23,42,0.25)",
+    "color: #1e293b",
+    "font-size: 14px",
+    "display: none"
+  ].join(";");
+
+  const header = document.createElement("div");
+  header.style.cssText = "display:flex; align-items:flex-start; gap:8px;";
+
+  const title = document.createElement("div");
+  title.className = "route-panel-title";
+  title.style.cssText = "flex:1; font-weight:700; line-height:1.4;";
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.textContent = "×";
+  closeButton.setAttribute("aria-label", "ルートを消す");
+  closeButton.title = "ルートを消す";
+  closeButton.style.cssText = "border:none; background:none; font-size:20px; line-height:1; color:#64748b; cursor:pointer; padding:0 2px;";
+  closeButton.addEventListener("click", clearRoute);
+
+  header.appendChild(title);
+  header.appendChild(closeButton);
+
+  const summary = document.createElement("div");
+  summary.className = "route-panel-summary";
+  summary.style.cssText = "margin-top:4px; color:#334155;";
+
+  const profileRow = document.createElement("div");
+  profileRow.style.cssText = "display:flex; gap:6px; margin-top:10px;";
+
+  Object.entries(ROUTE_PROFILES).forEach(([profile, config]) => {
+    const profileButton = document.createElement("button");
+    profileButton.type = "button";
+    profileButton.dataset.routeProfile = profile;
+    profileButton.textContent = config.label;
+    profileButton.style.cssText = "flex:1; padding:6px 0; border-radius:9999px; border:1px solid #cbd5e1; background:#ffffff; color:#334155; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap;";
+    profileButton.addEventListener("click", () => {
+      if (!activeRoute) return;
+      if (!isGpsOnForRoute()) {
+        alert("GPSがOFFのためルートを再検索できません。位置情報をONにしてください。");
+        return;
+      }
+      selectRouteProfile(profile);
+    });
+    profileRow.appendChild(profileButton);
+  });
+
+  routePanelEl.appendChild(header);
+  routePanelEl.appendChild(summary);
+  routePanelEl.appendChild(profileRow);
+  document.body.appendChild(routePanelEl);
+  return routePanelEl;
+}
+
+function renderRoutePanel(statusText = "") {
+  const panel = ensureRoutePanel();
+  if (!activeRoute && !statusText) {
+    panel.style.display = "none";
+    return;
+  }
+
+  panel.style.display = "block";
+  const title = panel.querySelector(".route-panel-title");
+  const summary = panel.querySelector(".route-panel-summary");
+
+  if (activeRoute) {
+    title.textContent = `${localizeSpotName(activeRoute.destination.name)} へのルート`;
+    summary.textContent = statusText ||
+      `${ROUTE_PROFILES[activeRoute.profile].label} ・ ${formatDistanceM(activeRoute.distanceM)} ・ ${formatRouteDuration(activeRoute.durationSec)}`;
+  } else {
+    title.textContent = "ルート検索";
+    summary.textContent = statusText;
+  }
+
+  panel.querySelectorAll("[data-route-profile]").forEach((button) => {
+    const profile = button.dataset.routeProfile;
+    const isActive = activeRoute && profile === activeRoute.profile;
+    const profileRoute = activeRoute?.routesByProfile?.[profile];
+    button.textContent = profileRoute
+      ? `${ROUTE_PROFILES[profile].label} ${formatRouteDurationShort(profileRoute.durationSec)}`
+      : ROUTE_PROFILES[profile].label;
+    button.style.background = isActive ? "#2563eb" : "#ffffff";
+    button.style.color = isActive ? "#ffffff" : "#334155";
+    button.style.borderColor = isActive ? "#2563eb" : "#cbd5e1";
+  });
+}
+
+// 「徒歩21分 ・ 自転車7分」のような、ルート上に置く時間ラベルの文言
+function buildRouteTimeLabelText(routesByProfile) {
+  const parts = [];
+  if (routesByProfile?.foot) {
+    parts.push(`徒歩 ${formatRouteDurationShort(routesByProfile.foot.durationSec)}`);
+  }
+  if (routesByProfile?.bike) {
+    parts.push(`自転車 ${formatRouteDurationShort(routesByProfile.bike.durationSec)}`);
+  }
+  return parts.join(" ・ ");
+}
+
+// ルートのちょうど中間地点（距離の半分の位置）を返す
+function getRouteMidpointLatLng(coordinates) {
+  if (!coordinates?.length) return null;
+  if (coordinates.length === 1) return L.latLng(coordinates[0][1], coordinates[0][0]);
+
+  const segmentLengths = [];
+  let totalLength = 0;
+  for (let i = 1; i < coordinates.length; i++) {
+    const length = map.distance(
+      [coordinates[i - 1][1], coordinates[i - 1][0]],
+      [coordinates[i][1], coordinates[i][0]]
+    );
+    segmentLengths.push(length);
+    totalLength += length;
+  }
+
+  let remaining = totalLength / 2;
+  for (let i = 0; i < segmentLengths.length; i++) {
+    if (remaining <= segmentLengths[i]) {
+      const ratio = segmentLengths[i] === 0 ? 0 : remaining / segmentLengths[i];
+      const [lng1, lat1] = coordinates[i];
+      const [lng2, lat2] = coordinates[i + 1];
+      return L.latLng(lat1 + (lat2 - lat1) * ratio, lng1 + (lng2 - lng1) * ratio);
+    }
+    remaining -= segmentLengths[i];
+  }
+
+  const last = coordinates[coordinates.length - 1];
+  return L.latLng(last[1], last[0]);
+}
+
+function ensureRouteLabelStyle() {
+  if (document.getElementById("route-time-label-style")) return;
+  const style = document.createElement("style");
+  style.id = "route-time-label-style";
+  style.textContent = ".route-time-label-icon { background: transparent; border: none; }";
+  document.head.appendChild(style);
+}
+
+function drawRouteOn2DMap(coordinates, labelText = "") {
+  const latLngs = coordinates.map(([lng, lat]) => [lat, lng]);
+
+  if (routeLayerGroup) {
+    map.removeLayer(routeLayerGroup);
+  }
+
+  const layers = [
+    L.polyline(latLngs, { color: "#ffffff", weight: 9, opacity: 0.9 }),
+    L.polyline(latLngs, { color: "#2563eb", weight: 5, opacity: 0.95 })
+  ];
+
+  // Googleマップのように、ルートの中間地点へ徒歩・自転車の時間ラベルを置く
+  const midpoint = labelText ? getRouteMidpointLatLng(coordinates) : null;
+  if (midpoint) {
+    ensureRouteLabelStyle();
+    const labelMarker = L.marker(midpoint, {
+      interactive: true,
+      keyboard: false,
+      icon: L.divIcon({
+        className: "route-time-label-icon",
+        html: `<div style="transform:translate(-50%,-50%); display:inline-block; white-space:nowrap; padding:5px 12px; background:#ffffff; border:2px solid #2563eb; border-radius:9999px; box-shadow:0 3px 10px rgba(15,23,42,0.3); color:#1e3a8a; font-size:13px; font-weight:700; cursor:pointer;">${labelText}</div>`,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      })
+    });
+    // ラベルをタップすると徒歩⇔自転車のルート表示を切り替える
+    labelMarker.on("click", () => {
+      if (activeRoute) {
+        selectRouteProfile(activeRoute.profile === "foot" ? "bike" : "foot");
+      }
+    });
+    layers.push(labelMarker);
+  }
+
+  routeLayerGroup = L.layerGroup(layers).addTo(map);
+
+  return L.latLngBounds(latLngs);
+}
+
+function clearRoute() {
+  if (routeAbortController) {
+    routeAbortController.abort();
+    routeAbortController = null;
+  }
+  routeSearchInProgress = false;
+  activeRoute = null;
+
+  if (routeLayerGroup) {
+    map.removeLayer(routeLayerGroup);
+    routeLayerGroup = null;
+  }
+
+  renderRoutePanel("");
+  // 3Dマップ側にもルート削除を伝える
+  window.dispatchEvent(new CustomEvent("route-updated", {
+    detail: { geojson: null, fitBounds: false }
+  }));
+}
+
+async function searchRouteToSpot(destination, profile = activeRoute?.profile || "foot", options = {}) {
+  const { fitBounds = true, silent = false } = options;
+
+  if (!isGpsOnForRoute()) {
+    updateRouteSearchButtons();
+    if (!silent) {
+      alert("GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。");
+    }
+    return false;
+  }
+  if (!destination || !Number.isFinite(destination.lat) || !Number.isFinite(destination.lng)) {
+    return false;
+  }
+
+  const origin = { lat: currentUserPos.lat, lng: currentUserPos.lng };
+  if (!ROUTE_PROFILES[profile]) profile = "foot";
+
+  if (routeAbortController) routeAbortController.abort();
+  const abortController = new AbortController();
+  routeAbortController = abortController;
+  routeSearchInProgress = true;
+
+  // 検索中も前回のルートは残し、パネルに状態だけ出す
+  const previousRoute = activeRoute?.geojson ? activeRoute : null;
+  if (previousRoute) {
+    // 検索中は新しい目的地・移動手段をパネルに出しつつ、前回の線は残す
+    activeRoute = { ...previousRoute, destination, profile };
+  } else {
+    activeRoute = {
+      destination,
+      profile,
+      geojson: null,
+      distanceM: 0,
+      durationSec: 0,
+      origin,
+      fetchedAt: 0
+    };
+  }
+  renderRoutePanel("ルートを検索しています…");
+
+  try {
+    // 徒歩・自転車・車の時間を同時に出せるよう、全プロファイルを並行取得する
+    const fetchProfileRoute = async (profileKey) => {
+      const coordinates = `${origin.lng},${origin.lat};${destination.lng},${destination.lat}`;
+      const url = `${ROUTE_PROFILES[profileKey].url}/${coordinates}?overview=full&geometries=geojson&steps=false`;
+      const res = await fetch(url, { signal: abortController.signal });
+      if (!res.ok) throw new Error(`ルート検索APIエラー: ${res.status}`);
+      const data = await res.json();
+      const route = data?.routes?.[0];
+      if (data?.code !== "Ok" || !route?.geometry?.coordinates?.length) {
+        throw new Error("ルートが見つかりませんでした。");
+      }
+      return {
+        distanceM: Number(route.distance) || 0,
+        durationSec: Number(route.duration) || 0,
+        geometry: route.geometry
+      };
+    };
+
+    const profileKeys = Object.keys(ROUTE_PROFILES);
+    const results = await Promise.allSettled(profileKeys.map(fetchProfileRoute));
+    if (abortController.signal.aborted) return false;
+
+    const routesByProfile = {};
+    results.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        routesByProfile[profileKeys[index]] = result.value;
+      }
+    });
+
+    const selectedRoute = routesByProfile[profile];
+    if (!selectedRoute) {
+      throw new Error("ルートが見つかりませんでした。");
+    }
+
+    const geojson = {
+      type: "Feature",
+      properties: {},
+      geometry: selectedRoute.geometry
+    };
+
+    activeRoute = {
+      destination,
+      profile,
+      geojson,
+      distanceM: selectedRoute.distanceM,
+      durationSec: selectedRoute.durationSec,
+      routesByProfile,
+      labelText: buildRouteTimeLabelText(routesByProfile),
+      origin,
+      fetchedAt: Date.now()
+    };
+
+    const bounds = drawRouteOn2DMap(selectedRoute.geometry.coordinates, activeRoute.labelText);
+    renderRoutePanel("");
+
+    // 3Dマップ側にも同じルートと時間ラベルを描く
+    window.dispatchEvent(new CustomEvent("route-updated", {
+      detail: { geojson, fitBounds }
+    }));
+
+    if (fitBounds && bounds.isValid()) {
+      cancelInitialView();
+      map.fitBounds(bounds, { paddingTopLeft: [40, 40], paddingBottomRight: [40, 190] });
+    }
+    // ルート表示後も、検索した施設の大きいピンを維持する
+    if (selectedLatLng) {
+      applyPinSizeToAllMarkers(selectedLatLng);
+    }
+    return true;
+  } catch (err) {
+    if (err?.name === "AbortError") return false;
+    console.error("ルート検索エラー:", err);
+    activeRoute = previousRoute;
+    renderRoutePanel(activeRoute ? "ルートを更新できませんでした。通信環境を確認してください。" : "");
+    if (!silent) {
+      alert("ルートを検索できませんでした。通信環境を確認して、もう一度お試しください。");
+    }
+    return false;
+  } finally {
+    if (routeAbortController === abortController) {
+      routeSearchInProgress = false;
+    }
+  }
+}
+
+// 移動中は、一定距離進んだら現在地から自動でルートを引き直す
+function maybeRefreshRouteForMovedUser() {
+  if (!activeRoute?.geojson || routeSearchInProgress || !isGpsOnForRoute()) return;
+
+  const movedM = getDistanceMeters(
+    activeRoute.origin.lat,
+    activeRoute.origin.lng,
+    currentUserPos.lat,
+    currentUserPos.lng
+  );
+  const elapsedMs = Date.now() - activeRoute.fetchedAt;
+
+  if (movedM >= 50 && elapsedMs >= 20000) {
+    searchRouteToSpot(activeRoute.destination, activeRoute.profile, {
+      fitBounds: false,
+      silent: true
+    });
+  }
+}
+
+// 取得済みの徒歩・自転車・車ルートを、再取得せずに切り替えて描き直す
+function selectRouteProfile(profile) {
+  if (!activeRoute) return false;
+
+  const profileRoute = activeRoute.routesByProfile?.[profile];
+  if (!profileRoute) {
+    // その移動手段だけ取得できていなかった場合は取り直す
+    return searchRouteToSpot(activeRoute.destination, profile);
+  }
+  if (profile === activeRoute.profile) return true;
+
+  activeRoute = {
+    ...activeRoute,
+    profile,
+    geojson: {
+      type: "Feature",
+      properties: {},
+      geometry: profileRoute.geometry
+    },
+    distanceM: profileRoute.distanceM,
+    durationSec: profileRoute.durationSec
+  };
+
+  drawRouteOn2DMap(profileRoute.geometry.coordinates, activeRoute.labelText);
+  if (selectedLatLng) {
+    applyPinSizeToAllMarkers(selectedLatLng);
+  }
+  renderRoutePanel("");
+  window.dispatchEvent(new CustomEvent("route-updated", {
+    detail: { geojson: activeRoute.geojson, fitBounds: false }
+  }));
+  return true;
+}
+
+// 3Dマップ側から現在のルートと時間ラベルを取得できるようにする
+window.getActiveRouteGeoJSON = () => activeRoute?.geojson || null;
+window.getActiveRouteLabel = () => {
+  if (!activeRoute?.labelText || !activeRoute?.geojson?.geometry?.coordinates?.length) {
+    return null;
+  }
+  const midpoint = getRouteMidpointLatLng(activeRoute.geojson.geometry.coordinates);
+  return midpoint
+    ? { text: activeRoute.labelText, lngLat: [midpoint.lng, midpoint.lat] }
+    : null;
+};
+window.toggleFootBikeRoute = () => {
+  if (activeRoute) {
+    selectRouteProfile(activeRoute.profile === "foot" ? "bike" : "foot");
+  }
+};
+window.clearRoute = clearRoute;
+
+
 function buildSpotPopupElement({
   spotId,
   name,
@@ -276,6 +919,7 @@ function buildSpotPopupElement({
   presetDistanceM = null,
   userPos
 }) {
+  const baseAllowedRadiusM = Number(allowedRadiusM) || DEFAULT_ALLOWED_RADIUS_M;
   const popupContent = document.createElement("div");
   popupContent.className = "tourism-popup";
 
@@ -287,33 +931,14 @@ function buildSpotPopupElement({
   const distBadge = document.createElement("div");
   distBadge.style.fontSize = "12px";
   distBadge.style.margin = "4px 0 8px";
-
-  let distanceM = presetDistanceM;
-  if (userPos && typeof userPos.lat === "number" && typeof userPos.lng === "number") {
-    distanceM = getDistanceMeters(userPos.lat, userPos.lng, lat, lng);
-  }
-
-  const isWithinRange = distanceM !== null && distanceM <= allowedRadiusM;
-  const canChallenge = !isRadius50mEnabled || isWithinRange;
-
-  if (!isRadius50mEnabled) {
-    distBadge.style.color = "#d97706";
-    distBadge.style.fontWeight = "bold";
-    distBadge.textContent = distanceM !== null
-      ? `当たり判定OFF中（現在地から ${distanceM.toFixed(1)}m）`
-      : "当たり判定OFF中（どこからでも挑戦可能）";
-  } else if (distanceM === null) {
-    distBadge.style.color = "#64748b";
-    distBadge.textContent = "現在地を取得中…（圏内で挑戦可能）";
-  } else if (isWithinRange) {
-    distBadge.style.color = "#15803d";
-    distBadge.style.fontWeight = "bold";
-    distBadge.textContent = `圏内OK！（現在地から ${distanceM.toFixed(1)}m）`;
-  } else {
-    distBadge.style.color = "#b91c1c";
-    distBadge.textContent = `あと ${(distanceM - allowedRadiusM).toFixed(1)}m 近づこう（現在 ${distanceM.toFixed(1)}m）`;
-  }
   popupContent.appendChild(distBadge);
+
+  const locationGuideContainer = document.createElement("div");
+  popupContent.appendChild(locationGuideContainer);
+
+  const ticketArea = document.createElement("div");
+  ticketArea.className = "spot-ticket-area";
+  popupContent.appendChild(ticketArea);
 
   const quizButton = document.createElement("button");
   quizButton.type = "button";
@@ -322,106 +947,360 @@ function buildSpotPopupElement({
   quizButton.style.borderRadius = "6px";
   quizButton.style.border = "none";
   quizButton.style.fontWeight = "bold";
+  popupContent.appendChild(createRouteSearchButton({ name, lat, lng }));
+  popupContent.appendChild(quizButton);
 
-  if (canChallenge) {
-    quizButton.style.background = "#2563eb";
-    quizButton.style.color = "#ffffff";
-    quizButton.style.cursor = "pointer";
-    quizButton.textContent = "クイズへ進む";
-
-    quizButton.addEventListener("click", () => {
-      if (isRadius50mEnabled) {
-        const latestUserPos = currentUserPos || userPos;
-        if (!latestUserPos) {
-          alert("現在地を取得できていません。位置情報を許可してください。");
-          return;
-        }
-        const latestDistance = getDistanceMeters(latestUserPos.lat, latestUserPos.lng, lat, lng);
-        if (latestDistance > allowedRadiusM) {
-          const msg = `ピンから離れています（現在 ${latestDistance.toFixed(1)}m / 許可 ${allowedRadiusM}m 以内）。`;
-          alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
-          return;
-        }
+  function navigateToQuiz(effectiveRadiusM, skipRangeCheck = false) {
+    const activePos = currentUserPos || userPos;
+    if (!skipRangeCheck && isRadius50mEnabled) {
+      if (!activePos) {
+        alert("現在地を取得できていません。位置情報を許可してください。");
+        return;
       }
-
-      const activePos = currentUserPos || userPos;
-      const qParams = new URLSearchParams({
-        spot_id: spotId,
-        name: name
-      });
-      if (activePos) {
-        qParams.set("lat", activePos.lat);
-        qParams.set("lng", activePos.lng);
+      const latestDistance = getDistanceMeters(activePos.lat, activePos.lng, lat, lng);
+      if (latestDistance > effectiveRadiusM) {
+        const msg = `ピンから離れています（現在 ${formatDistanceM(latestDistance)} / 許可 ${effectiveRadiusM}m 以内）。`;
+        alert(typeof KobeLanguage !== "undefined" ? KobeLanguage.text(msg) : msg);
+        return;
       }
-      location.href = `quiz.html?${qParams.toString()}`;
+    }
+
+    const qParams = new URLSearchParams({
+      spot_id: spotId,
+      name: name
     });
-  } else {
-    quizButton.style.background = "#cbd5e1";
-    quizButton.style.color = "#64748b";
-    quizButton.style.cursor = "not-allowed";
-    quizButton.textContent = `半径${allowedRadiusM}m以内で挑戦可能`;
-    quizButton.disabled = true;
+    if (activePos) {
+      qParams.set("lat", activePos.lat);
+      qParams.set("lng", activePos.lng);
+    }
+    location.href = `quiz.html?${qParams.toString()}`;
   }
 
-  popupContent.appendChild(quizButton);
+  function renderPopupState() {
+    const activeRangeEffect = getActiveRadiusExpandEffect(spotId);
+    const activePeekEffect = getActivePeekEffect(spotId);
+    const effectiveAllowedRadiusM = activeRangeEffect
+      ? (Number(activeRangeEffect.radius_m) || 200)
+      : baseAllowedRadiusM;
+
+    const activeUserPos = currentUserPos || userPos;
+    let distanceM = presetDistanceM;
+    if (activeUserPos && typeof activeUserPos.lat === "number" && typeof activeUserPos.lng === "number") {
+      distanceM = getDistanceMeters(activeUserPos.lat, activeUserPos.lng, lat, lng);
+    }
+
+    const isWithinRange = distanceM !== null && distanceM <= effectiveAllowedRadiusM;
+    const canChallenge = !isRadius50mEnabled || isWithinRange;
+    const canPeek = !canChallenge && Boolean(activePeekEffect);
+
+    distBadge.style.fontWeight = "normal";
+    if (!isRadius50mEnabled) {
+      distBadge.style.color = "#d97706";
+      distBadge.style.fontWeight = "bold";
+      distBadge.textContent = distanceM !== null
+        ? `当たり判定OFF中（現在地から ${formatDistanceM(distanceM)}）`
+        : "当たり判定OFF中（どこからでも挑戦可能）";
+    } else if (distanceM === null) {
+      distBadge.style.color = "#64748b";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = gpsStatusMessage
+          ? `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得できませんでした。${gpsStatusMessage}`
+          : `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得中…`;
+      } else {
+        distBadge.textContent = gpsStatusMessage
+          ? `現在地を取得できませんでした。${gpsStatusMessage}`
+          : "現在地を取得中…（圏内で挑戦可能）";
+      }
+    } else if (isWithinRange) {
+      distBadge.style.color = "#15803d";
+      distBadge.style.fontWeight = "bold";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      } else {
+        distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+      }
+    } else {
+      distBadge.style.color = "#b91c1c";
+      if (activeRangeEffect) {
+        const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+        distBadge.textContent = `チケット効果中：あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）`;
+      } else {
+        distBadge.textContent = `あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
+      }
+    }
+
+    // 位置情報が未許可のときは、許可手順（ブラウザ別）と再取得ボタンを案内する（Issue #200）
+    locationGuideContainer.innerHTML = "";
+    if (isRadius50mEnabled && distanceM === null && gpsPermissionDenied) {
+      locationGuideContainer.appendChild(buildLocationGuideElement(false));
+    }
+
+    // チケット操作エリア
+    ticketArea.innerHTML = "";
+    const rangeTicketQty = Number(mapItemState.quantities.range_ticket || 0);
+    if (activeRangeEffect) {
+      const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
+      const statusEl = document.createElement("div");
+      statusEl.className = "spot-ticket-status";
+      statusEl.textContent = `範囲拡大チケット効果中（残り約${mins}分）`;
+      ticketArea.appendChild(statusEl);
+      ticketArea.style.display = "flex";
+    } else if (
+      mapItemState.loggedIn &&
+      isRadius50mEnabled &&
+      distanceM !== null &&
+      distanceM > baseAllowedRadiusM &&
+      rangeTicketQty >= 1
+    ) {
+      const useRangeBtn = document.createElement("button");
+      useRangeBtn.type = "button";
+      useRangeBtn.className = "spot-ticket-btn";
+      useRangeBtn.textContent = `範囲拡大チケットを使う（残り${rangeTicketQty}枚）`;
+      useRangeBtn.addEventListener("click", async () => {
+        const ok = confirm(
+          "範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？"
+        );
+        if (!ok) return;
+
+        useRangeBtn.disabled = true;
+        try {
+          const res = await fetch("api/items/use.php", {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              item_code: "range_ticket",
+              spot_id: Number(spotId)
+            })
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || !data || data.status !== "success") {
+            alert(data?.message || "範囲拡大チケットの使用に失敗しました");
+            useRangeBtn.disabled = false;
+            return;
+          }
+
+          if (data.consumed === false) {
+            alert(data.message || "管理者アカウントではチケットは消費されません");
+            useRangeBtn.disabled = false;
+            return;
+          }
+
+          if (typeof data.remaining === "number" && Number.isFinite(data.remaining)) {
+            mapItemState.quantities.range_ticket = Math.max(0, data.remaining);
+          } else {
+            mapItemState.quantities.range_ticket = Math.max(0, rangeTicketQty - 1);
+          }
+
+          const remSec = Math.max(1, Number(data.effect?.remaining_sec || 1800));
+          const effRadiusM = Number(data.effect?.radius_m) || 200;
+          mapItemState.radiusExpandEffects.set(Number(spotId), {
+            radius_m: effRadiusM,
+            expires_at: data.effect?.expires_at || "",
+            remaining_sec: remSec,
+            expiresAtMs: Date.now() + remSec * 1000
+          });
+
+          // 同じポップアップ内で即時に状態を更新する
+          renderPopupState();
+
+          // 他の開かれていないスポットポップアップの残り枚数表示も同期する
+          spotMarkerEntries.forEach((entry) => {
+            if (Number(entry.spot?.spot_id) !== Number(spotId)) {
+              const otherPopupEl = buildSpotPopupElement({
+                spotId: entry.spot.spot_id,
+                name: entry.spot.name,
+                lat: entry.spot.latitude,
+                lng: entry.spot.longitude,
+                allowedRadiusM: entry.allowedRadiusM,
+                presetDistanceM: entry.presetDistanceM,
+                userPos: currentUserPos
+              });
+              entry.marker.setPopupContent(otherPopupEl);
+            }
+          });
+        } catch (err) {
+          console.error("範囲拡大チケット使用エラー:", err);
+          alert("範囲拡大チケットの使用に失敗しました");
+          useRangeBtn.disabled = false;
+        }
+      });
+      ticketArea.appendChild(useRangeBtn);
+      ticketArea.style.display = "flex";
+    } else {
+      ticketArea.style.display = "none";
+    }
+
+    // クイズボタン
+    if (canChallenge) {
+      quizButton.disabled = false;
+      quizButton.style.background = "#2563eb";
+      quizButton.style.color = "#ffffff";
+      quizButton.style.cursor = "pointer";
+      quizButton.textContent = "クイズへ進む";
+      quizButton.onclick = () => navigateToQuiz(effectiveAllowedRadiusM, false);
+    } else if (canPeek) {
+      quizButton.disabled = false;
+      quizButton.style.background = "#0284c7";
+      quizButton.style.color = "#ffffff";
+      quizButton.style.cursor = "pointer";
+      quizButton.textContent = "おためしで見る";
+      quizButton.onclick = () => navigateToQuiz(effectiveAllowedRadiusM, true);
+    } else {
+      quizButton.disabled = true;
+      quizButton.style.background = "#cbd5e1";
+      quizButton.style.color = "#64748b";
+      quizButton.style.cursor = "not-allowed";
+      quizButton.textContent = `半径${effectiveAllowedRadiusM}m以内で挑戦可能`;
+      quizButton.onclick = null;
+    }
+  }
+
+  renderPopupState();
   return popupContent;
 }
 
 // =====================================
-// 1-2. 神戸の観光地にピンを表示
+// 0-3. kankoupage_2.html からの遷移ターゲット（2倍ピン強調＆吹き出し表示）
 // =====================================
-const kobeSpots = [
-  { id: "01", name: "神戸ポートタワー", area: "ベイエリア", lat: 34.6826, lng: 135.1867, tags: "ハーバーランド メリケンパーク ポートタワー" },
-  { id: "02", name: "メリケンパーク", area: "ベイエリア", lat: 34.6820137, lng: 135.1884238, tags: "ハーバーランド 海" },
-  { id: "03", name: "神戸ハーバーランド umie", area: "ベイエリア", lat: 34.6795, lng: 135.1825, tags: "ハーバーランド ショッピング" },
-  { id: "04", name: "南京町", area: "グルメ・街並み", lat: 34.6882, lng: 135.1890, tags: "中華街 元町" },
-  { id: "05", name: "神戸旧居留地", area: "歴史・街並み", lat: 34.6872, lng: 135.1920, tags: "元町 三宮" },
-  { id: "06", name: "生田神社", area: "神社仏閣", lat: 34.6949, lng: 135.1907, tags: "三宮 神社" },
-  { id: "07", name: "風見鶏の館", area: "歴史・建築", lat: 34.7014, lng: 135.1895, tags: "北野異人館 異人館 北野" },
-  { id: "08", name: "神戸布引ハーブ園", area: "庭園・自然", lat: 34.71740, lng: 135.1912, tags: "新神戸 ロープウェイ" },
-  { id: "09", name: "神戸どうぶつ王国", area: "動物園", lat: 34.6545, lng: 135.2223, tags: "ポートアイランド 動物園" },
-  { id: "10", name: "摩耶山 掬星台", area: "展望・自然", lat: 34.7339, lng: 135.2067, tags: "夜景 六甲 摩耶" },
-  { id: "11", name: "六甲ガーデンテラス", area: "展望・自然", lat: 34.7634, lng: 135.2464, tags: "六甲山 夜景" },
-  { id: "12", name: "有馬温泉", area: "温泉", lat: 34.7973, lng: 135.2478, tags: "温泉" },
-  { id: "13", name: "神戸須磨シーワールド", area: "水族館", lat: 34.6439, lng: 135.1282, tags: "須磨 水族館" },
-  { id: "14", name: "王子動物園", area: "動物園", lat: 34.71000, lng: 135.21444, tags: "王子公園 動物園" },
-  { id: "15", name: "灘浜サイエンススクエア", area: "科学館・学習", lat: 34.701983, lng: 135.236542, tags: "灘 科学館" },
-  { id: "16", name: "神戸海洋博物館", area: "博物館・展示", lat: 34.68278, lng: 135.18833, tags: "メリケンパーク カワサキワールド" },
-  { id: "17", name: "萌黄の館", area: "歴史・建築", lat: 34.700908, lng: 135.189228, tags: "北野異人館 異人館 北野" },
-  { id: "18", name: "ラインの館", area: "歴史・建築", lat: 34.701111, lng: 135.191183, tags: "北野異人館 異人館 北野" },
-  { id: "19", name: "うろこの家・展望ギャラリー", area: "歴史・建築", lat: 34.702944, lng: 135.190635, tags: "北野異人館 異人館 北野" },
-  { id: "20", name: "英国館", area: "歴史・建築", lat: 34.700727, lng: 135.191164, tags: "北野異人館 異人館 北野" },
-  { id: "21", name: "ベンの家", area: "歴史・建築", lat: 34.700935, lng: 135.191532, tags: "北野異人館 異人館 北野" },
-  { id: "22", name: "洋館長屋（仏蘭西館）", area: "歴史・建築", lat: 34.700850, lng: 135.191386, tags: "北野異人館 異人館 北野" },
-  { id: "23", name: "山手八番館", area: "歴史・建築", lat: 34.703030, lng: 135.191023, tags: "北野異人館 異人館 北野" },
-  { id: "24", name: "北野外国人倶楽部", area: "歴史・建築", lat: 34.703078, lng: 135.191351, tags: "北野異人館 異人館 北野" },
-  { id: "25", name: "坂の上の異人館", area: "歴史・建築", lat: 34.703078, lng: 135.191351, tags: "北野異人館 異人館 北野" },
-  { id: "26", name: "神戸トリックアート 不思議な領事館", area: "ミュージアム", lat: 34.700882, lng: 135.190862, tags: "北野異人館 異人館 北野" },
-  { id: "27", name: "神戸北野美術館", area: "美術館", lat: 34.701279, lng: 135.191461, tags: "北野異人館 異人館 北野 美術館" },
-  { id: "28", name: "香りの家オランダ館", area: "歴史・建築", lat: 34.702143, lng: 135.190590, tags: "北野異人館 異人館 北野" },
-  { id: "29", name: "デンマーク館", area: "歴史・建築", lat: 34.702298, lng: 135.190489, tags: "北野異人館 異人館 北野" },
-  { id: "30", name: "ウィーン・オーストリアの家", area: "歴史・建築", lat: 34.702390, lng: 135.190761, tags: "北野異人館 異人館 北野" },
-  { id: "31", name: "KOTO no HAKO KOBE", area: "ショッピング", lat: 34.704376, lng: 135.195169, tags: "新神戸" },
-  { id: "32", name: "アトア（átoa）", area: "水族館", lat: 34.683174, lng: 135.193628, tags: "新港突堤 水族館" },
-  { id: "33", name: "市章山", area: "展望・自然", lat: 34.703278, lng: 135.180389, tags: "山 夜景" },
-  { id: "34", name: "錨山", area: "展望・自然", lat: 34.701826, lng: 135.179722, tags: "山 夜景" },
-  { id: "35", name: "堂徳山", area: "展望・自然", lat: 34.706198, lng: 135.182869, tags: "山" },
-  { id: "36", name: "バンドー神戸青少年科学館", area: "科学館・学習", lat: 34.666111, lng: 135.218611, tags: "ポートアイランド 科学館" },
-  { id: "37", name: "モザイク (mosaic)", area: "ベイエリア", lat: 34.678545, lng: 135.185016, tags: "ハーバーランド モザイク" },
-  { id: "38", name: "ハーバーセンター", area: "ショッピング", lat: 34.67833, lng: 135.18028, tags: "ハーバーランド" },
-  { id: "39", name: "プロメナ神戸", area: "ショッピング", lat: 34.679785, lng: 135.181007, tags: "ハーバーランド" },
-];
+function readKankouJumpParams() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const spotIdRaw = urlParams.get("spotId");
+  const latRaw = urlParams.get("lat");
+  const lngRaw = urlParams.get("lng");
+  const nameRaw = urlParams.get("name");
+  const focusRaw = urlParams.get("focus");
 
+  const hasTarget = Boolean(
+    spotIdRaw ||
+    (latRaw != null && lngRaw != null && latRaw !== "" && lngRaw !== "") ||
+    nameRaw
+  );
+  if (!hasTarget) return null;
+
+  const lat = latRaw != null && latRaw !== "" ? Number(latRaw) : NaN;
+  const lng = lngRaw != null && lngRaw !== "" ? Number(lngRaw) : NaN;
+
+  return {
+    spotId: spotIdRaw ? Number(spotIdRaw) : null,
+    lat: Number.isFinite(lat) ? lat : null,
+    lng: Number.isFinite(lng) ? lng : null,
+    name: nameRaw ? String(nameRaw).trim() : "",
+    focus: focusRaw === "1" || focusRaw === "true" || hasTarget,
+    applied: false
+  };
+}
+
+let pendingKankouJump = readKankouJumpParams();
+
+function normalizeMatchText(str = "") {
+  return String(str)
+    .normalize("NFKC")
+    .replace(/（.*?）|\(.*?\)/g, "")
+    .replace(/[\s\p{P}]+/gu, "")
+    .toLowerCase()
+    .trim();
+}
+
+function findMatchingMarkerEntryForKankouJump(target) {
+  if (!target || !Array.isArray(spotMarkerEntries) || spotMarkerEntries.length === 0) {
+    return null;
+  }
+
+  if (target.spotId != null && !Number.isNaN(target.spotId)) {
+    const byId = spotMarkerEntries.find((e) => Number(e.spot?.spot_id) === target.spotId);
+    if (byId) return byId;
+  }
+
+  if (target.lat != null && target.lng != null) {
+    const targetLatLng = L.latLng(target.lat, target.lng);
+    let closest = null;
+    let minDist = Infinity;
+    for (const entry of spotMarkerEntries) {
+      if (!entry.marker || typeof entry.marker.getLatLng !== "function") continue;
+      const d = targetLatLng.distanceTo(entry.marker.getLatLng());
+      if (d < minDist) {
+        minDist = d;
+        closest = entry;
+      }
+    }
+    if (closest && minDist <= 150) {
+      return closest;
+    }
+  }
+
+  if (target.name) {
+    const normTarget = normalizeMatchText(target.name);
+    const byName = spotMarkerEntries.find((e) => {
+      const n = normalizeMatchText(e.spot?.name || "");
+      return n && (n === normTarget || n.includes(normTarget) || normTarget.includes(n));
+    });
+    if (byName) return byName;
+  }
+
+  return null;
+}
+
+function focusKankouTargetSpot() {
+  if (!pendingKankouJump || !pendingKankouJump.focus || pendingKankouJump.applied) {
+    return false;
+  }
+
+  if (activeAreaFilter !== "all") {
+    activeAreaFilter = "all";
+    renderAreaFilterChips();
+    loadPlaces(false);
+    return true;
+  }
+
+  const matchedEntry = findMatchingMarkerEntryForKankouJump(pendingKankouJump);
+  if (matchedEntry && matchedEntry.marker) {
+    const targetLatLng = L.latLng(matchedEntry.marker.getLatLng());
+    selectedLatLng = targetLatLng;
+    pendingKankouJump.applied = true;
+
+    map.setView(targetLatLng, 17, { animate: false });
+    applyPinSizeToAllMarkers(targetLatLng);
+    openSpotMarkerPopup(matchedEntry.marker, () => {
+      applyPinSizeToAllMarkers(targetLatLng);
+    });
+
+    setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 120);
+    setTimeout(() => applyPinSizeToAllMarkers(targetLatLng), 450);
+    return true;
+  }
+
+  if (pendingKankouJump.lat != null && pendingKankouJump.lng != null) {
+    const coordLatLng = L.latLng(pendingKankouJump.lat, pendingKankouJump.lng);
+    selectedLatLng = coordLatLng;
+    pendingKankouJump.applied = true;
+    map.setView(coordLatLng, 17, { animate: false });
+    applyPinSizeToAllMarkers(coordLatLng);
+    return true;
+  }
+
+  return false;
+}
+
+// =====================================
+// 1-2. DB由来スポットデータの管理 & ピン描画
+// =====================================
+let allSpots = [];
 let activeAreaFilter = "all";
+// エリア絞り込みを切り替えた直後の loadPlaces でだけ、結果が画面内に入るよう地図を合わせる
+let pendingAreaFit = false;
 const knownApiCategories = new Set();
 
 function getAreaFilterOptions() {
   const seen = new Set();
   const options = [];
-  kobeSpots.forEach((s) => {
-    if (s.area && !seen.has(s.area)) {
-      seen.add(s.area);
-      options.push(s.area);
+  allSpots.forEach((s) => {
+    const cat = typeof s.category === "string" ? s.category.trim() : "";
+    if (cat && !seen.has(cat)) {
+      seen.add(cat);
+      options.push(cat);
     }
   });
   knownApiCategories.forEach((cat) => {
@@ -451,7 +1330,11 @@ function renderAreaFilterChips() {
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
     btn.textContent = labelText;
     btn.addEventListener("click", () => {
+      cancelInitialView();
+      // 絞り込みが変わったら前回の検索0件メッセージは保持しない（Issue #198）
+      searchNoResultMessage = null;
       activeAreaFilter = value;
+      pendingAreaFit = true;
       renderAreaFilterChips();
       loadPlaces(false);
     });
@@ -463,9 +1346,6 @@ function renderAreaFilterChips() {
     container.appendChild(createChip(cat, localizeSpotName(cat)));
   });
 }
-
-const kobeMarkers = L.layerGroup().addTo(map);
-const kobeMarkerEntries = [];
 
 // 通常スポットに使う青いピンアイコン
 const defaultPinIcon = L.icon({
@@ -529,17 +1409,14 @@ function forceMarkerDomSize(marker, isLarge) {
 }
 
 function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
-  const allMarkers = [
-    ...kobeMarkerEntries.map((e) => e.marker),
-    ...apiMarkerEntries.map((e) => e.marker)
-  ];
+  const allMarkers = spotMarkerEntries.map((e) => e.marker);
 
   allMarkers.forEach((m) => {
     const meta = m._pinMeta || {};
     const shouldBeLarge = Boolean(targetLatLng && isSameSpotLatLng(m.getLatLng(), targetLatLng));
 
     if (meta.isAcquired) {
-      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge));
+      m.setIcon(getAcquiredBadgeIcon(meta.spotId, meta.spotName, shouldBeLarge, meta.badgeImagePath || ""));
     } else {
       m.setIcon(shouldBeLarge ? defaultPinLargeIcon : defaultPinIcon);
       requestAnimationFrame(() => forceMarkerDomSize(m, shouldBeLarge));
@@ -552,6 +1429,51 @@ function applyPinSizeToAllMarkers(targetLatLng = selectedLatLng) {
       m.setZIndexOffset(0);
     }
   });
+
+  syncSelectedLargePinOverlay(targetLatLng);
+}
+
+// 検索・選択した施設の「2倍ピン」を、マーカークラスタの外にも表示する。
+// ルート表示で地図を引くと通常ピンはクラスタにまとめられて見えなくなるため、
+// 大きいピンだけは常に見えるようにする（クリックは下の通常ピンに通す）。
+let selectedLargePinOverlay = null;
+
+function syncSelectedLargePinOverlay(targetLatLng = selectedLatLng) {
+  if (!targetLatLng) {
+    if (selectedLargePinOverlay) {
+      map.removeLayer(selectedLargePinOverlay);
+      selectedLargePinOverlay = null;
+    }
+    return;
+  }
+
+  const entry = spotMarkerEntries.find((e) =>
+    e.marker && isSameSpotLatLng(e.marker.getLatLng(), targetLatLng)
+  );
+  const meta = entry?.marker?._pinMeta || {};
+  const icon = meta.isAcquired
+    ? getAcquiredBadgeIcon(meta.spotId, meta.spotName, true, meta.badgeImagePath || "")
+    : defaultPinLargeIcon;
+
+  if (!selectedLargePinOverlay) {
+    selectedLargePinOverlay = L.marker(targetLatLng, {
+      icon,
+      interactive: false,
+      keyboard: false,
+      zIndexOffset: 2000
+    }).addTo(map);
+  } else {
+    selectedLargePinOverlay.setLatLng(targetLatLng);
+    selectedLargePinOverlay.setIcon(icon);
+    if (!map.hasLayer(selectedLargePinOverlay)) {
+      selectedLargePinOverlay.addTo(map);
+    }
+  }
+
+  if (!meta.isAcquired) {
+    requestAnimationFrame(() => forceMarkerDomSize(selectedLargePinOverlay, true));
+    setTimeout(() => forceMarkerDomSize(selectedLargePinOverlay, true), 80);
+  }
 }
 
 // =====================================
@@ -569,74 +1491,24 @@ const acquiredPinIcon = L.icon({
 });
 
 const acquiredSpotIds = new Set();
-const badgeImageMap = {}; // { "1": "badgepng/01_神戸ポートタワー.png", ... }
+const badgeImageMap = {}; // { "1": "assets/badges/spot_01.png", ... } (APIから取得)
 const badgeIconCache = new Map();
 
-function splitSqlValuesSimple(str) {
-  return (str.match(/(['"])(?:\\.|''|""|(?!\1)[\s\S])*\1|[^,\s][^,]*/g) || []).map(v => {
-    v = v.trim();
-    if ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith('"') && v.endsWith('"'))) {
-      const quote = v[0];
-      return v.slice(1, -1).replace(new RegExp(quote + quote, "g"), quote);
-    }
-    return v === "NULL" ? null : v;
-  });
-}
-
-async function loadBadgeSqlMap() {
-  try {
-    const res = await fetch("badge.sql");
-    if (!res.ok) return;
-    const sql = await res.text();
-    const cleanSql = sql.replace(/--.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
-
-    const registerRow = (cols) => {
-      const id = Number(cols[0]);
-      if (!id || id < 1) return;
-      const col3 = cols[3] || "";
-      if (/\.(png|jpg|jpeg|webp|gif|svg)$/i.test(col3) || col3.includes("/")) {
-        badgeImageMap[String(id)] = col3;
-      }
-    };
-
-    const valuesRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?VALUES\s*([\s\S]*?)(?:ON\s+DUPLICATE|;)/gi;
-    let vMatch;
-    while ((vMatch = valuesRegex.exec(cleanSql)) !== null) {
-      const rowMatches = vMatch[1].match(/\((?:[^()'"]|'[^']*'|"[^"]*")*\)/g) || [];
-      for (const rowStr of rowMatches) {
-        registerRow(splitSqlValuesSimple(rowStr.slice(1, -1)));
-      }
-    }
-
-    const selectRegex = /INSERT\s+(?:IGNORE\s+)?INTO\s+[`"]?\w*[`"]?[\s\S]*?SELECT\s+([\s\S]*?)\s+WHERE\s+NOT\s+EXISTS[\s\S]*?;/gi;
-    let sMatch;
-    while ((sMatch = selectRegex.exec(cleanSql)) !== null) {
-      registerRow(splitSqlValuesSimple(sMatch[1]));
-    }
-
-    badgeIconCache.clear();
-    if (acquiredSpotIds.size > 0) {
-      loadPlaces(false);
-    }
-  } catch (err) {
-    console.warn("badge.sql 読み込みスキップ:", err);
+function resolveBadgeImageUrl(spotId, badgeImagePath = "") {
+  if (badgeImagePath && String(badgeImagePath).trim() !== "") {
+    return String(badgeImagePath).trim();
   }
-}
-
-function resolveBadgeImageUrl(spotId, spotName = "") {
   const numId = Number(spotId);
   const key = String(numId);
   if (badgeImageMap[key]) {
     return badgeImageMap[key];
   }
-  const foundSpot = kobeSpots.find(s => Number(s.id) === numId);
-  const resolvedName = spotName || foundSpot?.name || "";
   const paddedId = String(numId).padStart(2, "0");
-  return `badgepng/${paddedId}_${resolvedName}.png`;
+  return `assets/badges/spot_${paddedId}.png`;
 }
 
-function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false) {
-  const imgUrl = resolveBadgeImageUrl(spotId, spotName);
+function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false, badgeImagePath = "") {
+  const imgUrl = resolveBadgeImageUrl(spotId, badgeImagePath);
   const cacheKey = `${Number(spotId)}_${imgUrl}_${isHighlighted ? "1" : "0"}`;
   if (badgeIconCache.has(cacheKey)) {
     return badgeIconCache.get(cacheKey);
@@ -736,20 +1608,8 @@ async function loadAcquiredSpotIds() {
   }
 }
 
-function refreshKobeSpotPopups(userPos = null) {
-  kobeMarkerEntries.forEach(({ spot, marker }) => {
-    const popupEl = buildSpotPopupElement({
-      spotId: spot.id,
-      name: spot.name,
-      lat: spot.lat,
-      lng: spot.lng,
-      allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
-      userPos
-    });
-    marker.setPopupContent(popupEl);
-  });
-
-  apiMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
+function refreshSpotPopups(userPos = null) {
+  spotMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
     const popupEl = buildSpotPopupElement({
       spotId: spot.spot_id,
       name: spot.name,
@@ -763,113 +1623,690 @@ function refreshKobeSpotPopups(userPos = null) {
   });
 }
 
-function renderKobeSpots(highlightedKeys = null) {
-  kobeMarkers.clearLayers();
-  kobeMarkerEntries.length = 0;
-
-  kobeSpots.forEach((spot) => {
-    if (activeAreaFilter !== "all" && spot.area !== activeAreaFilter) {
-      return;
-    }
-
-    const key = `kobe_${spot.id}_${spot.name}`;
-    const spotLatLng = L.latLng(spot.lat, spot.lng);
-    const isMatched =
-      (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
-      (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
-    const isAcquired = acquiredSpotIds.has(Number(spot.id));
-
-    let markerOptions;
-    if (isAcquired) {
-      markerOptions = { icon: getAcquiredBadgeIcon(spot.id, spot.name, isMatched) };
-    } else if (isMatched) {
-      markerOptions = { icon: defaultPinLargeIcon };
-    } else {
-      markerOptions = { icon: defaultPinIcon };
-    }
-
-    const marker = L.marker([spot.lat, spot.lng], markerOptions);
-    marker._pinMeta = {
-      key,
-      spotId: spot.id,
-      spotName: spot.name,
-      isAcquired
-    };
-
-    if (isMatched && typeof marker.setZIndexOffset === "function") {
-      marker.setZIndexOffset(1000);
-    }
-
-    const popupEl = buildSpotPopupElement({
-      spotId: spot.id,
-      name: spot.name,
-      lat: spot.lat,
-      lng: spot.lng,
-      allowedRadiusM: DEFAULT_ALLOWED_RADIUS_M,
-      userPos: currentUserPos
-    });
-    marker.bindPopup(popupEl, {
-      maxWidth: 400,
-      closeButton: true,
-      autoPan: true
-    });
-    marker.addTo(kobeMarkers);
-
-    if (!isAcquired && isMatched) {
-      requestAnimationFrame(() => forceMarkerDomSize(marker, true));
-    }
-
-    kobeMarkerEntries.push({ spot, marker, key });
-  });
-
-  return kobeMarkerEntries;
-}
-
 // =====================================
 // 2. PHP API設定 & 現在地（GPS）追跡
 // =====================================
 const API_URL = "api/spots.php";
-const markers = L.layerGroup().addTo(map);
-const apiMarkerEntries = [];
+const markers = typeof L.markerClusterGroup === "function"
+  ? L.markerClusterGroup({
+      maxClusterRadius: 60,
+      disableClusteringAtZoom: 16,
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false
+    }).addTo(map)
+  : L.layerGroup().addTo(map);
+map.on("dragstart", cancelInitialView);
+map.on("zoomstart", cancelInitialView);
+if (typeof markers.on === "function") {
+  markers.on("clusterclick", cancelInitialView);
+}
+const spotMarkerEntries = [];
 let requestNumber = 0;
+// =====================================
+// 検索前の地図位置・ズームを保存
+// =====================================
+let searchReturnView = null;
+
+function saveSearchReturnView() {
+  if (searchReturnView !== null) return;
+
+  const center = map.getCenter();
+
+  searchReturnView = {
+    center: L.latLng(center.lat, center.lng),
+    zoom: map.getZoom()
+  };
+}
+
+// =====================================
+// 検索前の地図位置・ズームに戻す
+// =====================================
+function restoreSearchReturnView() {
+  if (searchReturnView === null) return;
+
+  const savedView = searchReturnView;
+  searchReturnView = null;
+
+  map.setView(savedView.center, savedView.zoom, {
+    animate: true
+  });
+}
+// 再描画（loadPlaces）でマーカーが作り直されても、開いているポップアップを
+// 同じスポットで開き直すための追跡状態
+let openPopupMarkerKey = null;
+// 検索クリアなど「意図的にポップアップを閉じた」直後の loadPlaces で
+// 復元が走らないようにするためのフラグ（loadPlaces の開始時に消費される）
+let suppressNextPopupRestore = false;
+// 検索結果0件のときに表示するメッセージ。0件分岐では通常表示へ戻すため
+// 検索語がクリアされ、その後の再描画（地図移動に伴う loadPlaces）で
+// ステータスが通常表示の文言に上書きされてしまう。メッセージを保持し、
+// 次の検索が始まるまで通常表示の再描画でもこの文言を表示し続ける。
+let searchNoResultMessage = null;
+map.on("popupopen", (e) => {
+  cancelInitialView();
+  const src = e.popup && e.popup._source;
+  openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
+});
+map.on("popupclose", () => {
+  openPopupMarkerKey = null;
+});
+
+function openSpotMarkerPopup(marker, onShown = null) {
+  if (!marker) return;
+  const openAfterShown = () => {
+    if (!markers.hasLayer(marker)) return;
+    if (typeof onShown === "function") {
+      onShown(marker);
+    }
+    marker.openPopup();
+  };
+  if (typeof markers.zoomToShowLayer === "function" && markers.hasLayer(marker)) {
+    markers.zoomToShowLayer(marker, openAfterShown);
+  } else {
+    openAfterShown();
+  }
+}
+
+function reopenPopupByKey(key) {
+  if (!key) return;
+  const found = spotMarkerEntries.find((e) => e.key === key);
+  if (found) {
+    openSpotMarkerPopup(found.marker);
+  }
+}
 
 const status = document.getElementById("status");
+const locateError = document.getElementById("locate-error");
 const keyword = document.getElementById("keyword");
 const searchButton = document.getElementById("search-button");
+
+// 検索ボタンの有効・無効は「入力が空かどうか」だけで一貫して決める（Issue #201）
+// 初期表示・入力・検索完了・クリアなど全ての状態遷移でこの関数を通す
+function updateSearchButtonState() {
+  if (!searchButton) return;
+  const hasKeyword = Boolean(keyword && keyword.value.trim() !== "");
+  searchButton.disabled = !hasKeyword;
+}
+if (keyword) {
+  keyword.addEventListener("input", updateSearchButtonState);
+}
+updateSearchButtonState();
 const locateButton = document.getElementById("locate-button");
 
 let currentUserPos = null;
+let gpsStatusMessage = null;
+let gpsPermissionDenied = false;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
 
-renderKobeSpots();
+const AVATAR_CANVAS_WIDTH = 864;
+const AVATAR_CANVAS_HEIGHT = 1152;
+const AVATAR_ICON_WIDTH = 64.5;
+const AVATAR_ICON_HEIGHT = 86;
+const AVATAR_ICON_ANCHOR = [32, 81];
+const AVATAR_POPUP_ANCHOR = [0, -81];
+const AVATAR_TRANSPARENT_PIXEL =
+  "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+const AVATAR_SECTOR_CENTERS = {
+  back: 0,
+  right: 90,
+  front: 180,
+  left: 270
+};
+const AVATAR_SECTOR_HYSTERESIS_DEG = 10;
+const AVATAR_WALK_DISTANCE_M = 3;
+const AVATAR_WALK_STOP_DELAY_MS = 2500;
+
+function avatarScaleForZoom(zoom) {
+  if (!Number.isFinite(zoom)) return 1;
+  if (zoom <= 12) return 0.55;
+  if (zoom <= 13) return 0.68;
+  if (zoom <= 14) return 0.8;
+  if (zoom <= 15) return 0.9;
+  if (zoom <= 16) return 1;
+  if (zoom <= 17) return 1.08;
+  return 1.16;
+}
+
+function createDefaultAvatarLayers() {
+  const defaultPartFrontPaths = [
+    "assets/avatar_parts/bottoms_tabi_front.png",
+    "assets/avatar_parts/shoes_tabi_front.png",
+    "assets/avatar_parts/tops_tabi_front.png",
+    "assets/avatar_parts/acc_backpack_front.png"
+  ];
+  return {
+    front: ["assets/avatar_parts/base_front.png", ...defaultPartFrontPaths],
+    right: ["assets/avatar_parts/base_right.png", ...defaultPartFrontPaths],
+    back: ["assets/avatar_parts/base_back.png", ...defaultPartFrontPaths],
+    left: ["assets/avatar_parts/base_left.png", ...defaultPartFrontPaths]
+  };
+}
+
+const userAvatarState = {
+  loaded: false,
+  name: "",
+  level: null,
+  layers: createDefaultAvatarLayers(),
+  currentSector: "front",
+  hasHeadingSector: false,
+  compositeCache: {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  },
+  compositePromises: {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  },
+  compositeVersion: 0,
+  isWalking: false,
+  walkTimerId: null,
+  zoomScale: 1
+};
+
+let headingListenerActive = false;
+let headingEventName = null;
+let headingPermissionDenied = false;
+let headingPermissionRequesting = false;
+let headingPausedByVisibility = false;
+let headingVecX = null;
+let headingVecY = null;
+let displayedHeadingDeg = null;
+
+function resolveAvatarImageUrl(imagePath = "") {
+  if (typeof imagePath === "string" && imagePath.trim() !== "") {
+    return imagePath.trim().replace(/^\/+/, "");
+  }
+  return "";
+}
+
+function escapeAvatarAttr(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function getUserMarkerPopupText() {
+  if (userAvatarState.loaded && userAvatarState.level !== null && userAvatarState.name) {
+    return `Lv${userAvatarState.level} ${userAvatarState.name}`;
+  }
+  return "あなたの現在地";
+}
+
+function resetAvatarCompositeCache() {
+  userAvatarState.compositeVersion += 1;
+  userAvatarState.compositeCache = {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  };
+  userAvatarState.compositePromises = {
+    front: null,
+    right: null,
+    back: null,
+    left: null
+  };
+}
+
+function loadAvatarLayerImage(src) {
+  return new Promise((resolve) => {
+    const resolvedSrc = resolveAvatarImageUrl(src);
+    if (!resolvedSrc) {
+      resolve(null);
+      return;
+    }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = resolvedSrc;
+  });
+}
+
+function composeAvatarSectorDataUrl(sector) {
+  const safeSector = Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, sector)
+    ? sector
+    : "front";
+
+  if (userAvatarState.compositeCache[safeSector]) {
+    return Promise.resolve(userAvatarState.compositeCache[safeSector]);
+  }
+  if (userAvatarState.compositePromises[safeSector]) {
+    return userAvatarState.compositePromises[safeSector];
+  }
+
+  const version = userAvatarState.compositeVersion;
+  const rawLayers = Array.isArray(userAvatarState.layers?.[safeSector])
+    ? userAvatarState.layers[safeSector]
+    : (Array.isArray(userAvatarState.layers?.front) ? userAvatarState.layers.front : []);
+
+  const promise = Promise.all(rawLayers.map((path) => loadAvatarLayerImage(path)))
+    .then((loadedImages) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = AVATAR_CANVAS_WIDTH;
+      canvas.height = AVATAR_CANVAS_HEIGHT;
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        loadedImages.forEach((img) => {
+          if (!img) return;
+          try {
+            ctx.drawImage(img, 0, 0, AVATAR_CANVAS_WIDTH, AVATAR_CANVAS_HEIGHT);
+          } catch (_) {
+            // 読み込み失敗レイヤーはスキップして続行
+          }
+        });
+      }
+      const dataUrl = canvas.toDataURL("image/png");
+      if (version === userAvatarState.compositeVersion) {
+        userAvatarState.compositeCache[safeSector] = dataUrl;
+        userAvatarState.compositePromises[safeSector] = null;
+      }
+      return dataUrl;
+    })
+    .catch(() => {
+      if (version === userAvatarState.compositeVersion) {
+        userAvatarState.compositePromises[safeSector] = null;
+      }
+      return AVATAR_TRANSPARENT_PIXEL;
+    });
+
+  userAvatarState.compositePromises[safeSector] = promise;
+  return promise;
+}
+
+function createUserAvatarIcon(dataUrl = null) {
+  const sector = userAvatarState.currentSector || "front";
+  const resolvedUrl = dataUrl || userAvatarState.compositeCache[sector] || AVATAR_TRANSPARENT_PIXEL;
+  const safeSrc = escapeAvatarAttr(resolvedUrl);
+  const walkingClass = userAvatarState.isWalking ? " avatar-walking" : "";
+  return L.divIcon({
+    className: "user-avatar-marker-icon",
+    html: `<div class="user-avatar-marker${walkingClass}"><div class="user-avatar-scale" style="--avatar-scale:${userAvatarState.zoomScale}"><div class="user-avatar-shadow"></div><div class="user-avatar-tilt"><img class="user-avatar-img" src="${safeSrc}" alt=""></div></div></div>`,
+    iconSize: [AVATAR_ICON_WIDTH, AVATAR_ICON_HEIGHT],
+    iconAnchor: AVATAR_ICON_ANCHOR,
+    popupAnchor: AVATAR_POPUP_ANCHOR
+  });
+}
+
+function createUserMarkerPopupNode() {
+  const span = document.createElement("span");
+  span.textContent = getUserMarkerPopupText();
+  return span;
+}
+
+function applyAvatarWalkingClass() {
+  if (!userMarker) return;
+  const markerEl = userMarker.getElement();
+  if (!markerEl) return;
+  const avatarEl = markerEl.querySelector(".user-avatar-marker");
+  if (!avatarEl) return;
+  avatarEl.classList.toggle("avatar-walking", userAvatarState.isWalking);
+}
+
+let avatarZoomListenerRegistered = false;
+
+function updateAvatarZoomScale() {
+  if (typeof map === "undefined" || !map || typeof map.getZoom !== "function") return;
+  const next = avatarScaleForZoom(map.getZoom());
+  userAvatarState.zoomScale = next;
+  if (!userMarker) return;
+  const markerEl = userMarker.getElement();
+  if (!markerEl) return;
+  const scaleEl = markerEl.querySelector(".user-avatar-scale");
+  if (scaleEl) scaleEl.style.setProperty("--avatar-scale", String(next));
+}
+
+function ensureAvatarZoomListener() {
+  if (avatarZoomListenerRegistered) return;
+  if (typeof map === "undefined" || !map || typeof map.on !== "function") return;
+  avatarZoomListenerRegistered = true;
+  map.on("zoomend", updateAvatarZoomScale);
+}
+
+function triggerUserAvatarWalking() {
+  userAvatarState.isWalking = true;
+  applyAvatarWalkingClass();
+
+  if (userAvatarState.walkTimerId !== null) {
+    clearTimeout(userAvatarState.walkTimerId);
+  }
+  userAvatarState.walkTimerId = setTimeout(() => {
+    userAvatarState.walkTimerId = null;
+    userAvatarState.isWalking = false;
+    applyAvatarWalkingClass();
+  }, AVATAR_WALK_STOP_DELAY_MS);
+}
+
+function resolveAvatarSector(headingDeg, currentSector) {
+  if (headingDeg === null || !Number.isFinite(headingDeg)) {
+    return "front";
+  }
+  const normalized = ((headingDeg % 360) + 360) % 360;
+  if (currentSector && Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, currentSector)) {
+    const center = AVATAR_SECTOR_CENTERS[currentSector];
+    if (shortestAngleDiffDeg(normalized, center) <= 45 + AVATAR_SECTOR_HYSTERESIS_DEG) {
+      return currentSector;
+    }
+  }
+  if (normalized >= 315 || normalized < 45) return "back";
+  if (normalized >= 45 && normalized < 135) return "right";
+  if (normalized >= 135 && normalized < 225) return "front";
+  return "left";
+}
+
+function updateUserAvatarMarkerForSector(sector, forceRecompose = false) {
+  if (!userMarker) return;
+  const safeSector = Object.prototype.hasOwnProperty.call(AVATAR_SECTOR_CENTERS, sector)
+    ? sector
+    : "front";
+  const version = userAvatarState.compositeVersion;
+
+  if (!forceRecompose && userAvatarState.compositeCache[safeSector]) {
+    userMarker.setIcon(createUserAvatarIcon(userAvatarState.compositeCache[safeSector]));
+    applyAvatarWalkingClass();
+    return;
+  }
+
+  composeAvatarSectorDataUrl(safeSector).then((dataUrl) => {
+    if (!userMarker) return;
+    if (version !== userAvatarState.compositeVersion) return;
+    if (userAvatarState.currentSector !== safeSector) return;
+    userMarker.setIcon(createUserAvatarIcon(dataUrl));
+    applyAvatarWalkingClass();
+  });
+}
+
+function applyUserAvatarRotation() {
+  const hasHeading = displayedHeadingDeg !== null && Number.isFinite(displayedHeadingDeg);
+  const nextSector = resolveAvatarSector(
+    displayedHeadingDeg,
+    userAvatarState.hasHeadingSector ? userAvatarState.currentSector : null
+  );
+  userAvatarState.hasHeadingSector = hasHeading;
+
+  const sectorChanged = nextSector !== userAvatarState.currentSector;
+  if (sectorChanged) {
+    userAvatarState.currentSector = nextSector;
+    updateUserAvatarMarkerForSector(nextSector);
+    return;
+  }
+
+  if (userMarker && !userAvatarState.compositeCache[nextSector]) {
+    updateUserAvatarMarkerForSector(nextSector);
+  }
+}
+
+function refreshUserAvatarMarker() {
+  if (!userMarker) return;
+  userMarker.setPopupContent(createUserMarkerPopupNode());
+  updateUserAvatarMarkerForSector(userAvatarState.currentSector || "front", true);
+}
+
+function normalizeStateLayers(layers) {
+  const fallback = createDefaultAvatarLayers();
+  if (!layers || typeof layers !== "object") {
+    return fallback;
+  }
+  const normalizeDir = (dir) => {
+    const arr = Array.isArray(layers[dir]) ? layers[dir] : null;
+    if (!arr || arr.length === 0) return fallback[dir];
+    return arr
+      .map((item) => resolveAvatarImageUrl(item))
+      .filter((item) => item !== "");
+  };
+  return {
+    front: normalizeDir("front"),
+    right: normalizeDir("right"),
+    back: normalizeDir("back"),
+    left: normalizeDir("left")
+  };
+}
+
+async function loadUserAvatarProfile() {
+  try {
+    const res = await fetch("api/avatar/state.php", {
+      credentials: "include",
+      cache: "no-store"
+    });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.status === "success" && data?.logged_in) {
+      const levelNum = Number(data.level);
+      userAvatarState.loaded = true;
+      userAvatarState.name = typeof data?.display_name === "string" && data.display_name.trim() !== ""
+        ? data.display_name.trim()
+        : "たびびと";
+      userAvatarState.level = Number.isFinite(levelNum) && levelNum >= 1 ? Math.floor(levelNum) : 1;
+      userAvatarState.layers = normalizeStateLayers(data.layers);
+    } else {
+      userAvatarState.loaded = false;
+      userAvatarState.name = "";
+      userAvatarState.level = null;
+      userAvatarState.layers = createDefaultAvatarLayers();
+    }
+    resetAvatarCompositeCache();
+    refreshUserAvatarMarker();
+  } catch (err) {
+    console.warn("アバター情報取得スキップ:", err);
+  }
+}
+
+function shortestAngleDiffDeg(a, b) {
+  return Math.abs((((a - b) + 540) % 360) - 180);
+}
+
+function handleDeviceOrientation(event) {
+  let rawHeading = null;
+  if (typeof event.webkitCompassHeading === "number" && Number.isFinite(event.webkitCompassHeading)) {
+    rawHeading = ((event.webkitCompassHeading % 360) + 360) % 360;
+  } else if (typeof event.alpha === "number" && Number.isFinite(event.alpha)) {
+    rawHeading = (((360 - event.alpha) % 360) + 360) % 360;
+  }
+  if (rawHeading === null) return;
+
+  const rad = (rawHeading * Math.PI) / 180;
+  const nx = Math.sin(rad);
+  const ny = Math.cos(rad);
+
+  if (headingVecX === null || headingVecY === null) {
+    headingVecX = nx;
+    headingVecY = ny;
+  } else {
+    const wx = headingVecX * 0.75 + nx * 0.25;
+    const wy = headingVecY * 0.75 + ny * 0.25;
+    const norm = Math.hypot(wx, wy);
+    if (norm > 1e-6) {
+      headingVecX = wx / norm;
+      headingVecY = wy / norm;
+    } else {
+      headingVecX = nx;
+      headingVecY = ny;
+    }
+  }
+
+  const smoothedDeg = ((Math.atan2(headingVecX, headingVecY) * 180) / Math.PI + 360) % 360;
+  if (displayedHeadingDeg !== null && shortestAngleDiffDeg(smoothedDeg, displayedHeadingDeg) < 2) {
+    return;
+  }
+  displayedHeadingDeg = smoothedDeg;
+  applyUserAvatarRotation();
+}
+
+function startDeviceHeadingListener() {
+  if (headingListenerActive) return;
+  const eventName = "ondeviceorientationabsolute" in window
+    ? "deviceorientationabsolute"
+    : "deviceorientation";
+  window.addEventListener(eventName, handleDeviceOrientation);
+  headingListenerActive = true;
+  headingEventName = eventName;
+}
+
+function stopDeviceHeadingListener() {
+  if (!headingListenerActive || !headingEventName) return;
+  window.removeEventListener(headingEventName, handleDeviceOrientation);
+  headingListenerActive = false;
+  headingEventName = null;
+}
+
+function tryEnableDeviceHeading() {
+  if (headingListenerActive || headingPermissionDenied || headingPermissionRequesting) {
+    return;
+  }
+  if (
+    typeof DeviceOrientationEvent !== "undefined" &&
+    typeof DeviceOrientationEvent.requestPermission === "function"
+  ) {
+    headingPermissionRequesting = true;
+    try {
+      DeviceOrientationEvent.requestPermission()
+        .then((state) => {
+          headingPermissionRequesting = false;
+          if (state === "granted") {
+            startDeviceHeadingListener();
+          } else {
+            headingPermissionDenied = true;
+          }
+        })
+        .catch(() => {
+          headingPermissionRequesting = false;
+          headingPermissionDenied = true;
+        });
+    } catch (_) {
+      headingPermissionRequesting = false;
+      headingPermissionDenied = true;
+    }
+    return;
+  }
+  if ("DeviceOrientationEvent" in window) {
+    startDeviceHeadingListener();
+  }
+}
+
+window.addEventListener("pagehide", () => {
+  headingPausedByVisibility = false;
+  stopDeviceHeadingListener();
+});
+
+const INITIAL_USER_ZOOM = 15;
+const INITIAL_FALLBACK_MAX_ZOOM = 8;
+const INITIAL_GEO_WAIT_MS = 3000;
+
+let initialViewApplied = Boolean(pendingKankouJump && pendingKankouJump.focus);
+let initialViewCancelledByUser = false;
+let initialSpotsLoaded = false;
+let initialGeoResolved = !("geolocation" in navigator);
+let initialGeoTimerId = null;
+
+function clearInitialGeoTimer() {
+  if (initialGeoTimerId !== null) {
+    clearTimeout(initialGeoTimerId);
+    initialGeoTimerId = null;
+  }
+}
+
+function cancelInitialView() {
+  if (initialViewApplied) return;
+  initialViewCancelledByUser = true;
+  initialViewApplied = true;
+  clearInitialGeoTimer();
+}
+
+function fitBoundsToAllSpots(spots = allSpots) {
+  const latLngs = (spots || [])
+    .map((s) => [Number(s.latitude), Number(s.longitude)])
+    .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+  if (latLngs.length === 0) return false;
+  const bounds = L.latLngBounds(latLngs);
+  if (!bounds.isValid()) return false;
+  map.fitBounds(bounds, {
+    padding: [40, 40],
+    maxZoom: INITIAL_FALLBACK_MAX_ZOOM
+  });
+  return true;
+}
+
+function applyInitialView() {
+  if (pendingKankouJump && pendingKankouJump.focus && !pendingKankouJump.applied) {
+    initialViewApplied = true;
+    clearInitialGeoTimer();
+    focusKankouTargetSpot();
+    return true;
+  }
+
+  if (initialViewApplied || initialViewCancelledByUser) return false;
+  if (!initialSpotsLoaded) return false;
+
+  // 1. 検索・クイズからの復帰ビュー（searchReturnView）が成立する場合は最優先
+  if (searchReturnView !== null) {
+    initialViewApplied = true;
+    clearInitialGeoTimer();
+    if (!keyword || keyword.value.trim() === "") {
+      restoreSearchReturnView();
+    }
+    return true;
+  }
+
+  // 2. 現在地（デバッグ位置モック含む）が取得できている場合は現在地中心（zoom 15）
+  if (currentUserPos) {
+    initialViewApplied = true;
+    clearInitialGeoTimer();
+    map.setView([currentUserPos.lat, currentUserPos.lng], INITIAL_USER_ZOOM);
+    updateNearbySpotsList(spotMarkerEntries);
+    return true;
+  }
+
+  // 現在地取得待ち中（タイムアウト前・エラー未確定）なら待機
+  if (!initialGeoResolved) {
+    return false;
+  }
+
+  // 3. 現在地が取れない／拒否／3秒タイムアウト時は全スポットの全国俯瞰
+  initialViewApplied = true;
+  clearInitialGeoTimer();
+  if (fitBoundsToAllSpots(allSpots)) {
+    updateNearbySpotsList(spotMarkerEntries);
+  }
+  return true;
+}
 
 function updateUserLocation(lat, lng, centerMap = false) {
+  ensureAvatarZoomListener();
+  updateAvatarZoomScale();
+  const prevUserPos = currentUserPos;
   currentUserPos = { lat, lng };
+  hideLocateError();
+  gpsStatusMessage = null;
+  gpsPermissionDenied = false;
 
   if (!userMarker) {
-    userMarker = L.circleMarker([lat, lng], {
-      radius: 8,
-      fillColor: "#2563eb",
-      color: "#ffffff",
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 0.9
-    }).addTo(map).bindPopup("あなたの現在地");
+    userMarker = L.marker([lat, lng], {
+      icon: createUserAvatarIcon(),
+      zIndexOffset: 1000
+    }).addTo(map).bindPopup(createUserMarkerPopupNode());
+    applyUserAvatarRotation();
 
     userRangeCircle = L.circle([lat, lng], {
       radius: DEFAULT_ALLOWED_RADIUS_M,
-      color: "#2563eb",
-      fillColor: "#3b82f6",
-      fillOpacity: 0.15,
-      weight: 1
+      color: "#3b82f6",
+      weight: 1,
+      opacity: 0.55,
+      fillColor: "#60a5fa",
+      fillOpacity: 0.07
     });
     if (isRadius50mEnabled) {
       userRangeCircle.addTo(map);
     }
   } else {
     userMarker.setLatLng([lat, lng]);
+    applyUserAvatarRotation();
     userRangeCircle.setLatLng([lat, lng]);
     userRangeCircle.setRadius(DEFAULT_ALLOWED_RADIUS_M);
     if (isRadius50mEnabled && !map.hasLayer(userRangeCircle)) {
@@ -879,24 +2316,62 @@ function updateUserLocation(lat, lng, centerMap = false) {
     }
   }
 
-  refreshKobeSpotPopups(currentUserPos);
-
-  if (firstGpsFix || centerMap) {
-    map.setView([lat, lng], 18);
-    firstGpsFix = false;
-    loadPlaces(false);
+  if (prevUserPos) {
+    const movedMeters = getDistanceMeters(prevUserPos.lat, prevUserPos.lng, lat, lng);
+    if (Number.isFinite(movedMeters) && movedMeters >= AVATAR_WALK_DISTANCE_M) {
+      triggerUserAvatarWalking();
+    }
   }
-   refreshKobeSpotPopups(currentUserPos);
+
+  initialGeoResolved = true;
+  clearInitialGeoTimer();
+
+  if (centerMap) {
+    cancelInitialView();
+    firstGpsFix = false;
+    map.setView([lat, lng], 18);
+    loadPlaces(false);
+  } else if (firstGpsFix) {
+    firstGpsFix = false;
+    applyInitialView();
+  }
+  gpsRouteUnavailable = false;
+  refreshSpotPopups(currentUserPos);
+  updateRouteSearchButtons();
+  maybeRefreshRouteForMovedUser();
+  updateNearbySpotsList(spotMarkerEntries);
   updateChallengeableSpotDock();
 }
 
 if ("geolocation" in navigator) {
+  initialGeoTimerId = setTimeout(() => {
+    initialGeoTimerId = null;
+    initialGeoResolved = true;
+    applyInitialView();
+  }, INITIAL_GEO_WAIT_MS);
+
   navigator.geolocation.watchPosition(
     (pos) => {
       updateUserLocation(pos.coords.latitude, pos.coords.longitude, false);
     },
     (err) => {
       console.warn("GPSエラー:", err);
+      const gpsMessages = {
+        1: "位置情報の利用が許可されていません。ブラウザの設定で位置情報を許可してください。",
+        2: "現在地を特定できませんでした。電波の届く場所で再度お試しください。",
+        3: "現在地の取得がタイムアウトしました。しばらくして再度お試しください。"
+      };
+      gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
+      gpsPermissionDenied = err.code === 1;
+      gpsRouteUnavailable = true;
+      updateRouteSearchButtons();
+      if (!currentUserPos) {
+        // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
+        refreshSpotPopups(null);
+        initialGeoResolved = true;
+        clearInitialGeoTimer();
+        applyInitialView();
+      }
     },
     {
       enableHighAccuracy: true,
@@ -906,36 +2381,187 @@ if ("geolocation" in navigator) {
   );
 }
 
+// 位置情報が許可されていない場合の案内（Issue #200）
+// 許可手順はブラウザ・端末ごとに異なるため、利用中のブラウザに合った手順を返す
+function getLocationPermissionSteps() {
+  const ua = navigator.userAgent || "";
+  if (/Line\/|FBAN|FBAV|Instagram/.test(ua)) {
+    return "アプリ内ブラウザでは位置情報を許可できない場合があります。メニューから「ブラウザで開く」を選んで通常のブラウザで開き直し、そこで位置情報を許可してください。";
+  }
+  if (/iPhone|iPad|iPod/.test(ua)) {
+    return "Safariの場合：アドレスバーの左端にあるアイコン（「ぁあ」や鍵マーク）をタップ→「Webサイトの設定」→「位置情報」を「許可」に変更してください。あわせて「設定」アプリ→「プライバシーとセキュリティ」→「位置情報サービス」で、使っているブラウザが許可されているか確認してください。";
+  }
+  if (/Android/.test(ua)) {
+    return "Chromeの場合：アドレスバーの左端にあるアイコンをタップ→「権限」→「位置情報」を「許可」に変更してください。";
+  }
+  if (/Firefox\//.test(ua)) {
+    return "Firefoxの場合：アドレスバーの鍵アイコン→「このサイトの権限」→「位置情報の取得」を「許可」に変更してください。";
+  }
+  if (/Edg\//.test(ua)) {
+    return "Edgeの場合：アドレスバーの鍵アイコン→「このサイトのアクセス許可」→「位置情報」を「許可」に変更してください。";
+  }
+  return "Chromeの場合：アドレスバーの左端にある鍵アイコン→「サイトの設定」→「位置情報」を「許可」に変更してください。";
+}
+
+function buildLocationGuideElement(centerMapOnRetry) {
+  const guide = document.createElement("div");
+  guide.style.fontSize = "12px";
+  guide.style.margin = "0 0 8px";
+  guide.style.padding = "8px";
+  guide.style.background = "#f8fafc";
+  guide.style.border = "1px solid #e2e8f0";
+  guide.style.borderRadius = "6px";
+  guide.style.color = "#334155";
+  guide.style.textAlign = "left";
+
+  const steps = document.createElement("div");
+  steps.textContent = `位置情報の許可手順：${getLocationPermissionSteps()}`;
+  guide.appendChild(steps);
+
+  const note = document.createElement("div");
+  note.style.marginTop = "4px";
+  note.textContent = "許可を変更したら「現在地を再取得」を押してください（変更していない場合は再度失敗します）。";
+  guide.appendChild(note);
+
+  const retryButton = document.createElement("button");
+  retryButton.type = "button";
+  retryButton.style.width = "100%";
+  retryButton.style.marginTop = "6px";
+  retryButton.style.padding = "6px 10px";
+  retryButton.style.borderRadius = "6px";
+  retryButton.style.border = "1px solid #2563eb";
+  retryButton.style.background = "#ffffff";
+  retryButton.style.color = "#2563eb";
+  retryButton.style.fontWeight = "bold";
+  retryButton.style.cursor = "pointer";
+  retryButton.textContent = "現在地を再取得";
+  retryButton.addEventListener("click", (event) => {
+    event.stopPropagation();
+    requestCurrentLocation(centerMapOnRetry);
+  });
+  guide.appendChild(retryButton);
+
+  return guide;
+}
+
+function hideLocateError() {
+  if (!locateError) return;
+  locateError.style.display = "none";
+  locateError.textContent = "";
+}
+
+// 現在地エラーを専用バナーで表示する（Issue #222）
+// #status は一覧パネル内（既定は「検索のみ表示」で非表示）にあるうえ、
+// loadPlaces 等の表示更新で textContent が上書きされるため、現在地ボタン
+// 押下経路では案内が視認できない。パネル状態や他更新に影響されない
+// 独立要素（#locate-error）に表示し、成功するまで残す。
+function showLocateError(err) {
+  const messages = {
+    1: "位置情報の利用が許可されていません。",
+    2: "現在地を特定できませんでした。",
+    3: "現在地の取得がタイムアウトしました。"
+  };
+  const message = messages[err.code] || "現在地の取得に失敗しました。";
+  if (status) {
+    status.textContent = message;
+    if (err.code === 1) {
+      // 未許可のときは、ステータス欄にも許可手順と再取得ボタンを出す（Issue #200）
+      status.appendChild(buildLocationGuideElement(true));
+    }
+  }
+  if (!locateError) return;
+  locateError.textContent = "";
+
+  const closeButton = document.createElement("button");
+  closeButton.type = "button";
+  closeButton.className = "locate-error-close";
+  closeButton.setAttribute("aria-label", "案内を閉じる");
+  closeButton.textContent = "×";
+  closeButton.addEventListener("click", hideLocateError);
+  locateError.appendChild(closeButton);
+
+  const title = document.createElement("div");
+  title.className = "locate-error-title";
+  title.textContent = message;
+  locateError.appendChild(title);
+
+  if (err.code === 1) {
+    locateError.appendChild(buildLocationGuideElement(true));
+  } else if (err.code === 2 || err.code === 3) {
+    const hint = document.createElement("div");
+    hint.style.fontSize = "12px";
+    hint.textContent = "電波の届く場所で、もう一度「現在地」ボタンを押してください。";
+    locateError.appendChild(hint);
+  }
+  locateError.style.display = "block";
+}
+
+function requestCurrentLocation(centerMap = true) {
+  if (!("geolocation" in navigator)) {
+    if (status) status.textContent = "お使いのブラウザは位置情報に対応していません。";
+    showLocateError({ code: 0 });
+    if (locateError) {
+      const title = locateError.querySelector(".locate-error-title");
+      if (title) title.textContent = "お使いのブラウザは位置情報に対応していません。";
+    }
+    return;
+  }
+
+  hideLocateError();
+  if (locateButton) locateButton.disabled = true;
+  if (status) status.textContent = "現在地を取得しています…";
+
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      if (locateButton) locateButton.disabled = false;
+      updateUserLocation(pos.coords.latitude, pos.coords.longitude, centerMap);
+    },
+    (err) => {
+      if (locateButton) locateButton.disabled = false;
+      gpsPermissionDenied = err.code === 1;
+      gpsRouteUnavailable = true;
+      updateRouteSearchButtons();
+      showLocateError(err);
+      // 開いているポップアップ内の案内も最新の状態にそろえる
+      refreshSpotPopups(currentUserPos);
+    },
+    {
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 10000
+    }
+  );
+}
+
 if (locateButton) {
   locateButton.addEventListener("click", () => {
-    if (!("geolocation" in navigator)) {
-      status.textContent = "お使いのブラウザは位置情報に対応していません。";
-      return;
-    }
+    tryEnableDeviceHeading();
+    cancelInitialView();
+    requestCurrentLocation(true);
+  });
+}
 
-    locateButton.disabled = true;
-    status.textContent = "現在地を取得しています…";
-
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        locateButton.disabled = false;
-        updateUserLocation(pos.coords.latitude, pos.coords.longitude, true);
-      },
-      (err) => {
-        locateButton.disabled = false;
-        const messages = {
-          1: "位置情報の利用が許可されていません。",
-          2: "現在地を特定できませんでした。",
-          3: "現在地の取得がタイムアウトしました。"
-        };
-        status.textContent = messages[err.code] || "現在地の取得に失敗しました。";
-      },
-      {
-        enableHighAccuracy: true,
-        maximumAge: 0,
-        timeout: 10000
-      }
-    );
+const zoomInBtn = document.getElementById("zoom-in-btn");
+const zoomOutBtn = document.getElementById("zoom-out-btn");
+const navResetBtn = document.getElementById("nav-reset-btn");
+function is3DActive() {
+  return Boolean(window.__kuroMap3D && window.__kuroMap3D.isActive());
+}
+if (zoomInBtn) {
+  zoomInBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.zoomIn();
+    else map.zoomIn();
+  });
+}
+if (zoomOutBtn) {
+  zoomOutBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.zoomOut();
+    else map.zoomOut();
+  });
+}
+if (navResetBtn) {
+  navResetBtn.addEventListener("click", () => {
+    if (is3DActive()) window.__kuroMap3D.resetView();
   });
 }
 
@@ -952,50 +2578,63 @@ function normalizePlaceName(str = "") {
     .trim();
 }
 
-// 登録名と各言語の表示名を、画面の言語に関係なく検索する。
+// 登録名と各言語の表示名・都道府県・市区町村・タグを、画面の言語に関係なく検索する。
 function findRegisteredPins(query, targets) {
   const term = normalizePlaceName(query);
   if (!term) return [];
   const exact = [];
   const partial = [];
+  const tokens = String(query || "")
+    .trim()
+    .split(/\s+/)
+    .map(normalizePlaceName)
+    .filter(Boolean);
+
   for (const target of targets) {
     const names = [target.name, ...(window.KobeMessages?.[target.name] || [])];
     if (target.name === "神戸ポートタワー") names.push("神户港口塔", "神戶港塔");
-    const normalized = names.map(normalizePlaceName);
-    if (normalized.includes(term)) exact.push(target);
-    else if (normalized.some(name => name.includes(term))) partial.push(target);
+    const normalizedNames = names.map(normalizePlaceName).filter(Boolean);
+
+    const geoAndTagFields = [
+      target.prefecture,
+      target.city,
+      `${target.prefecture || ""}${target.city || ""}`,
+      target.tags,
+      ...String(target.tags || "").split(/\s+/)
+    ]
+      .map(normalizePlaceName)
+      .filter(Boolean);
+
+    if (normalizedNames.includes(term)) {
+      exact.push(target);
+      continue;
+    }
+
+    const allHaystacks = [...normalizedNames, ...geoAndTagFields];
+    if (allHaystacks.some((val) => val.includes(term))) {
+      partial.push(target);
+    } else if (
+      tokens.length > 1 &&
+      tokens.every((tok) => allHaystacks.some((val) => val.includes(tok)))
+    ) {
+      partial.push(target);
+    }
   }
   return exact.length ? exact : partial;
 }
 
-function getAllRegisteredPinTargets(apiSpotsList = []) {
-  const targets = [];
-
-  kobeSpots.forEach((spot) => {
-    targets.push({
-      source: "kobe",
-      key: `kobe_${spot.id}_${spot.name}`,
-      id: spot.id,
-      name: spot.name,
-      area: spot.area || "",
-      lat: Number(spot.lat),
-      lng: Number(spot.lng)
-    });
-  });
-
-  apiSpotsList.forEach((spot) => {
-    targets.push({
-      source: "api",
-      key: `api_${spot.spot_id}_${spot.name || ""}`,
-      id: spot.spot_id,
-      name: spot.name || "",
-      area: spot.category || "",
-      lat: Number(spot.latitude),
-      lng: Number(spot.longitude)
-    });
-  });
-
-  return targets;
+function getAllRegisteredPinTargets(spotsList = []) {
+  return spotsList.map((spot) => ({
+    key: `spot_${spot.spot_id}`,
+    id: spot.spot_id,
+    name: spot.name || "",
+    area: typeof spot.category === "string" ? spot.category.trim() : "",
+    prefecture: spot.prefecture || "",
+    city: spot.city || "",
+    tags: spot.tags || "",
+    lat: Number(spot.latitude),
+    lng: Number(spot.longitude)
+  }));
 }
 
 function matchPinFromExternalResult(extItem, pinTargets) {
@@ -1052,11 +2691,15 @@ async function searchExternalPlaces(queryText) {
   return await res.json();
 }
 
-function renderApiSpots(spots = [], highlightedKeys = null) {
+function renderSpots(spots = [], highlightedKeys = null) {
   markers.clearLayers();
-  apiMarkerEntries.length = 0;
+  spotMarkerEntries.length = 0;
 
   for (const spot of spots) {
+    const spotIdNum = Number(spot.spot_id);
+    if (spotIdNum > 0 && typeof spot.badge_image_path === "string" && spot.badge_image_path.trim() !== "") {
+      badgeImageMap[String(spotIdNum)] = spot.badge_image_path.trim();
+    }
     const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
     if (spotCategory) {
       knownApiCategories.add(spotCategory);
@@ -1065,6 +2708,7 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
   renderAreaFilterChips();
 
   const visibleEntries = [];
+  const newMarkers = [];
 
   for (const spot of spots) {
     const spotCategory = typeof spot.category === "string" ? spot.category.trim() : "";
@@ -1072,16 +2716,17 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       continue;
     }
 
-    const key = `api_${spot.spot_id}_${spot.name || ""}`;
+    const key = `spot_${spot.spot_id}`;
     const spotLatLng = L.latLng(spot.latitude, spot.longitude);
     const isMatched =
       (highlightedKeys instanceof Set && highlightedKeys.has(key)) ||
       (selectedLatLng !== null && isSameSpotLatLng(spotLatLng, selectedLatLng));
     const isAcquired = acquiredSpotIds.has(Number(spot.spot_id));
+    const badgeImagePath = typeof spot.badge_image_path === "string" ? spot.badge_image_path.trim() : "";
 
     let markerOptions;
     if (isAcquired) {
-      markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched) };
+      markerOptions = { icon: getAcquiredBadgeIcon(spot.spot_id, spot.name, isMatched, badgeImagePath) };
     } else if (isMatched) {
       markerOptions = { icon: defaultPinLargeIcon };
     } else {
@@ -1093,6 +2738,8 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       key,
       spotId: spot.spot_id,
       spotName: spot.name,
+      badgeName: spot.badge_name || "",
+      badgeImagePath,
       isAcquired
     };
 
@@ -1121,15 +2768,21 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
       autoPan: true
     });
 
-    marker.addTo(markers);
+    newMarkers.push(marker);
 
     if (!isAcquired && isMatched) {
       requestAnimationFrame(() => forceMarkerDomSize(marker, true));
     }
 
     const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
-    apiMarkerEntries.push(entry);
+    spotMarkerEntries.push(entry);
     visibleEntries.push(entry);
+  }
+
+  if (typeof markers.addLayers === "function") {
+    markers.addLayers(newMarkers);
+  } else {
+    newMarkers.forEach((m) => m.addTo(markers));
   }
 
   return visibleEntries;
@@ -1137,24 +2790,22 @@ function renderApiSpots(spots = [], highlightedKeys = null) {
 
 async function loadPlaces(isSearchSubmit = false) {
   const thisRequest = ++requestNumber;
+  // 再描画で閉じてしまうポップアップの復元用に、開いているスポットを控える
+  const popupKeyToRestore = openPopupMarkerKey;
+  let suppressPopupRestore = suppressNextPopupRestore;
+  suppressNextPopupRestore = false;
   const rawKeyword = keyword ? keyword.value.trim() : "";
 
   const searchQ = rawKeyword
     ? (typeof KobeLanguage !== "undefined" ? KobeLanguage.searchTerm(rawKeyword) : rawKeyword)
     : "";
 
-  const bounds = map.getBounds();
-  const bbox = [
-    bounds.getWest(),
-    bounds.getSouth(),
-    bounds.getEast(),
-    bounds.getNorth()
-  ].join(",");
+  // 新しい検索が始まったら、前回の0件メッセージは保持しない
+  if (rawKeyword) {
+    searchNoResultMessage = null;
+  }
 
   const params = new URLSearchParams({ q: "" });
-  if (!rawKeyword && activeAreaFilter === "all") {
-    params.append("bbox", bbox);
-  }
   if (currentUserPos) {
     params.append("user_lat", currentUserPos.lat);
     params.append("user_lng", currentUserPos.lng);
@@ -1167,7 +2818,7 @@ async function loadPlaces(isSearchSubmit = false) {
   }
   if (searchButton) searchButton.disabled = true;
 
-  let fetchedApiSpots = [];
+  let fetchedApiSpots = null;
 
   try {
     try {
@@ -1175,7 +2826,10 @@ async function loadPlaces(isSearchSubmit = false) {
       if (response.ok) {
         const data = await response.json();
         if (thisRequest !== requestNumber) return;
-        fetchedApiSpots = Array.isArray(data.spots) ? data.spots : [];
+        if (Array.isArray(data.spots)) {
+          fetchedApiSpots = data.spots;
+          allSpots = data.spots;
+        }
       }
     } catch (error) {
       if (thisRequest !== requestNumber) return;
@@ -1184,16 +2838,21 @@ async function loadPlaces(isSearchSubmit = false) {
 
     if (thisRequest !== requestNumber) return;
 
+    const activeSpots = fetchedApiSpots !== null ? fetchedApiSpots : allSpots;
+
     // キーワードがある場合：まず登録ピンから照合し、見つからなければ外部検索APIで照合
     if (rawKeyword) {
       if (isSearchSubmit) {
         selectedLatLng = null;
       }
 
-      const pinTargets = getAllRegisteredPinTargets(fetchedApiSpots).filter(
+      const pinTargets = getAllRegisteredPinTargets(activeSpots).filter(
         pin => activeAreaFilter === "all" || pin.area === activeAreaFilter
       );
-      const matches = findRegisteredPins(rawKeyword, pinTargets);
+      let matches = findRegisteredPins(rawKeyword, pinTargets);
+      if (!matches.length && searchQ && searchQ !== rawKeyword) {
+        matches = findRegisteredPins(searchQ, pinTargets);
+      }
       const matchedKeys = new Set(matches.map(pin => pin.key));
 
       if (!matchedKeys.size) {
@@ -1209,47 +2868,110 @@ async function loadPlaces(isSearchSubmit = false) {
           }
         } catch (extError) {
           if (thisRequest !== requestNumber) return;
+          suppressPopupRestore = true;
           console.error("外部検索エラー:", extError);
-          renderKobeSpots(new Set());
-          renderApiSpots(fetchedApiSpots, new Set());
+          renderSpots(activeSpots, new Set());
           if (status) {
             status.textContent = "外部検索の取得に失敗しました。";
           }
-          updateNearbySpotsList([], []);
+          updateNearbySpotsList([]);
           return;
         }
       }
 
-      renderKobeSpots(matchedKeys);
-      renderApiSpots(fetchedApiSpots, matchedKeys);
+      renderSpots(activeSpots, matchedKeys);
 
-      const matchedKobeEntries = kobeMarkerEntries.filter(({ spot }) =>
-        matchedKeys.has(`kobe_${spot.id}_${spot.name}`)
-      );
-      const matchedApiEntries = apiMarkerEntries.filter((e) =>
+      const matchedEntries = spotMarkerEntries.filter((e) =>
         matchedKeys.has(e.key)
       );
-      const allMatchedMarkers = [
-        ...matchedKobeEntries.map((e) => e.marker),
-        ...matchedApiEntries.map((e) => e.marker)
-      ];
+      const allMatchedMarkers = matchedEntries.map((e) => e.marker);
+      // =====================================
+// 検索結果が0件なら通常表示に戻す
+// =====================================
+if (allMatchedMarkers.length === 0) {
 
+  // 検索結果0件のときはポップアップを復元しない（閉じたままにする）
+  suppressPopupRestore = true;
+
+  // 選択中ピンを解除
+  selectedLatLng = null;
+
+  // 前回の検索で引いたルートも消す
+  clearRoute();
+
+  // 検索キーワードを解除
+  if (keyword) {
+    keyword.value = "";
+  }
+
+  // 通常のピン表示に戻す
+  renderSpots(activeSpots, null);
+
+  // 現在地があれば現在地を中心に戻す
+  // なければ神戸中心部に戻す
+  if (currentUserPos) {
+    map.setView(
+      [currentUserPos.lat, currentUserPos.lng],
+      18
+    );
+  } else {
+    map.setView([34.7025, 135.1955], 15);
+  }
+
+  // 通常の近くのスポット一覧を再表示
+  updateNearbySpotsList(spotMarkerEntries);
+
+  // 通常表示のサイズに戻す
+  applyPinSizeToAllMarkers(null);
+
+  // ステータス表示（検索語を含む0件メッセージを保持し、通常表示への
+  // 復帰後に再描画されても上書きされずに残るようにする）
+  searchNoResultMessage = `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
+  if (status) {
+    status.textContent = searchNoResultMessage;
+  }
+  // #status は一覧パネル内にあるため、パネルが閉じていると0件メッセージが
+  // 見えない。0件時はパネルを開いて結果なしを画面上で分かるようにする（Issue #198）
+  if (typeof window.setSearchListPanelOpen === "function") {
+    window.setSearchListPanelOpen(true);
+  }
+
+  updateChallengeableSpotDock();
+
+  return;
+}
       if (isSearchSubmit && allMatchedMarkers.length > 0) {
         const targetMarker = allMatchedMarkers[0];
         selectedLatLng = L.latLng(targetMarker.getLatLng());
+        // 検索でヒットした施設のピンを即座に2倍サイズにする
         applyPinSizeToAllMarkers(selectedLatLng);
 
         if (allMatchedMarkers.length === 1) {
-          map.setView(selectedLatLng, 16);
-          targetMarker.openPopup();
+          map.setView(selectedLatLng, 16, { animate: false });
+          openSpotMarkerPopup(targetMarker, () => applyPinSizeToAllMarkers(selectedLatLng));
         } else {
           const group = L.featureGroup(allMatchedMarkers);
-          map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16 });
-          targetMarker.openPopup();
+          map.fitBounds(group.getBounds(), { padding: [50, 50], maxZoom: 16, animate: false });
+          openSpotMarkerPopup(targetMarker, () => applyPinSizeToAllMarkers(selectedLatLng));
         }
 
         setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 120);
         setTimeout(() => applyPinSizeToAllMarkers(selectedLatLng), 450);
+
+        // Googleマップのように、検索でヒットした施設へのルートを自動で引き、
+        // ルート上に徒歩・自転車の時間を表示する（GPSがONの場合のみ）
+        if (isGpsOnForRoute()) {
+          const targetEntry = matchedEntries[0];
+          searchRouteToSpot(
+            {
+              name: targetEntry.spot.name,
+              lat: Number(targetEntry.spot.latitude),
+              lng: Number(targetEntry.spot.longitude)
+            },
+            "foot",
+            { fitBounds: true, silent: true }
+          );
+        }
       }
 
       if (thisRequest === requestNumber) {
@@ -1259,10 +2981,7 @@ async function loadPlaces(isSearchSubmit = false) {
               ? `「${rawKeyword}」に${allMatchedMarkers.length}件ヒットしました（登録ピン対象）`
               : "登録されているピンの中に該当する場所はありません。";
         }
-        updateNearbySpotsList(
-          matchedKobeEntries,
-          matchedApiEntries.map((e) => e.marker)
-        );
+        updateNearbySpotsList(matchedEntries);
         if (selectedLatLng) {
           applyPinSizeToAllMarkers(selectedLatLng);
         }
@@ -1271,35 +2990,79 @@ async function loadPlaces(isSearchSubmit = false) {
     }
 
     // キーワードなしの場合：通常表示（selectedLatLng は維持）
-    renderKobeSpots(null);
-    renderApiSpots(fetchedApiSpots, null);
+    renderSpots(activeSpots, null);
+
+    if (pendingKankouJump && pendingKankouJump.focus && !pendingKankouJump.applied) {
+      focusKankouTargetSpot();
+    }
+
+    // エリア絞り込み直後のみ、絞り込み結果が画面内に入るよう地図を移動する
+    // （地図の移動・拡大のたびに呼ばれる通常の再描画では行わない）
+    if (pendingAreaFit) {
+      pendingAreaFit = false;
+      if (activeAreaFilter !== "all") {
+        const visibleMarkers = spotMarkerEntries.map((e) => e.marker);
+        if (visibleMarkers.length === 1) {
+          map.setView(visibleMarkers[0].getLatLng(), 16);
+        } else if (visibleMarkers.length > 1) {
+          map.fitBounds(L.featureGroup(visibleMarkers).getBounds(), {
+            padding: [50, 50],
+            maxZoom: 16
+          });
+        }
+      }
+    }
 
     if (thisRequest === requestNumber) {
-      const totalVisible = kobeMarkerEntries.length + apiMarkerEntries.length;
+      if (!initialSpotsLoaded) {
+        initialSpotsLoaded = true;
+        if (!(pendingKankouJump && pendingKankouJump.applied)) {
+          applyInitialView();
+        }
+      }
+      const totalVisible = spotMarkerEntries.length;
       if (status) {
         status.textContent =
-          totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。";
+          searchNoResultMessage ??
+          (totalVisible > 0 ? `${totalVisible}件の施設を表示中` : "施設が見つかりません。");
       }
-      updateNearbySpotsList(
-        kobeMarkerEntries,
-        apiMarkerEntries.map((e) => e.marker)
-      );
-       updateChallengeableSpotDock();
+      updateNearbySpotsList(spotMarkerEntries);
+      updateChallengeableSpotDock();
       if (selectedLatLng) {
         applyPinSizeToAllMarkers(selectedLatLng);
       }
     }
   } finally {
-    if (thisRequest === requestNumber && searchButton) {
-      searchButton.disabled = false;
+    if (thisRequest === requestNumber) {
+      // 検索完了時も一律に有効化せず、入力の有無で状態をそろえる（Issue #201）
+      updateSearchButtonState();
+    }
+    // 再描画でポップアップが閉じた場合のみ、同じスポットで開き直す
+    // （検索で別スポットのポップアップが開いている場合はそちらを優先する）
+    // 検索欄が空のときは復元しない（検索クリア後に開き直さないための保険）
+    const keywordIsEmpty = !keyword || keyword.value.trim() === "";
+    if (
+      thisRequest === requestNumber &&
+      popupKeyToRestore &&
+      !suppressPopupRestore &&
+      !keywordIsEmpty &&
+      !openPopupMarkerKey
+    ) {
+      reopenPopupByKey(popupKeyToRestore);
     }
   }
 }
 
 const searchFormEl = document.getElementById("search-form");
+
 if (searchFormEl) {
   searchFormEl.addEventListener("submit", (event) => {
     event.preventDefault();
+    cancelInitialView();
+
+    // 検索前の地図状態を保存
+    saveSearchReturnView();
+
     loadPlaces(true);
   });
 }
@@ -1312,17 +3075,62 @@ map.on("moveend", () => {
   moveTimer = setTimeout(() => loadPlaces(false), 350);
 });
 
-loadBadgeSqlMap();
+async function loadPlayerHud() {
+  const hud = document.getElementById("player-hud");
+  if (!hud) return;
+  try {
+    const res = await fetch("api/profile_summary.php", { credentials: "include", cache: "no-store" });
+    if (!res.ok) { hud.style.display = "none"; return; }
+    const data = await res.json();
+    if (!data || data.status !== "success") { hud.style.display = "none"; return; }
+    hud.style.display = "";
+    const levelEl = document.getElementById("hud-level");
+    if (levelEl) levelEl.textContent = `Lv ${data.level}`;
+    const base = Number(data.level_xp_base) || 0;
+    const total = Number(data.xp_total) || 0;
+    const next = data.next_level_xp == null ? null : Number(data.next_level_xp);
+    const pct = next === null ? 100 : Math.max(0, Math.min(100, ((total - base) / Math.max(1, next - base)) * 100));
+    const barEl = document.getElementById("hud-xp-bar");
+    if (barEl) barEl.style.width = `${pct}%`;
+    const textEl = document.getElementById("hud-xp-text");
+    if (textEl) textEl.textContent = next === null ? `${total.toLocaleString()} XP` : `あと ${Number(data.xp_to_next || 0).toLocaleString()} XP`;
+    const coinsEl = document.getElementById("hud-coins-value");
+    if (coinsEl) coinsEl.textContent = Number(data.coin_balance || 0).toLocaleString();
+  } catch (error) {
+    hud.style.display = "none";
+  }
+}
+
 renderAreaFilterChips();
 loadPlaces(false);
 loadAcquiredSpotIds();
+loadUserAvatarProfile();
+loadPlayerHud();
+loadMapItemState();
 initAdminRadiusToggle();
 
 // 別端末（スマホ・PC）でクイズクリア後、この画面へ戻った瞬間に最新バッジへ自動同期
-window.addEventListener("pageshow", loadAcquiredSpotIds);
+window.addEventListener("pageshow", () => {
+  loadAcquiredSpotIds();
+  loadUserAvatarProfile();
+  loadPlayerHud();
+  loadMapItemState();
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") {
     loadAcquiredSpotIds();
+    loadUserAvatarProfile();
+    loadPlayerHud();
+    loadMapItemState();
+    if (headingPausedByVisibility) {
+      headingPausedByVisibility = false;
+      startDeviceHeadingListener();
+    }
+  } else if (document.visibilityState === "hidden") {
+    if (headingListenerActive) {
+      headingPausedByVisibility = true;
+      stopDeviceHeadingListener();
+    }
   }
 });
 
@@ -1330,7 +3138,7 @@ document.addEventListener("change", (event) => {
   if (event.target && event.target.matches("[data-language]")) {
     setTimeout(() => {
       renderAreaFilterChips();
-      refreshKobeSpotPopups(currentUserPos);
+      refreshSpotPopups(currentUserPos);
       loadPlaces(false);
     }, 0);
   }
@@ -1339,39 +3147,31 @@ document.addEventListener("change", (event) => {
 // =====================================
 // 近くの観光スポット一覧を更新
 // =====================================
-function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
+function updateNearbySpotsList(entries = []) {
   const listEl = document.getElementById("nearby-list");
   if (!listEl) return;
 
-  const baseLatLng = currentUserPos
+  const hasUserPos = Boolean(currentUserPos);
+  const baseLatLng = hasUserPos
     ? L.latLng(currentUserPos.lat, currentUserPos.lng)
     : map.getCenter();
 
+  // 距離の基準を文言で明示する（Issue #147 A案）
+  // GPS取得時: 現在地が基準。未取得時: 地図の中心が基準であり、現在地ではない。
+  const noteEl = document.getElementById("nearby-list-note");
+  if (noteEl) {
+    noteEl.textContent = hasUserPos
+      ? "現在地から近い順"
+      : "地図の中心から近い順";
+  }
+
   const items = [];
 
-  // 神戸登録スポット
-  kobeEntries.forEach(({ spot, marker }) => {
-    const dist = baseLatLng.distanceTo([spot.lat, spot.lng]);
+  entries.forEach(({ spot, marker }) => {
+    const dist = baseLatLng.distanceTo([spot.latitude, spot.longitude]);
 
     items.push({
-      name: spot.name,
-      distance: dist,
-      marker
-    });
-  });
-
-  // API登録スポット
-  apiMarkers.forEach((marker) => {
-    const latLng = marker.getLatLng();
-    const dist = baseLatLng.distanceTo(latLng);
-
-    const popupEl = marker.getPopup()?.getContent();
-    const titleText =
-      popupEl?.querySelector?.(".tourism-title")?.textContent ||
-      "観光スポット";
-
-    items.push({
-      name: titleText,
+      name: spot.name || "観光スポット",
       distance: dist,
       marker
     });
@@ -1397,9 +3197,7 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     li.className =
       "py-1.5 px-1 flex items-center justify-between hover:bg-slate-50 active:bg-blue-50 cursor-pointer rounded transition-colors";
 
-    const distText = item.distance >= 1000
-      ? `${(item.distance / 1000).toFixed(1)}km`
-      : `${Math.round(item.distance)}m`;
+    const distText = formatDistanceM(item.distance);
 
     const liName = document.createElement("span");
     liName.className = "font-medium text-slate-800 truncate pr-2";
@@ -1414,13 +3212,19 @@ function updateNearbySpotsList(kobeEntries = [], apiMarkers = []) {
     li.appendChild(liDist);
 
     li.addEventListener("click", () => {
+      cancelInitialView();
+      // 一覧パネルがポップアップに重なって隠れないよう、先にパネルを閉じる（Issue #199）
+      if (typeof window.setSearchListPanelOpen === "function") {
+        window.setSearchListPanelOpen(false);
+      }
       const targetLatLng = L.latLng(item.marker.getLatLng());
 
       selectedLatLng = targetLatLng;
 
-      applyPinSizeToAllMarkers(targetLatLng);
-      map.setView(targetLatLng, 17);
-      item.marker.openPopup();
+      map.setView(targetLatLng, 17, { animate: false });
+      openSpotMarkerPopup(item.marker, () => {
+        applyPinSizeToAllMarkers(targetLatLng);
+      });
 
       setTimeout(
         () => applyPinSizeToAllMarkers(targetLatLng),
@@ -1449,10 +3253,7 @@ function updateChallengeableSpotDock() {
         return;
     }
 
-    const allEntries = [
-        ...(kobeMarkerEntries || []),
-        ...(apiMarkerEntries || [])
-    ];
+    const allEntries = spotMarkerEntries || [];
 
     const spots = [];
 
@@ -1624,16 +3425,17 @@ list.addEventListener("touchmove", (event) => {
               ${localizeSpotName(entry.spot.name)}
             </div>
             <div style="font-size:11px;color:#666;">
-                約${Math.round(distance)}m
+                約${formatDistanceM(distance)}
             </div>
         `;
 
         item.addEventListener("click", () => {
+            cancelInitialView();
             const marker = entry.marker;
 
             if (marker && marker.getLatLng) {
-                map.setView(marker.getLatLng(), 17);
-                marker.openPopup();
+                map.setView(marker.getLatLng(), 17, { animate: false });
+                openSpotMarkerPopup(marker);
             }
         });
 
@@ -1641,18 +3443,31 @@ list.addEventListener("touchmove", (event) => {
     });
 
     dock.appendChild(list);
+
+    // 件数が少なく内容が収まる場合は、内容の高さに合わせて縮めて下部の余白を残さない
+    // （高さは保存値か既定180pxで固定されるため、そのままだと余った分が空白になる）
+    const itemsHeight = Array.from(list.children).reduce(
+        (sum, el) => sum + el.offsetHeight + 6,
+        0
+    );
+    const contentHeight = 20 + heading.offsetHeight + itemsHeight;
+    if (contentHeight < currentHeight) {
+        dock.style.height = `${contentHeight}px`;
+    }
 }
 
 // =====================================
 // 検索ボックスだけ表示する 表示/非表示 切り替え
 // =====================================
 (function initSearchCardToggle() {
+
   const formEl = document.getElementById("search-form");
   if (!formEl) return;
 
   const cardEl =
     formEl.closest(".search-card, .search-panel, [data-search-card]") ||
     formEl.parentElement;
+
   if (!cardEl) return;
 
   if (getComputedStyle(cardEl).position === "static") {
@@ -1660,12 +3475,16 @@ list.addEventListener("touchmove", (event) => {
   }
 
   const collapsibleTargets = Array.from(cardEl.children).filter(
-    (el) => el !== formEl && !el.classList.contains("card-collapse-toggle-btn")
+    (el) =>
+      el !== formEl &&
+      !el.classList.contains("card-collapse-toggle-btn")
   );
 
   const toggleBtn = document.createElement("button");
+
   toggleBtn.type = "button";
   toggleBtn.className = "card-collapse-toggle-btn";
+
   toggleBtn.style.cssText = [
     "margin-top: 8px",
     "padding: 4px 10px",
@@ -1681,61 +3500,1060 @@ list.addEventListener("touchmove", (event) => {
     "gap: 4px"
   ].join(";");
 
-const STORAGE_KEY = "kobeMapSearchOnlyMode";
-let isSearchOnly = true;
+  const STORAGE_KEY = "kobeMapSearchOnlyMode";
 
+  let isSearchOnly = true;
+
+  // =====================================
+  // 検索欄が空になったとき
+  // =====================================
+ 
+if (keyword) {
+  keyword.addEventListener("input", () => {
+
+    if (keyword.value.trim() === "") {
+
+      // ① 選択中のピンを解除
+      selectedLatLng = null;
+
+      // 検索で引いたルートと時間ラベルも消す
+      clearRoute();
+
+      // ② 開いているポップアップを閉じる
+      //    closePopup() の副作用（popupclose イベントで追跡キーが消えること）だけに頼らず、
+      //    追跡キーを明示的に消し、次の loadPlaces で復元が走らないようにする
+      suppressNextPopupRestore = true;
+      openPopupMarkerKey = null;
+      map.closePopup();
+
+      // ③ すべてのピンを通常サイズに戻す
+      applyPinSizeToAllMarkers(null);
+
+      // ④ 検索前の地図位置に戻す
+      if (typeof restoreSearchReturnView === "function") {
+        restoreSearchReturnView();
+      }
+
+      // ⑤ 検索結果を解除して通常のピンを再読み込み
+      loadPlaces(false);
+
+      // ⑥ 挑戦可能スポット一覧も更新
+      updateChallengeableSpotDock();
+
+    }
+  });
+}
+
+
+  // =====================================
+  // 一覧表示・非表示
+  // =====================================
   function applySearchOnlyState() {
+
     formEl.style.display = "";
 
     collapsibleTargets.forEach((el) => {
+
       if (isSearchOnly) {
+
         if (el.dataset.prevDisplay === undefined) {
           el.dataset.prevDisplay = el.style.display || "";
         }
+
         el.style.display = "none";
+
       } else {
+
         el.style.display = el.dataset.prevDisplay ?? "";
+
       }
+
     });
 
-    toggleBtn.textContent = isSearchOnly ? "一覧を表示" : "一覧を非表示";
-    localStorage.setItem(STORAGE_KEY, String(isSearchOnly));
+    toggleBtn.textContent = isSearchOnly
+      ? "一覧を表示"
+      : "一覧を非表示";
+
+    localStorage.setItem(
+      STORAGE_KEY,
+      String(isSearchOnly)
+    );
 
     if (typeof map !== "undefined") {
       setTimeout(() => map.invalidateSize(), 150);
     }
+
   }
 
+  // =====================================
+  // ボタン操作
+  // =====================================
   toggleBtn.addEventListener("click", () => {
+
+    // 「一覧を非表示」は一覧だけを閉じ、開いている詳細ポップアップは残す（Issue #199）
+    const popupKeyBeforeToggle = openPopupMarkerKey;
+
     isSearchOnly = !isSearchOnly;
+
     applySearchOnlyState();
+
+    if (popupKeyBeforeToggle && !openPopupMarkerKey) {
+      setTimeout(() => reopenPopupByKey(popupKeyBeforeToggle), 250);
+    }
+
   });
 
   cardEl.appendChild(toggleBtn);
+
+  // 他の処理（検索0件時・一覧アイテム選択時）からパネルの開閉を制御するための公開関数
+  window.setSearchListPanelOpen = (open) => {
+    const nextIsSearchOnly = !open;
+    if (isSearchOnly === nextIsSearchOnly) return;
+    isSearchOnly = nextIsSearchOnly;
+    applySearchOnlyState();
+  };
+
   applySearchOnlyState();
+
 })();
 
-// 初回登録時の案内バナー（welcome=1 パラメータがある場合のみ表示し、履歴から除去）
-(function initWelcomeGuideBanner() {
-  const banner = document.getElementById("welcome-guide-banner");
-  const closeBtn = document.getElementById("welcome-close-btn");
-  if (!banner) return;
 
-  const url = new URL(window.location.href);
-  if (url.searchParams.get("welcome") === "1") {
-    banner.style.display = "block";
-    url.searchParams.delete("welcome");
-    const nextUrl = url.pathname + (url.searchParams.toString() ? `?${url.searchParams.toString()}` : "") + url.hash;
-    try {
-      window.history.replaceState(null, "", nextUrl);
-    } catch (_) {
-      // ignore replaceState error
+// =====================================
+// 追加機能：ピン拡大時に上の施設名吹き出し（Tooltip）を表示
+// =====================================
+(function initLargePinNameTooltip() {
+  const style = document.createElement("style");
+  style.textContent = `
+    .large-pin-name-tooltip {
+      background: #1e293b;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      border-radius: 9999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      white-space: nowrap;
+      pointer-events: none;
     }
-  }
+    .large-pin-name-tooltip::before {
+      border-top-color: #1e293b !important;
+    }
+  `;
+  document.head.appendChild(style);
 
-  if (closeBtn) {
-    closeBtn.addEventListener("click", () => {
-      banner.style.display = "none";
+  function syncLargePinTooltips(targetLatLng = selectedLatLng) {
+    if (!Array.isArray(spotMarkerEntries)) return;
+
+    spotMarkerEntries.forEach(({ marker, spot }) => {
+      if (!marker || typeof marker.getLatLng !== "function") return;
+
+      const isLarge = Boolean(
+        targetLatLng && isSameSpotLatLng(marker.getLatLng(), targetLatLng)
+      );
+
+      if (isLarge) {
+        const meta = marker._pinMeta || {};
+        const rawName = meta.spotName || spot?.name || "";
+        const displayName = localizeSpotName(rawName);
+        const offsetY = meta.isAcquired ? -98 : -58;
+
+        if (!marker.getTooltip()) {
+          marker.bindTooltip(displayName, {
+            permanent: true,
+            direction: "top",
+            offset: [0, offsetY],
+            className: "large-pin-name-tooltip"
+          });
+        } else {
+          marker.setTooltipContent(displayName);
+          marker.getTooltip().options.offset = [0, offsetY];
+        }
+
+        if (!marker.isTooltipOpen()) {
+          marker.openTooltip();
+        }
+      } else {
+        if (marker.getTooltip()) {
+          marker.closeTooltip();
+          marker.unbindTooltip();
+        }
+      }
     });
   }
+
+  const originalApplyPinSize = applyPinSizeToAllMarkers;
+  applyPinSizeToAllMarkers = function (targetLatLng = selectedLatLng) {
+    originalApplyPinSize(targetLatLng);
+    try {
+      syncLargePinTooltips(targetLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
+  };
+
+  const originalRenderSpots = renderSpots;
+  renderSpots = function (spots = [], highlightedKeys = null) {
+    const result = originalRenderSpots(spots, highlightedKeys);
+    try {
+      syncLargePinTooltips(selectedLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  setTimeout(() => {
+    try {
+      syncLargePinTooltips(selectedLatLng);
+    } catch (error) {
+      console.warn("ピン吹き出しの同期に失敗しました:", error);
+    }
+  }, 200);
+})();
+
+// =====================================
+// 追加機能：ヘッダー右端 2D / 3D マップ切替
+// 既存コードは変更せず、このコードを末尾に追記
+// =====================================
+(function initMap3DToggle() {
+
+  const mapElement = document.getElementById("map");
+  const headerControls = document.getElementById("top-header-controls");
+
+  if (!mapElement || !headerControls) {
+    console.warn("3Dマップ：必要なHTML要素が見つかりません。");
+    return;
+  }
+
+  if (document.getElementById("map-3d-toggle")) return;
+
+  let map3D = null;
+  let is3D = false;
+  let loading = false;
+
+  // ---------------------------------
+  // CSS読み込み
+  // ---------------------------------
+  const css = document.createElement("link");
+  css.rel = "stylesheet";
+  css.href = "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.css";
+  document.head.appendChild(css);
+
+  // ---------------------------------
+  // 切替ボタン
+  // ---------------------------------
+  const toggleButton = document.createElement("button");
+
+  toggleButton.id = "map-3d-toggle";
+  toggleButton.type = "button";
+  toggleButton.textContent = "3D";
+  toggleButton.title = "2D / 3D マップ切替";
+
+  toggleButton.style.cssText = `
+    height: 30px;
+    min-width: 48px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: white;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 6px;
+    order: 9999;
+  `;
+
+  headerControls.appendChild(toggleButton);
+
+  // ---------------------------------
+  // 3Dマップ表示領域
+  // ---------------------------------
+  const parent = mapElement.parentElement;
+
+  if (getComputedStyle(parent).position === "static") {
+    parent.style.position = "relative";
+  }
+
+  const map3DElement = document.createElement("div");
+
+  map3DElement.id = "map-3d";
+
+  map3DElement.style.cssText = `
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 500;
+    display: none;
+    background: #dbeafe;
+  `;
+
+  mapElement.insertAdjacentElement("afterend", map3DElement);
+
+  // ---------------------------------
+  // MapLibre 読み込み
+  // ---------------------------------
+  function loadMapLibre() {
+
+    return new Promise((resolve, reject) => {
+
+      if (window.maplibregl) {
+        resolve();
+        return;
+      }
+
+      const script = document.createElement("script");
+
+      script.src =
+        "https://unpkg.com/maplibre-gl@5.6.2/dist/maplibre-gl.js";
+
+      script.onload = resolve;
+
+      script.onerror = () => {
+        reject(new Error("MapLibreの読み込みに失敗しました。"));
+      };
+
+      document.head.appendChild(script);
+
+    });
+
+  }
+
+  // ---------------------------------
+  // 3Dマップ初期化
+  // ---------------------------------
+  async function create3DMap() {
+
+    if (map3D) return;
+
+    if (loading) return;
+
+    loading = true;
+    toggleButton.textContent = "読込中";
+
+    try {
+
+      await loadMapLibre();
+
+      const center = map.getCenter();
+      const zoom = map.getZoom();
+
+      map3D = new maplibregl.Map({
+
+        container: map3DElement,
+
+        style: "https://tiles.openfreemap.org/styles/liberty",
+
+        center: [center.lng, center.lat],
+
+        zoom: zoom,
+
+        pitch: 55,
+
+        bearing: -20,
+
+        maxPitch: 85,
+
+        attributionControl: true
+
+      });
+
+      // 建物を立体表示
+      map3D.on("load", () => {
+
+        try {
+
+          const style = map3D.getStyle();
+
+          const vectorSource = Object.keys(style.sources)
+            .find(key => style.sources[key].type === "vector");
+
+          const firstSymbolLayer = style.layers.find(
+            layer => layer.type === "symbol"
+          );
+
+          if (
+            vectorSource &&
+            !map3D.getLayer("custom-3d-buildings")
+          ) {
+
+            map3D.addLayer({
+
+              id: "custom-3d-buildings",
+
+              source: vectorSource,
+
+              "source-layer": "building",
+
+              type: "fill-extrusion",
+
+              minzoom: 14,
+
+              filter: [
+                "all",
+                ["has", "render_height"]
+              ],
+
+              paint: {
+
+                "fill-extrusion-color": "#b8c3d1",
+
+                "fill-extrusion-height": [
+                  "to-number",
+                  ["get", "render_height"],
+                  0
+                ],
+
+                "fill-extrusion-base": [
+                  "to-number",
+                  ["get", "render_min_height"],
+                  0
+                ],
+
+                "fill-extrusion-opacity": 0.85
+
+              }
+
+            }, firstSymbolLayer?.id);
+
+          }
+
+        } catch (error) {
+
+          console.warn("3D建物レイヤー追加エラー:", error);
+
+        }
+
+      });
+
+      map3D.on("error", event => {
+        console.warn("3Dマップエラー:", event.error);
+      });
+
+      map3D.on("zoomend", () => {
+        try {
+          sync3DUserMarkerVisual();
+        } catch (error) {
+          console.warn("3Dアバター表示の同期に失敗しました:", error);
+        }
+      });
+
+      map3D.once("idle", () => {
+        loading = false;
+        toggleButton.textContent = "3D";
+      });
+
+    } catch (error) {
+
+      console.error("3Dマップ初期化エラー:", error);
+
+      loading = false;
+      toggleButton.textContent = "3D";
+
+      alert("3Dマップを読み込めませんでした。通信環境を確認してください。");
+
+      if (map3D) {
+        map3D.remove();
+        map3D = null;
+      }
+
+    }
+
+  }
+
+  // =====================================
+  // 2Dの観光スポットピンを3Dマップへ同期
+  // =====================================
+
+  const map3DMarkers = new Map();
+  
+// =====================================
+// 3Dマップ：現在地・50m範囲表示
+// =====================================
+
+let map3DUserMarker = null;
+let map3DUserCircle = null;
+
+// 50mの円をGeoJSONで生成
+function create3DUserCircleGeoJSON(lat, lng, radius = 50) {
+  const coordinates = [];
+  const earthRadius = 6378137;
+
+  for (let i = 0; i <= 64; i++) {
+    const angle = (i / 64) * Math.PI * 2;
+
+    const latOffset =
+      (radius / earthRadius) *
+      Math.cos(angle) *
+      (180 / Math.PI);
+
+    const lngOffset =
+      (radius / earthRadius) *
+      Math.sin(angle) *
+      (180 / Math.PI) /
+      Math.cos(lat * Math.PI / 180);
+
+    coordinates.push([
+      lng + lngOffset,
+      lat + latOffset
+    ]);
+  }
+
+  return {
+    type: "Feature",
+    geometry: {
+      type: "Polygon",
+      coordinates: [coordinates]
+    },
+    properties: {}
+  };
+}
+
+let map3DUserMarkerIsAvatar = false;
+
+function create3DUserMarkerElement() {
+  const element = document.createElement("div");
+  element.className = "user-avatar-marker user-avatar-marker-3d";
+
+  const scaleEl = document.createElement("div");
+  scaleEl.className = "user-avatar-scale";
+  scaleEl.style.setProperty("--avatar-scale", "1");
+
+  const shadow = document.createElement("div");
+  shadow.className = "user-avatar-shadow";
+
+  const tilt = document.createElement("div");
+  tilt.className = "user-avatar-tilt";
+  const img = document.createElement("img");
+  img.className = "user-avatar-img";
+  img.alt = "";
+  tilt.appendChild(img);
+
+  const dot = document.createElement("div");
+  dot.className = "user-location-dot";
+
+  scaleEl.appendChild(shadow);
+  scaleEl.appendChild(tilt);
+  scaleEl.appendChild(dot);
+  element.appendChild(scaleEl);
+  return element;
+}
+
+function set3DUserMarkerFallback(element) {
+  element.classList.add("is-fallback");
+  map3DUserMarkerIsAvatar = false;
+}
+
+function sync3DUserMarkerVisual() {
+  if (!map3DUserMarker) return;
+  const element = map3DUserMarker.getElement();
+  if (!element) return;
+
+  const scaleEl = element.querySelector(".user-avatar-scale");
+  if (scaleEl && map3D && typeof map3D.getZoom === "function") {
+    scaleEl.style.setProperty("--avatar-scale", String(avatarScaleForZoom(map3D.getZoom())));
+  }
+
+  element.classList.toggle("avatar-walking", userAvatarState.isWalking);
+
+  const img = element.querySelector(".user-avatar-img");
+  if (!img) return;
+  const sector = userAvatarState.currentSector || "front";
+  const applyUrl = (url) => {
+    if (!url || url === AVATAR_TRANSPARENT_PIXEL) {
+      set3DUserMarkerFallback(element);
+      return;
+    }
+    element.classList.remove("is-fallback");
+    map3DUserMarkerIsAvatar = true;
+    if (img.getAttribute("src") !== url) {
+      img.src = url;
+    }
+  };
+  const cached = userAvatarState.compositeCache[sector];
+  if (cached) {
+    applyUrl(cached);
+  } else {
+    composeAvatarSectorDataUrl(sector).then(applyUrl).catch(() => set3DUserMarkerFallback(element));
+  }
+}
+
+// 現在地を3Dマップに反映
+function sync3DUserLocation() {
+
+  if (!map3D || !map3D.loaded() || !currentUserPos) return;
+
+  const lat = currentUserPos.lat;
+  const lng = currentUserPos.lng;
+
+  // 現在地マーカー
+  if (!map3DUserMarker) {
+    const element = create3DUserMarkerElement();
+    map3DUserMarker = new maplibregl.Marker({
+      element: element,
+      anchor: "bottom",
+      offset: [0, 5]
+    })
+      .setLngLat([lng, lat])
+      .addTo(map3D);
+  } else {
+    map3DUserMarker.setLngLat([lng, lat]);
+  }
+  sync3DUserMarkerVisual();
+
+  // 50m範囲の円
+  const circleData = create3DUserCircleGeoJSON(
+    lat,
+    lng,
+    DEFAULT_ALLOWED_RADIUS_M
+  );
+
+  const source = map3D.getSource("user-range-50m");
+
+  if (!source) {
+
+    map3D.addSource("user-range-50m", {
+      type: "geojson",
+      data: circleData
+    });
+
+    map3D.addLayer({
+      id: "user-range-50m-fill",
+      type: "fill",
+      source: "user-range-50m",
+      paint: {
+        "fill-color": "#3b82f6",
+        "fill-opacity": 0.08
+      }
+    });
+
+    map3D.addLayer({
+      id: "user-range-50m-line",
+      type: "line",
+      source: "user-range-50m",
+      paint: {
+        "line-color": "#2563eb",
+        "line-width": 1.5,
+        "line-opacity": 0.6
+      }
+    });
+
+  } else {
+
+    source.setData(circleData);
+
+  }
+
+  // 管理者設定に合わせて円の表示を切り替える
+  const visibility = isRadius50mEnabled ? "visible" : "none";
+
+  if (map3D.getLayer("user-range-50m-fill")) {
+    map3D.setLayoutProperty(
+      "user-range-50m-fill",
+      "visibility",
+      visibility
+    );
+  }
+
+  if (map3D.getLayer("user-range-50m-line")) {
+    map3D.setLayoutProperty(
+      "user-range-50m-line",
+      "visibility",
+      visibility
+    );
+  }
+}
+
+
+
+// ルートを3Dマップにも同期する
+let map3DRouteLabelMarker = null;
+
+function sync3DRoute(fitBounds = false) {
+  if (!map3D) return;
+
+  if (typeof map3D.isStyleLoaded === "function" && !map3D.isStyleLoaded()) {
+    map3D.once("load", () => sync3DRoute(fitBounds));
+    return;
+  }
+
+  const geojson = typeof window.getActiveRouteGeoJSON === "function"
+    ? window.getActiveRouteGeoJSON()
+    : null;
+  const emptyGeoJSON = { type: "FeatureCollection", features: [] };
+
+  try {
+    const source = map3D.getSource("route-line");
+    if (!source) {
+      map3D.addSource("route-line", {
+        type: "geojson",
+        data: geojson || emptyGeoJSON
+      });
+      map3D.addLayer({
+        id: "route-line-casing",
+        type: "line",
+        source: "route-line",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 }
+      });
+      map3D.addLayer({
+        id: "route-line-main",
+        type: "line",
+        source: "route-line",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#2563eb", "line-width": 5, "line-opacity": 0.95 }
+      });
+    } else {
+      source.setData(geojson || emptyGeoJSON);
+    }
+  } catch (err) {
+    console.warn("3Dルート表示エラー:", err);
+    return;
+  }
+
+  // ルート上の「徒歩○分 ・ 自転車○分」ラベルも同期する
+  const routeLabel = geojson && typeof window.getActiveRouteLabel === "function"
+    ? window.getActiveRouteLabel()
+    : null;
+  if (routeLabel) {
+    if (!map3DRouteLabelMarker) {
+      const element = document.createElement("div");
+      element.style.cssText = "white-space:nowrap; padding:5px 12px; background:#ffffff; border:2px solid #2563eb; border-radius:9999px; box-shadow:0 3px 10px rgba(15,23,42,0.3); color:#1e3a8a; font-size:13px; font-weight:700; cursor:pointer;";
+      element.addEventListener("click", () => {
+        if (typeof window.toggleFootBikeRoute === "function") {
+          window.toggleFootBikeRoute();
+        }
+      });
+      map3DRouteLabelMarker = new maplibregl.Marker({ element, anchor: "center" })
+        .setLngLat(routeLabel.lngLat)
+        .addTo(map3D);
+    } else {
+      map3DRouteLabelMarker.setLngLat(routeLabel.lngLat);
+    }
+    map3DRouteLabelMarker.getElement().textContent = routeLabel.text;
+  } else if (map3DRouteLabelMarker) {
+    map3DRouteLabelMarker.remove();
+    map3DRouteLabelMarker = null;
+  }
+
+  if (fitBounds && is3D && geojson?.geometry?.coordinates?.length) {
+    const bounds = geojson.geometry.coordinates.reduce(
+      (acc, coord) => acc.extend(coord),
+      new maplibregl.LngLatBounds(
+        geojson.geometry.coordinates[0],
+        geojson.geometry.coordinates[0]
+      )
+    );
+    map3D.fitBounds(bounds, { padding: { top: 50, bottom: 190, left: 50, right: 50 }, maxZoom: 17 });
+  }
+}
+
+window.addEventListener("route-updated", (event) => {
+  sync3DRoute(Boolean(event.detail?.fitBounds));
+});
+
+
+  function sync3DPins() {
+
+  if (!map3D || !window.maplibregl) return;
+
+  // 既存ピンを削除
+  map3DMarkers.forEach(marker => marker.remove());
+  map3DMarkers.clear();
+
+  const allEntries = [...spotMarkerEntries];
+
+  allEntries.forEach(entry => {
+
+    const spot = entry.spot;
+    const leafletMarker = entry.marker;
+
+    const lat = Number(spot.latitude);
+    const lng = Number(spot.longitude);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    const meta = leafletMarker._pinMeta || {};
+
+    const isAcquired = Boolean(meta.isAcquired);
+
+    const isSelected =
+      selectedLatLng &&
+      isSameSpotLatLng([lat, lng], selectedLatLng);
+
+    const element = document.createElement("div");
+
+    element.style.cssText = `
+      width: ${isSelected ? 56 : 28}px;
+      height: ${isSelected ? 56 : 28}px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    `;
+
+    if (isAcquired) {
+
+      const img = document.createElement("img");
+
+      img.src = resolveBadgeImageUrl(
+        spot.spot_id,
+        meta.badgeImagePath || ""
+      );
+
+      img.style.cssText = `
+        width: ${isSelected ? 64 : 40}px;
+        height: ${isSelected ? 64 : 40}px;
+        object-fit: contain;
+        border-radius: 50%;
+        background: white;
+      `;
+
+      element.appendChild(img);
+
+    } else {
+
+      const img = document.createElement("img");
+
+      img.src = "assets/pins/pin-default.svg";
+      img.alt = "";
+
+      img.style.cssText = `
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+      `;
+
+      element.appendChild(img);
+
+    }
+
+    const popupContent = buildSpotPopupElement({
+      spotId: spot.spot_id,
+      name: spot.name,
+      lat: lat,
+      lng: lng,
+      allowedRadiusM: entry.allowedRadiusM,
+      presetDistanceM: entry.presetDistanceM,
+      userPos: currentUserPos
+    });
+
+   const popup = new maplibregl.Popup({
+  offset: 24,
+  maxWidth: "300px",
+  anchor: "bottom",
+  closeButton: true,
+  closeOnClick: false
+}).setDOMContent(popupContent);
+    const marker = new maplibregl.Marker({
+      element: element,
+      anchor: "bottom"
+    })
+      .setLngLat([lng, lat])
+      .setPopup(popup)
+      .addTo(map3D);
+
+    map3DMarkers.set(entry.key, marker);
+
+  });
+
+  console.log("3Dピン同期完了:", map3DMarkers.size, "件");
+}
+
+  // loadPlaces後にも3Dピンを更新
+  const originalUpdateUserLocationFor3D = updateUserLocation;
+
+updateUserLocation = function(...args) {
+
+  const result = originalUpdateUserLocationFor3D(...args);
+
+  try {
+    if (is3D && map3D && map3D.loaded()) {
+      sync3DUserLocation();
+    }
+  } catch (error) {
+    console.warn("3D現在地の同期に失敗しました:", error);
+  }
+
+  return result;
+};
+
+  const originalUpdateAvatarSectorFor3D = updateUserAvatarMarkerForSector;
+  updateUserAvatarMarkerForSector = function (...args) {
+    const result = originalUpdateAvatarSectorFor3D(...args);
+    try {
+      sync3DUserMarkerVisual();
+    } catch (error) {
+      console.warn("3Dアバター表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  const originalRefreshAvatarFor3D = refreshUserAvatarMarker;
+  refreshUserAvatarMarker = function (...args) {
+    const result = originalRefreshAvatarFor3D(...args);
+    try {
+      sync3DUserMarkerVisual();
+    } catch (error) {
+      console.warn("3Dアバター表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  const originalApplyWalkingFor3D = applyAvatarWalkingClass;
+  applyAvatarWalkingClass = function (...args) {
+    const result = originalApplyWalkingFor3D(...args);
+    try {
+      if (map3DUserMarker) {
+        const el = map3DUserMarker.getElement();
+        if (el) el.classList.toggle("avatar-walking", userAvatarState.isWalking);
+      }
+    } catch (error) {
+      console.warn("3Dアバター歩行表示の同期に失敗しました:", error);
+    }
+    return result;
+  };
+
+  // 元の loadPlaces を控えてから包む（これがないと検索・再読み込みが
+  // ReferenceError で止まり、検索してもピンが大きくならない）
+  const originalLoadPlacesFor3D = loadPlaces;
+
+  loadPlaces = async function(...args) {
+
+    const result = await originalLoadPlacesFor3D(...args);
+
+    try {
+      if (is3D && map3D) {
+        sync3DPins();
+      }
+    } catch (error) {
+      console.warn("3Dピンの同期に失敗しました:", error);
+    }
+
+    return result;
+
+  };
+
+  async function toggleMap() {
+
+    if (loading) return;
+
+   if (!is3D) {
+
+  // 3Dへ切替
+  const center = map.getCenter();
+  const zoom = map.getZoom();
+
+  map3DElement.style.display = "block";
+  mapElement.style.visibility = "hidden";
+
+  is3D = true;
+  const resetBtn = document.getElementById("nav-reset-btn");
+  if (resetBtn) resetBtn.style.display = is3D ? "" : "none";
+
+  toggleButton.textContent = "2D";
+  toggleButton.style.background = "#2563eb";
+  toggleButton.style.color = "#ffffff";
+  toggleButton.style.borderColor = "#2563eb";
+
+  if (!map3D) {
+
+    await create3DMap();
+
+  } else {
+
+    map3D.jumpTo({
+      center: [center.lng, center.lat],
+      zoom: zoom
+    });
+
+    map3D.resize();
+
+  }
+
+  // 2Dのピンを3Dへ同期
+ if (map3D) {
+
+  const syncWhenReady = () => {
+    map3D.resize();
+    sync3DPins();
+    sync3DUserLocation();
+    sync3DRoute(false);
+  };
+
+ if (map3D.loaded()) {
+  syncWhenReady();
+  sync3DUserLocation();
+} else {
+  map3D.once("load", () => {
+    syncWhenReady();
+    sync3DUserLocation();
+  });
+}
+
+}
+
+} else {
+
+  // 2Dへ切替
+  if (map3D) {
+
+    const center = map3D.getCenter();
+    const zoom = map3D.getZoom();
+
+    map.setView(
+      [center.lat, center.lng],
+      zoom,
+      { animate: false }
+    );
+
+  }
+
+  map3DElement.style.display = "none";
+  mapElement.style.visibility = "visible";
+
+  is3D = false;
+  const resetBtn = document.getElementById("nav-reset-btn");
+  if (resetBtn) resetBtn.style.display = is3D ? "" : "none";
+
+  toggleButton.textContent = "3D";
+  toggleButton.style.background = "#ffffff";
+  toggleButton.style.color = "#334155";
+  toggleButton.style.borderColor = "#cbd5e1";
+
+  setTimeout(() => {
+    map.invalidateSize();
+  }, 100);
+
+}
+
+  }
+
+  toggleButton.addEventListener("click", toggleMap);
+
+  window.__kuroMap3D = {
+    isActive: () => is3D,
+    zoomIn: () => { if (map3D) map3D.zoomIn(); },
+    zoomOut: () => { if (map3D) map3D.zoomOut(); },
+    resetView: () => { if (map3D) map3D.easeTo({ bearing: -20, pitch: 55 }); }
+  };
+  
+
+  // ---------------------------------
+  // 画面サイズ変更対応
+  // ---------------------------------
+  window.addEventListener("resize", () => {
+
+    if (is3D && map3D) {
+      map3D.resize();
+     sync3DUserLocation();
+    }
+
+  });
+
 })();
