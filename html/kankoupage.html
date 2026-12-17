@@ -319,7 +319,8 @@
           ).trim(),
           sqlDescription: String(
             obj.description ?? obj.desc ?? obj.summary ?? obj.detail ?? obj.comment ?? ""
-          ).trim()
+          ).trim(),
+          isAcquired: obj.is_acquired === true || obj.is_acquired === 1 || obj.is_acquired === "1" || obj.isAcquired === true
         };
       }
 
@@ -361,7 +362,8 @@
               lng: s?.longitude,
               tags: s?.tags,
               description: s?.description,
-              badge_image_path: s?.badge_image_path
+              badge_image_path: s?.badge_image_path,
+              is_acquired: s?.is_acquired
             },
             idx + 1
           );
@@ -373,7 +375,7 @@
 
       function getUnlockedIds() {
         try {
-          const keys = ["unlockedBadges", "earnedBadges", "stamps", "kankore_badges"];
+          const keys = ["collectedStamps", "unlockedBadges", "earnedBadges", "stamps", "kankore_badges"];
           for (const k of keys) {
             const raw = localStorage.getItem(k);
             if (!raw) continue;
@@ -659,6 +661,9 @@
           return;
         }
         const unlockedIds = getUnlockedIds();
+        for (const s of rawStamps) {
+          if (s.isAcquired && !unlockedIds.includes(s.id)) unlockedIds.push(s.id);
+        }
         const categoryNameMap = new Map(categories.map((c) => [c.id, c.name]));
 
         function isTemplateDescription(desc) {
