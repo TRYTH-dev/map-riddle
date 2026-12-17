@@ -159,6 +159,12 @@ export const ja = {
   'map.locateBtn': '現在地',
   'map.zoomInA11y': '拡大',
   'map.zoomOutA11y': '縮小',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': '読込中',
+  'map.toggle3dA11y': '2D / 3D マップ切替',
+  'map.reset3dViewA11y': '3Dの向きと傾きをリセット',
+  'map.mode3dLoadError': '3Dマップを読み込めませんでした。通信環境を確認してください。',
 
   // SpotCard (map popup)
   'spotCard.closeA11y': 'スポットカードを閉じる',

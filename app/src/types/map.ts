@@ -10,6 +10,25 @@ export interface Coordinates {
   lng: number;
 }
 
+export type MapRenderMode = '2d' | '3d';
+
+export interface MapViewport {
+  /** Geographic center in MapLibre [lng, lat] order. */
+  center: [number, number];
+  zoom: number;
+}
+
+export interface MapCameraFocusTarget {
+  lat: number;
+  lng: number;
+  zoom?: number;
+  key: string;
+}
+
+export interface MapViewHandle {
+  getViewport: () => Promise<MapViewport>;
+}
+
 export interface SpotApiItem {
   spot_id: number;
   name: string;

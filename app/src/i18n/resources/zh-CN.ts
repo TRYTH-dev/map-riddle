@@ -154,6 +154,12 @@ export const zhCN: TranslationDict = {
   'map.locateBtn': '当前位置',
   'map.zoomInA11y': '放大',
   'map.zoomOutA11y': '缩小',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': '加载中',
+  'map.toggle3dA11y': '切换 2D / 3D 地图',
+  'map.reset3dViewA11y': '重置 3D 方向与倾角',
+  'map.mode3dLoadError': '无法加载 3D 地图，请检查网络连接。',
 
   // SpotCard
   'spotCard.closeA11y': '关闭景点卡片',

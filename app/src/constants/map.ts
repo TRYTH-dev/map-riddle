@@ -114,6 +114,38 @@ export const USER_RANGE_CIRCLE_FILL_COLOR = '#60A5FA';
 export const USER_RANGE_CIRCLE_FILL_OPACITY = 0.1;
 
 /**
+ * 3D map configuration matching Web `html/script/map/map.js` (`initMap3DToggle`, lines 3762-4606).
+ *
+ * Uses the free OpenFreeMap `liberty` vector style (spec §1.5 cost principle — no keyed services).
+ */
+export const OPENFREEMAP_LIBERTY_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+export const OPENFREEMAP_VECTOR_SOURCE_ID = 'openmaptiles';
+export const OPENFREEMAP_BUILDING_SOURCE_LAYER = 'building';
+/** First symbol layer in OpenFreeMap `liberty` style (matches `style.layers.find(l => l.type === 'symbol')`, map.js:3923-3925). */
+export const OPENFREEMAP_FIRST_SYMBOL_LAYER_ID = 'road_one_way_arrow';
+
+/** Custom 3D building extrusion layer matching map.js:3932-3970 (buildings appear at zoom >= 14). */
+export const MAP_3D_BUILDINGS_LAYER_ID = 'custom-3d-buildings';
+export const MAP_3D_BUILDINGS_MIN_ZOOM = 14;
+export const MAP_3D_BUILDINGS_COLOR = '#B8C3D1';
+export const MAP_3D_BUILDINGS_OPACITY = 0.85;
+
+/** Default 3D camera framing matching map.js:3903-3905 & 4590 (pitch: 55, bearing: -20 -> 340° normalized for iOS/Android). */
+export const MAP_3D_DEFAULT_PITCH = 55;
+export const MAP_3D_DEFAULT_BEARING = 340;
+export const MAP_3D_MIN_ZOOM = OSM_MIN_ZOOM;
+export const MAP_3D_MAX_ZOOM = OSM_MAX_ZOOM;
+export const MAP_3D_BACKGROUND_COLOR = '#DBEAFE';
+/** Safety timeout (ms) before unlocking the 3D toggle if style load event is delayed on slow networks. */
+export const MAP_3D_STYLE_LOAD_TIMEOUT_MS = 8000;
+
+/** 3D 50m user range circle styling matching map.js:4176-4191. */
+export const MAP_3D_USER_RANGE_FILL_COLOR = '#3B82F6';
+export const MAP_3D_USER_RANGE_FILL_OPACITY = 0.08;
+export const MAP_3D_USER_RANGE_LINE_COLOR = '#2563EB';
+export const MAP_3D_USER_RANGE_LINE_OPACITY = 0.6;
+
+/**
  * Minimal empty MapLibre style specification with OSM background color and OpenFreeMap glyphs.
  * Raster tiles are mounted via <RasterSource> + <Layer type="raster" /> inside <Map>.
  */

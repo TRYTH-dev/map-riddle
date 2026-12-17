@@ -156,6 +156,12 @@ export const en: TranslationDict = {
   'map.locateBtn': 'Location',
   'map.zoomInA11y': 'Zoom in',
   'map.zoomOutA11y': 'Zoom out',
+  'map.mode3dLabel': '3D',
+  'map.mode2dLabel': '2D',
+  'map.mode3dLoading': 'Loading',
+  'map.toggle3dA11y': 'Switch between 2D and 3D map',
+  'map.reset3dViewA11y': 'Reset 3D orientation and tilt',
+  'map.mode3dLoadError': 'Could not load the 3D map. Please check your connection.',
 
   // SpotCard
   'spotCard.closeA11y': 'Close spot card',
