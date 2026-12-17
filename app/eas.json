@@ -1,19 +1,25 @@
 {
+  "cli": {
+    "appVersionSource": "remote"
+  },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
+      "channel": "development",
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://stage-map-riddle.zyuuuukak1n.dev"
       }
     },
     "preview": {
       "distribution": "internal",
+      "channel": "staging",
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://stage-map-riddle.zyuuuukak1n.dev"
       }
     },
     "production": {
+      "channel": "production",
       "env": {
         "EXPO_PUBLIC_API_BASE_URL": "https://map-riddle.zyuuuukak1n.dev"
       }

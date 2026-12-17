@@ -28,6 +28,12 @@
       "output": "server",
       "favicon": "./assets/images/favicon.png"
     },
+    "updates": {
+      "url": "https://u.expo.dev/5a783728-8650-42b1-bfa1-cffabe8903c3"
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
     "plugins": [
       "expo-router",
       [
