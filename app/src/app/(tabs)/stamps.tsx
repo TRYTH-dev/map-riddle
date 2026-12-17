@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,8 +22,10 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 
+import { FacilityListView } from '@/components/facilities/FacilityListView';
 import { BadgeDetailModal } from '@/components/stamps/BadgeDetailModal';
 import { StampCard } from '@/components/stamps/StampCard';
+import { StampsSectionSwitcher } from '@/components/stamps/StampsSectionSwitcher';
 import { Colors, MaxContentWidth } from '@/constants/theme';
 import { useStamps } from '@/hooks/use-stamps';
 import {
@@ -36,6 +38,7 @@ import {
   groupStampsByRegionAndPrefecture,
   resolveStampPrefecture,
 } from '@/lib/stamps-api';
+import type { StampsSectionTab } from '@/types/facilities';
 import type {
   PrefectureStats,
   StampBrowseMode,
@@ -89,6 +92,26 @@ export default function StampsScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const { width: windowWidth } = useWindowDimensions();
+  const navigation = useNavigation();
+  const { section } = useLocalSearchParams<{ section?: string }>();
+
+  const [activeSection, setActiveSection] = useState<StampsSectionTab>(() =>
+    section === 'facilities' ? 'facilities' : 'stamps'
+  );
+
+  useEffect(() => {
+    if (section === 'facilities' || section === 'stamps') {
+      setActiveSection(section);
+    }
+  }, [section]);
+
+  // Mirror Web badge.html / kankoupage.html: update page header title while keeping
+  // the bottom navigation tab label fixed as 「スタンプ帳」.
+  useEffect(() => {
+    navigation.setOptions({
+      headerTitle: activeSection === 'facilities' ? '施設情報' : 'スタンプ帳',
+    });
+  }, [activeSection, navigation]);
 
   const {
     stamps,
@@ -139,18 +162,20 @@ export default function StampsScreen() {
         hasFocusedOnceRef.current = true;
         return;
       }
-      void refetchBadges();
-    }, [refetchBadges])
+      if (activeSection === 'stamps') {
+        void refetchBadges();
+      }
+    }, [activeSection, refetchBadges])
   );
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active') {
+      if (nextState === 'active' && activeSection === 'stamps') {
         void refetchBadges();
       }
     });
     return () => subscription.remove();
-  }, [refetchBadges]);
+  }, [activeSection, refetchBadges]);
 
   const scrollToTop = useCallback(() => {
     listRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -1252,31 +1277,42 @@ export default function StampsScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: pageBg }]}>
-      <FlatList
-        ref={listRef}
-        data={rows}
-        keyExtractor={(row) => row.key}
-        renderItem={renderItem}
-        ListHeaderComponent={listHeader}
-        contentContainerStyle={styles.listContent}
-        keyboardShouldPersistTaps="handled"
-        initialNumToRender={12}
-        maxToRenderPerBatch={10}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
-        onEndReached={handleEndReached}
-        onEndReachedThreshold={0.4}
-        refreshControl={
-          <RefreshControl
-            refreshing={isManualRefreshing}
-            onRefresh={() => void handlePullRefresh()}
-            tintColor={isDark ? '#34D399' : '#059669'}
-            colors={['#059669']}
-          />
-        }
+      <StampsSectionSwitcher
+        activeSection={activeSection}
+        onChangeSection={setActiveSection}
       />
 
-      <BadgeDetailModal stamp={selectedStamp} onClose={handleCloseStampModal} />
+      {activeSection === 'facilities' ? (
+        <FacilityListView />
+      ) : (
+        <>
+          <FlatList
+            ref={listRef}
+            data={rows}
+            keyExtractor={(row) => row.key}
+            renderItem={renderItem}
+            ListHeaderComponent={listHeader}
+            contentContainerStyle={styles.listContent}
+            keyboardShouldPersistTaps="handled"
+            initialNumToRender={12}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            removeClippedSubviews={Platform.OS === 'android'}
+            onEndReached={handleEndReached}
+            onEndReachedThreshold={0.4}
+            refreshControl={
+              <RefreshControl
+                refreshing={isManualRefreshing}
+                onRefresh={() => void handlePullRefresh()}
+                tintColor={isDark ? '#34D399' : '#059669'}
+                colors={['#059669']}
+              />
+            }
+          />
+
+          <BadgeDetailModal stamp={selectedStamp} onClose={handleCloseStampModal} />
+        </>
+      )}
     </View>
   );
 }
@@ -1290,7 +1326,7 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
     alignSelf: 'center',
     paddingHorizontal: 16,
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 32,
   },
   headerWrapper: {
