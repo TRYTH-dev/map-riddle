@@ -6,8 +6,10 @@
 	<string>app-store-connect</string>
 	<key>teamID</key>
 	<string>6Z3X3UN8R6</string>
+	<!-- 自動署名（クラウド署名）。プロファイルは -allowProvisioningUpdates で
+	     自動的に用意されるため、provisioningProfiles の指定は不要。 -->
 	<key>signingStyle</key>
-	<string>manual</string>
+	<string>automatic</string>
 	<key>stripSwiftSymbols</key>
 	<true/>
 	<key>uploadBitcode</key>
@@ -16,11 +18,5 @@
 	<true/>
 	<key>manageAppVersionAndBuildNumber</key>
 	<false/>
-	<key>provisioningProfiles</key>
-	<dict>
-		<key>com.mapriddle.ios</key>
-		<!-- TODO: 実際の App Store 用プロビジョニングプロファイル名に書き換える -->
-		<string>REPLACE_WITH_PROFILE_NAME</string>
-	</dict>
 </dict>
 </plist>
