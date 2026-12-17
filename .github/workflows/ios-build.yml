@@ -148,10 +148,19 @@ jobs:
           path: ${{ runner.temp }}/export
           retention-days: 7
 
+      # altool は "UPLOAD FAILED" の場合でも終了コード 0 を返すことがあり、
+      # そのままだと Actions 上は success に見えるサイレント失敗になる
+      # （TestFlight 初回アップロード時に実際に発生した）。
+      # 出力に "UPLOAD SUCCEEDED" が含まれなければジョブを失敗させる。
       - name: Upload to TestFlight
         run: |
+          set -o pipefail
           xcrun altool --upload-app \
             -f "$RUNNER_TEMP/export/Kankore.ipa" \
             -t ios \
             --apiKey "$ASC_KEY_ID" \
-            --apiIssuer "$ASC_ISSUER_ID"
+            --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/altool-upload.log"
+          if ! grep -q "UPLOAD SUCCEEDED" "$RUNNER_TEMP/altool-upload.log"; then
+            echo "::error::altool upload did not report UPLOAD SUCCEEDED (see log above)"
+            exit 1
+          fi
