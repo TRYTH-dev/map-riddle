@@ -504,7 +504,7 @@ function ensureRoutePanel() {
   routePanelEl.style.cssText = [
     "position: fixed",
     "left: 12px",
-    "bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "bottom: calc(88px + env(safe-area-inset-bottom, 0px))",
     "z-index: 1200",
     "width: min(420px, calc(100vw - 24px))",
     "box-sizing: border-box",
@@ -4614,15 +4614,14 @@ updateUserLocation = function(...args) {
 //   { "status": "ok", "updated_at": "2026-12-17T15:00:00+09:00",
 //     "spots": [{ "spot_id": 1, "level": 2, "count": 34 }] }
 //   level: 1=空いている / 2=やや混雑 / 3=混雑 / 4=非常に混雑
-// - APIが未実装の間は、spots.php の各スポットに crowd_level があればそれを使う。
-//   どちらも無いスポットは「データなし」（グレー）として表示する。
-// - 動作確認用にデモ表示したい場合は CROWD_DEMO_MODE を true にする
-//   （その場合、凡例に「デモ表示」と明記される）
+// - 混雑度は api/crowd.php の実データ（直近3時間のクイズ回答／バッジ獲得
+//   ユニークユーザー数）のみを使う。疑似データは表示しない。
+// - API取得に失敗した場合は、spots.php の各スポットに crowd_level があれば
+//   それを使い、どちらも無いスポットは「データなし」（グレー）として表示する。
 // =====================================
 (function initCrowdLayer() {
   const CROWD_API_URL = "api/crowd.php";
   const CROWD_REFRESH_MS = 60 * 1000;
-  const CROWD_DEMO_MODE = true; // api/crowd.php 実装後は false に戻す
   const CROWD_STORAGE_KEY = "crowdLayerEnabled";
 
   const CROWD_LEVELS = {
@@ -4646,6 +4645,7 @@ updateUserLocation = function(...args) {
   let crowdUpdatedAt = null;
   let crowdRefreshTimer = null;
   let lastEntriesSignature = "";
+  let crowdFetchWarned = false;
 
   // ---------- 凡例パネル ----------
   const legend = document.createElement("div");
@@ -4653,7 +4653,7 @@ updateUserLocation = function(...args) {
   legend.style.cssText = [
     "position: fixed",
     "left: 12px",
-    "bottom: calc(16px + env(safe-area-inset-bottom, 0px))",
+    "bottom: calc(88px + env(safe-area-inset-bottom, 0px))",
     "z-index: 1100",
     "padding: 10px 12px",
     "background: rgba(255,255,255,0.97)",
@@ -4676,7 +4676,7 @@ updateUserLocation = function(...args) {
 
     const title = document.createElement("div");
     title.style.cssText = "font-weight:700; margin-bottom:6px;";
-    title.textContent = CROWD_DEMO_MODE ? "混雑状況（デモ表示）" : "混雑状況";
+    title.textContent = "混雑状況";
     legend.appendChild(title);
 
     Object.values(CROWD_LEVELS).concat(CROWD_UNKNOWN).forEach(({ label, color }) => {
@@ -4699,23 +4699,7 @@ updateUserLocation = function(...args) {
   }
 
   // ---------- 混雑データ取得 ----------
-  function demoCrowdLevel(spotId) {
-    const hour = new Date().getHours();
-    return ((Number(spotId) * 7 + hour) % 4) + 1;
-  }
-
   async function fetchCrowdData() {
-    if (CROWD_DEMO_MODE) {
-      crowdDataBySpotId = new Map(
-        spotMarkerEntries.map(({ spot }) => [
-          Number(spot.spot_id),
-          { level: demoCrowdLevel(spot.spot_id), count: null }
-        ])
-      );
-      crowdUpdatedAt = null;
-      return true;
-    }
-
     try {
       const res = await fetch(CROWD_API_URL, {
         credentials: "include",
@@ -4736,7 +4720,10 @@ updateUserLocation = function(...args) {
       return true;
     } catch (err) {
       // API未実装・取得失敗時は、spots.php 側の crowd_level にフォールバックする
-      console.warn("混雑データ取得スキップ:", err);
+      if (!crowdFetchWarned) {
+        crowdFetchWarned = true;
+        console.warn("混雑データ取得スキップ:", err);
+      }
       crowdDataBySpotId = new Map(
         spotMarkerEntries
           .filter(({ spot }) => Number(spot.crowd_level) >= 1)
@@ -4757,11 +4744,17 @@ updateUserLocation = function(...args) {
     if (!crowdEnabled) return;
 
     const showLabels = map.getZoom() >= 15;
+    // 画面外のスポットは描画しない（スポット数が増えても重くならないように）
+    const rawBounds = map.getBounds();
+    const boundsUsable = rawBounds.isValid() &&
+      (rawBounds.getEast() - rawBounds.getWest()) > 0.0001;
+    const visibleBounds = boundsUsable ? rawBounds.pad(0.2) : null;
 
     spotMarkerEntries.forEach(({ spot }) => {
       const lat = Number(spot.latitude);
       const lng = Number(spot.longitude);
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+      if (visibleBounds && !visibleBounds.contains([lat, lng])) return;
 
       const crowd = crowdDataBySpotId.get(Number(spot.spot_id));
       const levelInfo = CROWD_LEVELS[crowd?.level] || CROWD_UNKNOWN;
@@ -4903,7 +4896,7 @@ updateUserLocation = function(...args) {
   }
 
   // ズームでラベル表示を切り替え、スポット再描画にも追随する
-  map.on("zoomend", drawCrowdLayer);
+  map.on("zoomend moveend", drawCrowdLayer);
   setInterval(syncCrowdLayerWithSpots, 1000);
 
   // 前回ONだった場合は、その状態で開始する
