@@ -106,6 +106,7 @@ function getDeleteAccountLabels(lang) {
     ja: {
       deleteBtn: "アカウントを削除",
       warning: "解答履歴とバッジを含むすべてのデータが完全に削除され、元に戻せません。",
+      inputInstruction: "確認のため、下の欄に「削除」と入力してください。",
       confirmBtn: "本当に削除する",
       deletingBtn: "削除中…",
       cancelBtn: "キャンセル",
@@ -114,6 +115,7 @@ function getDeleteAccountLabels(lang) {
     en: {
       deleteBtn: "Delete Account",
       warning: "All data, including quiz history and badges, will be permanently deleted and cannot be undone.",
+      inputInstruction: "To confirm, type “削除” in the field below.",
       confirmBtn: "Delete Permanently",
       deletingBtn: "Deleting...",
       cancelBtn: "Cancel",
@@ -122,6 +124,7 @@ function getDeleteAccountLabels(lang) {
     zh: {
       deleteBtn: "删除账号",
       warning: "包括答题记录和徽章在内的所有数据将被永久删除，无法恢复。",
+      inputInstruction: "请在下方输入框中输入“削除”以确认。",
       confirmBtn: "确认永久删除",
       deletingBtn: "删除中…",
       cancelBtn: "取消",
@@ -130,6 +133,7 @@ function getDeleteAccountLabels(lang) {
     ko: {
       deleteBtn: "계정 삭제",
       warning: "퀴즈 기록과 배지를 포함한 모든 데이터가 영구 삭제되며 복구할 수 없습니다.",
+      inputInstruction: "확인을 위해 아래 입력란에 “削除”를 입력하세요.",
       confirmBtn: "영구 삭제하기",
       deletingBtn: "삭제 중…",
       cancelBtn: "취소",
@@ -148,6 +152,8 @@ function applyDeleteAccountLanguage() {
 
   if (delBtn && delBtn.textContent !== l.deleteBtn) delBtn.textContent = l.deleteBtn;
   if (warnEl && warnEl.textContent !== l.warning) warnEl.textContent = l.warning;
+  const instructionEl = document.getElementById("deleteConfirmInstruction");
+  if (instructionEl && instructionEl.textContent !== l.inputInstruction) instructionEl.textContent = l.inputInstruction;
   if (confirmBtn && !confirmBtn.disabled && confirmBtn.textContent !== l.confirmBtn) confirmBtn.textContent = l.confirmBtn;
   if (cancelBtn && cancelBtn.textContent !== l.cancelBtn) cancelBtn.textContent = l.cancelBtn;
 }
@@ -910,20 +916,37 @@ function initDeleteAccountUI() {
   const confirmBtn = document.getElementById("confirmDeleteAccountBtn");
   const cancelBtn = document.getElementById("cancelDeleteAccountBtn");
   const errorEl = document.getElementById("deleteAccountErrorMsg");
-  if (!deleteBtn || !confirmBox || !confirmBtn || !cancelBtn || !errorEl) return;
+  const confirmInput = document.getElementById("deleteConfirmInput");
+  if (!deleteBtn || !confirmBox || !confirmBtn || !cancelBtn || !errorEl || !confirmInput) return;
+
+  // 確認入力のワードは全言語共通で「削除」（サーバー側でも同じ文字列を必須とする）
+  const CONFIRM_TEXT = "削除";
+
+  function resetConfirmInput() {
+    confirmInput.value = "";
+    confirmBtn.disabled = true;
+  }
+
+  confirmInput.addEventListener("input", () => {
+    confirmBtn.disabled = confirmInput.value !== CONFIRM_TEXT;
+  });
 
   deleteBtn.addEventListener("click", () => {
     errorEl.style.display = "none";
+    resetConfirmInput();
     confirmBox.style.display = "flex";
     confirmBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    confirmInput.focus({ preventScroll: true });
   });
 
   cancelBtn.addEventListener("click", () => {
     errorEl.style.display = "none";
+    resetConfirmInput();
     confirmBox.style.display = "none";
   });
 
   confirmBtn.addEventListener("click", async () => {
+    if (confirmInput.value !== CONFIRM_TEXT) return;
     const l = getDeleteAccountLabels(getMypageLang());
     confirmBtn.disabled = true;
     confirmBtn.textContent = l.deletingBtn;
@@ -936,7 +959,7 @@ function initDeleteAccountUI() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ confirm: true }),
+        body: JSON.stringify({ confirm: true, confirm_text: confirmInput.value }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || data.status !== "ok") {
@@ -948,13 +971,13 @@ function initDeleteAccountUI() {
       localStorage.removeItem("collectedStamps");
       localStorage.removeItem("linkedGoogleAccount");
       sessionStorage.clear();
-      window.location.href = "/index.html";
+      window.location.href = "/index.html?account_deleted=1";
     } catch (err) {
       console.error("アカウント削除エラー:", err);
       errorEl.textContent = l.failErr;
       errorEl.style.display = "block";
     } finally {
-      confirmBtn.disabled = false;
+      confirmBtn.disabled = confirmInput.value !== CONFIRM_TEXT;
       confirmBtn.textContent = getDeleteAccountLabels(getMypageLang()).confirmBtn;
     }
   });

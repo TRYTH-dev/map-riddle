@@ -1686,7 +1686,43 @@ map.on("popupopen", (e) => {
   cancelInitialView();
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
+  // 画面端のピンを開くとポップアップが検索パネルに重なり、スポット名が
+  // 読めなくなることがある（Issue #270）。Leaflet の autoPan はパネルの
+  // 占有領域を知らないため、表示後に実測で重なりを検出してずらす。
+  ensurePopupClearOfSearchPanel(e.popup);
 });
+
+// ポップアップと検索パネルが重なっていたら、パネルと反対方向へ地図をパンして
+// ポップアップ全体が見える位置へずらす。パネルが下配置（search-bottom）の
+// ときは上方向へずらす。
+function ensurePopupClearOfSearchPanel(popup) {
+  if (!popup || typeof popup.getElement !== "function") return;
+  requestAnimationFrame(() => {
+    const popupEl = popup.getElement();
+    const panelEl = document.querySelector(".search-panel");
+    if (!popupEl || !panelEl) return;
+    const popupRect = popupEl.getBoundingClientRect();
+    const panelRect = panelEl.getBoundingClientRect();
+    const overlaps =
+      popupRect.top < panelRect.bottom &&
+      popupRect.bottom > panelRect.top &&
+      popupRect.left < panelRect.right &&
+      popupRect.right > panelRect.left;
+    if (!overlaps) return;
+    const margin = 12;
+    // パネルが画面の上半分にある場合はポップアップを下へ、下半分にある場合は上へ。
+    // panBy は地図の中心をずらす操作で、表示物は逆方向へ動く。
+    const panelInUpperHalf =
+      panelRect.top + panelRect.height / 2 < window.innerHeight / 2;
+    if (panelInUpperHalf) {
+      const shiftDown = panelRect.bottom - popupRect.top + margin;
+      if (shiftDown > 0) map.panBy([0, -shiftDown], { animate: true });
+    } else {
+      const shiftUp = popupRect.bottom - panelRect.top + margin;
+      if (shiftUp > 0) map.panBy([0, shiftUp], { animate: true });
+    }
+  });
+}
 map.on("popupclose", () => {
   openPopupMarkerKey = null;
 });
@@ -2899,23 +2935,32 @@ if (allMatchedMarkers.length === 0) {
   // 前回の検索で引いたルートも消す
   clearRoute();
 
-  // 検索キーワードを解除
-  if (keyword) {
-    keyword.value = "";
+  // カテゴリ絞り込みが有効な場合の0件は、キーワード自体が未登録なのではなく
+  // 「そのカテゴリ内には一致がない」だけの可能性がある（Issue #269）。
+  // この場合は検索語を消さず、地図も絞り込み表示のまま維持し、文言で原因を伝える。
+  const isCategoryFilteredZero = activeAreaFilter !== "all";
+
+  if (!isCategoryFilteredZero) {
+    // 検索キーワードを解除
+    if (keyword) {
+      keyword.value = "";
+    }
   }
 
-  // 通常のピン表示に戻す
+  // 通常のピン表示に戻す（絞り込み有効時は renderSpots 側でカテゴリ外を除外する）
   renderSpots(activeSpots, null);
 
-  // 現在地があれば現在地を中心に戻す
-  // なければ神戸中心部に戻す
-  if (currentUserPos) {
-    map.setView(
-      [currentUserPos.lat, currentUserPos.lng],
-      18
-    );
-  } else {
-    map.setView([34.7025, 135.1955], 15);
+  if (!isCategoryFilteredZero) {
+    // 現在地があれば現在地を中心に戻す
+    // なければ神戸中心部に戻す
+    if (currentUserPos) {
+      map.setView(
+        [currentUserPos.lat, currentUserPos.lng],
+        18
+      );
+    } else {
+      map.setView([34.7025, 135.1955], 15);
+    }
   }
 
   // 通常の近くのスポット一覧を再表示
@@ -2926,7 +2971,9 @@ if (allMatchedMarkers.length === 0) {
 
   // ステータス表示（検索語を含む0件メッセージを保持し、通常表示への
   // 復帰後に再描画されても上書きされずに残るようにする）
-  searchNoResultMessage = `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
+  searchNoResultMessage = isCategoryFilteredZero
+    ? `選択中のカテゴリ「${activeAreaFilter}」には「${rawKeyword}」に一致するスポットがありません`
+    : `「${rawKeyword}」に一致するスポットは見つかりませんでした`;
   if (status) {
     status.textContent = searchNoResultMessage;
   }

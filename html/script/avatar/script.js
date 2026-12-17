@@ -1270,9 +1270,19 @@ function initGachaSection(currentUser = null) {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
-  initAvatarPageTabs();
-  const user = await fetchAvatarCurrentUser();
-  initGachaSection(user);
-  loadAvatarList(user);
-  loadItemSection(user);
+  // 初期読み込み表示（#pageLoading）は、初期データの取得が終わるまで出し続け、
+  // 成否にかかわらず最後に必ず隠す（Issue #271、マイページと同じ方式）
+  const hidePageLoading = () => {
+    const el = document.getElementById("pageLoading");
+    if (el) el.style.display = "none";
+  };
+
+  try {
+    initAvatarPageTabs();
+    const user = await fetchAvatarCurrentUser();
+    initGachaSection(user);
+    await Promise.allSettled([loadAvatarList(user), loadItemSection(user)]);
+  } finally {
+    hidePageLoading();
+  }
 });
