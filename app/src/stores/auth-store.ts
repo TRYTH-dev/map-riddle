@@ -11,6 +11,7 @@ interface AuthState {
   user: AuthUser | null;
   hydrate: () => Promise<void>;
   setAuthenticated: (token: string, user: AuthUser) => Promise<void>;
+  updateUser: (user: AuthUser) => void;
   clearSession: () => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -72,12 +73,20 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   setAuthenticated: async (token: string, user: AuthUser) => {
+    const prevUserId = get().user?.id ?? null;
     await saveSessionToken(token);
+    if (prevUserId !== null && prevUserId !== user.id) {
+      queryClient.clear();
+    }
     set({
       status: 'signedIn',
       token,
       user,
     });
+  },
+
+  updateUser: (user: AuthUser) => {
+    set({ user });
   },
 
   clearSession: async () => {

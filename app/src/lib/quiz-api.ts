@@ -346,6 +346,7 @@ export async function invalidateAfterQuizSubmit(
     queryClient.invalidateQueries({ queryKey: MAP_QUERY_KEYS.userBadges }),
     queryClient.invalidateQueries({ queryKey: MAP_QUERY_KEYS.itemEffects }),
     queryClient.invalidateQueries({ queryKey: ['stamps'] }),
+    queryClient.invalidateQueries({ queryKey: ['avatar'] }),
     queryClient.invalidateQueries({ queryKey: ['profile'] }),
     queryClient.invalidateQueries({ queryKey: ['progress'] }),
     queryClient.invalidateQueries({ queryKey: ['quizHistory'] }),
