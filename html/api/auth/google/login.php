@@ -9,13 +9,13 @@ $config = require dirname(__DIR__, 2) . '/config/google.php';
 $state = bin2hex(random_bytes(32));
 $_SESSION['google_oauth_state'] = $state;
 
-// Androidアプリ向け: アプリが生成したログイン試行IDと秘密のハッシュをセッションに保持する。
+// アプリ（Android / iOS）向け: アプリが生成したログイン試行IDと秘密のハッシュをセッションに保持する。
 // 深いリンクでアプリに戻れなかった場合に、アプリが poll_exchange.php で
 // 結果を受け取るための紐付けに使う（秘密自体は送られてこない）。
 // 形式を満たさない場合はAndroid向けの紐付けを行わず、通常のWebログインとして扱う。
 $attemptId = (string)($_GET['attempt_id'] ?? '');
 $attemptSecretHash = (string)($_GET['attempt_secret_hash'] ?? '');
-if (($_GET['client'] ?? '') === 'android'
+if (in_array($_GET['client'] ?? '', ['android', 'ios'], true)
     && preg_match('/^[A-Za-z0-9_-]{16,64}$/', $attemptId) === 1
     && preg_match('/^[a-f0-9]{64}$/', $attemptSecretHash) === 1
 ) {
