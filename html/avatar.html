@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=14">
+  <link rel="stylesheet" href="css/mypage/style.css?v=15">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -137,6 +137,18 @@
     </a>
   </nav>
 
+  <!-- ガチャ演出動画モーダル（再生後に結果モーダルを表示） -->
+  <div class="gacha-modal-backdrop" id="gachaVideoModal" role="dialog" aria-modal="true" aria-label="ガチャ演出" style="display: none;">
+    <div class="gacha-modal-dialog gacha-video-dialog">
+      <video class="gacha-video" id="gachaVideo" playsinline preload="auto"></video>
+      <p class="gacha-video-error" id="gachaVideoError" role="alert" style="display: none;"></p>
+      <button type="button" class="gacha-video-play-btn" id="gachaVideoPlayBtn" style="display: none;">▶ 演出を見る</button>
+      <div class="gacha-modal-actions">
+        <button type="button" class="gacha-modal-close-btn" id="gachaVideoSkipBtn">スキップ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ガチャ結果モーダル -->
   <div class="gacha-modal-backdrop" id="gachaResultModal" role="dialog" aria-modal="true" aria-labelledby="gachaResultTitle" style="display: none;">
     <div class="gacha-modal-dialog">
@@ -160,7 +172,7 @@
   </div>
 
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/avatar/script.js?v=1"></script>
+  <script src="script/avatar/script.js?v=4"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

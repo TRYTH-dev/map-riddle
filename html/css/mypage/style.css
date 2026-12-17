@@ -2455,3 +2455,39 @@ button.avatar-card.is-unlocked:hover {
   font-weight: 500;
   color: #64748b;
 }
+/* ガチャ演出動画（Issue #280） */
+.gacha-video-dialog {
+  width: min(92vw, 400px);
+}
+.gacha-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 72vh;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #e0f2fe;
+}
+
+.gacha-video-play-btn {
+  width: 100%;
+  margin-top: 12px;
+  padding: 14px;
+  border: none;
+  border-radius: 12px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gacha-video-error {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
+  word-break: break-all;
+}
