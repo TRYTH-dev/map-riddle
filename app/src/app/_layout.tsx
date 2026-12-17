@@ -42,6 +42,14 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="quiz"
+                options={{
+                  headerShown: true,
+                  title: 'クイズ',
+                  headerBackTitle: 'マップ',
+                }}
+              />
             </Stack.Protected>
             <Stack.Protected guard={!isSignedIn} redirectTo={{ name: '(tabs)' }}>
               <Stack.Screen name="login" />
