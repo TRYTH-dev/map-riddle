@@ -166,6 +166,36 @@ export const ja = {
   'map.reset3dViewA11y': '3Dの向きと傾きをリセット',
   'map.mode3dLoadError': '3Dマップを読み込めませんでした。通信環境を確認してください。',
 
+  // Map Player HUD (html/map.html #player-hud, map.js:3125-3149)
+  'mapHud.regionA11y': 'プレイヤー情報',
+  'mapHud.level': 'Lv {{level}}',
+  'mapHud.levelPlaceholder': 'Lv -',
+  'mapHud.xpToNext': 'あと {{xp}} XP',
+  'mapHud.xpMax': '{{xp}} XP',
+  'mapHud.coinsA11y': '所持コイン {{coins}}',
+
+  // Map Search Panel (html/map.html .search-panel, map.js)
+  'mapSearch.keywordPlaceholder': '観光地・公園・神社など',
+  'mapSearch.keywordA11y': '観光スポットを検索',
+  'mapSearch.searchBtn': '検索',
+  'mapSearch.areaFilterA11y': 'エリア絞り込み',
+  'mapSearch.showList': '一覧を表示',
+  'mapSearch.hideList': '一覧を非表示',
+  'mapSearch.nearbyTitle': '📍 近くの観光地',
+  'mapSearch.nearbyNoteUser': '現在地から近い順',
+  'mapSearch.nearbyNoteCenter': '地図の中心から近い順',
+  'mapSearch.nearbyEmpty': '該当する観光地がありません',
+  'mapSearch.spotFallbackName': '観光スポット',
+  'mapSearch.statusLoading': '地図周辺の施設を読み込んでいます…',
+  'mapSearch.statusSearching': '「{{keyword}}」を検索中…',
+  'mapSearch.statusShowingCount': '{{count}}件の施設を表示中',
+  'mapSearch.statusEmpty': '施設が見つかりません。',
+  'mapSearch.statusMatched': '「{{keyword}}」に{{count}}件ヒットしました（登録ピン対象）',
+  'mapSearch.statusNoResult': '「{{keyword}}」に一致するスポットは見つかりませんでした',
+  'mapSearch.statusNoResultInCategory':
+    '選択中のカテゴリ「{{category}}」には「{{keyword}}」に一致するスポットがありません',
+  'mapSearch.statusExternalError': '外部検索の取得に失敗しました。',
+
   // SpotCard (map popup)
   'spotCard.closeA11y': 'スポットカードを閉じる',
   'spotCard.badgeA11y': '{{name}} の獲得バッジ',

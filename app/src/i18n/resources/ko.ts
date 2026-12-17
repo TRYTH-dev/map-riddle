@@ -160,6 +160,36 @@ export const ko: TranslationDict = {
   'map.reset3dViewA11y': '3D 방향 및 기울기 초기화',
   'map.mode3dLoadError': '3D 지도를 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.',
 
+  // Map Player HUD
+  'mapHud.regionA11y': '플레이어 정보',
+  'mapHud.level': 'Lv {{level}}',
+  'mapHud.levelPlaceholder': 'Lv -',
+  'mapHud.xpToNext': '{{xp}} XP 남음',
+  'mapHud.xpMax': '{{xp}} XP',
+  'mapHud.coinsA11y': '보유 코인 {{coins}}',
+
+  // Map Search Panel
+  'mapSearch.keywordPlaceholder': '관광지, 공원, 신사 등',
+  'mapSearch.keywordA11y': '관광지 검색',
+  'mapSearch.searchBtn': '검색',
+  'mapSearch.areaFilterA11y': '지역 필터',
+  'mapSearch.showList': '목록 보기',
+  'mapSearch.hideList': '목록 숨기기',
+  'mapSearch.nearbyTitle': '📍 가까운 관광지',
+  'mapSearch.nearbyNoteUser': '현재 위치에서 가까운 순',
+  'mapSearch.nearbyNoteCenter': '지도 중심에서 가까운 순',
+  'mapSearch.nearbyEmpty': '해당하는 관광지가 없습니다',
+  'mapSearch.spotFallbackName': '관광 명소',
+  'mapSearch.statusLoading': '주변 시설을 불러오는 중…',
+  'mapSearch.statusSearching': '「{{keyword}}」 검색 중…',
+  'mapSearch.statusShowingCount': '시설 {{count}}곳 표시 중',
+  'mapSearch.statusEmpty': '시설을 찾을 수 없습니다.',
+  'mapSearch.statusMatched': '「{{keyword}}」 검색 결과 {{count}}건 (등록된 핀 대상)',
+  'mapSearch.statusNoResult': '「{{keyword}}」에 일치하는 명소를 찾지 못했습니다',
+  'mapSearch.statusNoResultInCategory':
+    '선택한 카테고리 「{{category}}」에 「{{keyword}}」와 일치하는 명소가 없습니다',
+  'mapSearch.statusExternalError': '외부 검색 결과를 가져오지 못했습니다.',
+
   // SpotCard
   'spotCard.closeA11y': '스팟 카드 닫기',
   'spotCard.badgeA11y': '{{name}} 획득 배지',

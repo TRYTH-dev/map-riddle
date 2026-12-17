@@ -80,6 +80,41 @@ export function localizeCategoryOrArea(value: string, lang: LanguageCode): strin
 }
 
 /**
+ * Maps a translated category/region/area search keyword back to its canonical Japanese term,
+ * matching Web `KobeLanguage.searchTerm` (`html/script/i18n/language.js:52-56`).
+ */
+export function resolveSearchTermToJa(input: string): string {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  const lower = trimmed.toLowerCase();
+
+  for (const [jaKey, translations] of Object.entries(CATEGORY_AND_AREA_TRANSLATIONS)) {
+    if (translations.some((val) => val.toLowerCase() === lower)) {
+      return jaKey;
+    }
+  }
+  for (const [jaKey, translations] of Object.entries(REGION_TRANSLATIONS)) {
+    if (translations.some((val) => val.toLowerCase() === lower)) {
+      return jaKey;
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Returns known multilingual aliases for a Japanese category/region term so client-side
+ * search can match translated queries regardless of current UI language (map.js:2630).
+ */
+export function getLocalizedAliases(jaTerm: string): readonly string[] {
+  if (!jaTerm) return [];
+  const cat = CATEGORY_AND_AREA_TRANSLATIONS[jaTerm];
+  if (cat) return cat;
+  const reg = REGION_TRANSLATIONS[jaTerm];
+  if (reg) return reg;
+  return [];
+}
+
+/**
  * Reproduces Web `language.js:49` badge suffix composition rule:
  * `"<name> バッジ"` -> zh-CN `"<name>徽章"`, ko `"<name> 배지"`, en `"<name> badge"`.
  */

@@ -14,6 +14,8 @@ import {
 import { LocateErrorBanner } from '@/components/map/LocateErrorBanner';
 import { Map2DView } from '@/components/map/Map2DView';
 import { Map3DView } from '@/components/map/Map3DView';
+import { MapHud } from '@/components/map/MapHud';
+import { MapSearchPanel } from '@/components/map/MapSearchPanel';
 import { SpotCard } from '@/components/map/SpotCard';
 import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
 import {
@@ -23,11 +25,14 @@ import {
   SPOT_FOCUS_ZOOM,
 } from '@/constants/map';
 import { Colors } from '@/constants/theme';
+import { useMapSearch } from '@/hooks/use-map-search';
 import { useMapSpots } from '@/hooks/use-map-spots';
+import { MYPAGE_QUERY_KEYS } from '@/hooks/use-mypage';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
 import { useI18n } from '@/i18n';
 import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
+import { queryClient } from '@/lib/query-client';
 import type { MapJumpTarget } from '@/types/facilities';
 import type {
   Coordinates,
@@ -90,12 +95,103 @@ export default function MapScreen() {
   const [mapMode, setMapMode] = useState<MapRenderMode>('2d');
   const [is3DLoading, setIs3DLoading] = useState<boolean>(false);
   const [syncedViewport, setSyncedViewport] = useState<MapViewport | null>(null);
+  const [mapCenterForList, setMapCenterForList] = useState<Coordinates>(() => ({
+    lat: DEFAULT_MAP_CENTER[1],
+    lng: DEFAULT_MAP_CENTER[0],
+  }));
 
   const hasFocusedOnceRef = useRef<boolean>(false);
   const lastHandledJumpKeyRef = useRef<string | null>(null);
   const isTogglingModeRef = useRef<boolean>(false);
   const map2DRef = useRef<MapViewHandle | null>(null);
   const map3DRef = useRef<MapViewHandle | null>(null);
+  const latestViewportRef = useRef<MapViewport>({
+    center: DEFAULT_MAP_CENTER,
+    zoom: INITIAL_USER_ZOOM,
+  });
+  const viewportListTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isListOpenRef = useRef<boolean>(false);
+
+  const getActiveViewport = useCallback(async (): Promise<MapViewport> => {
+    const fallback = latestViewportRef.current;
+    try {
+      const activeRef = mapMode === '3d' ? map3DRef.current : map2DRef.current;
+      const snapshot = await activeRef?.getViewport();
+      if (snapshot) {
+        latestViewportRef.current = snapshot;
+        return snapshot;
+      }
+    } catch {
+      // Fall back to latest cached viewport.
+    }
+    return fallback;
+  }, [mapMode]);
+
+  const {
+    keyword: searchKeyword,
+    activeAreaFilter,
+    areaCategories,
+    areaFilteredSpots,
+    listSpots,
+    matchedSpotIds,
+    isListOpen,
+    isSearching,
+    statusText: searchStatusText,
+    onChangeKeyword,
+    onClearKeyword,
+    onSubmitSearch,
+    onSelectAreaFilter,
+    onToggleListOpen,
+    onSelectNearbySpot,
+    resetAreaFilterForExternalJump,
+  } = useMapSearch({
+    spots,
+    isLoadingSpots: isLoading,
+    selectedSpotId,
+    userLocation,
+    getActiveViewport,
+    onSelectSpotId: setSelectedSpotId,
+    onSetFocusTarget: setFocusTarget,
+  });
+
+  isListOpenRef.current = isListOpen;
+
+  // Sync map center for nearby-list distance sorting when the list opens without GPS.
+  useEffect(() => {
+    if (!isListOpen || userLocation) return;
+    const [lng, lat] = latestViewportRef.current.center;
+    setMapCenterForList((prev) =>
+      prev.lat === lat && prev.lng === lng ? prev : { lat, lng }
+    );
+  }, [isListOpen, userLocation]);
+
+  useEffect(() => {
+    return () => {
+      if (viewportListTimerRef.current !== null) {
+        clearTimeout(viewportListTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Track latest viewport in a ref (zero re-renders during normal panning); only update
+  // nearby-list center state with Web's 350ms debounce when GPS is absent and list is open.
+  const handleViewportIdle = useCallback(
+    (viewport: MapViewport) => {
+      latestViewportRef.current = viewport;
+      if (userLocation || !isListOpenRef.current) return;
+      if (viewportListTimerRef.current !== null) {
+        clearTimeout(viewportListTimerRef.current);
+      }
+      const [lng, lat] = viewport.center;
+      viewportListTimerRef.current = setTimeout(() => {
+        viewportListTimerRef.current = null;
+        setMapCenterForList((prev) =>
+          prev.lat === lat && prev.lng === lng ? prev : { lat, lng }
+        );
+      }, 350);
+    },
+    [userLocation]
+  );
 
   // Parse facility-to-map jump params matching Web `readKankouJumpParams` (map.js:1168-1194).
   const pendingJump = useMemo<MapJumpTarget | null>(() => {
@@ -139,6 +235,7 @@ export default function MapScreen() {
     const matched = findMatchingSpotForMapJump(spots, spotsById, pendingJump);
     if (matched) {
       lastHandledJumpKeyRef.current = pendingJump.jumpKey;
+      resetAreaFilterForExternalJump();
       setSelectedSpotId(matched.spotId);
       setFocusTarget({
         lat: matched.latitude,
@@ -151,6 +248,7 @@ export default function MapScreen() {
 
     if (pendingJump.lat !== null && pendingJump.lng !== null) {
       lastHandledJumpKeyRef.current = pendingJump.jumpKey;
+      resetAreaFilterForExternalJump();
       setFocusTarget({
         lat: pendingJump.lat,
         lng: pendingJump.lng,
@@ -158,13 +256,13 @@ export default function MapScreen() {
         key: pendingJump.jumpKey,
       });
     }
-  }, [hasLoadedSpots, pendingJump, spots, spotsById]);
+  }, [hasLoadedSpots, pendingJump, resetAreaFilterForExternalJump, spots, spotsById]);
 
   const selectedSpot =
     selectedSpotId !== null ? (spotsById.get(selectedSpotId) ?? null) : null;
 
-  // Refresh spots/badges/item effects when returning to the Map tab or foregrounding the app
-  // (matches Web map.js `pageshow` / `visibilitychange` listeners, lines 3160-3182).
+  // Refresh spots/badges/item effects & player HUD when returning to the Map tab or foregrounding
+  // the app (matches Web map.js `pageshow` / `visibilitychange` listeners, lines 3160-3182).
   useFocusEffect(
     useCallback(() => {
       if (!hasFocusedOnceRef.current) {
@@ -172,6 +270,7 @@ export default function MapScreen() {
         return;
       }
       void refetchAll();
+      void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
     }, [refetchAll])
   );
 
@@ -179,6 +278,7 @@ export default function MapScreen() {
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void refetchAll();
+        void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
       }
     });
     return () => subscription.remove();
@@ -331,122 +431,150 @@ export default function MapScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      {mapMode === '3d' ? (
-        <Map3DView
-          ref={map3DRef}
-          spots={spots}
-          spotsById={spotsById}
-          selectedSpot={selectedSpot}
-          focusTarget={focusTarget}
-          initialViewport={active3DInitialViewport}
-          userLocation={userLocation}
-          userCourseDeg={userCourseDeg}
-          isLocating={isLocating}
-          onSelectSpot={handleSelectSpot}
-          onRequestLocate={requestCurrentLocation}
-          onConsumeFocusTarget={handleConsumeFocusTarget}
-          onStyleReady={handle3DStyleReady}
-          onStyleError={handle3DStyleError}
-        />
-      ) : (
-        <Map2DView
-          ref={map2DRef}
-          spots={spots}
-          spotsById={spotsById}
-          hasLoadedSpots={hasLoadedSpots}
-          selectedSpot={selectedSpot}
-          focusTarget={focusTarget}
-          restoredViewport={syncedViewport}
-          userLocation={userLocation}
-          userCourseDeg={userCourseDeg}
-          initialGeoResolved={initialGeoResolved}
-          isLocating={isLocating}
-          onSelectSpot={handleSelectSpot}
-          onRequestLocate={requestCurrentLocation}
-          onConsumeFocusTarget={handleConsumeFocusTarget}
-        />
-      )}
+      {/* Player HUD bar at top of map (matches html/map.html #player-hud) */}
+      <MapHud />
 
-      {/* Initial spots loading indicator */}
-      {isLoading ? (
-        <View
-          style={[
-            styles.loadingPill,
-            {
-              backgroundColor: colors.background,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <ActivityIndicator size="small" color={colors.primary} />
-          <Text style={[styles.loadingText, { color: colors.text }]}>
-            {t('map.loadingSpots')}
-          </Text>
-        </View>
-      ) : null}
+      <View style={styles.mapArea}>
+        {mapMode === '3d' ? (
+          <Map3DView
+            ref={map3DRef}
+            spots={areaFilteredSpots}
+            spotsById={spotsById}
+            selectedSpot={selectedSpot}
+            highlightedSpotIds={matchedSpotIds}
+            focusTarget={focusTarget}
+            initialViewport={active3DInitialViewport}
+            userLocation={userLocation}
+            userCourseDeg={userCourseDeg}
+            isLocating={isLocating}
+            onSelectSpot={handleSelectSpot}
+            onRequestLocate={requestCurrentLocation}
+            onConsumeFocusTarget={handleConsumeFocusTarget}
+            onViewportIdle={handleViewportIdle}
+            onStyleReady={handle3DStyleReady}
+            onStyleError={handle3DStyleError}
+          />
+        ) : (
+          <Map2DView
+            ref={map2DRef}
+            spots={areaFilteredSpots}
+            spotsById={spotsById}
+            hasLoadedSpots={hasLoadedSpots}
+            selectedSpot={selectedSpot}
+            highlightedSpotIds={matchedSpotIds}
+            focusTarget={focusTarget}
+            restoredViewport={syncedViewport}
+            userLocation={userLocation}
+            userCourseDeg={userCourseDeg}
+            initialGeoResolved={initialGeoResolved}
+            isLocating={isLocating}
+            onSelectSpot={handleSelectSpot}
+            onRequestLocate={requestCurrentLocation}
+            onConsumeFocusTarget={handleConsumeFocusTarget}
+            onViewportIdle={handleViewportIdle}
+          />
+        )}
 
-      {/* Spots fetch error banner with retry */}
-      {error && spots.length === 0 ? (
-        <View
-          accessibilityRole="alert"
-          style={[
-            styles.errorBanner,
-            {
-              backgroundColor: colors.errorBackground,
-              borderColor: colors.errorBorder,
-            },
-          ]}
-        >
-          <Text style={[styles.errorText, { color: colors.error }]}>
-            {t('map.spotsFetchError')}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => void refetchAll()}
-            style={({ pressed }) => [
-              styles.retryButton,
-              { borderColor: colors.error },
-              pressed && styles.pressed,
+        {/* Map search panel overlay (matches html/map.html .search-panel) */}
+        <MapSearchPanel
+          keyword={searchKeyword}
+          activeAreaFilter={activeAreaFilter}
+          areaCategories={areaCategories}
+          listSpots={listSpots}
+          statusText={searchStatusText}
+          isListOpen={isListOpen}
+          isSearching={isSearching}
+          userLocation={userLocation}
+          mapCenter={mapCenterForList}
+          onChangeKeyword={onChangeKeyword}
+          onClearKeyword={onClearKeyword}
+          onSubmitSearch={onSubmitSearch}
+          onSelectAreaFilter={onSelectAreaFilter}
+          onToggleListOpen={onToggleListOpen}
+          onSelectNearbySpot={onSelectNearbySpot}
+        />
+
+        {/* Initial spots loading indicator */}
+        {isLoading ? (
+          <View
+            style={[
+              styles.loadingPill,
+              {
+                backgroundColor: colors.background,
+                borderColor: colors.border,
+              },
             ]}
           >
-            <Text style={[styles.retryButtonText, { color: colors.error }]}>
-              {t('common.retry')}
+            <ActivityIndicator size="small" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.text }]}>
+              {t('map.loadingSpots')}
             </Text>
-          </Pressable>
-        </View>
-      ) : null}
+          </View>
+        ) : null}
 
-      {/* Persistent location error banner (matches #locate-error) */}
-      {locateErrorBanner ? (
-        <LocateErrorBanner
-          banner={locateErrorBanner}
-          canAskAgain={canAskAgain}
-          onDismiss={dismissLocateError}
-          onRetry={requestCurrentLocation}
-          onOpenSettings={openDeviceSettings}
-        />
-      ) : null}
+        {/* Spots fetch error banner with retry */}
+        {error && spots.length === 0 ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.errorBanner,
+              {
+                backgroundColor: colors.errorBackground,
+                borderColor: colors.errorBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.errorText, { color: colors.error }]}>
+              {t('map.spotsFetchError')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void refetchAll()}
+              style={({ pressed }) => [
+                styles.retryButton,
+                { borderColor: colors.error },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.retryButtonText, { color: colors.error }]}>
+                {t('common.retry')}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
 
-      {/* First-login welcome guidance banner (conservative new-user inference; hidden while SpotCard is open) */}
-      {showWelcomeGuide && !selectedSpot ? (
-        <WelcomeGuideBanner onDismiss={dismissWelcomeGuide} />
-      ) : null}
+        {/* Persistent location error banner (matches #locate-error) */}
+        {locateErrorBanner ? (
+          <LocateErrorBanner
+            banner={locateErrorBanner}
+            canAskAgain={canAskAgain}
+            onDismiss={dismissLocateError}
+            onRetry={requestCurrentLocation}
+            onOpenSettings={openDeviceSettings}
+          />
+        ) : null}
 
-      {/* Selected spot popup card */}
-      {selectedSpot ? (
-        <SpotCard
-          spot={selectedSpot}
-          userLocation={userLocation}
-          permissionState={permissionState}
-          canAskAgain={canAskAgain}
-          gpsStatusMessage={gpsStatusMessage}
-          itemEffects={itemEffects}
-          onClose={() => setSelectedSpotId(null)}
-          onRetryLocation={requestCurrentLocation}
-          onOpenSettings={openDeviceSettings}
-          onOpenQuiz={handleOpenQuiz}
-        />
-      ) : null}
+        {/* First-login welcome guidance banner (conservative new-user inference; hidden while SpotCard is open) */}
+        {showWelcomeGuide && !selectedSpot ? (
+          <WelcomeGuideBanner onDismiss={dismissWelcomeGuide} />
+        ) : null}
+
+        {/* Selected spot popup card */}
+        {selectedSpot ? (
+          <SpotCard
+            spot={selectedSpot}
+            userLocation={userLocation}
+            permissionState={permissionState}
+            canAskAgain={canAskAgain}
+            gpsStatusMessage={gpsStatusMessage}
+            itemEffects={itemEffects}
+            onClose={() => setSelectedSpotId(null)}
+            onRetryLocation={requestCurrentLocation}
+            onOpenSettings={openDeviceSettings}
+            onOpenQuiz={handleOpenQuiz}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -454,11 +582,14 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  mapArea: {
+    flex: 1,
     position: 'relative',
   },
   loadingPill: {
     position: 'absolute',
-    top: 12,
+    bottom: 36,
     left: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -479,9 +610,9 @@ const styles = StyleSheet.create({
   },
   errorBanner: {
     position: 'absolute',
-    top: 12,
+    bottom: 20,
     left: 12,
-    right: 100,
+    right: 108,
     borderWidth: 1,
     borderRadius: 12,
     padding: 12,

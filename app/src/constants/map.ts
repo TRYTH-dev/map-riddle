@@ -84,6 +84,20 @@ export const EARTH_RADIUS_M = 6371000;
 /** Max pin-match distance in meters (map.js:2608: PIN_MATCH_MAX_DISTANCE_M = 150). */
 export const PIN_MATCH_MAX_DISTANCE_M = 150;
 
+/**
+ * Map search panel parity constants matching Web `html/script/map/map.js`:
+ * - External Nominatim fallback (map.js:2607, 2708-2716)
+ * - Area filter default, nearby list cap, and search/area fitBounds framing (map.js:1291, 2997-3001, 3053-3058, 3231)
+ */
+export const EXTERNAL_SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
+export const EXTERNAL_SEARCH_VIEWBOX = '135.02,34.88,135.35,34.60';
+export const EXTERNAL_SEARCH_LIMIT = 15;
+export const AREA_FILTER_ALL = 'all';
+export const NEARBY_LIST_MAX_ITEMS = 10;
+export const SEARCH_FIT_MAX_ZOOM = 16;
+export const SEARCH_FIT_PADDING = 50;
+export const MAP_HUD_HEIGHT = 32;
+
 /** Location watch interval / distance matching Web geolocation options (map.js:2413-2415). */
 export const LOCATION_WATCH_TIME_INTERVAL_MS = 3000;
 export const LOCATION_WATCH_DISTANCE_INTERVAL_M = 3;

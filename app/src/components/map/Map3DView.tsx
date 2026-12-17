@@ -47,6 +47,7 @@ import {
   DEFAULT_CHECKIN_RADIUS_M,
   DEFAULT_PIN_ICON_ID,
   DEFAULT_PIN_ICON_SIZE,
+  FIT_BOUNDS_PADDING,
   LOCATE_CENTER_ZOOM,
   MAP_3D_BACKGROUND_COLOR,
   MAP_3D_BUILDINGS_COLOR,
@@ -96,6 +97,7 @@ export interface Map3DViewProps {
   spots: readonly MapSpot[];
   spotsById: ReadonlyMap<number, MapSpot>;
   selectedSpot: MapSpot | null;
+  highlightedSpotIds?: ReadonlySet<number> | null;
   focusTarget?: MapCameraFocusTarget | null;
   initialViewport: MapViewport;
   userLocation: Coordinates | null;
@@ -104,6 +106,7 @@ export interface Map3DViewProps {
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
   onConsumeFocusTarget?: (key: string) => void;
+  onViewportIdle?: (viewport: MapViewport) => void;
   onStyleReady?: () => void;
   onStyleError?: () => void;
 }
@@ -121,6 +124,7 @@ export function Map3DView({
   spots,
   spotsById,
   selectedSpot,
+  highlightedSpotIds = null,
   focusTarget,
   initialViewport,
   userLocation,
@@ -129,6 +133,7 @@ export function Map3DView({
   onSelectSpot,
   onRequestLocate,
   onConsumeFocusTarget,
+  onViewportIdle,
   onStyleReady,
   onStyleError,
 }: Map3DViewProps) {
@@ -247,11 +252,12 @@ export function Map3DView({
           name: spot.name,
           is_acquired: spot.isAcquired,
           badge_icon_id: spot.isAcquired ? `badge_${spot.spotId}` : DEFAULT_PIN_ICON_ID,
-          is_selected: selectedSpotId === spot.spotId,
+          is_selected:
+            selectedSpotId === spot.spotId || Boolean(highlightedSpotIds?.has(spot.spotId)),
         },
       })),
     }),
-    [spots, selectedSpotId]
+    [spots, selectedSpotId, highlightedSpotIds]
   );
 
   // 50m check-in radius polygon around user location (matches map.js:4030-4062, 4156-4197).
@@ -265,14 +271,39 @@ export function Map3DView({
     };
   }, [userLocation]);
 
-  // Focus a specific spot when jumped to from the Facility page while in 3D mode.
+  // Focus a specific spot or fit bounds while in 3D mode.
   useEffect(() => {
     if (!focusTarget) return;
     if (lastAppliedFocusKeyRef.current === focusTarget.key) return;
     lastAppliedFocusKeyRef.current = focusTarget.key;
 
-    const targetZoom = focusTarget.zoom ?? SPOT_FOCUS_ZOOM;
     setIsFollowingUser(false);
+
+    if (focusTarget.bounds) {
+      const pad = focusTarget.padding ?? FIT_BOUNDS_PADDING.top;
+      try {
+        cameraRef.current?.fitBounds(focusTarget.bounds, {
+          padding: { top: pad, right: pad, bottom: pad, left: pad },
+          duration: CAMERA_ANIMATION_DURATION_MS,
+        });
+        if (typeof focusTarget.maxZoom === 'number' && Number.isFinite(focusTarget.maxZoom)) {
+          const maxZoomCap = focusTarget.maxZoom;
+          setTimeout(() => {
+            void mapRef.current?.getZoom().then((zoom) => {
+              if (Number.isFinite(zoom) && zoom > maxZoomCap) {
+                cameraRef.current?.zoomTo(maxZoomCap, { duration: 180 });
+              }
+            });
+          }, CAMERA_ANIMATION_DURATION_MS + 60);
+        }
+      } catch {
+        // Camera may still be initializing.
+      }
+      onConsumeFocusTarget?.(focusTarget.key);
+      return;
+    }
+
+    const targetZoom = focusTarget.zoom ?? SPOT_FOCUS_ZOOM;
     viewportRef.current = {
       center: [focusTarget.lng, focusTarget.lat],
       zoom: targetZoom,
@@ -345,9 +376,10 @@ export function Map3DView({
           center: [center[0], center[1]],
           zoom,
         };
+        onViewportIdle?.(viewportRef.current);
       }
     },
-    [syncAvatarZoomScale]
+    [onViewportIdle, syncAvatarZoomScale]
   );
 
   const handleSourcePress = useCallback(
@@ -728,7 +760,7 @@ const styles = StyleSheet.create({
   controlStack: {
     position: 'absolute',
     right: 12,
-    top: 12,
+    bottom: 20,
     alignItems: 'flex-end',
     gap: 8,
   },
