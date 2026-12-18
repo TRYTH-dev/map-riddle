@@ -1,6 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { DEFAULT_RANKING_LIMIT, fetchRanking } from '@/lib/ranking-api';
+import {
+  DEFAULT_RANKING_LIMIT,
+  fetchRanking,
+  saveRankingNickname,
+} from '@/lib/ranking-api';
 import type { RankingMetric, RankingPeriod } from '@/types/ranking';
 
 export const RANKING_QUERY_KEYS = {
@@ -13,8 +17,7 @@ export const RANKING_QUERY_KEYS = {
 };
 
 /**
- * Loads the ranking list (`GET /api/ranking.php`).
- * Default view matches follow-up #341 minimal scope: `period=total`, `metric=level`, `limit=50`.
+ * Loads the ranking list (`GET /api/ranking.php?period=...&metric=...&limit=...`).
  */
 export function useRanking(
   period: RankingPeriod = 'total',
@@ -26,5 +29,22 @@ export function useRanking(
     queryFn: ({ signal }) => fetchRanking({ period, metric, limit, signal }),
     staleTime: 0,
     refetchOnMount: 'always',
+  });
+}
+
+/**
+ * Registers the user's ranking nickname via `POST /api/ranking_nickname.php`
+ * and invalidates all cached ranking queries on success.
+ */
+export function useSaveRankingNickname() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (rawNickname: string) => saveRankingNickname(rawNickname),
+    onSuccess: (outcome) => {
+      if (outcome.ok) {
+        void queryClient.invalidateQueries({ queryKey: RANKING_QUERY_KEYS.all });
+      }
+    },
   });
 }

@@ -569,12 +569,33 @@ export const ja = {
   'mypage.deleteSuccessTitle': 'アカウントを削除しました',
   'mypage.deleteSuccessBody': 'ご利用ありがとうございました。',
 
-  // Ranking (minimal screen — follow-up #341)
+  // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'ランキングを読み込めませんでした',
   'ranking.empty': 'まだランキングデータがありません',
   'ranking.rankNumber': '{{rank}}位',
   'ranking.meSuffix': '（あなた）',
   'ranking.levelValue': 'Lv {{value}}',
+  'ranking.stampsValue': '{{value}}個',
+  'ranking.stepsValue': '{{value}}歩',
+  'ranking.periodTabListA11y': 'ランキング期間の切り替え',
+  'ranking.metricTabListA11y': 'ランキング指標の切り替え',
+  'ranking.periodTotal': '累計',
+  'ranking.periodWeekly': '週間',
+  'ranking.periodDaily': 'デイリー',
+  'ranking.metricLevel': 'レベル',
+  'ranking.metricStamps': 'スタンプ',
+  'ranking.metricSteps': '歩数',
+  'ranking.nicknameModalTitle': 'ニックネームを登録',
+  'ranking.nicknameModalDescription':
+    'ランキングに表示するニックネームを入力してください（20文字以内）。',
+  'ranking.nicknameInputPlaceholder': 'ニックネーム（20文字以内）',
+  'ranking.nicknameInputA11y': 'ランキング用ニックネーム',
+  'ranking.nicknameCharCount': '{{count}} / {{max}}文字',
+  'ranking.nicknameSubmitBtn': '登録する',
+  'ranking.nicknameSubmittingA11y': '登録中',
+  'ranking.nicknameTooLongError': '{{max}}文字以内で入力してください',
+  'ranking.nicknameInvalidCharsError': '使用できない文字が含まれています',
+  'ranking.nicknameSaveError': '登録できませんでした。もう一度お試しください。',
 } as const;
 
 export type TranslationKey = keyof typeof ja;
