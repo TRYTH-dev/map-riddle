@@ -11,6 +11,7 @@ $allowed_pages = [
     '/kankoupage.html',
     '/dashboard.html',
     '/mypage.html',
+    '/ranking.html'
     '/avatar.html',
     '/privacy.html',
     '/terms.html',
