@@ -62,7 +62,14 @@ try {
 
     // 3-2. サーバー側GPS位置検証（未ログインでも400/403を先に判定。管理者 tryth.dev@gmail.com のみスキップ）
     $sessionEmail = strtolower(trim((string)$email));
-    if ($sessionEmail !== 'tryth.dev@gmail.com') {
+    // ステージング専用デバッグモードが ON のアカウントも距離判定をスキップする。
+    // debugIsOn() は本番ホスト・本番 DB では常に false になる（lib/debug_guard.php 参照）。
+    require_once __DIR__ . '/lib/debug_guard.php';
+    $debugBypass = ($userId !== null) && debugIsOn($pdo, $userId);
+    if ($debugBypass) {
+        debugAudit($pdo, $userId, 'radius_bypass', 'spot:' . $spotId, null);
+    }
+    if ($sessionEmail !== 'tryth.dev@gmail.com' && !$debugBypass) {
         if (!isset($data['lat'], $data['lng']) || !is_numeric($data['lat']) || !is_numeric($data['lng'])) {
             http_response_code(400);
             echo json_encode(['status' => 'error', 'message' => 'location required'], JSON_UNESCAPED_UNICODE);

@@ -5,6 +5,7 @@ import { isStoreBuild } from '@/lib/build-channel';
 import {
   checkSpotAdmin,
   deleteAccount,
+  fetchAchievements,
   fetchCurrentUser,
   fetchMypagePrefectureDetail,
   fetchMypageProgressSummary,
@@ -32,6 +33,7 @@ export const MYPAGE_QUERY_KEYS = {
   progressSummary: (lang: ApiLangParam = 'ja') => ['progress', 'summary', lang] as const,
   progressDetail: (prefecture: string, lang: ApiLangParam = 'ja') =>
     ['progress', 'detail', prefecture, lang] as const,
+  achievements: ['progress', 'achievements'] as const,
 };
 
 /**
@@ -89,6 +91,19 @@ export function useMypageProgressSummary(enabled = true) {
   return useQuery({
     queryKey: MYPAGE_QUERY_KEYS.progressSummary(apiLang),
     queryFn: ({ signal }) => fetchMypageProgressSummary(apiLang, signal),
+    enabled,
+    staleTime: 0,
+    refetchOnMount: 'always',
+  });
+}
+
+/**
+ * Loads server-aggregated cumulative-clear achievements (`GET /api/achievements.php`).
+ */
+export function useAchievements(enabled = true) {
+  return useQuery({
+    queryKey: MYPAGE_QUERY_KEYS.achievements,
+    queryFn: ({ signal }) => fetchAchievements(signal),
     enabled,
     staleTime: 0,
     refetchOnMount: 'always',

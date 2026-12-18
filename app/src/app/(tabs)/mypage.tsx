@@ -28,6 +28,7 @@ import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
 import {
   MYPAGE_QUERY_KEYS,
+  useAchievements,
   useCurrentUser,
   useDeleteAccount,
   useMypageProgressSummary,
@@ -49,7 +50,7 @@ import { useAuthStore } from '@/stores/auth-store';
  *   Switch Account, Logout, and layered 2D avatar + Level/XP/Coins block
  *   (`GET /api/profile_summary.php` + slice-2a `GET /api/avatar/state.php`).
  * - National progress summary card (`GET /api/mypage_progress.php?mode=summary` — session cookie only).
- * - Cumulative-clear achievements card (8 tiers from `html/api/lib/progress.php`).
+ * - Cumulative-clear achievements card (`GET /api/achievements.php` — session cookie only).
  * - Region-grouped prefecture progress card with lazy-loaded spot cards
  *   (`GET /api/mypage_progress.php?mode=detail&prefecture=...` — session cookie only).
  * - Account deletion flow with mandatory 「削除」 confirmation (`POST /api/delete_account.php`).
@@ -84,6 +85,7 @@ export default function MyPageScreen() {
   const avatarStateQuery = useAvatarState(isLinked);
   const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
   const progressSummaryQuery = useMypageProgressSummary(isLinked);
+  const achievementsQuery = useAchievements(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
   const deleteAccountMutation = useDeleteAccount();
@@ -99,6 +101,7 @@ export default function MyPageScreen() {
   const refetchProfileSummary = profileSummaryQuery.refetch;
   const refetchAvatarState = avatarStateQuery.refetch;
   const refetchProgressSummary = progressSummaryQuery.refetch;
+  const refetchAchievements = achievementsQuery.refetch;
   const refetchAdminCheck = adminCheckQuery.refetch;
 
   const refetchAll = useCallback(async () => {
@@ -108,6 +111,7 @@ export default function MyPageScreen() {
         refetchProfileSummary(),
         refetchAvatarState(),
         refetchProgressSummary(),
+        refetchAchievements(),
         queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.progressAll })
       );
       if (canShowSpotAdmin) {
@@ -119,6 +123,7 @@ export default function MyPageScreen() {
     canShowSpotAdmin,
     isLinked,
     queryClient,
+    refetchAchievements,
     refetchAdminCheck,
     refetchAvatarState,
     refetchCurrentUser,
@@ -349,11 +354,12 @@ export default function MyPageScreen() {
                     onRetry={() => void refetchProgressSummary()}
                   />
 
-                  {nationalSummary ? (
-                    <AchievementsSectionCard
-                      clearedSpots={Number(nationalSummary.earned_spots || 0)}
-                    />
-                  ) : null}
+                  <AchievementsSectionCard
+                    achievements={achievementsQuery.data ?? null}
+                    isLoading={achievementsQuery.isLoading}
+                    isError={achievementsQuery.isError}
+                    onRetry={() => void refetchAchievements()}
+                  />
 
                   <PrefectureProgressCard
                     prefectures={prefectures}
