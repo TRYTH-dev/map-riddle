@@ -18,6 +18,12 @@ let isCurrentQuestionAnswered = false;
 const QUIZ_ALLOWED_RADIUS_M = 50;
 const GEOLOCATION_OPTIONS = { timeout: 10000, enableHighAccuracy: true };
 
+function playKankoreSound(name, options) {
+  if (window.KankoreSound) {
+    window.KankoreSound.play(name, options);
+  }
+}
+
 function localizeQuizSpotName(name) {
   if (!name) return "";
   return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
@@ -211,13 +217,16 @@ async function loadQuizzesAndStart(coords, badgeInfoPromise) {
           });
           const useData = await useRes.json().catch(() => null);
           if (!useRes.ok || !useData || useData.status !== "success") {
+            playKankoreSound("error");
             alert(useData?.message || "おためしチケットの使用に失敗しました");
             btn.disabled = false;
             return;
           }
+          playKankoreSound("success");
           await loadQuizzesAndStart(coords, badgeInfoPromise);
         } catch (err) {
           console.error("おためしチケット使用エラー:", err);
+          playKankoreSound("error");
           alert("おためしチケットの使用に失敗しました");
           btn.disabled = false;
         }
@@ -390,6 +399,7 @@ function renderHintArea() {
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || data.status !== "success") {
+          playKankoreSound("error");
           alert(data?.message || "ヒントチケットの使用に失敗しました");
           if (!isCurrentQuestionAnswered) {
             hintBtn.disabled = false;
@@ -408,8 +418,10 @@ function renderHintArea() {
 
         applyEliminatedChoiceStyle(eliminatedChoice);
         renderHintArea();
+        playKankoreSound("success");
       } catch (err) {
         console.error("ヒントチケット使用エラー:", err);
+        playKankoreSound("error");
         alert("ヒントチケットの使用に失敗しました");
         if (!isCurrentQuestionAnswered) {
           hintBtn.disabled = false;
@@ -460,6 +472,8 @@ function showQuestion() {
 }
 
 function checkAnswer(selectedNum, clickedBtn) {
+  if (isCurrentQuestionAnswered) return;
+  playKankoreSound("select");
   const q = quizzes[currentIndex];
   isCurrentQuestionAnswered = true;
   const allButtons = document.getElementById("choices-box").querySelectorAll("button");
@@ -690,6 +704,7 @@ function describeSaveFailure(saveResult) {
 // 保存に失敗したときは、理由の分類と再試行ボタンを必ず表示する（Issue #330）。
 // 解答（answerRecords）は保持されているため、再試行は同じ解答で保存だけをやり直す。
 function showSaveFailure(saveResult) {
+  playKankoreSound("error");
   const scoreEl = document.getElementById("score-text");
   if (scoreEl) scoreEl.textContent = "結果を保存できませんでした";
   const badgeMsgEl = document.getElementById("badge-result-msg");
@@ -749,6 +764,15 @@ function renderSuccessfulSaveResult(saveResult) {
       badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
     }
   }
+
+  if (serverCleared) {
+    playKankoreSound("badge");
+  } else {
+    playKankoreSound("fail");
+  }
+  if (saveResult.data?.level_up === true) {
+    playKankoreSound("levelUp", { delayMs: serverCleared ? 1950 : 600 });
+  }
 }
 
 document.getElementById("next-btn").onclick = async () => {
@@ -772,6 +796,7 @@ document.getElementById("next-btn").onclick = async () => {
       if (badgeMsgEl) {
         badgeMsgEl.textContent = "おためし中はバッジを獲得できません。現地で挑戦してみよう！";
       }
+      playKankoreSound("success");
       return;
     }
 
