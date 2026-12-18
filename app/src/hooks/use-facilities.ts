@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
@@ -8,6 +9,7 @@ import { buildFacilityCatalog } from '@/lib/facilities-api';
 import {
   fetchFacilityWikiEnrichment,
   getCachedFacilityWikiEnrichment,
+  retryFailedFacilityEnrichments,
   startFacilityBackgroundEnrichment,
 } from '@/lib/facility-wiki';
 import { fetchSpots, fetchUserBadges } from '@/lib/map-api';
@@ -91,6 +93,10 @@ export function useFacilities(): UseFacilitiesResult {
     [spotsQuery.data]
   );
 
+  const baseSpotsOnlyRef = useRef<FacilityItem[]>(baseSpotsOnly);
+  baseSpotsOnlyRef.current = baseSpotsOnly;
+  const hasFocusedOnceRef = useRef<boolean>(false);
+
   const applyEnrichment = useCallback((spotId: number, enrichment: FacilityEnrichmentData) => {
     if (!isMountedRef.current) return;
     setEnrichmentBySpotId((prev) => {
@@ -124,6 +130,24 @@ export function useFacilities(): UseFacilitiesResult {
       controller?.cancel();
     };
   }, [applyEnrichment, baseSpotsOnly]);
+
+  // Retry previously failed Wikipedia enrichments once per session when the facilities
+  // tab/screen regains focus (skips initial focus on mount).
+  useFocusEffect(
+    useCallback(() => {
+      if (!hasFocusedOnceRef.current) {
+        hasFocusedOnceRef.current = true;
+        return;
+      }
+      const spots = baseSpotsOnlyRef.current;
+      if (spots.length === 0) return;
+
+      const controller = retryFailedFacilityEnrichments(spots, applyEnrichment);
+      return () => {
+        controller.cancel();
+      };
+    }, [applyEnrichment])
+  );
 
   const prioritizeEnrichment = useCallback(
     (facility: FacilityItem) => {
