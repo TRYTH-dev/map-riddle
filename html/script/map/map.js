@@ -3085,13 +3085,15 @@ if (allMatchedMarkers.length === 0) {
     }
     // 再描画でポップアップが閉じた場合のみ、同じスポットで開き直す
     // （検索で別スポットのポップアップが開いている場合はそちらを優先する）
-    // 検索欄が空のときは復元しない（検索クリア後に開き直さないための保険）
-    const keywordIsEmpty = !keyword || keyword.value.trim() === "";
+    // 検索クリア後に開き直さないための抑制は、クリア操作側が
+    // suppressNextPopupRestore を立てて明示する（Issue #331）。
+    // 以前はここで「検索欄が空なら復元しない」としていたため、検索を使わず
+    // ドック等から開いたポップアップ（検索欄は空）が、地図移動に伴う
+    // 再描画のたびに復元されず自動で閉じてしまっていた。
     if (
       thisRequest === requestNumber &&
       popupKeyToRestore &&
       !suppressPopupRestore &&
-      !keywordIsEmpty &&
       !openPopupMarkerKey
     ) {
       reopenPopupByKey(popupKeyToRestore);
