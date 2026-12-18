@@ -2499,11 +2499,10 @@ function showLocateError(err) {
   };
   const message = messages[err.code] || "現在地の取得に失敗しました。";
   if (status) {
+    // 未許可時の許可手順と再取得ボタンは専用バナー（#locate-error）だけに
+    // 表示する。ステータス欄にも出すと手順とボタンが2組並んで迷うため、
+    // ここには短い失敗メッセージだけを残す（Issue #310。#200/#222の統合）
     status.textContent = message;
-    if (err.code === 1) {
-      // 未許可のときは、ステータス欄にも許可手順と再取得ボタンを出す（Issue #200）
-      status.appendChild(buildLocationGuideElement(true));
-    }
   }
   if (!locateError) return;
   locateError.textContent = "";
