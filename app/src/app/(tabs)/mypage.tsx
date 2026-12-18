@@ -24,6 +24,8 @@ import { AchievementsSectionCard } from '@/components/mypage/AchievementsSection
 import { NationalSummaryCard } from '@/components/mypage/NationalSummaryCard';
 import { PrefectureProgressCard } from '@/components/mypage/PrefectureProgressCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
+// TEMPORARY DIAGNOSTIC (slice 4f): Remove once real-device Wikipedia enrichment failure root cause is fixed.
+import { WikiEnrichmentDiagnostics } from '@/components/mypage/WikiEnrichmentDiagnostics';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
 import {
@@ -417,6 +419,10 @@ export default function MyPageScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              {/* TEMPORARY DIAGNOSTIC (slice 4f): Developer-only Wikipedia enrichment failure viewer.
+                  Remove once the real-device enrichment failure root cause is identified and fixed. */}
+              <WikiEnrichmentDiagnostics />
             </>
           )}
         </View>
