@@ -232,7 +232,7 @@
   -->
   <script>
     (function () {
-      const CACHE_VERSION = "v12_wiki_verify_strict";
+      const CACHE_VERSION = "v13_wiki_verify_strict2";
       const EXCLUDED_SPOT_NAMES = ["ハーバーセンター", "新世界"];
 
       const MAX_CONCURRENCY = 3;
@@ -468,8 +468,19 @@
         const baseNorm = normalizeText(
           String(spot.name || "").replace(/（.*?）|\(.*?\)/g, "")
         );
-        const nameInOpening = baseNorm.length >= 3 && opening.includes(baseNorm);
+        // スポット名に余分な固有名詞が付いたタイトル（例：「戎橋」に対する
+        // 「戎橋松竹」）は別対象の記事なので採用しない（Issue #309）
+        const isExtendedTitle =
+          baseNorm.length >= 2 && normTitle !== baseNorm && normTitle.includes(baseNorm);
+        if (isExtendedTitle) return false;
+        // タイトルがスポット名の一部だけの場合（例：「神戸旧居留地」に対する
+        // 「旧居留地」）は一般用語の記事の可能性が高いため、タイトル＋所在地
+        // だけでは足りず、スポット名全文が冒頭に含まれることを必須にする
+        const isPartialTitle =
+          baseNorm.length >= 2 && normTitle !== baseNorm && baseNorm.includes(normTitle);
+        const nameInOpening = baseNorm.length >= 2 && opening.includes(baseNorm);
         const titleWithLocation =
+          !isPartialTitle &&
           normTitle.length >= 4 &&
           opening.includes(normTitle) &&
           locationTokens.some((t) => opening.includes(t));
