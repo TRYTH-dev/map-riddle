@@ -5,6 +5,15 @@ function formatDistanceM(meters) {
   return `${meters.toFixed(1)}m`;
 }
 
+function playKankoreSound(name, options) {
+  if (window.KankoreSound) {
+    window.KankoreSound.play(name, options);
+  }
+}
+
+// 挑戦可能範囲へ入った瞬間だけ効果音を鳴らすための前回状態（Issue #339）
+const challengeableSpotIdsInRange = new Set();
+
 // =====================================
 // 0. 画面レイアウト位置・サイズ調整機能 & ヘッダー制御
 // =====================================
@@ -1077,6 +1086,7 @@ function buildSpotPopupElement({
           });
           const data = await res.json().catch(() => null);
           if (!res.ok || !data || data.status !== "success") {
+            playKankoreSound("error");
             alert(data?.message || "範囲拡大チケットの使用に失敗しました");
             useRangeBtn.disabled = false;
             return;
@@ -1105,6 +1115,7 @@ function buildSpotPopupElement({
 
           // 同じポップアップ内で即時に状態を更新する
           renderPopupState();
+          playKankoreSound("success");
 
           // 他の開かれていないスポットポップアップの残り枚数表示も同期する
           spotMarkerEntries.forEach((entry) => {
@@ -1123,6 +1134,7 @@ function buildSpotPopupElement({
           });
         } catch (err) {
           console.error("範囲拡大チケット使用エラー:", err);
+          playKankoreSound("error");
           alert("範囲拡大チケットの使用に失敗しました");
           useRangeBtn.disabled = false;
         }
@@ -2492,6 +2504,7 @@ function hideLocateError() {
 // 押下経路では案内が視認できない。パネル状態や他更新に影響されない
 // 独立要素（#locate-error）に表示し、成功するまで残す。
 function showLocateError(err) {
+  playKankoreSound("error");
   const messages = {
     1: "位置情報の利用が許可されていません。",
     2: "現在地を特定できませんでした。",
@@ -3302,6 +3315,10 @@ function updateChallengeableSpotDock() {
     }
 
     const allEntries = spotMarkerEntries || [];
+    if (allEntries.length === 0) {
+        dock.style.display = "none";
+        return;
+    }
 
     const spots = [];
 
@@ -3328,6 +3345,20 @@ function updateChallengeableSpotDock() {
     });
 
     spots.sort((a, b) => a.distance - b.distance);
+
+    const nextInRangeSpotIds = new Set(
+        spots
+            .map(({ entry }) => String(entry.spot?.spot_id ?? entry.key ?? ""))
+            .filter(Boolean)
+    );
+    const enteredChallengeableRange = [...nextInRangeSpotIds].some(
+        (spotId) => !challengeableSpotIdsInRange.has(spotId)
+    );
+    challengeableSpotIdsInRange.clear();
+    nextInRangeSpotIds.forEach((spotId) => challengeableSpotIdsInRange.add(spotId));
+    if (enteredChallengeableRange) {
+        playKankoreSound("inRange");
+    }
 
     const visibleSpots = spots.slice(0, 5);
 
