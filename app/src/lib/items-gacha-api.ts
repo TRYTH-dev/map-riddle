@@ -432,19 +432,29 @@ export function resolveGachaVideoUrl(code?: string | null): string | null {
   }
 }
 
+export type GachaVideoOutcomeStatus = 'ended' | 'skipped' | 'timeout' | 'error' | 'none';
+
+export interface GachaVideoOutcome {
+  status: GachaVideoOutcomeStatus;
+  muted: boolean;
+}
+
 /**
  * Gacha pre-result presentation hook (spec §5.6 & §11 decision 3: server-delivered mp4).
  *
- * Mirrors Web `html/script/avatar/script.js` lines 1208-1209:
- *   await playGachaVideo(data.result);
+ * Mirrors Web `html/script/avatar/script.js` lines 1234-1249:
+ *   const videoOutcome = await playGachaVideo(data.result);
  *   openGachaResultModal(data.result);
  *
  * In Slice 3c, `GachaSection` uses `useGachaVideoPresenter` / `<GachaVideoModal>` by default
  * to stream `${getApiBaseUrl()}/assets/gacha/gacha_${result.code}.mp4` via `expo-video`,
  * while keeping `noopGachaVideoPresenter` exported for tests or explicit overrides.
  */
-export type GachaPreResultPresenter = (result: GachaDrawResult) => Promise<void>;
+export type GachaPreResultPresenter = (
+  result: GachaDrawResult
+) => Promise<GachaVideoOutcome | void>;
 
-export const noopGachaVideoPresenter: GachaPreResultPresenter = async () => {
-  // No-op presenter retained for tests and explicit caller overrides.
-};
+export const noopGachaVideoPresenter: GachaPreResultPresenter = async () => ({
+  status: 'none',
+  muted: false,
+});

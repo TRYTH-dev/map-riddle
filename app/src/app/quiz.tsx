@@ -31,6 +31,7 @@ import {
   acquireQuizStartCoords,
   parseFallbackCoords,
 } from '@/lib/quiz-location';
+import { playSound } from '@/lib/sound';
 import type { Coordinates } from '@/types/map';
 import type {
   QuizAnswerRecord,
@@ -287,6 +288,7 @@ export default function QuizScreen() {
     try {
       const outcome = await usePeekTicket(spotId);
       if (!outcome.ok || !outcome.data || outcome.data.status !== 'success') {
+        playSound('error');
         Alert.alert(
           t('common.error'),
           outcome.data?.message || t('quiz.peekTicketFailed')
@@ -294,6 +296,7 @@ export default function QuizScreen() {
         return;
       }
 
+      playSound('success');
       void invalidateAfterItemUse();
 
       const controller = new AbortController();
@@ -306,6 +309,7 @@ export default function QuizScreen() {
         controller.signal
       );
     } catch {
+      playSound('error');
       Alert.alert(t('common.error'), t('quiz.peekTicketFailed'));
     } finally {
       setIsUsingPeek(false);
@@ -345,6 +349,7 @@ export default function QuizScreen() {
             )
           );
         }
+        playSound('error');
         Alert.alert(
           t('quiz.hintTitle'),
           data?.message || t('quiz.hintFailed')
@@ -358,6 +363,7 @@ export default function QuizScreen() {
         eliminatedChoice < 1 ||
         eliminatedChoice > 4
       ) {
+        playSound('error');
         Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
         return;
       }
@@ -380,8 +386,10 @@ export default function QuizScreen() {
         setHintTicketCount((prev) => (prev !== null ? Math.max(0, prev - 1) : prev));
       }
 
+      playSound('success');
       void invalidateAfterItemUse();
     } catch {
+      playSound('error');
       Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
     } finally {
       setIsUsingHint(false);
@@ -403,6 +411,7 @@ export default function QuizScreen() {
       return;
     }
 
+    playSound('select');
     setSelectedChoice(choiceNum);
 
     // Record selection only; NO correctness feedback during answering (matches quiz.js:483-501).
@@ -448,6 +457,20 @@ export default function QuizScreen() {
           setIsRetryingSubmit(false);
           setPhase('result');
           scrollRef.current?.scrollTo({ y: 0, animated: true });
+
+          if (!outcome.ok) {
+            playSound('error');
+          } else {
+            const serverCleared = outcome.data?.is_cleared === true;
+            if (serverCleared) {
+              playSound('badge');
+            } else {
+              playSound('fail');
+            }
+            if (outcome.data?.level_up === true) {
+              playSound('levelUp', { delayMs: serverCleared ? 1950 : 600 });
+            }
+          }
         }
 
         if (outcome.ok && outcome.data?.status === 'success') {
@@ -481,6 +504,7 @@ export default function QuizScreen() {
       // Peek mode never submits to save_quiz_result.php (matches quiz.js:679-686).
       setPhase('result');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
+      playSound('success');
       return;
     }
 

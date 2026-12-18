@@ -34,6 +34,7 @@ import {
 } from '@/lib/route-api';
 import { queryClient } from '@/lib/query-client';
 import { invalidateAfterItemUse, useRangeTicket } from '@/lib/quiz-api';
+import { playSound } from '@/lib/sound';
 import type {
   ActiveRouteState,
   Coordinates,
@@ -220,6 +221,7 @@ export function SpotCard({
                 const outcome = await useRangeTicket(spot.spotId);
                 const data = outcome.data;
                 if (!outcome.ok || !data || data.status !== 'success') {
+                  playSound('error');
                   Alert.alert(
                     t('common.error'),
                     data?.message || t('spotCard.rangeTicketFailed')
@@ -272,8 +274,10 @@ export function SpotCard({
                   }
                 );
                 setNowMs(now);
+                playSound('success');
                 void invalidateAfterItemUse();
               } catch {
+                playSound('error');
                 Alert.alert(t('common.error'), t('spotCard.rangeTicketFailed'));
               } finally {
                 setIsUsingRangeTicket(false);
