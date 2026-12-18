@@ -291,9 +291,22 @@ export const en: TranslationDict = {
   'quiz.grading': 'Grading…',
   'quiz.peekFinishedScore': 'Preview finished',
   'quiz.peekFinishedNote': 'Badges cannot be earned in preview mode. Visit the spot to challenge!',
-  'quiz.submitOutOfRange': 'Could not save results because you are out of range of the spot',
-  'quiz.submitError': 'Could not save your results.',
-  'quiz.retrySubmit': 'Submit again',
+  'quiz.saveFailedTitle': 'Could not save results',
+  'quiz.retryingSubmit': 'Retrying save…',
+  'quiz.saveFailedNetwork':
+    'Network error. Please check your connection and retry saving.',
+  'quiz.submitOutOfRange':
+    'Could not save results because you are too far from the spot. Move closer to the spot and retry saving.',
+  'quiz.saveFailedBadRequest':
+    'Could not save results because your location or submitted data could not be verified. Please allow location access and retry saving.',
+  'quiz.saveFailedServer':
+    'Server processing failed. Please wait a moment and retry saving.',
+  'quiz.saveFailedServerWithDetail':
+    'Server processing failed ({{message}}). Please wait a moment and retry saving.',
+  'quiz.submitError': 'Could not save your results. Please retry saving.',
+  'quiz.submitErrorWithDetail':
+    'Could not save your results ({{message}}). Please retry saving.',
+  'quiz.retrySubmit': 'Retry save',
   'quiz.scoreSummary': 'You got {{correct}} out of {{total}} right!',
   'quiz.firstClearBonus': 'First to clear this spot! Your total includes {{coins}} bonus coins.',
   'quiz.rewardCoins': '+{{coins}} coins',

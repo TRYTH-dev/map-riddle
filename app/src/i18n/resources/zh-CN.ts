@@ -287,9 +287,19 @@ export const zhCN: TranslationDict = {
   'quiz.grading': '正在评分…',
   'quiz.peekFinishedScore': '试看已结束',
   'quiz.peekFinishedNote': '试看模式无法获得徽章，请前往实地挑战吧！',
-  'quiz.submitOutOfRange': '由于距离景点过远，无法保存答题结果',
-  'quiz.submitError': '无法保存答题结果。',
-  'quiz.retrySubmit': '重新提交',
+  'quiz.saveFailedTitle': '无法保存答题结果',
+  'quiz.retryingSubmit': '正在重试保存…',
+  'quiz.saveFailedNetwork': '网络通信失败，请检查网络环境后重试保存。',
+  'quiz.submitOutOfRange':
+    '由于距离景点过远，无法保存答题结果。请靠近景点后重试保存。',
+  'quiz.saveFailedBadRequest':
+    '无法确认位置信息或提交的数据，保存失败。请在允许定位权限的状态下重试保存。',
+  'quiz.saveFailedServer': '服务器端处理失败，请稍后重试保存。',
+  'quiz.saveFailedServerWithDetail':
+    '服务器端处理失败（{{message}}），请稍后重试保存。',
+  'quiz.submitError': '无法保存答题结果，请重试保存。',
+  'quiz.submitErrorWithDetail': '无法保存答题结果（{{message}}），请重试保存。',
+  'quiz.retrySubmit': '重试保存',
   'quiz.scoreSummary': '共{{total}}题，答对{{correct}}题！',
   'quiz.firstClearBonus': '你是首位通关此景点的玩家！奖励中包含 {{coins}} 枚首通金币。',
   'quiz.rewardCoins': '+{{coins}} 金币',
