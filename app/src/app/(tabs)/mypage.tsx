@@ -21,11 +21,13 @@ import {
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
+import { DebugModeSection } from '@/components/mypage/DebugModeSection';
 import { NationalSummaryCard } from '@/components/mypage/NationalSummaryCard';
 import { PrefectureProgressCard } from '@/components/mypage/PrefectureProgressCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
+import { DEBUG_QUERY_KEYS } from '@/hooks/use-debug';
 import {
   MYPAGE_QUERY_KEYS,
   useAchievements,
@@ -115,7 +117,10 @@ export default function MyPageScreen() {
         queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.progressAll })
       );
       if (canShowSpotAdmin) {
-        tasks.push(refetchAdminCheck());
+        tasks.push(
+          refetchAdminCheck(),
+          queryClient.invalidateQueries({ queryKey: DEBUG_QUERY_KEYS.state })
+        );
       }
     }
     await Promise.all(tasks);
@@ -434,6 +439,8 @@ export default function MyPageScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              <DebugModeSection isLinked={isLinked} />
             </>
           )}
         </View>
