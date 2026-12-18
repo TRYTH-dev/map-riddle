@@ -9,6 +9,7 @@ import { buildFacilityCatalog } from '@/lib/facilities-api';
 import {
   fetchFacilityWikiEnrichment,
   getCachedFacilityWikiEnrichment,
+  recordFacilityWikiWorkerFailure,
   retryFailedFacilityEnrichments,
   startFacilityBackgroundEnrichment,
 } from '@/lib/facility-wiki';
@@ -131,8 +132,9 @@ export function useFacilities(): UseFacilitiesResult {
     };
   }, [applyEnrichment, baseSpotsOnly]);
 
-  // Retry previously failed Wikipedia enrichments once per session when the facilities
-  // tab/screen regains focus (skips initial focus on mount).
+  // Retry previously failed Wikipedia enrichments whenever the facilities tab/screen
+  // regains focus, subject to the per-spot cooldown (`WIKI_RETRY_COOLDOWN_MS`, 30s).
+  // Skips initial focus on mount because the effect above handles the initial run.
   useFocusEffect(
     useCallback(() => {
       if (!hasFocusedOnceRef.current) {
@@ -160,11 +162,15 @@ export function useFacilities(): UseFacilitiesResult {
         return;
       }
 
-      void fetchFacilityWikiEnrichment(facility, { priority: true }).then((fetched) => {
-        if (fetched) {
-          applyEnrichment(facility.id, fetched);
-        }
-      });
+      void fetchFacilityWikiEnrichment(facility, { priority: true })
+        .then((fetched) => {
+          if (fetched) {
+            applyEnrichment(facility.id, fetched);
+          }
+        })
+        .catch((error: unknown) => {
+          recordFacilityWikiWorkerFailure(facility, error);
+        });
     },
     [applyEnrichment]
   );

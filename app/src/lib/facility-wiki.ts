@@ -20,6 +20,54 @@ export const WIKI_CACHE_VERSION = 'v12_wiki_verify_strict';
  */
 export const WIKI_ENRICH_CONCURRENCY = 4;
 
+/**
+ * Per-spot retry cooldown for failed Wikipedia enrichment attempts (30 seconds).
+ * Failed spots may be retried on facility screen (re)focus once this cooldown elapses.
+ */
+export const WIKI_RETRY_COOLDOWN_MS = 30_000;
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Maximum number of recent failure records kept in memory.
+ * Remove once the real-device Wikipedia enrichment failure root cause is identified and fixed.
+ */
+export const WIKI_MAX_FAILURE_LOG_ENTRIES = 20;
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Pipeline stage where a Wikipedia enrichment attempt failed.
+ * Remove once the real-device Wikipedia enrichment failure root cause is identified and fixed.
+ */
+export type WikiEnrichmentFailureStage =
+  | 'query1'
+  | 'query2'
+  | 'query1+query2'
+  | 'verification'
+  | 'worker';
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Structured failure record captured per failed attempt.
+ * Remove once the real-device Wikipedia enrichment failure root cause is identified and fixed.
+ */
+export interface WikiEnrichmentFailureRecord {
+  seq: number;
+  cacheKey: string;
+  spotId: number;
+  spotName: string;
+  stage: WikiEnrichmentFailureStage;
+  httpStatus: number | null;
+  errorName: string | null;
+  errorMessage: string;
+  occurredAt: number;
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Immutable snapshot exposed to the in-app diagnostic view.
+ * Remove once the real-device Wikipedia enrichment failure root cause is identified and fixed.
+ */
+export interface WikiEnrichmentDiagnosticSnapshot {
+  totalFailureCount: number;
+  recentFailures: readonly WikiEnrichmentFailureRecord[];
+}
+
 const WIKIPEDIA_API_BASE = 'https://ja.wikipedia.org/w/api.php';
 const JAPANESE_CHAR_RE = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
 const JAPANESE_CHAR_GLOBAL_RE = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/g;
@@ -334,6 +382,89 @@ function buildWikipediaSearchUrl(query: string): string {
   );
 }
 
+interface ExtractedWikiErrorInfo {
+  httpStatus: number | null;
+  errorName: string | null;
+  errorMessage: string;
+}
+
+class WikiHttpError extends Error {
+  readonly httpStatus: number;
+
+  constructor(status: number, statusText?: string) {
+    const suffix = statusText ? ` ${statusText}` : '';
+    super(`Wikipedia API returned HTTP ${status}${suffix}`);
+    this.name = 'WikiHttpError';
+    this.httpStatus = status;
+  }
+}
+
+class WikiVerificationError extends Error {
+  readonly causeError: unknown;
+
+  constructor(cause: unknown) {
+    const info = extractWikiErrorInfo(cause);
+    super(info.errorMessage);
+    this.name = info.errorName ?? 'WikiVerificationError';
+    this.causeError = cause;
+  }
+}
+
+function extractWikiErrorInfo(err: unknown): ExtractedWikiErrorInfo {
+  if (err instanceof WikiHttpError) {
+    return {
+      httpStatus: err.httpStatus,
+      errorName: err.name,
+      errorMessage: err.message,
+    };
+  }
+  if (err instanceof WikiVerificationError) {
+    return {
+      httpStatus: null,
+      errorName: err.name,
+      errorMessage: err.message,
+    };
+  }
+  if (err instanceof Error) {
+    return {
+      httpStatus: null,
+      errorName: err.name || 'Error',
+      errorMessage: err.message || String(err),
+    };
+  }
+  if (typeof err === 'object' && err !== null) {
+    const maybeErr = err as { name?: unknown; message?: unknown; status?: unknown };
+    const httpStatus =
+      typeof maybeErr.status === 'number' && Number.isFinite(maybeErr.status)
+        ? maybeErr.status
+        : null;
+    const errorName =
+      typeof maybeErr.name === 'string' && maybeErr.name.trim().length > 0
+        ? maybeErr.name.trim()
+        : null;
+    const errorMessage =
+      typeof maybeErr.message === 'string' && maybeErr.message.trim().length > 0
+        ? maybeErr.message.trim()
+        : String(err);
+    return { httpStatus, errorName, errorMessage };
+  }
+  return {
+    httpStatus: null,
+    errorName: null,
+    errorMessage: String(err),
+  };
+}
+
+function formatExtractedWikiErrorSummary(info: ExtractedWikiErrorInfo): string {
+  if (info.httpStatus !== null) {
+    return `HTTP ${info.httpStatus} (${info.errorMessage})`;
+  }
+  if (info.errorName) {
+    return `${info.errorName}: ${info.errorMessage}`;
+  }
+  return info.errorMessage;
+}
+
 /**
  * Executes a single ja.wikipedia.org Action API search and applies strict verification.
  * Throws on network/HTTP failures so callers avoid falsely caching transient errors.
@@ -360,7 +491,7 @@ async function searchVerifiedSpotWiki(
     signal,
   });
   if (!response.ok) {
-    throw new Error(`Wikipedia API returned HTTP ${response.status}`);
+    throw new WikiHttpError(response.status, response.statusText);
   }
 
   const data = (await response.json()) as WikiApiQueryResponse;
@@ -369,16 +500,153 @@ async function searchVerifiedSpotWiki(
     return null;
   }
 
-  return selectBestVerifiedWikiPage(Object.values(pagesObj), variants, spot, categoryName);
+  try {
+    return selectBestVerifiedWikiPage(Object.values(pagesObj), variants, spot, categoryName);
+  } catch (verifyErr) {
+    throw new WikiVerificationError(verifyErr);
+  }
 }
 
 // Session-level in-memory cache (equivalent to Web `infoCache` + `sessionStorage`)
 // storing verified Wikipedia enrichments or `null` for verified no-match spots.
 const wikiSessionCache = new Map<string, FacilityEnrichmentData | null>();
 const wikiInFlight = new Map<string, Promise<FacilityEnrichmentData | null>>();
-// Session-level in-memory failure & one-time retry tracking (no persistence).
-const wikiFailedKeys = new Set<string>();
-const wikiRetriedKeys = new Set<string>();
+// Session-level in-memory failure timestamp map (cacheKey -> epoch ms of latest failure)
+// used to enforce the per-spot retry cooldown (no persistence).
+const wikiFailedAt = new Map<string, number>();
+
+// TEMPORARY DIAGNOSTIC (slice 4f): In-memory failure reason store and subscriber list.
+// Remove this diagnostic recording block and its exports once the real-device enrichment
+// failure root cause is identified and fixed.
+const wikiLatestFailureByKey = new Map<string, WikiEnrichmentFailureRecord>();
+let wikiFailureSeq = 0;
+let wikiTotalFailureCount = 0;
+let wikiRecentFailures: WikiEnrichmentFailureRecord[] = [];
+let wikiDiagnosticSnapshot: WikiEnrichmentDiagnosticSnapshot = {
+  totalFailureCount: 0,
+  recentFailures: wikiRecentFailures,
+};
+const wikiFailureListeners = new Set<() => void>();
+
+function notifyWikiFailureListeners(): void {
+  for (const listener of wikiFailureListeners) {
+    try {
+      listener();
+    } catch {
+      // Never allow a UI subscriber exception to interfere with background enrichment.
+    }
+  }
+}
+
+function recordWikiFailure(
+  spot: Pick<WikiSpotTarget, 'id' | 'name'>,
+  cacheKey: string,
+  stage: WikiEnrichmentFailureStage,
+  info: ExtractedWikiErrorInfo
+): void {
+  const occurredAt = Date.now();
+
+  if (!wikiSessionCache.has(cacheKey)) {
+    wikiFailedAt.set(cacheKey, occurredAt);
+  }
+
+  // TEMPORARY DIAGNOSTIC (slice 4f): Capture failure reason per spot key and in the recent log.
+  const record: WikiEnrichmentFailureRecord = {
+    seq: ++wikiFailureSeq,
+    cacheKey,
+    spotId: spot.id,
+    spotName: spot.name,
+    stage,
+    httpStatus: info.httpStatus,
+    errorName: info.errorName,
+    errorMessage: info.errorMessage,
+    occurredAt,
+  };
+
+  wikiLatestFailureByKey.set(cacheKey, record);
+  wikiTotalFailureCount += 1;
+  wikiRecentFailures = [record, ...wikiRecentFailures].slice(0, WIKI_MAX_FAILURE_LOG_ENTRIES);
+  wikiDiagnosticSnapshot = {
+    totalFailureCount: wikiTotalFailureCount,
+    recentFailures: wikiRecentFailures,
+  };
+
+  const summary = formatExtractedWikiErrorSummary(info);
+  const logLine = `[facility-wiki] enrichment failed spot="${record.spotName}" (${record.cacheKey}) stage=${record.stage}: ${summary}`;
+  if (stage === 'worker') {
+    console.error(logLine);
+  } else {
+    console.warn(logLine);
+  }
+
+  notifyWikiFailureListeners();
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Records a worker-level exception caught outside the
+ * inner query try/catch blocks so no failure can terminate or bypass observability silently.
+ * Remove once the real-device failure root cause is identified.
+ */
+export function recordFacilityWikiWorkerFailure(
+  spot: Pick<WikiSpotTarget, 'id' | 'name'> | null | undefined,
+  error: unknown
+): void {
+  try {
+    const spotId = typeof spot?.id === 'number' && Number.isFinite(spot.id) ? spot.id : -1;
+    const spotName =
+      typeof spot?.name === 'string' && spot.name.trim().length > 0 ? spot.name : '(unknown)';
+    const safeSpot = { id: spotId, name: spotName };
+    const cacheKey = buildWikiCacheKey(safeSpot);
+    recordWikiFailure(safeSpot, cacheKey, 'worker', extractWikiErrorInfo(error));
+  } catch (recordingErr) {
+    console.error('[facility-wiki] failed to record worker exception:', error, recordingErr);
+  }
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Returns the latest recorded failure reason for a spot key, if any.
+ * Remove once the real-device failure root cause is identified.
+ */
+export function getFacilityWikiFailureForSpot(
+  spot: Pick<WikiSpotTarget, 'id' | 'name'>
+): WikiEnrichmentFailureRecord | null {
+  return wikiLatestFailureByKey.get(buildWikiCacheKey(spot)) ?? null;
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Returns an immutable snapshot of recent Wikipedia enrichment
+ * failures for `useSyncExternalStore` in the temporary in-app diagnostic display.
+ * Remove once the real-device failure root cause is identified.
+ */
+export function getFacilityWikiDiagnosticSnapshot(): WikiEnrichmentDiagnosticSnapshot {
+  return wikiDiagnosticSnapshot;
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Subscribes to failure log updates for the temporary
+ * in-app diagnostic display. Remove once the real-device failure root cause is identified.
+ */
+export function subscribeFacilityWikiFailures(listener: () => void): () => void {
+  wikiFailureListeners.add(listener);
+  return () => {
+    wikiFailureListeners.delete(listener);
+  };
+}
+
+/**
+ * TEMPORARY DIAGNOSTIC (slice 4f): Clears the displayed recent failure log entries.
+ * Does not alter session enrichment cache or per-spot retry cooldown state.
+ * Remove once the real-device failure root cause is identified.
+ */
+export function clearFacilityWikiFailureLog(): void {
+  wikiTotalFailureCount = 0;
+  wikiRecentFailures = [];
+  wikiDiagnosticSnapshot = {
+    totalFailureCount: 0,
+    recentFailures: wikiRecentFailures,
+  };
+  notifyWikiFailureListeners();
+}
 
 interface QueuedTask {
   run: () => void;
@@ -400,7 +668,8 @@ function enqueueWikiRequest<T>(fn: () => Promise<T>, priority = false): Promise<
   return new Promise<T>((resolve, reject) => {
     const task: QueuedTask = {
       run: () => {
-        void fn()
+        void Promise.resolve()
+          .then(fn)
           .then(resolve, reject)
           .finally(() => {
             activeWikiRequests = Math.max(0, activeWikiRequests - 1);
@@ -443,19 +712,23 @@ export function isFacilityEligibleForWikiEnrichment(
 }
 
 /**
- * Returns true when a spot previously failed Wikipedia enrichment and is still
- * eligible for its single in-session retry (not cached, not in flight, not yet retried).
+ * Returns true when a spot previously failed Wikipedia enrichment and is eligible
+ * for retry (not cached as success or verified no-match, not currently in flight,
+ * and at least `WIKI_RETRY_COOLDOWN_MS` has elapsed since its last failure).
  */
 export function isFacilityWikiRetryEligible(
-  spot: Pick<WikiSpotTarget, 'id' | 'name'>
+  spot: Pick<WikiSpotTarget, 'id' | 'name'>,
+  now: number = Date.now()
 ): boolean {
   const key = buildWikiCacheKey(spot);
-  return (
-    !wikiSessionCache.has(key) &&
-    !wikiInFlight.has(key) &&
-    wikiFailedKeys.has(key) &&
-    !wikiRetriedKeys.has(key)
-  );
+  if (wikiSessionCache.has(key) || wikiInFlight.has(key)) {
+    return false;
+  }
+  const failedAt = wikiFailedAt.get(key);
+  if (failedAt === undefined) {
+    return false;
+  }
+  return now - failedAt >= WIKI_RETRY_COOLDOWN_MS;
 }
 
 /**
@@ -468,7 +741,7 @@ export function isFacilityWikiRetryEligible(
  *   with per-query error isolation so a failure in query 1 never skips query 2
  * - Caches verified results (and verified no-match responses) for the session
  * - On network/API failure, resolves silently to `null` (keeping DB content with no error UI)
- *   and records the spot for at most one in-session retry on refocus
+ *   and records the failure timestamp & diagnostic reason so refocus can retry after cooldown
  */
 export function fetchFacilityWikiEnrichment(
   spot: WikiSpotTarget,
@@ -493,80 +766,129 @@ export function fetchFacilityWikiEnrichment(
     return Promise.resolve(null);
   }
 
-  if (wikiFailedKeys.has(cacheKey)) {
-    if (!options?.allowRetry || wikiRetriedKeys.has(cacheKey)) {
+  const lastFailedAt = wikiFailedAt.get(cacheKey);
+  if (lastFailedAt !== undefined) {
+    if (!options?.allowRetry || Date.now() - lastFailedAt < WIKI_RETRY_COOLDOWN_MS) {
       return Promise.resolve(null);
     }
-    wikiRetriedKeys.add(cacheKey);
-    wikiFailedKeys.delete(cacheKey);
   }
 
   const promise = enqueueWikiRequest(async () => {
-    if (wikiSessionCache.has(cacheKey)) {
-      return wikiSessionCache.get(cacheKey) ?? null;
-    }
-    if (signal?.aborted) {
-      return null;
-    }
-
-    const variants = buildWikiNameVariants(spot.name);
-    const primaryName = variants[0] || spot.name;
-    const areaWord =
-      spot.shortArea || (spot.categoryName ? spot.categoryName.split('・')[0] : '') || '';
-
-    let result: FacilityEnrichmentData | null = null;
-    let query1Failed = false;
-    let query2Failed = false;
-
-    if (areaWord) {
-      try {
-        result = await searchVerifiedSpotWiki(
-          `${primaryName} ${areaWord}`,
-          variants,
-          spot,
-          spot.categoryName,
-          signal
-        );
-      } catch {
-        // Isolate query 1 failures so query 2 (spot-name-only fallback) still runs.
-        query1Failed = true;
+    try {
+      if (wikiSessionCache.has(cacheKey)) {
+        return wikiSessionCache.get(cacheKey) ?? null;
       }
-    }
-
-    if (!result && !signal?.aborted) {
-      try {
-        result = await searchVerifiedSpotWiki(
-          primaryName,
-          variants,
-          spot,
-          spot.categoryName,
-          signal
-        );
-      } catch {
-        query2Failed = true;
+      if (signal?.aborted) {
+        return null;
       }
-    }
 
-    if (signal?.aborted) {
+      const variants = buildWikiNameVariants(spot.name);
+      const primaryName = variants[0] || spot.name;
+      const areaWord =
+        spot.shortArea || (spot.categoryName ? spot.categoryName.split('・')[0] : '') || '';
+
+      let result: FacilityEnrichmentData | null = null;
+      let query1Failure: {
+        stage: 'query1' | 'verification';
+        info: ExtractedWikiErrorInfo;
+      } | null = null;
+      let query2Failure: {
+        stage: 'query2' | 'verification';
+        info: ExtractedWikiErrorInfo;
+      } | null = null;
+
+      if (areaWord) {
+        try {
+          result = await searchVerifiedSpotWiki(
+            `${primaryName} ${areaWord}`,
+            variants,
+            spot,
+            spot.categoryName,
+            signal
+          );
+        } catch (err) {
+          // Isolate query 1 failures so query 2 (spot-name-only fallback) still runs.
+          query1Failure = {
+            stage: err instanceof WikiVerificationError ? 'verification' : 'query1',
+            info: extractWikiErrorInfo(err),
+          };
+        }
+      }
+
+      if (!result && !signal?.aborted) {
+        try {
+          result = await searchVerifiedSpotWiki(
+            primaryName,
+            variants,
+            spot,
+            spot.categoryName,
+            signal
+          );
+        } catch (err) {
+          query2Failure = {
+            stage: err instanceof WikiVerificationError ? 'verification' : 'query2',
+            info: extractWikiErrorInfo(err),
+          };
+        }
+      }
+
+      if (signal?.aborted) {
+        return null;
+      }
+
+      if (result) {
+        wikiFailedAt.delete(cacheKey);
+        wikiLatestFailureByKey.delete(cacheKey);
+        wikiSessionCache.set(cacheKey, result);
+        return result;
+      }
+
+      if (query1Failure || query2Failure) {
+        // Failure silently keeps DB content (matching Web kankoupage.html:992-994; no error UI)
+        // and records the failure timestamp + reason so refocus can retry after cooldown.
+        let stage: WikiEnrichmentFailureStage;
+        let info: ExtractedWikiErrorInfo;
+
+        if (query1Failure && query2Failure) {
+          if (query1Failure.stage === 'verification' || query2Failure.stage === 'verification') {
+            stage = 'verification';
+            info =
+              query2Failure.stage === 'verification' ? query2Failure.info : query1Failure.info;
+          } else {
+            stage = 'query1+query2';
+            const q1Summary = formatExtractedWikiErrorSummary(query1Failure.info);
+            const q2Summary = formatExtractedWikiErrorSummary(query2Failure.info);
+            info =
+              q1Summary === q2Summary
+                ? query2Failure.info
+                : {
+                    httpStatus: query2Failure.info.httpStatus ?? query1Failure.info.httpStatus,
+                    errorName: query2Failure.info.errorName ?? query1Failure.info.errorName,
+                    errorMessage: `Q1: ${q1Summary} / Q2: ${q2Summary}`,
+                  };
+          }
+        } else if (query1Failure) {
+          stage = query1Failure.stage;
+          info = query1Failure.info;
+        } else {
+          stage = query2Failure!.stage;
+          info = query2Failure!.info;
+        }
+
+        recordWikiFailure(spot, cacheKey, stage, info);
+        return null;
+      }
+
+      wikiFailedAt.delete(cacheKey);
+      wikiLatestFailureByKey.delete(cacheKey);
+      wikiSessionCache.set(cacheKey, null);
+      return null;
+    } catch (err) {
+      if (!signal?.aborted) {
+        recordWikiFailure(spot, cacheKey, 'worker', extractWikiErrorInfo(err));
+      }
       return null;
     }
-
-    if (result) {
-      wikiFailedKeys.delete(cacheKey);
-      wikiSessionCache.set(cacheKey, result);
-      return result;
-    }
-
-    if (query1Failed || query2Failed) {
-      // Failure silently keeps DB content (matching Web kankoupage.html:992-994; no error UI)
-      // and records the failure in memory so refocus can retry this spot at most once.
-      wikiFailedKeys.add(cacheKey);
-      return null;
-    }
-
-    wikiFailedKeys.delete(cacheKey);
-    wikiSessionCache.set(cacheKey, null);
-    return null;
   }, options?.priority ?? false).finally(() => {
     wikiInFlight.delete(cacheKey);
   });
@@ -604,24 +926,30 @@ export function startFacilityBackgroundEnrichment(
       const spot = spotsToEnrich[nextIndex++];
       if (!spot) continue;
 
-      const cached = getCachedFacilityWikiEnrichment(spot);
-      if (cached !== undefined) {
-        if (cached && !cancelled) {
-          onEnriched(spot.id, cached);
+      try {
+        const cached = getCachedFacilityWikiEnrichment(spot);
+        if (cached !== undefined) {
+          if (cached && !cancelled) {
+            onEnriched(spot.id, cached);
+          }
+          continue;
         }
-        continue;
-      }
 
-      const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
-      if (!cancelled && fetched) {
-        onEnriched(spot.id, fetched);
+        const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
+        if (!cancelled && fetched) {
+          onEnriched(spot.id, fetched);
+        }
+      } catch (error) {
+        recordFacilityWikiWorkerFailure(spot, error);
       }
     }
   };
 
   const workerCount = Math.min(WIKI_ENRICH_CONCURRENCY, spotsToEnrich.length);
   for (let i = 0; i < workerCount; i++) {
-    void runWorker();
+    void runWorker().catch((error) => {
+      recordFacilityWikiWorkerFailure(null, error);
+    });
   }
 
   return {
@@ -632,18 +960,20 @@ export function startFacilityBackgroundEnrichment(
 }
 
 /**
- * Retries Wikipedia enrichment once per session for spots whose earlier attempt failed.
+ * Retries Wikipedia enrichment for spots whose earlier attempt failed and whose
+ * per-spot cooldown (`WIKI_RETRY_COOLDOWN_MS`) has elapsed.
  * Uses the same max-4 concurrent queue as initial background enrichment.
  */
 export function retryFailedFacilityEnrichments(
   facilities: readonly FacilityItem[],
   onEnriched: (spotId: number, enrichment: FacilityEnrichmentData) => void
 ): BackgroundEnrichmentController {
+  const now = Date.now();
   const spotsToRetry = facilities.filter(
     (spot) =>
       spot.needsEnrichment &&
       isFacilityEligibleForWikiEnrichment(spot) &&
-      isFacilityWikiRetryEligible(spot)
+      isFacilityWikiRetryEligible(spot, now)
   );
 
   let cancelled = false;
@@ -658,20 +988,26 @@ export function retryFailedFacilityEnrichments(
       const spot = spotsToRetry[nextIndex++];
       if (!spot) continue;
 
-      if (!isFacilityWikiRetryEligible(spot)) {
-        continue;
-      }
+      try {
+        if (!isFacilityWikiRetryEligible(spot)) {
+          continue;
+        }
 
-      const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
-      if (fetched) {
-        onEnriched(spot.id, fetched);
+        const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
+        if (fetched) {
+          onEnriched(spot.id, fetched);
+        }
+      } catch (error) {
+        recordFacilityWikiWorkerFailure(spot, error);
       }
     }
   };
 
   const workerCount = Math.min(WIKI_ENRICH_CONCURRENCY, spotsToRetry.length);
   for (let i = 0; i < workerCount; i++) {
-    void runWorker();
+    void runWorker().catch((error) => {
+      recordFacilityWikiWorkerFailure(null, error);
+    });
   }
 
   return {
