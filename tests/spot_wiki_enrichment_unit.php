@@ -168,7 +168,14 @@ $resQ2 = wikiEnrichSpot(
 );
 assertTrue($resQ2['outcome'] === 'fetched' && ($resQ2['matched_query'] ?? '') === 'query2', 'Query-1 拒否 → Query-2 フォールバック成功');
 assertTrue($resQ2['requests'] === 2 && $paceTicks2 === 2, 'Query-2 フォールバック: 両リクエスト前にペーシング実行');
-assertTrue(($resQ2['data']['wiki_thumbnail_url'] ?? 'invalid') === null, '非 HTTPS サムネイル URL は null にサニタイズ');
+// テスト修正: 以前は ?? 'invalid' と書かれており、値が null のときに 'invalid' へ
+// 置換されるため === null が恒等的に false になっていた（セルフテスト側と同種の
+// 書き誤り）。ライブラリは wiki_thumbnail_url キーを常に返し、非 HTTPS の場合は
+// 値が null になる仕様なので、その形（キー存在＋値 === null）で検証する。
+assertTrue(
+    array_key_exists('wiki_thumbnail_url', $resQ2['data'] ?? []) && $resQ2['data']['wiki_thumbnail_url'] === null,
+    '非 HTTPS サムネイル URL は null にサニタイズ'
+);
 
 // 両方未ヒット -> no_match
 $resNoMatch = wikiEnrichSpot(
@@ -254,7 +261,11 @@ assertTrue(
         wikiBuildNameVariants('ポートランド展望台'),
         'ポートランド展望台',
         '長崎県 佐世保市',
-        '展望'
+        // テスト修正: カテゴリは中立な語にする。以前の '展望' はカテゴリ自体が
+        // 国内ヒントとして拾われ（タイトル・抜粋中の 展望台／展望スポット に一致）、
+        // 「国内ヒント無し」の経路を検証できていなかった。'その他' はタイトル・
+        // 抜粋のどこにも現れず、国内ヒントを生まない。
+        'その他'
     ),
     '拒否: 国内ヒント無しの海外記事'
 );
