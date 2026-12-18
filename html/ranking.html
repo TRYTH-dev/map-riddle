@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>観コレ ランキング</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png?v=1"/>
+  <link rel="apple-touch-icon" href="../ico/ico.png?v=1"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <script src="/script/auth-guard.js?v=7"></script>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased">
+  <main class="min-h-screen flex flex-col">
+
+    <header class="bg-white sticky top-0 z-40 border-b border-slate-200/60 shrink-0">
+      <div class="px-5 py-2.5 flex items-center justify-between w-full">
+        <div class="flex items-center space-x-3">
+          <button type="button" onclick="history.back()" aria-label="戻る" class="p-1.5 -ml-1 text-slate-700 hover:text-slate-900 rounded-full hover:bg-slate-100 transition active:scale-95">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path d="M15 19l-7-7 7-7" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+          </button>
+          <h1 class="text-lg font-bold tracking-tight text-slate-900">観コレ ランキング</h1>
+        </div>
+        <select class="kobe-language" aria-label="言語" data-language><option lang="ja" value="ja">日本語</option><option lang="zh-CN" value="zh-CN">简体中文</option><option lang="ko" value="ko">한국어</option><option lang="en" value="en">English</option></select>
+      </div>
+    </header>
+
+    <div class="px-4 py-4 max-w-4xl mx-auto w-full space-y-4">
+      <section class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
+        <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
+        <span class="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full inline-block mb-1">Landmark Collection</span>
+        <h2 class="text-lg font-bold">スコアランキング</h2>
+        <p class="text-xs text-white/80 mt-1">クイズの合計得点順。同点の場合はバッジ獲得数順です。</p>
+      </section>
+
+      <p id="ranking-status" class="text-sm text-slate-500 text-center" aria-live="polite"></p>
+
+      <ol id="ranking-list" class="divide-y divide-slate-100 rounded-2xl border border-slate-200/60 bg-white shadow-sm overflow-hidden"></ol>
+    </div>
+
+  </main>
+  <script src="script/ranking/ranking.js?v=1"></script>
+</body>
+</html>
