@@ -2,7 +2,7 @@ export type AvatarSlotKey = 'tops' | 'bottoms' | 'shoes' | 'hat' | 'accessory' |
 
 export type AvatarDirection = 'front' | 'right' | 'back' | 'left';
 
-export type AvatarUnlockType = 'initial' | 'level' | 'badge_count' | 'gacha' | (string & {});
+export type AvatarUnlockType = 'initial' | 'level' | 'badge_count' | 'gacha' | 'season' | (string & {});
 
 export type AvatarPageSubTab = 'avatar' | 'item' | 'gacha';
 

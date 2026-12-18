@@ -1,5 +1,6 @@
 import { translate, tStatic, type LanguageCode, type TranslationKey } from '@/i18n';
 import { apiFetch, apiFetchRaw, getApiBaseUrl } from '@/lib/api';
+import { getCurrentLanguage } from '@/stores/language-store';
 import type {
   AvatarCompositeLayer,
   AvatarDirection,
@@ -142,9 +143,25 @@ export function getAvatarSlotLabel(slotKey: AvatarSlotKey, lang?: LanguageCode):
   return lang ? translate(lang, key) : tStatic(key);
 }
 
+const ENGLISH_MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
 /**
  * Formats the unlock condition hint text for a locked avatar part.
- * Exact copy of `formatAvatarUnlockCondition` in `html/script/avatar/script.js` (lines 166-179).
+ * Exact parity with `formatAvatarUnlockCondition` in `html/script/avatar/script.js`
+ * (lines 169-185, including `season` added in Web PR #327).
  */
 export function formatAvatarUnlockCondition(
   part: Pick<AvatarPartItem, 'unlock_type' | 'unlock_value'>,
@@ -162,6 +179,16 @@ export function formatAvatarUnlockCondition(
   }
   if (type === 'gacha') {
     return lookup('avatar.unlockGacha');
+  }
+  if (type === 'season') {
+    const resolvedLang = lang ?? getCurrentLanguage();
+    const monthParam =
+      resolvedLang === 'en'
+        ? Number.isInteger(val) && val >= 1 && val <= 12
+          ? ENGLISH_MONTH_NAMES[val - 1]
+          : `Month ${val}`
+        : val;
+    return lookup('avatar.unlockSeason', { month: monthParam });
   }
   return '';
 }

@@ -416,6 +416,7 @@ export const ja = {
   'avatar.unlockLevel': 'Lv{{level}}で解放',
   'avatar.unlockBadgeCount': 'バッジ{{count}}個で解放',
   'avatar.unlockGacha': 'ガチャで入手',
+  'avatar.unlockSeason': '{{month}}月限定',
 
   'items.sectionTitle': 'アイテム',
   'items.ownedTitle': '所持アイテム',

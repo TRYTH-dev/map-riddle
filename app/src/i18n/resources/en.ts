@@ -412,6 +412,7 @@ export const en: TranslationDict = {
   'avatar.unlockLevel': 'Unlock at Lv{{level}}',
   'avatar.unlockBadgeCount': 'Unlock with {{count}} badges',
   'avatar.unlockGacha': 'Available in Gacha',
+  'avatar.unlockSeason': '{{month}} only',
 
   'items.sectionTitle': 'Items',
   'items.ownedTitle': 'Owned Items',
