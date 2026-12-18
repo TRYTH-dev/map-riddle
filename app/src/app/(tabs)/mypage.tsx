@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
+import * as Updates from 'expo-updates';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -43,6 +44,28 @@ import { signInWithGoogle } from '@/lib/auth';
 import { isStoreBuild } from '@/lib/build-channel';
 import { getPrivacyUrl, getSpotAdminUrl, getTermsUrl } from '@/lib/mypage-api';
 import { useAuthStore } from '@/stores/auth-store';
+
+function formatOtaDiagnostics(): string {
+  const channel =
+    typeof Updates.channel === 'string' && Updates.channel.length > 0
+      ? Updates.channel
+      : '—';
+  const runtimeVersion =
+    typeof Updates.runtimeVersion === 'string' && Updates.runtimeVersion.length > 0
+      ? Updates.runtimeVersion
+      : '—';
+
+  if (Updates.isEmbeddedLaunch) {
+    return `OTA: ${channel} / rt ${runtimeVersion} / embedded`;
+  }
+
+  const updateId =
+    typeof Updates.updateId === 'string' && Updates.updateId.length > 0
+      ? Updates.updateId.slice(0, 8)
+      : '—';
+
+  return `OTA: ${channel} / rt ${runtimeVersion} / upd ${updateId} / ota`;
+}
 
 /**
  * My Page screen reproducing Web `html/mypage.html`, `html/script/mypage/script.js`,
@@ -441,6 +464,10 @@ export default function MyPageScreen() {
               </View>
 
               <DebugModeSection isLinked={isLinked} />
+
+              <Text style={[styles.otaDiagnostics, { color: palette.textSub }]}>
+                {formatOtaDiagnostics()}
+              </Text>
             </>
           )}
         </View>
@@ -527,6 +554,12 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
+  },
+  otaDiagnostics: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+    marginTop: 4,
   },
   pressed: {
     opacity: 0.75,
