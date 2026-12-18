@@ -5,7 +5,7 @@ RewriteEngine On
 # ステージング（stage-map-riddle.zyuuuukak1n.dev）はホスト名が一致しないため影響しない。
 # compose.prod.yaml のスタブマウントが稼働中コンテナで外れた場合でも公開されないようにするための保険。
 RewriteCond %{HTTP_HOST} ^map-riddle\.zyuuuukak1n\.dev(?::[0-9]+)?$ [NC]
-RewriteRule ^(dashboard\.html|dashboard-data\.json|share\.html|api/share_state\.php)$ - [R=404,L]
+RewriteRule ^(dashboard\.html|dashboard-data\.json|share\.html|api/share_state\.php|api/debug/(auth|toggle|state|location|grant|reset)\.php)$ - [R=404,L]
 
 # SQLファイルは公開しない（クイズの正解等の内部データを含むため、配置場所によらず全環境で404にする）
 RewriteRule \.sql$ - [R=404,L]

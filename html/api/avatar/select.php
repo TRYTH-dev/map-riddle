@@ -15,6 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../lib/progress.php';
+require_once __DIR__ . '/../lib/debug_guard.php';
 
 /**
  * ユーザーの現在レベルを解決する（user_progress.level 優先、無ければ既存進捗ロジックで算出）。
@@ -199,6 +200,13 @@ try {
                     $unlocked = true;
                 }
             }
+        }
+
+        if (!$unlocked && debugIsOn($pdo, $userId)) {
+            // ステージング専用デバッグモード ON の間は、未解放パーツ（季節限定の季節外れ含む）も装着できる。
+            // 本番では debugIsOn() が常に false のため影響しない。
+            $unlocked = true;
+            debugAudit($pdo, $userId, 'part_equip_bypass', 'part:' . $code, ['slot' => $slot, 'unlock_type' => $unlockType]);
         }
 
         if (!$unlocked) {
