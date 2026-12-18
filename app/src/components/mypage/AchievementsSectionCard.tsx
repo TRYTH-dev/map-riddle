@@ -1,12 +1,22 @@
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, useColorScheme, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
 import { useI18n } from '@/i18n';
-import { computeAchievementTiers } from '@/lib/mypage-api';
-import type { AchievementTierState } from '@/types/mypage';
+import type { AchievementsData } from '@/types/mypage';
 
 export interface AchievementsSectionCardProps {
-  clearedSpots: number;
+  achievements: AchievementsData | null;
+  isLoading: boolean;
+  isError: boolean;
+  onRetry: () => void;
 }
 
 function chunkItems<T>(items: readonly T[], columns: number): T[][] {
@@ -18,29 +28,28 @@ function chunkItems<T>(items: readonly T[], columns: number): T[][] {
 }
 
 /**
- * Displays the 8 cumulative-clear achievement tiers defined by `html/api/lib/progress.php`
- * (`progressAchievementThresholds`: 10/30/50/100/200/300/500/1000 cleared spots ->
- * +100/+200/+300/+500/+800/+1200/+2000/+5000 XP), computing each tier's reached/next/locked
- * state from the signed-in user's `national.earned_spots`.
+ * Displays the user's cumulative-clear achievement tiers fetched from the server-side
+ * aggregated endpoint (`GET /api/achievements.php`), whose single source of truth is
+ * `progressAchievementThresholds()` in `html/api/lib/progress.php`.
  */
 export const AchievementsSectionCard = memo(function AchievementsSectionCard({
-  clearedSpots,
+  achievements,
+  isLoading,
+  isError,
+  onRetry,
 }: AchievementsSectionCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { width: windowWidth } = useWindowDimensions();
   const columns = windowWidth >= 680 ? 4 : 2;
   const { t, localeTag } = useI18n();
 
-  const tiers = useMemo(() => computeAchievementTiers(clearedSpots), [clearedSpots]);
+  const clearedSpots = achievements?.clearedSpots ?? 0;
+  const tiers = useMemo(() => achievements?.tiers ?? [], [achievements?.tiers]);
+  const nextTier = achievements?.nextTier ?? null;
   const rows = useMemo(() => chunkItems(tiers, columns), [tiers, columns]);
 
   const reachedCount = useMemo(
-    () => tiers.filter((tier) => tier.reached).length,
-    [tiers]
-  );
-
-  const nextTarget = useMemo<AchievementTierState | null>(
-    () => tiers.find((tier) => tier.isNextTarget) ?? null,
+    () => tiers.filter((tier) => tier.achieved).length,
     [tiers]
   );
 
@@ -61,13 +70,95 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
       lockedBg: isDark ? '#0F172A' : '#F8FAFC',
       lockedBorder: isDark ? '#334155' : '#E2E8F0',
       trackBg: isDark ? '#334155' : '#E2E8F0',
+      errorBg: isDark ? '#450A0A' : '#FEF2F2',
+      errorBorder: isDark ? '#991B1B' : '#FCA5A5',
+      errorText: isDark ? '#FCA5A5' : '#DC2626',
     }),
     [isDark]
   );
 
-  const nextProgressPct = nextTarget
-    ? Math.max(0, Math.min(100, Math.round((clearedSpots / nextTarget.threshold) * 100)))
-    : 100;
+  if (isLoading && !achievements) {
+    return (
+      <View
+        accessibilityRole="progressbar"
+        accessibilityLabel={t('common.loadingA11y')}
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.cardBg,
+            borderColor: palette.cardBorder,
+          },
+        ]}
+      >
+        <View style={[styles.header, { borderBottomColor: palette.borderLight }]}>
+          <Text style={[styles.title, { color: palette.textMain }]}>
+            {t('mypage.achievementsTitle')}
+          </Text>
+        </View>
+        <View style={styles.centeredBox}>
+          <ActivityIndicator size="small" color={palette.secondary} />
+          <Text style={[styles.loadingText, { color: palette.textSub }]}>
+            {t('common.loading')}
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (isError && !achievements) {
+    return (
+      <View
+        accessibilityRole="alert"
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.cardBg,
+            borderColor: palette.cardBorder,
+          },
+        ]}
+      >
+        <View style={[styles.header, { borderBottomColor: palette.borderLight }]}>
+          <Text style={[styles.title, { color: palette.textMain }]}>
+            {t('mypage.achievementsTitle')}
+          </Text>
+        </View>
+        <View
+          style={[
+            styles.errorBox,
+            {
+              backgroundColor: palette.errorBg,
+              borderColor: palette.errorBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.errorText, { color: palette.errorText }]}>
+            {t('mypage.progressLoadError')}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.reload')}
+            onPress={onRetry}
+            style={({ pressed }) => [
+              styles.reloadBtn,
+              { backgroundColor: palette.secondary },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.reloadBtnText}>{t('common.reload')}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  if (!achievements) {
+    return null;
+  }
+
+  const nextProgressPct =
+    nextTier && nextTier.threshold > 0
+      ? Math.max(0, Math.min(100, Math.round((clearedSpots / nextTier.threshold) * 100)))
+      : 100;
 
   return (
     <View
@@ -101,10 +192,10 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
       >
         <View style={styles.summaryRow}>
           <Text style={[styles.summaryText, { color: palette.textMain }]}>
-            {nextTarget
+            {nextTier
               ? t('mypage.achievementsNext', {
-                  threshold: nextTarget.threshold.toLocaleString(localeTag),
-                  remaining: nextTarget.remaining.toLocaleString(localeTag),
+                  threshold: nextTier.threshold.toLocaleString(localeTag),
+                  remaining: nextTier.remaining.toLocaleString(localeTag),
                 })
               : t('mypage.achievementsAllReached')}
           </Text>
@@ -112,7 +203,7 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
             {t('mypage.achievementsCurrent', { count: clearedSpots.toLocaleString(localeTag) })}
           </Text>
         </View>
-        {nextTarget ? (
+        {nextTier ? (
           <View
             accessibilityRole="progressbar"
             accessibilityValue={{ min: 0, max: 100, now: nextProgressPct }}
@@ -132,24 +223,26 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
         {rows.map((row, rowIndex) => (
           <View key={`tier-row-${rowIndex}`} style={styles.gridRow}>
             {row.map((tier) => {
-              const tileBg = tier.reached
+              const isNextTarget =
+                !tier.achieved && nextTier !== null && tier.threshold === nextTier.threshold;
+              const tileBg = tier.achieved
                 ? palette.reachedBg
-                : tier.isNextTarget
+                : isNextTarget
                   ? palette.nextBg
                   : palette.lockedBg;
-              const tileBorder = tier.reached
+              const tileBorder = tier.achieved
                 ? palette.reachedBorder
-                : tier.isNextTarget
+                : isNextTarget
                   ? palette.nextBorder
                   : palette.lockedBorder;
-              const statusLabel = tier.reached
+              const statusLabel = tier.achieved
                 ? t('mypage.achievementsReached')
-                : tier.isNextTarget
-                  ? t('mypage.achievementsRemaining', { remaining: tier.remaining })
+                : isNextTarget && nextTier
+                  ? t('mypage.achievementsRemaining', { remaining: nextTier.remaining })
                   : t('mypage.achievementsLocked');
-              const statusColor = tier.reached
+              const statusColor = tier.achieved
                 ? palette.reachedText
-                : tier.isNextTarget
+                : isNextTarget
                   ? palette.secondary
                   : palette.textSub;
 
@@ -159,7 +252,7 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                   accessible
                   accessibilityLabel={t('mypage.achievementsTileA11y', {
                     threshold: tier.threshold,
-                    bonus: tier.bonusXp,
+                    bonus: tier.bonus_xp,
                     status: statusLabel,
                   })}
                   style={[
@@ -181,10 +274,10 @@ export const AchievementsSectionCard = memo(function AchievementsSectionCard({
                   <Text
                     style={[
                       styles.tierBonus,
-                      { color: tier.reached ? palette.reachedText : palette.textSub },
+                      { color: tier.achieved ? palette.reachedText : palette.textSub },
                     ]}
                   >
-                    +{tier.bonusXp.toLocaleString(localeTag)} XP
+                    +{tier.bonus_xp.toLocaleString(localeTag)} XP
                   </Text>
                 </View>
               );
@@ -224,6 +317,43 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     fontWeight: '700',
+  },
+  centeredBox: {
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  loadingText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  errorBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 16,
+    alignItems: 'center',
+    gap: 10,
+  },
+  errorText: {
+    fontSize: 13,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  reloadBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 10,
+    minWidth: 88,
+    alignItems: 'center',
+  },
+  reloadBtnText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  pressed: {
+    opacity: 0.8,
   },
   countBadge: {
     paddingHorizontal: 10,

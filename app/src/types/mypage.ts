@@ -136,15 +136,39 @@ export interface MypagePrefectureDetailResponse {
   progress: MypageProgressBlock | null;
 }
 
-export interface AchievementTierDefinition {
-  readonly threshold: number;
-  readonly bonusXp: number;
+export interface AchievementTierItem {
+  threshold: number;
+  bonus_xp: number;
+  achieved: boolean;
+  achieved_at: string | null;
 }
 
-export interface AchievementTierState extends AchievementTierDefinition {
-  reached: boolean;
+export interface AchievementNextTier {
+  threshold: number;
+  bonus_xp: number;
   remaining: number;
-  isNextTarget: boolean;
+}
+
+export interface AchievementsSuccessResponse {
+  status: 'ok';
+  cleared_spots: number;
+  tiers: AchievementTierItem[];
+  next_tier: AchievementNextTier | null;
+}
+
+export interface AchievementsErrorResponse {
+  status: 'error';
+  message?: string;
+}
+
+export type AchievementsApiResponse =
+  | AchievementsSuccessResponse
+  | AchievementsErrorResponse;
+
+export interface AchievementsData {
+  clearedSpots: number;
+  tiers: AchievementTierItem[];
+  nextTier: AchievementNextTier | null;
 }
 
 export interface UpdateProfileSuccessResponse {

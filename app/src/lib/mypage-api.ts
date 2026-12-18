@@ -2,8 +2,10 @@ import { tStatic, type ApiLangParam } from '@/i18n';
 import { apiFetch, apiFetchRaw, buildApiUrl } from '@/lib/api';
 import type { AuthUser, RetarnResponse } from '@/types/auth';
 import type {
-  AchievementTierDefinition,
-  AchievementTierState,
+  AchievementNextTier,
+  AchievementsApiResponse,
+  AchievementsData,
+  AchievementTierItem,
   DeleteAccountApiResponse,
   MypagePrefectureDetailResponse,
   MypageProgressSummaryResponse,
@@ -16,6 +18,7 @@ import type {
 export const RETARN_API_PATH = '/api/retarn.php';
 export const PROFILE_SUMMARY_API_PATH = '/api/profile_summary.php';
 export const MYPAGE_PROGRESS_API_PATH = '/api/mypage_progress.php';
+export const ACHIEVEMENTS_API_PATH = '/api/achievements.php';
 export const UPDATE_PROFILE_API_PATH = '/api/update_profile.php';
 export const DELETE_ACCOUNT_API_PATH = '/api/delete_account.php';
 export const SPOT_ADMIN_CHECK_API_PATH = '/api/admin/check.php';
@@ -31,21 +34,6 @@ export const DELETE_ACCOUNT_CONFIRM_TEXT = '削除';
  * and `html/api/update_profile.php` (line 52).
  */
 export const DISPLAY_NAME_MAX_LENGTH = 50;
-
-/**
- * Exact 8 cumulative-clear achievement tiers and bonus XP values from
- * `html/api/lib/progress.php` (`progressAchievementThresholds()`, lines 9-21).
- */
-export const ACHIEVEMENT_TIERS: readonly AchievementTierDefinition[] = [
-  { threshold: 10, bonusXp: 100 },
-  { threshold: 30, bonusXp: 200 },
-  { threshold: 50, bonusXp: 300 },
-  { threshold: 100, bonusXp: 500 },
-  { threshold: 200, bonusXp: 800 },
-  { threshold: 300, bonusXp: 1200 },
-  { threshold: 500, bonusXp: 2000 },
-  { threshold: 1000, bonusXp: 5000 },
-] as const;
 
 /**
  * Cumulative XP required to reach level L: `50 * L * (L - 1)`.
@@ -120,29 +108,6 @@ export function computeLevelXpPercent(
   }
   const rawPercent = ((xpTotal - base) / (next - base)) * 100;
   return Math.max(0, Math.min(100, rawPercent));
-}
-
-/**
- * Evaluates the 8 cumulative-clear achievement tiers against the user's cleared spot count.
- */
-export function computeAchievementTiers(clearedSpots: number): AchievementTierState[] {
-  const safeCleared = Number.isFinite(clearedSpots) ? Math.max(0, Math.floor(clearedSpots)) : 0;
-  let assignedNext = false;
-
-  return ACHIEVEMENT_TIERS.map((tier) => {
-    const reached = safeCleared >= tier.threshold;
-    const isNextTarget = !reached && !assignedNext;
-    if (isNextTarget) {
-      assignedNext = true;
-    }
-    return {
-      threshold: tier.threshold,
-      bonusXp: tier.bonusXp,
-      reached,
-      remaining: Math.max(0, tier.threshold - safeCleared),
-      isNextTarget,
-    };
-  });
 }
 
 export interface DisplayNameValidationResult {
@@ -334,6 +299,66 @@ export async function fetchMypagePrefectureDetail(
   }
 
   return response;
+}
+
+/**
+ * Fetches the signed-in user's server-aggregated cumulative-clear achievements via
+ * `GET /api/achievements.php`.
+ *
+ * Security rule: relies exclusively on the authenticated `PHPSESSID` session cookie;
+ * tier definitions and achievement states come solely from the server.
+ */
+export async function fetchAchievements(signal?: AbortSignal): Promise<AchievementsData> {
+  const response = await apiFetch<AchievementsApiResponse>(ACHIEVEMENTS_API_PATH, {
+    method: 'GET',
+    signal,
+  });
+
+  if (!response || response.status !== 'ok' || !Array.isArray(response.tiers)) {
+    const serverMsg =
+      response && response.status === 'error' && typeof response.message === 'string'
+        ? response.message
+        : undefined;
+    throw new Error(serverMsg || tStatic('mypage.progressLoadError'));
+  }
+
+  const rawCleared = Number(response.cleared_spots);
+  const clearedSpots = Number.isFinite(rawCleared) ? Math.max(0, Math.floor(rawCleared)) : 0;
+
+  const tiers: AchievementTierItem[] = response.tiers.map((tier) => ({
+    threshold: Number.isFinite(Number(tier.threshold))
+      ? Math.max(0, Math.floor(Number(tier.threshold)))
+      : 0,
+    bonus_xp: Number.isFinite(Number(tier.bonus_xp))
+      ? Math.max(0, Math.floor(Number(tier.bonus_xp)))
+      : 0,
+    achieved: Boolean(tier.achieved),
+    achieved_at:
+      typeof tier.achieved_at === 'string' && tier.achieved_at.length > 0
+        ? tier.achieved_at
+        : null,
+  }));
+
+  const nextTier: AchievementNextTier | null =
+    response.next_tier && typeof response.next_tier === 'object'
+      ? {
+          threshold: Number.isFinite(Number(response.next_tier.threshold))
+            ? Math.max(0, Math.floor(Number(response.next_tier.threshold)))
+            : 0,
+          bonus_xp: Number.isFinite(Number(response.next_tier.bonus_xp))
+            ? Math.max(0, Math.floor(Number(response.next_tier.bonus_xp)))
+            : 0,
+          remaining: Number.isFinite(Number(response.next_tier.remaining))
+            ? Math.max(0, Math.floor(Number(response.next_tier.remaining)))
+            : 0,
+        }
+      : null;
+
+  return {
+    clearedSpots,
+    tiers,
+    nextTier,
+  };
 }
 
 /**
