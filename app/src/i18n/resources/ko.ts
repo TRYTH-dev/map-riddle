@@ -409,6 +409,7 @@ export const ko: TranslationDict = {
   'avatar.unlockLevel': 'Lv{{level}}에서 해금',
   'avatar.unlockBadgeCount': '배지 {{count}}개로 해금',
   'avatar.unlockGacha': '가챠에서 획득',
+  'avatar.unlockSeason': '{{month}}월 한정',
 
   'items.sectionTitle': '아이템',
   'items.ownedTitle': '보유 아이템',

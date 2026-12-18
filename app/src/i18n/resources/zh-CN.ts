@@ -408,6 +408,7 @@ export const zhCN: TranslationDict = {
   'avatar.unlockLevel': 'Lv{{level}}解锁',
   'avatar.unlockBadgeCount': '收集{{count}}枚徽章解锁',
   'avatar.unlockGacha': '通过抽卡获得',
+  'avatar.unlockSeason': '{{month}}月限定',
 
   'items.sectionTitle': '道具',
   'items.ownedTitle': '持有道具',
