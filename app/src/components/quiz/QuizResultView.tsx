@@ -139,6 +139,7 @@ export function QuizResultView({
     typeof submitData?.xp_gained === 'number' && Number.isFinite(submitData.xp_gained)
       ? submitData.xp_gained
       : null;
+  const firstClearBonus = submitData?.rewards?.first_clear_bonus_coins ?? 0;
   const rewardCoins =
     typeof submitData?.rewards?.coins === 'number' && Number.isFinite(submitData.rewards.coins)
       ? submitData.rewards.coins
@@ -215,6 +216,12 @@ export function QuizResultView({
               </View>
             ) : null}
           </View>
+
+          {firstClearBonus > 0 ? (
+            <Text style={[styles.rewardNote, { color: colors.textSecondary }]}>
+              {t('quiz.firstClearBonus', { coins: firstClearBonus })}
+            </Text>
+          ) : null}
 
           {xpGained === 0 && correctCount > 0 ? (
             <Text style={[styles.rewardNote, { color: colors.textSecondary }]}>

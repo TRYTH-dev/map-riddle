@@ -292,6 +292,7 @@ export const ko: TranslationDict = {
   'quiz.submitError': '결과를 저장하지 못했습니다.',
   'quiz.retrySubmit': '다시 제출하기',
   'quiz.scoreSummary': '총 {{total}}문제 중 {{correct}}문제 정답!',
+  'quiz.firstClearBonus': '이 장소의 첫 클리어 달성! 보상에 보너스 {{coins}}코인이 포함되어 있어요.',
   'quiz.rewardCoins': '+{{coins}} 코인',
   'quiz.rewardFirstTimeNote': '※XP 및 클리어 보상은 최초 달성 시에만 지급됩니다',
   'quiz.rewardItemsPrefix': '획득 아이템: {{items}}',
