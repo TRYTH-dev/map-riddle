@@ -31,8 +31,8 @@ try {
     if ($bboxRaw !== '') {
         $parts = array_map('trim', explode(',', $bboxRaw));
         if (count($parts) === 4 && is_numeric($parts[0]) && is_numeric($parts[1]) && is_numeric($parts[2]) && is_numeric($parts[3])) {
-            $conditions[] = 'longitude BETWEEN :west AND :east';
-            $conditions[] = 'latitude BETWEEN :south AND :north';
+            $conditions[] = 's.longitude BETWEEN :west AND :east';
+            $conditions[] = 's.latitude BETWEEN :south AND :north';
             $params[':west'] = (float)$parts[0];
             $params[':south'] = (float)$parts[1];
             $params[':east'] = (float)$parts[2];
@@ -41,14 +41,23 @@ try {
     }
 
     $hasGeo = spotMasterHasGeoColumns($pdo);
-    $geoSelect = $hasGeo ? ', prefecture, city' : '';
+    $hasWiki = spotMasterHasWikiEnrichmentsTable($pdo);
+    $geoSelect = $hasGeo ? ', s.prefecture, s.city' : '';
+    $wikiSelect = $hasWiki
+        ? ', swe.status AS wiki_status, swe.wiki_title, swe.wiki_extract, swe.wiki_url, swe.wiki_thumbnail_url, swe.fetched_at AS wiki_fetched_at'
+        : '';
+    $wikiJoin = $hasWiki
+        ? " LEFT JOIN spot_wiki_enrichments swe ON swe.spot_id = s.id AND swe.status = 'fetched'"
+        : '';
     $whereSql = count($conditions) > 0 ? ' WHERE ' . implode(' AND ', $conditions) : '';
 
-    $sql = 'SELECT id, name, description, category, latitude, longitude, checkin_radius_m, badge_name, badge_image_url'
+    $sql = 'SELECT s.id, s.name, s.description, s.category, s.latitude, s.longitude, s.checkin_radius_m, s.badge_name, s.badge_image_url'
         . $geoSelect
-        . ' FROM spots'
+        . $wikiSelect
+        . ' FROM spots s'
+        . $wikiJoin
         . $whereSql
-        . ' ORDER BY id ASC';
+        . ' ORDER BY s.id ASC';
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $rows = $stmt->fetchAll();
@@ -89,21 +98,28 @@ try {
             ? round(haversineMeters((float)$userLat, (float)$userLng, $lat, $lng), 1)
             : null;
 
+        $wikiFields = spotMasterExtractWikiFields($row, $hasWiki);
+
         $spots[] = [
-            'spot_id'          => $spotId,
-            'name'             => $merged['name'],
-            'description'      => $merged['description'],
-            'category'         => $merged['category'],
-            'latitude'         => $lat,
-            'longitude'        => $lng,
-            'allowed_radius_m' => $merged['checkin_radius_m'],
-            'distance_m'       => $distanceM,
-            'is_acquired'      => isset($acquiredSpotIds[$spotId]),
-            'badge_name'       => $merged['badge_name'],
-            'badge_image_path' => $merged['badge_image_path'],
-            'prefecture'       => $merged['prefecture'],
-            'city'             => $merged['city'],
-            'tags'             => $merged['tags'],
+            'spot_id'            => $spotId,
+            'name'               => $merged['name'],
+            'description'        => $merged['description'],
+            'category'           => $merged['category'],
+            'latitude'           => $lat,
+            'longitude'          => $lng,
+            'allowed_radius_m'   => $merged['checkin_radius_m'],
+            'distance_m'         => $distanceM,
+            'is_acquired'        => isset($acquiredSpotIds[$spotId]),
+            'badge_name'         => $merged['badge_name'],
+            'badge_image_path'   => $merged['badge_image_path'],
+            'prefecture'         => $merged['prefecture'],
+            'city'               => $merged['city'],
+            'tags'               => $merged['tags'],
+            'wiki_title'         => $wikiFields['wiki_title'],
+            'wiki_extract'       => $wikiFields['wiki_extract'],
+            'wiki_url'           => $wikiFields['wiki_url'],
+            'wiki_thumbnail_url' => $wikiFields['wiki_thumbnail_url'],
+            'wiki_fetched_at'    => $wikiFields['wiki_fetched_at'],
         ];
     }
 

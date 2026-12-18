@@ -2,6 +2,8 @@ import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
+  Alert,
+  Linking,
   Modal,
   Pressable,
   ScrollView,
@@ -13,6 +15,7 @@ import {
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 
 import { useI18n } from '@/i18n';
+import { isValidWikipediaArticleUrl } from '@/lib/facilities-api';
 import type { FacilityItem } from '@/types/facilities';
 
 export interface FacilityDetailModalProps {
@@ -68,13 +71,29 @@ export function FacilityDetailModal({
     return null;
   }
 
-  const displayExtract = facility.enrichment?.extract || facility.extract;
+  const enrichedExtract = facility.enrichment?.extract?.trim() || null;
+  const displayExtract = enrichedExtract || facility.extract;
+  const isWikiSourced = Boolean(enrichedExtract);
+  const wikiTitle = facility.enrichment?.title?.trim() || null;
+  const rawWikiUrl = facility.enrichment?.url?.trim() || null;
+  const wikiUrl = rawWikiUrl && isValidWikipediaArticleUrl(rawWikiUrl) ? rawWikiUrl : null;
+  const showWikiAttribution = isWikiSourced && Boolean(wikiTitle) && Boolean(wikiUrl);
+
   const hasEarnedDate =
     facility.isAcquired &&
     facility.earnedDate !== null &&
     facility.earnedDate.length > 0 &&
     facility.earnedDate !== '獲得済み';
   const hasCoords = facility.lat !== null && facility.lng !== null;
+
+  const handleOpenWikiUrl = async (url: string) => {
+    if (!isValidWikipediaArticleUrl(url)) return;
+    try {
+      await Linking.openURL(url);
+    } catch {
+      Alert.alert(t('common.error'), t('common.openLinkFailed', { label: 'Wikipedia' }));
+    }
+  };
 
   const handlePressOpenMap = () => {
     const target = facility;
@@ -346,6 +365,28 @@ export function FacilityDetailModal({
                 {displayExtract}
               </Text>
 
+              {showWikiAttribution && wikiTitle && wikiUrl ? (
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={t('facilities.wikiSourceAttribution', { title: wikiTitle })}
+                  hitSlop={6}
+                  onPress={(event) => {
+                    event.stopPropagation();
+                    void handleOpenWikiUrl(wikiUrl);
+                  }}
+                  style={({ pressed }) => [styles.wikiAttributionBtn, pressed && styles.pressed]}
+                >
+                  <Text
+                    style={[
+                      styles.wikiAttributionText,
+                      { color: isDark ? '#94A3B8' : '#64748B' },
+                    ]}
+                  >
+                    {t('facilities.wikiSourceAttribution', { title: wikiTitle })}
+                  </Text>
+                </Pressable>
+              ) : null}
+
               {facility.tagList.length > 0 ? (
                 <View style={styles.tagsRow}>
                   {facility.tagList.map((tag, idx) => (
@@ -549,6 +590,15 @@ const styles = StyleSheet.create({
   summaryBody: {
     fontSize: 13,
     lineHeight: 20,
+  },
+  wikiAttributionBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 2,
+  },
+  wikiAttributionText: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    textDecorationLine: 'underline',
   },
   tagsRow: {
     flexDirection: 'row',

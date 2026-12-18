@@ -381,6 +381,7 @@ export const ja = {
   'facilities.modalMapPreviewA11y': '{{name}}の周辺プレビュー地図',
   'facilities.defaultExtractWithArea': '{{area}}の観光スポット。',
   'facilities.defaultExtractGeneric': '観光スポットです。',
+  'facilities.wikiSourceAttribution': '出典: Wikipedia「{{title}}」',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': 'アバターメニュー',

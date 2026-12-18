@@ -373,6 +373,7 @@ export const zhCN: TranslationDict = {
   'facilities.modalMapPreviewA11y': '{{name}}周边预览地图',
   'facilities.defaultExtractWithArea': '{{area}}的观光景点。',
   'facilities.defaultExtractGeneric': '观光景点。',
+  'facilities.wikiSourceAttribution': '来源：维基百科「{{title}}」',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': '头像菜单',
