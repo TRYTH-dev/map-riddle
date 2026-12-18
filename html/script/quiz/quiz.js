@@ -706,6 +706,13 @@ document.getElementById("next-btn").onclick = async () => {
 
     renderServerQuizResults(serverResults);
 
+    const bonus = saveResult.data?.rewards?.first_clear_bonus_coins;
+    const bonusEl = document.getElementById("first-clear-bonus");
+    if (bonusEl && Number.isInteger(bonus) && bonus > 0) {
+      bonusEl.textContent = `🏆 ${localizeQuizSpotName("一番乗りボーナス")} +${bonus} ${localizeQuizSpotName("コイン")}`;
+      bonusEl.hidden = false;
+    }
+
     const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
 
     if (serverCleared) {

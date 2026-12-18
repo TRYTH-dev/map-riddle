@@ -295,6 +295,7 @@ export const en: TranslationDict = {
   'quiz.submitError': 'Could not save your results.',
   'quiz.retrySubmit': 'Submit again',
   'quiz.scoreSummary': 'You got {{correct}} out of {{total}} right!',
+  'quiz.firstClearBonus': 'First to clear this spot! Your total includes {{coins}} bonus coins.',
   'quiz.rewardCoins': '+{{coins}} coins',
   'quiz.rewardFirstTimeNote': '* XP and clear rewards are granted only on first completion',
   'quiz.rewardItemsPrefix': 'Items earned: {{items}}',

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+const FIRST_CLEAR_BONUS_COINS = 10;
+
 session_start();
 header('Content-Type: application/json; charset=utf-8');
 
@@ -267,6 +269,7 @@ try {
 
     $xpGained = 0;
     $rewardCoins = 0;
+    $firstClearBonus = 0;
     $rewardItemsMap = [];
     $newlyUnlocked = [];
 
@@ -295,6 +298,15 @@ try {
 
             progressGrantCoins($pdo, $userId, 10, 'spot_clear', $spotId);
             $rewardCoins += 10;
+
+            // 同時クリアでも主キーを取得した1件だけに付与。退会後も再配布しない。
+            $claim = $pdo->prepare('INSERT IGNORE INTO spot_first_clears (spot_id) VALUES (?)');
+            $claim->execute([$spotId]);
+            if ($claim->rowCount() === 1) {
+                $firstClearBonus = FIRST_CLEAR_BONUS_COINS;
+                progressGrantCoins($pdo, $userId, $firstClearBonus, 'spot_first_clear', $spotId);
+                $rewardCoins += $firstClearBonus;
+            }
         }
     }
 
@@ -354,6 +366,7 @@ try {
         'level_up'       => $levelUp,
         'rewards'        => [
             'coins'   => $rewardCoins,
+            'first_clear_bonus_coins' => $firstClearBonus,
             'items'   => $rewardItems,
             'avatars' => $newlyUnlocked,
         ],

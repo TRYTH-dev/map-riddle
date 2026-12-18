@@ -291,6 +291,7 @@ export const zhCN: TranslationDict = {
   'quiz.submitError': '无法保存答题结果。',
   'quiz.retrySubmit': '重新提交',
   'quiz.scoreSummary': '共{{total}}题，答对{{correct}}题！',
+  'quiz.firstClearBonus': '你是首位通关此景点的玩家！奖励中包含 {{coins}} 枚首通金币。',
   'quiz.rewardCoins': '+{{coins}} 金币',
   'quiz.rewardFirstTimeNote': '※经验值与通关奖励仅在首次达成时发放',
   'quiz.rewardItemsPrefix': '获得道具：{{items}}',

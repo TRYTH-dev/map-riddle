@@ -96,6 +96,8 @@ export interface SaveQuizRewardItem {
 
 export interface SaveQuizRewards {
   coins: number;
+  /** Included in coins. */
+  first_clear_bonus_coins?: number;
   items: SaveQuizRewardItem[];
   avatars: string[];
 }

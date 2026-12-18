@@ -299,6 +299,7 @@ export const ja = {
   'quiz.submitError': '結果を保存できませんでした。',
   'quiz.retrySubmit': 'もう一度送信する',
   'quiz.scoreSummary': '{{total}} 問中 {{correct}} 問正解！',
+  'quiz.firstClearBonus': 'このスポットで一番乗り！ 獲得コインのうち{{coins}}枚は一番乗りボーナスです。',
   'quiz.rewardCoins': '+{{coins}} コイン',
   'quiz.rewardFirstTimeNote': '※XP・クリア報酬は初回達成時のみ付与されます',
   'quiz.rewardItemsPrefix': '獲得アイテム：{{items}}',
