@@ -26,6 +26,7 @@ import {
   type GachaVideoOutcome,
   type GachaVideoOutcomeStatus,
 } from '@/lib/items-gacha-api';
+import { restoreEffectAudioMode } from '@/lib/sound';
 import type { GachaDrawResult } from '@/types/items-gacha';
 
 const FULLSCREEN_DISABLED_OPTIONS: NonNullable<VideoViewProps['fullscreenOptions']> = {
@@ -37,7 +38,10 @@ const GACHA_VIDEO_PLAYER_BUILDER_OPTIONS: PlayerBuilderOptions = {
 
 function setupGachaVideoPlayer(player: VideoPlayer): void {
   player.loop = false;
-  player.muted = false;
+  // Owner decision 2026-12-18: expo-video cannot honor the iOS silent switch
+  // (it forces the audio session to `.playback`), so the video is always muted
+  // and the #344 effect sounds carry the audio.
+  player.muted = true;
   player.audioMixingMode = 'auto';
   player.allowsExternalPlayback = false;
   player.staysActiveInBackground = false;
@@ -76,6 +80,7 @@ export function useGachaVideoPresenter(): GachaVideoPresenterController {
   const playIdRef = useRef(0);
 
   const handleFinish = useCallback((outcome: GachaVideoOutcome) => {
+    restoreEffectAudioMode();
     const resolve = resolverRef.current;
     resolverRef.current = null;
     setPresentation(null);
@@ -93,7 +98,7 @@ export function useGachaVideoPresenter(): GachaVideoPresenterController {
     if (resolverRef.current) {
       const previousResolve = resolverRef.current;
       resolverRef.current = null;
-      previousResolve({ status: 'skipped', muted: false });
+      previousResolve({ status: 'skipped', muted: true });
     }
 
     playIdRef.current += 1;
@@ -110,7 +115,7 @@ export function useGachaVideoPresenter(): GachaVideoPresenterController {
       const resolve = resolverRef.current;
       resolverRef.current = null;
       if (resolve) {
-        resolve({ status: 'skipped', muted: false });
+        resolve({ status: 'skipped', muted: true });
       }
     };
   }, []);

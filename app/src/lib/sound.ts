@@ -182,6 +182,17 @@ function configureEffectAudioMode(): void {
   });
 }
 
+/**
+ * Re-applies the effect-sound audio mode. `expo-video` may leave the shared
+ * iOS audio session in `.playback` after a gacha video; calling this restores
+ * silent-switch-respecting behavior for the effect sounds played right after
+ * the video.
+ */
+export function restoreEffectAudioMode(): void {
+  audioModeConfigured = false;
+  configureEffectAudioMode();
+}
+
 function ensurePlayer(name: InternalSoundName): AudioPlayer | null {
   const existing = playersByName.get(name);
   if (existing) {
