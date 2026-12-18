@@ -562,6 +562,23 @@ export const ko: TranslationDict = {
   'mypage.deleteSuccessTitle': '계정이 삭제되었습니다',
   'mypage.deleteSuccessBody': '이용해 주셔서 감사합니다.',
 
+  'mypage.debugEnterLink': '디버그 모드 들어가기',
+  'mypage.debugPasswordPlaceholder': '비밀번호',
+  'mypage.debugPasswordA11y': '디버그 모드 비밀번호',
+  'mypage.debugEnterSubmit': '입장',
+  'mypage.debugAuthFailed': '인증에 실패했습니다',
+  'mypage.debugToggleFailed': '디버그 모드 전환에 실패했습니다',
+  'mypage.debugModeLabel': '디버그 모드',
+  'mypage.debugLabelUser': '사용자',
+  'mypage.debugLabelLevelXp': '레벨・XP',
+  'mypage.debugLabelCoins': '코인',
+  'mypage.debugLabelBadges': '배지 수',
+  'mypage.debugLabelParts': '파츠',
+  'mypage.debugLabelMockLocation': '모의 위치',
+  'mypage.debugMockLocationUnset': '미설정',
+  'mypage.debugLabelServerTime': '서버 시각',
+  'mypage.debugLabelEnvironment': '환경',
+
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '랭킹을 불러오지 못했습니다',
   'ranking.empty': '아직 랭킹 데이터가 없습니다',

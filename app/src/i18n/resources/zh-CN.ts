@@ -557,6 +557,23 @@ export const zhCN: TranslationDict = {
   'mypage.deleteSuccessTitle': '账号已删除',
   'mypage.deleteSuccessBody': '感谢您的使用。',
 
+  'mypage.debugEnterLink': '进入调试模式',
+  'mypage.debugPasswordPlaceholder': '密码',
+  'mypage.debugPasswordA11y': '调试模式密码',
+  'mypage.debugEnterSubmit': '进入',
+  'mypage.debugAuthFailed': '认证失败',
+  'mypage.debugToggleFailed': '切换调试模式失败',
+  'mypage.debugModeLabel': '调试模式',
+  'mypage.debugLabelUser': '用户',
+  'mypage.debugLabelLevelXp': '等级・XP',
+  'mypage.debugLabelCoins': '金币',
+  'mypage.debugLabelBadges': '徽章数',
+  'mypage.debugLabelParts': '配件',
+  'mypage.debugLabelMockLocation': '模拟位置',
+  'mypage.debugMockLocationUnset': '未设置',
+  'mypage.debugLabelServerTime': '服务器时间',
+  'mypage.debugLabelEnvironment': '环境',
+
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '无法加载排行榜',
   'ranking.empty': '暂无排行榜数据',

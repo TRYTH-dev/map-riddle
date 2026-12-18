@@ -566,6 +566,23 @@ export const en: TranslationDict = {
   'mypage.deleteSuccessTitle': 'Account deleted',
   'mypage.deleteSuccessBody': 'Thank you for using Landmark Collection.',
 
+  'mypage.debugEnterLink': 'Enter Debug Mode',
+  'mypage.debugPasswordPlaceholder': 'Password',
+  'mypage.debugPasswordA11y': 'Debug mode password',
+  'mypage.debugEnterSubmit': 'Enter',
+  'mypage.debugAuthFailed': 'Authentication failed',
+  'mypage.debugToggleFailed': 'Failed to toggle debug mode',
+  'mypage.debugModeLabel': 'Debug Mode',
+  'mypage.debugLabelUser': 'User',
+  'mypage.debugLabelLevelXp': 'Level / XP',
+  'mypage.debugLabelCoins': 'Coins',
+  'mypage.debugLabelBadges': 'Badges',
+  'mypage.debugLabelParts': 'Parts',
+  'mypage.debugLabelMockLocation': 'Mock Location',
+  'mypage.debugMockLocationUnset': 'Not set',
+  'mypage.debugLabelServerTime': 'Server Time',
+  'mypage.debugLabelEnvironment': 'Environment',
+
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'Failed to load ranking',
   'ranking.empty': 'No ranking data yet',

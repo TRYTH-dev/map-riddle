@@ -569,6 +569,23 @@ export const ja = {
   'mypage.deleteSuccessTitle': 'アカウントを削除しました',
   'mypage.deleteSuccessBody': 'ご利用ありがとうございました。',
 
+  'mypage.debugEnterLink': 'デバッグモードに入る',
+  'mypage.debugPasswordPlaceholder': 'パスワード',
+  'mypage.debugPasswordA11y': 'デバッグモードのパスワード',
+  'mypage.debugEnterSubmit': '入室',
+  'mypage.debugAuthFailed': '認証に失敗しました',
+  'mypage.debugToggleFailed': 'デバッグモードの切り替えに失敗しました',
+  'mypage.debugModeLabel': 'デバッグモード',
+  'mypage.debugLabelUser': 'ユーザー',
+  'mypage.debugLabelLevelXp': 'レベル・XP',
+  'mypage.debugLabelCoins': 'コイン',
+  'mypage.debugLabelBadges': 'バッジ数',
+  'mypage.debugLabelParts': 'パーツ',
+  'mypage.debugLabelMockLocation': 'モック位置',
+  'mypage.debugMockLocationUnset': '未設定',
+  'mypage.debugLabelServerTime': 'サーバー時刻',
+  'mypage.debugLabelEnvironment': '環境',
+
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'ランキングを読み込めませんでした',
   'ranking.empty': 'まだランキングデータがありません',
