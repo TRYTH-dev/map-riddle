@@ -175,6 +175,9 @@ function formatAvatarUnlockCondition(part) {
   if (type === "gacha") {
     return "ガチャで入手";
   }
+  if (type === "season") {
+    return `${val}月限定`;
+  }
   return "";
 }
 
