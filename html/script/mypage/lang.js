@@ -63,7 +63,8 @@
       stamp_unlocked: "獲得済み",
       badge_count_label: "獲得バッジ数",
       terms_of_service: "利用規約",
-      privacy_policy: "プライバシーポリシー"
+      privacy_policy: "プライバシーポリシー",
+      ranking_view: "ランキングを見る"
     },
     en: {
       // Common & Navigation
@@ -128,7 +129,8 @@
       stamp_unlocked: "Collected",
       badge_count_label: "Badges Earned",
       terms_of_service: "Terms of Service",
-      privacy_policy: "Privacy Policy"
+      privacy_policy: "Privacy Policy",
+      ranking_view: "View Ranking"
     },
     zh: {
       // 通用与导航
@@ -194,7 +196,8 @@
       stamp_unlocked: "已获得",
       badge_count_label: "已获徽章数",
       terms_of_service: "服务条款",
-      privacy_policy: "隐私政策"
+      privacy_policy: "隐私政策",
+      ranking_view: "查看排行榜"
     }
   };
 
