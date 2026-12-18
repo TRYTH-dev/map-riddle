@@ -88,6 +88,11 @@ export interface SpotApiItem {
   prefecture: string;
   city: string;
   tags: string;
+  wiki_title?: string | null;
+  wiki_extract?: string | null;
+  wiki_url?: string | null;
+  wiki_thumbnail_url?: string | null;
+  wiki_fetched_at?: string | null;
 }
 
 export interface SpotsApiResponse {

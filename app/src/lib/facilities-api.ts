@@ -5,6 +5,7 @@ import { resolveBadgeImageUrl, type UserBadgesResult } from '@/lib/map-api';
 import type {
   FacilityCatalog,
   FacilityCategory,
+  FacilityEnrichmentData,
   FacilityItem,
   MapJumpTarget,
 } from '@/types/facilities';
@@ -49,11 +50,78 @@ export function isExcludedFacilitySpotName(name: string): boolean {
 
 /**
  * Returns true when a DB description is empty or matches the auto-generated
- * template pattern (exact copy of `isTemplateDescription` in `html/kankoupage.html:701-703`).
- * Kept as a hook for Slice 3 Wikipedia background enrichment.
+ * template pattern (exact copy of `isTemplateDescription` in `html/kankoupage.html`).
  */
 export function isTemplateFacilityDescription(desc: string): boolean {
   return !desc || TEMPLATE_DESCRIPTION_RE.test(desc);
+}
+
+/**
+ * Validates that a URL is an HTTPS article URL on `ja.wikipedia.org/wiki/...`.
+ */
+export function isValidWikipediaArticleUrl(rawUrl: string | null | undefined): boolean {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\x00-\x1F\x7F\s]/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return (
+      parsed.protocol === 'https:' &&
+      parsed.hostname === 'ja.wikipedia.org' &&
+      parsed.pathname.startsWith('/wiki/') &&
+      parsed.pathname.length > '/wiki/'.length
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that a thumbnail URL is a well-formed HTTPS URL.
+ */
+export function isValidHttpsUrl(rawUrl: string | null | undefined): boolean {
+  if (typeof rawUrl !== 'string') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed || /[\x00-\x1F\x7F\s]/.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' && parsed.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+function normalizeOptionalString(val: unknown): string | null {
+  if (typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeServerEnrichment(
+  row: SpotApiItem,
+  needsEnrichment: boolean
+): FacilityEnrichmentData | null {
+  if (!needsEnrichment) {
+    return null;
+  }
+
+  const extract = normalizeOptionalString(row.wiki_extract);
+  if (!extract) {
+    return null;
+  }
+
+  const title = normalizeOptionalString(row.wiki_title);
+  const rawUrl = normalizeOptionalString(row.wiki_url);
+  const rawThumb = normalizeOptionalString(row.wiki_thumbnail_url);
+  const fetchedAt = normalizeOptionalString(row.wiki_fetched_at);
+
+  return {
+    extract,
+    thumbnailUrl: isValidHttpsUrl(rawThumb) ? rawThumb : null,
+    title,
+    url: isValidWikipediaArticleUrl(rawUrl) ? rawUrl : null,
+    fetchedAt,
+  };
 }
 
 function toSafeCoord(val: unknown): number | null {
@@ -129,6 +197,8 @@ export function buildFacilityCatalog(
     const shortArea = [prefecture, city].filter(Boolean).join(' ');
     const sqlDescription = String(row.description ?? '').trim();
     const extract = buildImmediateExtract(sqlDescription, shortArea, categoryName);
+    const needsEnrichment = isTemplateFacilityDescription(sqlDescription);
+    const enrichment = normalizeServerEnrichment(row, needsEnrichment);
     const tags = String(row.tags ?? '').trim();
     const tagList = tags ? tags.split(/\s+/).filter(Boolean) : [];
     const badgeImagePath = typeof row.badge_image_path === 'string' ? row.badge_image_path.trim() : '';
@@ -161,12 +231,13 @@ export function buildFacilityCatalog(
       tagList,
       sqlDescription,
       extract,
-      needsEnrichment: isTemplateFacilityDescription(sqlDescription),
+      needsEnrichment,
       badgeName,
       badgeImagePath,
       badgeImageUrl: resolveBadgeImageUrl(id, badgeImagePath),
       isAcquired,
       earnedDate,
+      enrichment,
     });
   });
 

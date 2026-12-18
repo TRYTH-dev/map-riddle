@@ -48,7 +48,7 @@ function chunkItems<T>(items: readonly T[], size: number): T[][] {
  * - Responsive 1-column (< 640px) / 2-column (>= 640px) virtualized card grid
  * - Canonical acquired state reused from slice 1d (`get_user_badges.php` via `STAMPS_QUERY_KEYS.userBadges`)
  * - Facility detail modal with in-app MapLibre preview (`z=16`) and map jump (`/(tabs)` with `spotId`, `lat`, `lng`, `name`, `focus=1`)
- * - Background Wikipedia enrichment (strict verification, max 4 concurrent fetches, silent DB fallback)
+ * - Server-provided verified Wikipedia enrichment (delivered via `GET /api/spots.php`, silent DB fallback)
  * - Loading, error, empty, and non-blocking badge sync warning states
  */
 export function FacilityListView() {
@@ -67,7 +67,6 @@ export function FacilityListView() {
     badgeSyncError,
     refetchAll,
     refetchBadges,
-    prioritizeEnrichment,
   } = useFacilities();
 
   const [activeCategoryId, setActiveCategoryId] = useState<number>(0);
@@ -194,13 +193,6 @@ export function FacilityListView() {
 
   const selectedFacility =
     selectedFacilityId !== null ? (facilitiesById.get(selectedFacilityId) ?? null) : null;
-
-  // Prioritize Wikipedia enrichment when opening the detail modal for a still-pending spot.
-  useEffect(() => {
-    if (selectedFacility && selectedFacility.needsEnrichment && !selectedFacility.enrichment) {
-      prioritizeEnrichment(selectedFacility);
-    }
-  }, [prioritizeEnrichment, selectedFacility]);
 
   // Passed as a React element (not an inline render function) so TextInput preserves focus.
   const listHeader = (

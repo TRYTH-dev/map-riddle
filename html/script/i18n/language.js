@@ -25,7 +25,8 @@
     [/^半径([\d.]+)m以内で挑戦可能$/, '在 $1 米范围内可答题', '반경 $1m 안에서 도전 가능', "Get within $1 m to play"],
     [/^ピンから離れています（現在 ([\d.]+)m \/ 許可 ([\d.]+)m 以内）。$/, '距离景点 $1 米，请进入 $2 米范围内再挑战。', '현재 거리는 $1m입니다. $2m 안으로 이동해 주세요.', "You are $1 m away. Move within $2 m of the pin to play."],
     [/^(\d+)件の施設を表示中$/, '正在显示 $1 个地点', '시설 $1곳 표시 중', "Nearby places shown: $1"],
-    [/^スポット ID: (\d+)$/, '景点编号：$1', '관광지 ID: $1', "Attraction ID: $1"]
+    [/^スポット ID: (\d+)$/, '景点编号：$1', '관광지 ID: $1', "Attraction ID: $1"],
+    [/^出典: Wikipedia「(.+)」$/, '来源：维基百科「$1」', '출처: 위키백과 「$1」', 'Source: Wikipedia "$1"']
   ];
   function text(source) {
     if (language === "ja") return source;

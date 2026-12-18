@@ -374,6 +374,7 @@ export const ko: TranslationDict = {
   'facilities.modalMapPreviewA11y': '{{name}} 주변 미리보기 지도',
   'facilities.defaultExtractWithArea': '{{area}}의 관광 명소입니다.',
   'facilities.defaultExtractGeneric': '관광 명소입니다.',
+  'facilities.wikiSourceAttribution': '출처: 위키백과 「{{title}}」',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': '아바타 메뉴',

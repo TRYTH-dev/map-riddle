@@ -377,6 +377,7 @@ export const en: TranslationDict = {
   'facilities.modalMapPreviewA11y': 'Area preview map for {{name}}',
   'facilities.defaultExtractWithArea': 'Sightseeing spot in {{area}}.',
   'facilities.defaultExtractGeneric': 'Sightseeing spot.',
+  'facilities.wikiSourceAttribution': 'Source: Wikipedia "{{title}}"',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': 'Avatar menu',
