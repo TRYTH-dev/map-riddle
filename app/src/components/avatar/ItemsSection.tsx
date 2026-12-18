@@ -17,6 +17,7 @@ import {
   formatCoinAmount,
   getMatchedActiveItemEffects,
 } from '@/lib/items-gacha-api';
+import { playSound } from '@/lib/sound';
 import type { ItemListEntry, ItemsListData } from '@/types/items-gacha';
 
 interface ItemFeedbackState {
@@ -107,6 +108,11 @@ export function ItemsSection({
     [isDark]
   );
 
+  const showItemFeedback = useCallback((message: string, isError: boolean) => {
+    playSound(isError ? 'error' : 'success');
+    setFeedback({ message, isError });
+  }, []);
+
   const handleConfirmUseXpBoost = useCallback(() => {
     if (isBusy) return;
 
@@ -123,29 +129,20 @@ export function ItemsSection({
               try {
                 const outcome = await useXpBoostMutation.mutateAsync();
                 if (!outcome.ok) {
-                  setFeedback({
-                    message: outcome.message || t('items.useFailed'),
-                    isError: true,
-                  });
+                  showItemFeedback(outcome.message || t('items.useFailed'), true);
                   return;
                 }
                 setNowMs(Date.now());
-                setFeedback({
-                  message: t('items.xpBoostSuccess'),
-                  isError: false,
-                });
+                showItemFeedback(t('items.xpBoostSuccess'), false);
               } catch {
-                setFeedback({
-                  message: t('items.useNetworkError'),
-                  isError: true,
-                });
+                showItemFeedback(t('items.useNetworkError'), true);
               }
             })();
           },
         },
       ]
     );
-  }, [isBusy, t, useXpBoostMutation]);
+  }, [isBusy, showItemFeedback, t, useXpBoostMutation]);
 
   const handleExchangeItem = useCallback(
     async (item: ItemListEntry) => {
@@ -157,26 +154,17 @@ export function ItemsSection({
       try {
         const outcome = await exchangeMutation.mutateAsync(item.code);
         if (!outcome.ok) {
-          setFeedback({
-            message: outcome.message || t('items.exchangeFailed'),
-            isError: true,
-          });
+          showItemFeedback(outcome.message || t('items.exchangeFailed'), true);
           return;
         }
-        setFeedback({
-          message: t('items.exchangeSuccess', { name: targetName }),
-          isError: false,
-        });
+        showItemFeedback(t('items.exchangeSuccess', { name: targetName }), false);
       } catch {
-        setFeedback({
-          message: t('items.exchangeNetworkError'),
-          isError: true,
-        });
+        showItemFeedback(t('items.exchangeNetworkError'), true);
       } finally {
         setExchangingCode(null);
       }
     },
-    [exchangeMutation, isBusy, t]
+    [exchangeMutation, isBusy, showItemFeedback, t]
   );
 
   if (isLoading && !data) {

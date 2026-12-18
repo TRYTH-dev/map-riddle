@@ -31,6 +31,7 @@ import {
   hasPendingAvatarChanges,
   isSlotModified,
 } from '@/lib/avatar-api';
+import { playSound } from '@/lib/sound';
 import type {
   AvatarEquippedMap,
   AvatarPageSubTab,
@@ -207,6 +208,11 @@ export default function AvatarScreen() {
     [gridEntries, gridColumns]
   );
 
+  const showAvatarFeedback = useCallback((message: string, isError: boolean) => {
+    playSound(isError ? 'error' : 'success');
+    setFeedback({ message, isError });
+  }, []);
+
   const handleSelectSlotTab = useCallback(
     (slotKey: AvatarSlotKey) => {
       if (isSaving || slotKey === activeSlot) return;
@@ -215,23 +221,31 @@ export default function AvatarScreen() {
     [activeSlot, isSaving]
   );
 
+  const handlePressLockedPart = useCallback(() => {
+    playSound('error');
+  }, []);
+
   const handleSelectNone = useCallback(() => {
     if (isSaving || !activeSlotDef.nullable) return;
+    if (previewRef.current[activeSlotDef.key] == null) return;
     setPreviewEquipped((prev) => ({
       ...prev,
       [activeSlotDef.key]: null,
     }));
     setFeedback(null);
+    playSound('avatarRemove');
   }, [activeSlotDef, isSaving]);
 
   const handleSelectPart = useCallback(
     (part: AvatarPartItem) => {
       if (isSaving || !part.unlocked) return;
+      if (previewRef.current[activeSlotDef.key] === part.code) return;
       setPreviewEquipped((prev) => ({
         ...prev,
         [activeSlotDef.key]: part.code,
       }));
       setFeedback(null);
+      playSound('avatarSelect');
     },
     [activeSlotDef.key, isSaving]
   );
@@ -249,25 +263,22 @@ export default function AvatarScreen() {
       setAppliedEquipped(result.appliedEquipped);
 
       if (result.failedCount > 0) {
-        setFeedback({
-          message: result.firstErrorMessage || t('avatar.savePartialError'),
-          isError: true,
-        });
+        showAvatarFeedback(
+          result.firstErrorMessage || t('avatar.savePartialError'),
+          true
+        );
       } else {
         setPreviewEquipped({ ...result.appliedEquipped });
-        setFeedback({
-          message: t('avatar.saveSuccess'),
-          isError: false,
-        });
+        showAvatarFeedback(t('avatar.saveSuccess'), false);
       }
     } catch (err) {
       const message =
         err instanceof Error && err.message
           ? err.message
           : t('avatar.saveNetworkError');
-      setFeedback({ message, isError: true });
+      showAvatarFeedback(message, true);
     }
-  }, [appliedEquipped, isSaving, pendingChanges, previewEquipped, saveMutation, t]);
+  }, [appliedEquipped, isSaving, pendingChanges, previewEquipped, saveMutation, showAvatarFeedback, t]);
 
   const handlePullRefresh = useCallback(async () => {
     setIsManualRefreshing(true);
@@ -625,6 +636,7 @@ export default function AvatarScreen() {
                             }
                             disabled={isSaving}
                             onPress={() => handleSelectPart(part)}
+                            onLockedPress={handlePressLockedPart}
                           />
                         );
                       })}

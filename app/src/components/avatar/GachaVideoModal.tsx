@@ -23,6 +23,8 @@ import {
   GACHA_VIDEO_TIMEOUT_MS,
   resolveGachaVideoUrl,
   type GachaPreResultPresenter,
+  type GachaVideoOutcome,
+  type GachaVideoOutcomeStatus,
 } from '@/lib/items-gacha-api';
 import type { GachaDrawResult } from '@/types/items-gacha';
 
@@ -50,7 +52,7 @@ export interface GachaVideoPresentation {
 
 export interface GachaVideoModalProps {
   presentation: GachaVideoPresentation | null;
-  onFinish: () => void;
+  onFinish: (outcome: GachaVideoOutcome) => void;
 }
 
 export interface GachaVideoPresenterController {
@@ -70,34 +72,34 @@ export interface GachaVideoPresenterController {
  */
 export function useGachaVideoPresenter(): GachaVideoPresenterController {
   const [presentation, setPresentation] = useState<GachaVideoPresentation | null>(null);
-  const resolverRef = useRef<(() => void) | null>(null);
+  const resolverRef = useRef<((outcome: GachaVideoOutcome) => void) | null>(null);
   const playIdRef = useRef(0);
 
-  const handleFinish = useCallback(() => {
+  const handleFinish = useCallback((outcome: GachaVideoOutcome) => {
     const resolve = resolverRef.current;
     resolverRef.current = null;
     setPresentation(null);
     if (resolve) {
-      resolve();
+      resolve(outcome);
     }
   }, []);
 
   const presenter = useCallback<GachaPreResultPresenter>((result) => {
     const videoUrl = resolveGachaVideoUrl(result.code);
     if (!videoUrl) {
-      return Promise.resolve();
+      return Promise.resolve({ status: 'none', muted: false });
     }
 
     if (resolverRef.current) {
       const previousResolve = resolverRef.current;
       resolverRef.current = null;
-      previousResolve();
+      previousResolve({ status: 'skipped', muted: false });
     }
 
     playIdRef.current += 1;
     const playId = playIdRef.current;
 
-    return new Promise<void>((resolve) => {
+    return new Promise<GachaVideoOutcome>((resolve) => {
       resolverRef.current = resolve;
       setPresentation({ result, videoUrl, playId });
     });
@@ -108,7 +110,7 @@ export function useGachaVideoPresenter(): GachaVideoPresenterController {
       const resolve = resolverRef.current;
       resolverRef.current = null;
       if (resolve) {
-        resolve();
+        resolve({ status: 'skipped', muted: false });
       }
     };
   }, []);
@@ -124,7 +126,7 @@ export function useGachaVideoPresenter(): GachaVideoPresenterController {
 
 interface GachaVideoPlayerContentProps {
   presentation: GachaVideoPresentation;
-  onFinish: () => void;
+  onFinish: (outcome: GachaVideoOutcome) => void;
 }
 
 function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerContentProps) {
@@ -141,14 +143,6 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
     onFinishRef.current = onFinish;
   }, [onFinish]);
 
-  const finishOnce = useCallback(() => {
-    if (finishedRef.current) {
-      return;
-    }
-    finishedRef.current = true;
-    onFinishRef.current();
-  }, []);
-
   const videoSource = useMemo(
     () => ({
       uri: presentation.videoUrl,
@@ -164,6 +158,27 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
     GACHA_VIDEO_PLAYER_BUILDER_OPTIONS
   );
 
+  const finishOnce = useCallback(
+    (status: GachaVideoOutcomeStatus) => {
+      if (finishedRef.current) {
+        return;
+      }
+      finishedRef.current = true;
+      let wasMuted = false;
+      try {
+        wasMuted = Boolean(player.muted);
+      } catch {
+        // Ignore if native player is already released.
+      }
+      onFinishRef.current({ status, muted: wasMuted });
+    },
+    [player]
+  );
+
+  const handleSkip = useCallback(() => {
+    finishOnce('skipped');
+  }, [finishOnce]);
+
   useEffect(() => {
     if (finishedRef.current) {
       return;
@@ -175,7 +190,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
         presentation.result.code,
         presentation.videoUrl
       );
-      finishOnce();
+      finishOnce('error');
       return;
     }
 
@@ -185,11 +200,11 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
         presentation.result.code,
         presentation.videoUrl
       );
-      finishOnce();
+      finishOnce('timeout');
     }, GACHA_VIDEO_TIMEOUT_MS);
 
     const playToEndSub = player.addListener('playToEnd', () => {
-      finishOnce();
+      finishOnce('ended');
     });
 
     const statusSub = player.addListener('statusChange', ({ status, error }) => {
@@ -200,7 +215,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
           presentation.videoUrl,
           error?.message ?? 'unknown error'
         );
-        finishOnce();
+        finishOnce('error');
         return;
       }
 
@@ -214,7 +229,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
             presentation.videoUrl,
             err
           );
-          finishOnce();
+          finishOnce('error');
         }
       }
     });
@@ -234,7 +249,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
         presentation.videoUrl,
         err
       );
-      finishOnce();
+      finishOnce('error');
     }
 
     return () => {
@@ -280,7 +295,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
       transparent
       animationType="none"
       statusBarTranslucent
-      onRequestClose={finishOnce}
+      onRequestClose={handleSkip}
     >
       <View style={styles.root}>
         <Animated.View
@@ -290,7 +305,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('gacha.videoSkipBackdropA11y')}
-            onPress={finishOnce}
+            onPress={handleSkip}
             style={StyleSheet.absoluteFill}
           />
         </Animated.View>
@@ -341,7 +356,7 @@ function GachaVideoPlayerContent({ presentation, onFinish }: GachaVideoPlayerCon
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t('gacha.videoSkipBtn')}
-              onPress={finishOnce}
+              onPress={handleSkip}
               style={({ pressed }) => [
                 styles.skipButton,
                 {

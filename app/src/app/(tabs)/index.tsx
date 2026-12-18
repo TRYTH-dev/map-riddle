@@ -20,6 +20,7 @@ import { RoutePanel } from '@/components/map/RoutePanel';
 import { SpotCard } from '@/components/map/SpotCard';
 import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
 import {
+  DEFAULT_CHECKIN_RADIUS_M,
   DEFAULT_MAP_CENTER,
   INITIAL_USER_ZOOM,
   MAP_3D_STYLE_LOAD_TIMEOUT_MS,
@@ -34,7 +35,9 @@ import { useUserLocation } from '@/hooks/use-user-location';
 import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
 import { useI18n } from '@/i18n';
 import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
+import { calculateDistanceMeters } from '@/lib/geo';
 import { queryClient } from '@/lib/query-client';
+import { playSound } from '@/lib/sound';
 import type { MapJumpTarget } from '@/types/facilities';
 import type {
   Coordinates,
@@ -103,6 +106,8 @@ export default function MapScreen() {
   }));
 
   const hasFocusedOnceRef = useRef<boolean>(false);
+  const isScreenFocusedRef = useRef<boolean>(true);
+  const challengeableSpotIdsInRangeRef = useRef<Set<number>>(new Set());
   const lastHandledJumpKeyRef = useRef<string | null>(null);
   const isTogglingModeRef = useRef<boolean>(false);
   const map2DRef = useRef<MapViewHandle | null>(null);
@@ -306,14 +311,54 @@ export default function MapScreen() {
   // the app (matches Web map.js `pageshow` / `visibilitychange` listeners, lines 3160-3182).
   useFocusEffect(
     useCallback(() => {
+      isScreenFocusedRef.current = true;
       if (!hasFocusedOnceRef.current) {
         hasFocusedOnceRef.current = true;
-        return;
+      } else {
+        void refetchAll();
+        void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
       }
-      void refetchAll();
-      void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
+      return () => {
+        isScreenFocusedRef.current = false;
+      };
     }, [refetchAll])
   );
+
+  // Play `inRange` only at the moment a spot newly enters the challengeable radius
+  // (matches Web map.js `updateChallengeableSpotDock` / `challengeableSpotIdsInRange`, PR #344).
+  useEffect(() => {
+    if (!userLocation || spots.length === 0) {
+      return;
+    }
+
+    const nextInRangeSpotIds = new Set<number>();
+    for (const spot of spots) {
+      const distance = calculateDistanceMeters(
+        userLocation.lat,
+        userLocation.lng,
+        spot.latitude,
+        spot.longitude
+      );
+      const allowedRadius = spot.allowedRadiusM || DEFAULT_CHECKIN_RADIUS_M;
+      if (distance <= allowedRadius) {
+        nextInRangeSpotIds.add(spot.spotId);
+      }
+    }
+
+    const prevInRangeSpotIds = challengeableSpotIdsInRangeRef.current;
+    let enteredChallengeableRange = false;
+    for (const spotId of nextInRangeSpotIds) {
+      if (!prevInRangeSpotIds.has(spotId)) {
+        enteredChallengeableRange = true;
+        break;
+      }
+    }
+
+    challengeableSpotIdsInRangeRef.current = nextInRangeSpotIds;
+    if (enteredChallengeableRange && isScreenFocusedRef.current) {
+      playSound('inRange');
+    }
+  }, [spots, userLocation]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {

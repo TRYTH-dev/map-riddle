@@ -9,6 +9,7 @@ import {
   LOCATION_WATCH_TIME_INTERVAL_MS,
 } from '@/constants/map';
 import { translate, tStatic, type LanguageCode } from '@/i18n';
+import { playSound } from '@/lib/sound';
 import type { Coordinates } from '@/types/map';
 
 export type LocationPermissionState = 'unknown' | 'granted' | 'denied';
@@ -234,6 +235,7 @@ export function useUserLocation(): UseUserLocationResult {
       if (perm.status !== Location.PermissionStatus.GRANTED) {
         setPermissionState('denied');
         setGpsStatusMessage(tStatic('location.deniedStatus'));
+        playSound('error');
         setLocateErrorBanner({
           message: tStatic('location.deniedShort'),
           isPermissionDenied: true,
@@ -265,6 +267,7 @@ export function useUserLocation(): UseUserLocationResult {
       setGpsStatusMessage(
         isTimeout ? tStatic('location.timeoutStatus') : tStatic('location.unavailableStatus')
       );
+      playSound('error');
       setLocateErrorBanner({
         message: isTimeout
           ? tStatic('location.timeoutShort')
