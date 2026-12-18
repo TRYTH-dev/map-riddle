@@ -288,9 +288,22 @@ export const ko: TranslationDict = {
   'quiz.grading': '채점 중…',
   'quiz.peekFinishedScore': '미리보기가 종료되었습니다',
   'quiz.peekFinishedNote': '미리보기 모드에서는 배지를 획득할 수 없습니다. 현장에서 도전해 보세요!',
-  'quiz.submitOutOfRange': '스팟에서 멀어져 결과를 저장하지 못했습니다',
-  'quiz.submitError': '결과를 저장하지 못했습니다.',
-  'quiz.retrySubmit': '다시 제출하기',
+  'quiz.saveFailedTitle': '결과를 저장하지 못했습니다',
+  'quiz.retryingSubmit': '저장 다시 시도 중…',
+  'quiz.saveFailedNetwork':
+    '통신에 실패했습니다. 네트워크 연결을 확인한 후 저장을 다시 시도해 주세요.',
+  'quiz.submitOutOfRange':
+    '스팟에서 멀어져 결과를 저장하지 못했습니다. 스팟 근처에서 저장을 다시 시도해 주세요.',
+  'quiz.saveFailedBadRequest':
+    '위치 정보 또는 전송 데이터를 확인하지 못해 저장하지 못했습니다. 위치 권한을 허용한 상태에서 저장을 다시 시도해 주세요.',
+  'quiz.saveFailedServer':
+    '서버 처리에 실패했습니다. 잠시 후 저장을 다시 시도해 주세요.',
+  'quiz.saveFailedServerWithDetail':
+    '서버 처리에 실패했습니다({{message}}). 잠시 후 저장을 다시 시도해 주세요.',
+  'quiz.submitError': '결과를 저장하지 못했습니다. 저장을 다시 시도해 주세요.',
+  'quiz.submitErrorWithDetail':
+    '결과를 저장하지 못했습니다({{message}}). 저장을 다시 시도해 주세요.',
+  'quiz.retrySubmit': '저장 다시 시도',
   'quiz.scoreSummary': '총 {{total}}문제 중 {{correct}}문제 정답!',
   'quiz.firstClearBonus': '이 장소의 첫 클리어 달성! 보상에 보너스 {{coins}}코인이 포함되어 있어요.',
   'quiz.rewardCoins': '+{{coins}} 코인',

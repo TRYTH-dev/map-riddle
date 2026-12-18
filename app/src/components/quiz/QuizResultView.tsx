@@ -1,8 +1,16 @@
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
 
 import { BadgeAcquireAnimation } from '@/components/quiz/BadgeAcquireAnimation';
 import { Colors, Spacing } from '@/constants/theme';
 import { useI18n } from '@/i18n';
+import { classifyQuizSaveFailure } from '@/lib/quiz-api';
 import type {
   QuizAnswerRecord,
   QuizBadgeInfo,
@@ -19,6 +27,7 @@ export interface QuizResultViewProps {
   submitOk: boolean;
   submitStatus: number;
   submitData: SaveQuizResultResponse | null;
+  isRetryingSubmit?: boolean;
   badgeInfo: QuizBadgeInfo | null;
   onRetrySubmit?: () => void;
   onReturnToMap: () => void;
@@ -36,6 +45,7 @@ export function QuizResultView({
   submitOk,
   submitStatus,
   submitData,
+  isRetryingSubmit = false,
   badgeInfo,
   onRetrySubmit,
   onReturnToMap,
@@ -78,17 +88,39 @@ export function QuizResultView({
     );
   }
 
-  // Challenge submit error (matches quiz.js:693-701)
+  // Challenge submit error (matches quiz.js `describeSaveFailure` / `showSaveFailure`, PR #333)
   if (!submitOk) {
-    const errorMessage =
-      submitStatus === 403
-        ? t('quiz.submitOutOfRange')
-        : t('quiz.submitError');
+    const failure = classifyQuizSaveFailure(submitStatus, submitData);
+    let errorMessage: string;
+    switch (failure.category) {
+      case 'network':
+        errorMessage = t('quiz.saveFailedNetwork');
+        break;
+      case 'forbidden':
+        errorMessage = t('quiz.submitOutOfRange');
+        break;
+      case 'bad_request':
+        errorMessage = t('quiz.saveFailedBadRequest');
+        break;
+      case 'server':
+        errorMessage = failure.serverMessage
+          ? t('quiz.saveFailedServerWithDetail', { message: failure.serverMessage })
+          : t('quiz.saveFailedServer');
+        break;
+      case 'other':
+        errorMessage = failure.serverMessage
+          ? t('quiz.submitErrorWithDetail', { message: failure.serverMessage })
+          : t('quiz.submitError');
+        break;
+    }
 
     return (
       <View style={styles.container}>
         <Text style={[styles.heading, { color: colors.text }]}>
           {t('quiz.finishedHeading')}
+        </Text>
+        <Text style={[styles.failureTitle, { color: isDark ? '#FDBA74' : '#E65100' }]}>
+          {isRetryingSubmit ? t('quiz.retryingSubmit') : t('quiz.saveFailedTitle')}
         </Text>
         <View
           accessibilityRole="alert"
@@ -102,30 +134,43 @@ export function QuizResultView({
         >
           <Text style={[styles.infoBoxText, { color: colors.error }]}>{errorMessage}</Text>
         </View>
-        {submitStatus !== 403 && onRetrySubmit ? (
+        {onRetrySubmit ? (
           <Pressable
             accessibilityRole="button"
+            accessibilityState={{
+              disabled: isRetryingSubmit,
+              busy: isRetryingSubmit,
+            }}
+            disabled={isRetryingSubmit}
             onPress={onRetrySubmit}
             style={({ pressed }) => [
-              styles.secondaryButton,
-              {
-                borderColor: colors.border,
-                backgroundColor: colors.backgroundElement,
-              },
-              pressed && styles.pressed,
+              styles.primaryButton,
+              isRetryingSubmit && styles.disabledButton,
+              pressed && !isRetryingSubmit && styles.pressed,
             ]}
           >
-            <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
-              {t('quiz.retrySubmit')}
-            </Text>
+            {isRetryingSubmit ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text style={styles.primaryButtonText}>{t('quiz.retrySubmit')}</Text>
+            )}
           </Pressable>
         ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={onReturnToMap}
-          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.secondaryButton,
+            {
+              borderColor: colors.border,
+              backgroundColor: colors.backgroundElement,
+            },
+            pressed && styles.pressed,
+          ]}
         >
-          <Text style={styles.primaryButtonText}>{t('quiz.backToMap')}</Text>
+          <Text style={[styles.secondaryButtonText, { color: colors.text }]}>
+            {t('quiz.backToMap')}
+          </Text>
         </Pressable>
       </View>
     );
@@ -388,6 +433,11 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     textAlign: 'center',
   },
+  failureTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
   rewardCard: {
     borderWidth: 1,
     borderRadius: 12,
@@ -506,6 +556,9 @@ const styles = StyleSheet.create({
   secondaryButtonText: {
     fontSize: 14,
     fontWeight: '700',
+  },
+  disabledButton: {
+    opacity: 0.55,
   },
   pressed: {
     opacity: 0.85,

@@ -295,9 +295,22 @@ export const ja = {
   'quiz.grading': '採点中…',
   'quiz.peekFinishedScore': 'おためしが終了しました',
   'quiz.peekFinishedNote': 'おためし中はバッジを獲得できません。現地で挑戦してみよう！',
-  'quiz.submitOutOfRange': 'スポットから離れているため結果を保存できませんでした',
-  'quiz.submitError': '結果を保存できませんでした。',
-  'quiz.retrySubmit': 'もう一度送信する',
+  'quiz.saveFailedTitle': '結果を保存できませんでした',
+  'quiz.retryingSubmit': '保存を再試行中…',
+  'quiz.saveFailedNetwork':
+    '通信に失敗しました。通信環境を確認してから、保存を再試行してください。',
+  'quiz.submitOutOfRange':
+    'スポットから離れているため結果を保存できませんでした。スポットの近くで保存を再試行してください。',
+  'quiz.saveFailedBadRequest':
+    '位置情報または送信データを確認できなかったため保存できませんでした。位置情報を許可した状態で保存を再試行してください。',
+  'quiz.saveFailedServer':
+    'サーバー側の処理で失敗しました。時間をおいて保存を再試行してください。',
+  'quiz.saveFailedServerWithDetail':
+    'サーバー側の処理で失敗しました（{{message}}）。時間をおいて保存を再試行してください。',
+  'quiz.submitError': '結果を保存できませんでした。保存を再試行してください。',
+  'quiz.submitErrorWithDetail':
+    '結果を保存できませんでした（{{message}}）。保存を再試行してください。',
+  'quiz.retrySubmit': '保存を再試行する',
   'quiz.scoreSummary': '{{total}} 問中 {{correct}} 問正解！',
   'quiz.firstClearBonus': 'このスポットで一番乗り！ 獲得コインのうち{{coins}}枚は一番乗りボーナスです。',
   'quiz.rewardCoins': '+{{coins}} コイン',

@@ -176,6 +176,51 @@ export interface SubmitQuizResultOutcome {
   data: SaveQuizResultResponse | null;
 }
 
+export type QuizSaveFailureCategory =
+  | 'network'
+  | 'forbidden'
+  | 'bad_request'
+  | 'server'
+  | 'other';
+
+export interface QuizSaveFailureInfo {
+  category: QuizSaveFailureCategory;
+  serverMessage: string;
+}
+
+/**
+ * Classifies a failed `POST /api/save_quiz_result.php` outcome to match Web
+ * `html/script/quiz/quiz.js` (`describeSaveFailure`, PR #333 / Issue #330).
+ *
+ * - `status === 0` -> `'network'`
+ * - `status === 403` -> `'forbidden'`
+ * - `status === 400` -> `'bad_request'`
+ * - `status >= 500` -> `'server'` (appends `data.message` when present)
+ * - any other non-ok status -> `'other'` (appends `data.message` when present)
+ */
+export function classifyQuizSaveFailure(
+  status: number,
+  data: SaveQuizResultResponse | null
+): QuizSaveFailureInfo {
+  const normalizedStatus = Number(status) || 0;
+  const serverMessage =
+    typeof data?.message === 'string' ? data.message.trim() : '';
+
+  if (normalizedStatus === 0) {
+    return { category: 'network', serverMessage: '' };
+  }
+  if (normalizedStatus === 403) {
+    return { category: 'forbidden', serverMessage: '' };
+  }
+  if (normalizedStatus === 400) {
+    return { category: 'bad_request', serverMessage: '' };
+  }
+  if (normalizedStatus >= 500) {
+    return { category: 'server', serverMessage };
+  }
+  return { category: 'other', serverMessage };
+}
+
 /**
  * Submits all recorded answers for server-side grading, XP/coin/level rewards, and badge grant
  * via `POST /api/save_quiz_result.php`.
@@ -195,10 +240,10 @@ export async function submitQuizResult(
       status: res.status,
       data: res.data,
     };
-  } catch {
+  } catch (error) {
     return {
       ok: false,
-      status: 0,
+      status: error instanceof ApiError ? (error.status ?? 0) : 0,
       data: null,
     };
   }

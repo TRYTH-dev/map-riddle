@@ -111,11 +111,21 @@ export default function QuizScreen() {
     status: 0,
     data: null,
   });
+  const [isRetryingSubmit, setIsRetryingSubmit] = useState<boolean>(false);
 
   const verifiedCoordsRef = useRef<Coordinates | null>(null);
   const isSubmittingRef = useRef<boolean>(false);
+  const hasSubmittedSuccessRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
   const abortControllerRef = useRef<AbortController | null>(null);
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const navigateBackToMap = useCallback(() => {
     if (router.canGoBack()) {
@@ -191,6 +201,8 @@ export default function QuizScreen() {
         setSelectedChoice(null);
         setAnswerRecords([]);
         setGateBlocked(null);
+        hasSubmittedSuccessRef.current = false;
+        setIsRetryingSubmit(false);
         setPhase('playing');
         return;
       }
@@ -217,6 +229,8 @@ export default function QuizScreen() {
     setSpotTitle(paramSpotName || t('common.loading'));
     setSelectedChoice(null);
     setAnswerRecords([]);
+    hasSubmittedSuccessRef.current = false;
+    setIsRetryingSubmit(false);
 
     const badgePromise = resolveQuizBadgeInfo(spotId, controller.signal);
 
@@ -401,10 +415,20 @@ export default function QuizScreen() {
   };
 
   const executeQuizSubmit = useCallback(
-    async (recordsToSubmit: QuizAnswerRecord[], totalCount: number) => {
-      if (isSubmittingRef.current) return;
+    async (
+      recordsToSubmit: QuizAnswerRecord[],
+      totalCount: number,
+      options?: { isRetry?: boolean }
+    ) => {
+      if (isSubmittingRef.current || hasSubmittedSuccessRef.current) return;
       isSubmittingRef.current = true;
-      setPhase('submitting');
+
+      const isRetry = options?.isRetry === true;
+      if (isRetry) {
+        setIsRetryingSubmit(true);
+      } else {
+        setPhase('submitting');
+      }
 
       try {
         const coords = verifiedCoordsRef.current;
@@ -415,9 +439,16 @@ export default function QuizScreen() {
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         });
 
-        setSubmitResult(outcome);
-        setPhase('result');
-        scrollRef.current?.scrollTo({ y: 0, animated: true });
+        if (outcome.ok) {
+          hasSubmittedSuccessRef.current = true;
+        }
+
+        if (isMountedRef.current) {
+          setSubmitResult(outcome);
+          setIsRetryingSubmit(false);
+          setPhase('result');
+          scrollRef.current?.scrollTo({ y: 0, animated: true });
+        }
 
         if (outcome.ok && outcome.data?.status === 'success') {
           await invalidateAfterQuizSubmit(spotId, {
@@ -426,6 +457,9 @@ export default function QuizScreen() {
         }
       } finally {
         isSubmittingRef.current = false;
+        if (isMountedRef.current) {
+          setIsRetryingSubmit(false);
+        }
       }
     },
     [spotId]
@@ -846,10 +880,14 @@ export default function QuizScreen() {
             submitOk={submitResult.ok}
             submitStatus={submitResult.status}
             submitData={submitResult.data}
+            isRetryingSubmit={isRetryingSubmit}
             badgeInfo={badgeInfo}
             onRetrySubmit={
               quizMode === 'challenge'
-                ? () => void executeQuizSubmit(answerRecords, quizzes.length)
+                ? () =>
+                    void executeQuizSubmit(answerRecords, quizzes.length, {
+                      isRetry: true,
+                    })
                 : undefined
             }
             onReturnToMap={navigateBackToMap}
