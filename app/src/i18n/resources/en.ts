@@ -48,6 +48,7 @@ export const en: TranslationDict = {
   'nav.avatar': 'Avatar',
   'nav.mypage': 'My Page',
   'nav.quiz': 'Sightseeing Quiz',
+  'nav.ranking': 'Ranking',
   'nav.facilities': 'Spot Guide',
   'nav.stampsFacilitiesSwitch': 'Switch between Stamp Book and Spot Guide',
 
@@ -507,6 +508,7 @@ export const en: TranslationDict = {
   'mypage.xpMaxLevel': '{{total}} XP (Max level reached)',
   'mypage.xpToNext': '{{total}} XP ({{remaining}} XP to next level)',
   'mypage.dressAvatarCta': 'Customize Avatar',
+  'mypage.rankingCta': 'View Ranking',
   'mypage.profileProgressError': 'Failed to load level, XP, and coins',
   'mypage.profileProgressApiError': 'Failed to load profile progress',
   'mypage.retryProgressA11y': 'Reload progress',
@@ -563,4 +565,11 @@ export const en: TranslationDict = {
   'mypage.deleteKeywordErr': 'Type “{{keyword}}” to confirm',
   'mypage.deleteSuccessTitle': 'Account deleted',
   'mypage.deleteSuccessBody': 'Thank you for using Landmark Collection.',
+
+  // Ranking (minimal screen — follow-up #341)
+  'ranking.loadError': 'Failed to load ranking',
+  'ranking.empty': 'No ranking data yet',
+  'ranking.rankNumber': '#{{rank}}',
+  'ranking.meSuffix': ' (You)',
+  'ranking.levelValue': 'Lv {{value}}',
 };

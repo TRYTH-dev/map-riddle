@@ -57,6 +57,14 @@ export default function RootLayout() {
                   headerBackTitle: t('nav.map'),
                 }}
               />
+              <Stack.Screen
+                name="ranking"
+                options={{
+                  headerShown: true,
+                  title: t('nav.ranking'),
+                  headerBackTitle: t('nav.mypage'),
+                }}
+              />
             </Stack.Protected>
             <Stack.Protected guard={!isSignedIn} redirectTo={{ name: '(tabs)' }}>
               <Stack.Screen name="login" />

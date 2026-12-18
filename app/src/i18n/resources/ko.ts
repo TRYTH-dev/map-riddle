@@ -48,6 +48,7 @@ export const ko: TranslationDict = {
   'nav.avatar': '아바타',
   'nav.mypage': '마이페이지',
   'nav.quiz': '관광 퀴즈',
+  'nav.ranking': '랭킹',
   'nav.facilities': '시설 정보',
   'nav.stampsFacilitiesSwitch': '스탬프북 및 시설 정보 전환',
 
@@ -504,6 +505,7 @@ export const ko: TranslationDict = {
   'mypage.xpMaxLevel': '{{total}} XP (최대 레벨 도달)',
   'mypage.xpToNext': '{{total}} XP (다음 레벨까지 {{remaining}} XP 남음)',
   'mypage.dressAvatarCta': '아바타 꾸미기',
+  'mypage.rankingCta': '랭킹 보기',
   'mypage.profileProgressError': '레벨·XP·코인 정보를 불러오지 못했습니다',
   'mypage.profileProgressApiError': '프로필 진행 정보를 불러오지 못했습니다',
   'mypage.retryProgressA11y': '진행 정보 다시 불러오기',
@@ -559,4 +561,11 @@ export const ko: TranslationDict = {
   'mypage.deleteKeywordErr': '확인을 위해 “{{keyword}}”를 입력하세요',
   'mypage.deleteSuccessTitle': '계정이 삭제되었습니다',
   'mypage.deleteSuccessBody': '이용해 주셔서 감사합니다.',
+
+  // Ranking (minimal screen — follow-up #341)
+  'ranking.loadError': '랭킹을 불러오지 못했습니다',
+  'ranking.empty': '아직 랭킹 데이터가 없습니다',
+  'ranking.rankNumber': '{{rank}}위',
+  'ranking.meSuffix': ' (나)',
+  'ranking.levelValue': 'Lv {{value}}',
 };
