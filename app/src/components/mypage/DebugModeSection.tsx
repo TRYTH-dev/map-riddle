@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { DebugPanelSection } from '@/components/mypage/DebugPanelSection';
 import { useDebugAuth, useDebugState, useDebugToggle } from '@/hooks/use-debug';
 import { useI18n } from '@/i18n';
 import { ApiError } from '@/lib/api';
@@ -243,52 +244,56 @@ export const DebugModeSection = memo(function DebugModeSection({
   ];
 
   return (
-    <View
-      style={[
-        styles.card,
-        {
-          backgroundColor: palette.cardBg,
-          borderColor: palette.cardBorder,
-        },
-      ]}
-    >
-      <View style={[styles.headerRow, { borderBottomColor: palette.borderLight }]}>
-        <Text style={[styles.headerTitle, { color: palette.textMain }]}>
-          {t('mypage.debugModeLabel')}
-        </Text>
-        <Switch
-          accessibilityLabel={t('mypage.debugModeLabel')}
-          value={state.on}
-          disabled={toggleMutation.isPending}
-          onValueChange={(nextOn) => void handleToggleMode(nextOn)}
-          trackColor={{
-            false: palette.switchTrackFalse,
-            true: palette.switchTrackTrue,
-          }}
-          thumbColor="#FFFFFF"
-        />
+    <>
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: palette.cardBg,
+            borderColor: palette.cardBorder,
+          },
+        ]}
+      >
+        <View style={[styles.headerRow, { borderBottomColor: palette.borderLight }]}>
+          <Text style={[styles.headerTitle, { color: palette.textMain }]}>
+            {t('mypage.debugModeLabel')}
+          </Text>
+          <Switch
+            accessibilityLabel={t('mypage.debugModeLabel')}
+            value={state.on}
+            disabled={toggleMutation.isPending}
+            onValueChange={(nextOn) => void handleToggleMode(nextOn)}
+            trackColor={{
+              false: palette.switchTrackFalse,
+              true: palette.switchTrackTrue,
+            }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+
+        {toggleError ? (
+          <Text
+            accessibilityRole="alert"
+            style={[styles.errorText, { color: palette.errorText }]}
+          >
+            {toggleError}
+          </Text>
+        ) : null}
+
+        <View style={styles.summaryList}>
+          {summaryRows.map((row) => (
+            <View key={row.label} style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: palette.textSub }]}>{row.label}</Text>
+              <Text selectable style={[styles.summaryValue, { color: palette.textMain }]}>
+                {row.value}
+              </Text>
+            </View>
+          ))}
+        </View>
       </View>
 
-      {toggleError ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.errorText, { color: palette.errorText }]}
-        >
-          {toggleError}
-        </Text>
-      ) : null}
-
-      <View style={styles.summaryList}>
-        {summaryRows.map((row) => (
-          <View key={row.label} style={styles.summaryRow}>
-            <Text style={[styles.summaryLabel, { color: palette.textSub }]}>{row.label}</Text>
-            <Text selectable style={[styles.summaryValue, { color: palette.textMain }]}>
-              {row.value}
-            </Text>
-          </View>
-        ))}
-      </View>
-    </View>
+      {state.on && !storeBuild ? <DebugPanelSection state={state} /> : null}
+    </>
   );
 });
 
