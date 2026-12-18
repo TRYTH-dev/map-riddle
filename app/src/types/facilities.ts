@@ -16,14 +16,15 @@ export interface FacilityCategory {
 }
 
 /**
- * Optional Wikipedia enrichment payload reserved for Slice 3.
- * Slice 2d renders immediately from DB/API data and keeps this slot ready
- * so Slice 3 can attach background Wikipedia summaries/thumbnails without
- * changing card or detail component contracts.
+ * Server-provided verified Wikipedia enrichment payload delivered via `GET /api/spots.php`
+ * (populated by the server-side batch in `tools/wiki/fetch_spot_wiki_enrichments.php`).
  */
 export interface FacilityEnrichmentData {
   extract?: string | null;
   thumbnailUrl?: string | null;
+  title?: string | null;
+  url?: string | null;
+  fetchedAt?: string | null;
 }
 
 /**
@@ -52,14 +53,14 @@ export interface FacilityItem {
   sqlDescription: string;
   /** Immediate DB-based description (or Web fallback template when empty) */
   extract: string;
-  /** True when DB description is missing or a generic template (Slice 3 enrichment candidate) */
+  /** True when DB description is missing or a generic template */
   needsEnrichment: boolean;
   badgeName: string;
   badgeImagePath: string;
   badgeImageUrl: string | null;
   isAcquired: boolean;
   earnedDate: string | null;
-  /** Reserved for Slice 3 Wikipedia enrichment */
+  /** Server-provided verified Wikipedia enrichment (attached only when `needsEnrichment` is true) */
   enrichment?: FacilityEnrichmentData | null;
 }
 

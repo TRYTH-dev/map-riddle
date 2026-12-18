@@ -226,6 +226,35 @@ export const en: TranslationDict = {
   'spotCard.ctaPeek': 'Preview quiz',
   'spotCard.ctaLocked': 'Get within {{radius}} m to play',
 
+  // Route search & route panel
+  'route.searchButton': 'Get directions from here',
+  'route.gpsOffButton': 'Enable GPS to search routes',
+  'route.gpsOffAlert':
+    'GPS is off, so route search is unavailable. Please turn on location services and wait until your current location appears.',
+  'route.gpsOffRetryAlert':
+    'GPS is off, so the route cannot be recalculated. Please turn on location services.',
+  'route.panelTitle': 'Route to {{name}}',
+  'route.panelTitleFallback': 'Route search',
+  'route.clearA11y': 'Clear route',
+  'route.searchingStatus': 'Searching for route…',
+  'route.updateErrorStatus': 'Could not update route. Please check your connection.',
+  'route.searchErrorAlert':
+    'Could not search for a route. Please check your connection and try again.',
+  'route.notFoundAlert': 'No route found.',
+  'route.profileFoot': 'Walk',
+  'route.profileBike': 'Bike',
+  'route.profileCar': 'Car',
+  'route.durationApproxMin': '~{{minutes}} min',
+  'route.durationApproxHours': '~{{hours}} hr',
+  'route.durationApproxHoursMin': '~{{hours}} hr {{minutes}} min',
+  'route.durationShortMin': '{{minutes}} min',
+  'route.durationShortHours': '{{hours}} hr',
+  'route.durationShortHoursMin': '{{hours}} hr {{minutes}} min',
+  'route.summaryLine': '{{profile}} · {{distance}} · {{duration}}',
+  'route.midpointJoiner': ' · ',
+  'route.midpointLabelA11y': 'Route duration {{label}} (tap to switch between walk and bike)',
+  'route.viewPanelBtn': 'Route',
+
   // Map welcome guidance banner
   'welcome.regionA11y': 'First-time guide',
   'welcome.eyebrow': 'Welcome',
@@ -262,10 +291,24 @@ export const en: TranslationDict = {
   'quiz.grading': 'Grading…',
   'quiz.peekFinishedScore': 'Preview finished',
   'quiz.peekFinishedNote': 'Badges cannot be earned in preview mode. Visit the spot to challenge!',
-  'quiz.submitOutOfRange': 'Could not save results because you are out of range of the spot',
-  'quiz.submitError': 'Could not save your results.',
-  'quiz.retrySubmit': 'Submit again',
+  'quiz.saveFailedTitle': 'Could not save results',
+  'quiz.retryingSubmit': 'Retrying save…',
+  'quiz.saveFailedNetwork':
+    'Network error. Please check your connection and retry saving.',
+  'quiz.submitOutOfRange':
+    'Could not save results because you are too far from the spot. Move closer to the spot and retry saving.',
+  'quiz.saveFailedBadRequest':
+    'Could not save results because your location or submitted data could not be verified. Please allow location access and retry saving.',
+  'quiz.saveFailedServer':
+    'Server processing failed. Please wait a moment and retry saving.',
+  'quiz.saveFailedServerWithDetail':
+    'Server processing failed ({{message}}). Please wait a moment and retry saving.',
+  'quiz.submitError': 'Could not save your results. Please retry saving.',
+  'quiz.submitErrorWithDetail':
+    'Could not save your results ({{message}}). Please retry saving.',
+  'quiz.retrySubmit': 'Retry save',
   'quiz.scoreSummary': 'You got {{correct}} out of {{total}} right!',
+  'quiz.firstClearBonus': 'First to clear this spot! Your total includes {{coins}} bonus coins.',
   'quiz.rewardCoins': '+{{coins}} coins',
   'quiz.rewardFirstTimeNote': '* XP and clear rewards are granted only on first completion',
   'quiz.rewardItemsPrefix': 'Items earned: {{items}}',
@@ -347,6 +390,7 @@ export const en: TranslationDict = {
   'facilities.modalMapPreviewA11y': 'Area preview map for {{name}}',
   'facilities.defaultExtractWithArea': 'Sightseeing spot in {{area}}.',
   'facilities.defaultExtractGeneric': 'Sightseeing spot.',
+  'facilities.wikiSourceAttribution': 'Source: Wikipedia "{{title}}"',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': 'Avatar menu',
@@ -382,6 +426,7 @@ export const en: TranslationDict = {
   'avatar.unlockLevel': 'Unlock at Lv{{level}}',
   'avatar.unlockBadgeCount': 'Unlock with {{count}} badges',
   'avatar.unlockGacha': 'Available in Gacha',
+  'avatar.unlockSeason': '{{month}} only',
 
   'items.sectionTitle': 'Items',
   'items.ownedTitle': 'Owned Items',

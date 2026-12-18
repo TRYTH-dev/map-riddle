@@ -66,6 +66,12 @@ import {
   OPENFREEMAP_FIRST_SYMBOL_LAYER_ID,
   OPENFREEMAP_LIBERTY_STYLE_URL,
   OPENFREEMAP_VECTOR_SOURCE_ID,
+  ROUTE_LINE_CASING_COLOR,
+  ROUTE_LINE_CASING_OPACITY,
+  ROUTE_LINE_CASING_WIDTH,
+  ROUTE_LINE_MAIN_COLOR,
+  ROUTE_LINE_MAIN_OPACITY,
+  ROUTE_LINE_MAIN_WIDTH,
   SELECTED_PIN_ICON_SIZE,
   SPOT_FOCUS_ZOOM,
   ZOOM_CONTROL_STEP,
@@ -79,6 +85,7 @@ import type {
   MapSpot,
   MapViewHandle,
   MapViewport,
+  RouteMidpointLabel,
 } from '@/types/map';
 
 const DEFAULT_PIN_ASSET = require('@/assets/images/pin-default.png');
@@ -98,6 +105,10 @@ export interface Map3DViewProps {
   spotsById: ReadonlyMap<number, MapSpot>;
   selectedSpot: MapSpot | null;
   highlightedSpotIds?: ReadonlySet<number> | null;
+  routeDestinationSpotId?: number | null;
+  routeGeoJson?: GeoJSON.Feature<GeoJSON.LineString> | null;
+  routeMidpointLabel?: RouteMidpointLabel | null;
+  bottomControlsOffset?: number;
   focusTarget?: MapCameraFocusTarget | null;
   initialViewport: MapViewport;
   userLocation: Coordinates | null;
@@ -105,6 +116,7 @@ export interface Map3DViewProps {
   isLocating: boolean;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
+  onToggleFootBikeRoute?: () => void;
   onConsumeFocusTarget?: (key: string) => void;
   onViewportIdle?: (viewport: MapViewport) => void;
   onStyleReady?: () => void;
@@ -125,6 +137,10 @@ export function Map3DView({
   spotsById,
   selectedSpot,
   highlightedSpotIds = null,
+  routeDestinationSpotId = null,
+  routeGeoJson = null,
+  routeMidpointLabel = null,
+  bottomControlsOffset = 0,
   focusTarget,
   initialViewport,
   userLocation,
@@ -132,6 +148,7 @@ export function Map3DView({
   isLocating,
   onSelectSpot,
   onRequestLocate,
+  onToggleFootBikeRoute,
   onConsumeFocusTarget,
   onViewportIdle,
   onStyleReady,
@@ -253,12 +270,25 @@ export function Map3DView({
           is_acquired: spot.isAcquired,
           badge_icon_id: spot.isAcquired ? `badge_${spot.spotId}` : DEFAULT_PIN_ICON_ID,
           is_selected:
-            selectedSpotId === spot.spotId || Boolean(highlightedSpotIds?.has(spot.spotId)),
+            selectedSpotId === spot.spotId ||
+            routeDestinationSpotId === spot.spotId ||
+            Boolean(highlightedSpotIds?.has(spot.spotId)),
         },
       })),
     }),
-    [spots, selectedSpotId, highlightedSpotIds]
+    [spots, selectedSpotId, routeDestinationSpotId, highlightedSpotIds]
   );
+
+  // Active route line FeatureCollection (matching Web `sync3DRoute`, map.js:4238-4260).
+  const routeLineCollection = useMemo<GeoJSON.FeatureCollection>(() => {
+    if (!routeGeoJson) {
+      return { type: 'FeatureCollection', features: [] };
+    }
+    return {
+      type: 'FeatureCollection',
+      features: [routeGeoJson],
+    };
+  }, [routeGeoJson]);
 
   // 50m check-in radius polygon around user location (matches map.js:4030-4062, 4156-4197).
   const userRangeCircleGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
@@ -280,10 +310,14 @@ export function Map3DView({
     setIsFollowingUser(false);
 
     if (focusTarget.bounds) {
-      const pad = focusTarget.padding ?? FIT_BOUNDS_PADDING.top;
+      const rawPadding = focusTarget.padding;
+      const padding =
+        typeof rawPadding === 'number'
+          ? { top: rawPadding, right: rawPadding, bottom: rawPadding, left: rawPadding }
+          : rawPadding ?? FIT_BOUNDS_PADDING;
       try {
         cameraRef.current?.fitBounds(focusTarget.bounds, {
-          padding: { top: pad, right: pad, bottom: pad, left: pad },
+          padding,
           duration: CAMERA_ANIMATION_DURATION_MS,
         });
         if (typeof focusTarget.maxZoom === 'number' && Number.isFinite(focusTarget.maxZoom)) {
@@ -527,6 +561,36 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
+        {/* Active route line (white 9px casing + blue 5px main stroke, matching map.js:4240-4258) */}
+        <GeoJSONSource id="route-line-3d-source" data={routeLineCollection}>
+          <Layer
+            id="route-line-3d-casing"
+            type="line"
+            layout={{
+              'line-cap': 'round',
+              'line-join': 'round',
+            }}
+            paint={{
+              'line-color': ROUTE_LINE_CASING_COLOR,
+              'line-width': ROUTE_LINE_CASING_WIDTH,
+              'line-opacity': ROUTE_LINE_CASING_OPACITY,
+            }}
+          />
+          <Layer
+            id="route-line-3d-main"
+            type="line"
+            layout={{
+              'line-cap': 'round',
+              'line-join': 'round',
+            }}
+            paint={{
+              'line-color': ROUTE_LINE_MAIN_COLOR,
+              'line-width': ROUTE_LINE_MAIN_WIDTH,
+              'line-opacity': ROUTE_LINE_MAIN_OPACITY,
+            }}
+          />
+        </GeoJSONSource>
+
         {/* Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
@@ -617,6 +681,33 @@ export function Map3DView({
           />
         ) : null}
 
+        {/* On-route midpoint travel time pill (matching map.js:4267-4289) */}
+        {routeMidpointLabel ? (
+          <Marker
+            key={`route-time-label-3d-${routeMidpointLabel.text}`}
+            id="route-time-label-3d"
+            lngLat={routeMidpointLabel.lngLat}
+            anchor="center"
+            onPress={(event) => {
+              event.stopPropagation();
+              onToggleFootBikeRoute?.();
+            }}
+          >
+            <View
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={t('route.midpointLabelA11y', {
+                label: routeMidpointLabel.text,
+              })}
+              style={styles.routeTimeLabelPill}
+            >
+              <Text style={styles.routeTimeLabelText} numberOfLines={1}>
+                {routeMidpointLabel.text}
+              </Text>
+            </View>
+          </Marker>
+        ) : null}
+
         {/* Enlarged selected pin name pill tooltip matching 2D & map.js:3671-3730 */}
         {selectedSpot ? (
           <Marker
@@ -635,7 +726,13 @@ export function Map3DView({
       </Map>
 
       {/* Right-side control stack matching html/map.html #map-control-stack (with 3D-only N reset) */}
-      <View style={styles.controlStack} pointerEvents="box-none">
+      <View
+        style={[
+          styles.controlStack,
+          bottomControlsOffset > 0 && { bottom: 20 + bottomControlsOffset },
+        ]}
+        pointerEvents="box-none"
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('map.locateBtnA11y')}
@@ -755,6 +852,24 @@ const styles = StyleSheet.create({
   selectedTooltipText: {
     color: '#FFFFFF',
     fontSize: 12,
+    fontWeight: '700',
+  },
+  routeTimeLabelPill: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 2,
+    borderColor: '#2563EB',
+    borderRadius: 9999,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  routeTimeLabelText: {
+    color: '#1E3A8A',
+    fontSize: 13,
     fontWeight: '700',
   },
   controlStack: {

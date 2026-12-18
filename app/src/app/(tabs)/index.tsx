@@ -16,6 +16,7 @@ import { Map2DView } from '@/components/map/Map2DView';
 import { Map3DView } from '@/components/map/Map3DView';
 import { MapHud } from '@/components/map/MapHud';
 import { MapSearchPanel } from '@/components/map/MapSearchPanel';
+import { RoutePanel } from '@/components/map/RoutePanel';
 import { SpotCard } from '@/components/map/SpotCard';
 import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
 import {
@@ -25,6 +26,7 @@ import {
   SPOT_FOCUS_ZOOM,
 } from '@/constants/map';
 import { Colors } from '@/constants/theme';
+import { useMapRoute } from '@/hooks/use-map-route';
 import { useMapSearch } from '@/hooks/use-map-search';
 import { useMapSpots } from '@/hooks/use-map-spots';
 import { MYPAGE_QUERY_KEYS } from '@/hooks/use-mypage';
@@ -128,6 +130,43 @@ export default function MapScreen() {
   }, [mapMode]);
 
   const {
+    activeRoute,
+    routeStatusText,
+    isSearchingRoute,
+    isGpsAvailableForRoute,
+    routeGeoJson,
+    routeMidpointLabel,
+    searchRouteToSpot,
+    selectRouteProfile,
+    toggleFootBikeRoute,
+    clearRoute,
+  } = useMapRoute({
+    userLocation,
+    permissionState,
+    gpsStatusMessage,
+    mapMode,
+    onSetFocusTarget: setFocusTarget,
+  });
+
+  // Auto-draw route on search submit hit when GPS is ON (matches Web map.js:3010-3021).
+  const handleSearchMatched = useCallback(
+    (primarySpot: MapSpot) => {
+      if (!isGpsAvailableForRoute) return;
+      void searchRouteToSpot(
+        {
+          spotId: primarySpot.spotId,
+          name: primarySpot.name,
+          lat: primarySpot.latitude,
+          lng: primarySpot.longitude,
+        },
+        'foot',
+        { fitBounds: true, silent: true }
+      );
+    },
+    [isGpsAvailableForRoute, searchRouteToSpot]
+  );
+
+  const {
     keyword: searchKeyword,
     activeAreaFilter,
     areaCategories,
@@ -152,6 +191,8 @@ export default function MapScreen() {
     getActiveViewport,
     onSelectSpotId: setSelectedSpotId,
     onSetFocusTarget: setFocusTarget,
+    onSearchMatched: handleSearchMatched,
+    onClearRoute: clearRoute,
   });
 
   isListOpenRef.current = isListOpen;
@@ -287,6 +328,34 @@ export default function MapScreen() {
   const handleSelectSpot = useCallback((spot: MapSpot | null) => {
     setSelectedSpotId(spot ? spot.spotId : null);
   }, []);
+
+  const handleSearchRouteFromSpotCard = useCallback(
+    async (spot: MapSpot) => {
+      const ok = await searchRouteToSpot(
+        {
+          spotId: spot.spotId,
+          name: spot.name,
+          lat: spot.latitude,
+          lng: spot.longitude,
+        },
+        undefined,
+        { fitBounds: true, silent: false }
+      );
+      if (ok) {
+        // Close SpotCard after route succeeds so the route line, midpoint pill,
+        // and RoutePanel are unobstructed; the destination pin remains enlarged.
+        setSelectedSpotId(null);
+      }
+    },
+    [searchRouteToSpot]
+  );
+
+  const handleSelectRouteProfile = useCallback(
+    (profile: 'foot' | 'bike' | 'car') => {
+      void selectRouteProfile(profile);
+    },
+    [selectRouteProfile]
+  );
 
   const handleConsumeFocusTarget = useCallback((key: string) => {
     setFocusTarget((prev) => (prev && prev.key === key ? null : prev));
@@ -429,6 +498,10 @@ export default function MapScreen() {
     zoom: INITIAL_USER_ZOOM,
   };
 
+  const hasVisibleRoutePanel = !selectedSpot && Boolean(activeRoute || routeStatusText);
+  const routeDestinationSpotId = activeRoute?.destination.spotId ?? null;
+  const bottomControlsOffset = hasVisibleRoutePanel ? 124 : 0;
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Player HUD bar at top of map (matches html/map.html #player-hud) */}
@@ -442,6 +515,10 @@ export default function MapScreen() {
             spotsById={spotsById}
             selectedSpot={selectedSpot}
             highlightedSpotIds={matchedSpotIds}
+            routeDestinationSpotId={routeDestinationSpotId}
+            routeGeoJson={routeGeoJson}
+            routeMidpointLabel={routeMidpointLabel}
+            bottomControlsOffset={bottomControlsOffset}
             focusTarget={focusTarget}
             initialViewport={active3DInitialViewport}
             userLocation={userLocation}
@@ -449,6 +526,7 @@ export default function MapScreen() {
             isLocating={isLocating}
             onSelectSpot={handleSelectSpot}
             onRequestLocate={requestCurrentLocation}
+            onToggleFootBikeRoute={toggleFootBikeRoute}
             onConsumeFocusTarget={handleConsumeFocusTarget}
             onViewportIdle={handleViewportIdle}
             onStyleReady={handle3DStyleReady}
@@ -462,6 +540,10 @@ export default function MapScreen() {
             hasLoadedSpots={hasLoadedSpots}
             selectedSpot={selectedSpot}
             highlightedSpotIds={matchedSpotIds}
+            routeDestinationSpotId={routeDestinationSpotId}
+            routeGeoJson={routeGeoJson}
+            routeMidpointLabel={routeMidpointLabel}
+            bottomControlsOffset={bottomControlsOffset}
             focusTarget={focusTarget}
             restoredViewport={syncedViewport}
             userLocation={userLocation}
@@ -470,6 +552,7 @@ export default function MapScreen() {
             isLocating={isLocating}
             onSelectSpot={handleSelectSpot}
             onRequestLocate={requestCurrentLocation}
+            onToggleFootBikeRoute={toggleFootBikeRoute}
             onConsumeFocusTarget={handleConsumeFocusTarget}
             onViewportIdle={handleViewportIdle}
           />
@@ -554,9 +637,20 @@ export default function MapScreen() {
           />
         ) : null}
 
-        {/* First-login welcome guidance banner (conservative new-user inference; hidden while SpotCard is open) */}
-        {showWelcomeGuide && !selectedSpot ? (
+        {/* First-login welcome guidance banner (hidden while SpotCard or RoutePanel is open) */}
+        {showWelcomeGuide && !selectedSpot && !hasVisibleRoutePanel ? (
           <WelcomeGuideBanner onDismiss={dismissWelcomeGuide} />
+        ) : null}
+
+        {/* Floating bottom route panel matching Web #route-panel (shown whenever SpotCard is closed) */}
+        {hasVisibleRoutePanel ? (
+          <RoutePanel
+            activeRoute={activeRoute}
+            statusText={routeStatusText}
+            isSearching={isSearchingRoute}
+            onSelectProfile={handleSelectRouteProfile}
+            onClear={clearRoute}
+          />
         ) : null}
 
         {/* Selected spot popup card */}
@@ -568,9 +662,16 @@ export default function MapScreen() {
             canAskAgain={canAskAgain}
             gpsStatusMessage={gpsStatusMessage}
             itemEffects={itemEffects}
+            isGpsAvailableForRoute={isGpsAvailableForRoute}
+            isRouteSearching={isSearchingRoute}
+            activeRoute={activeRoute}
+            routeStatusText={routeStatusText}
             onClose={() => setSelectedSpotId(null)}
             onRetryLocation={requestCurrentLocation}
             onOpenSettings={openDeviceSettings}
+            onSearchRoute={handleSearchRouteFromSpotCard}
+            onViewRoutePanel={() => setSelectedSpotId(null)}
+            onClearRoute={clearRoute}
             onOpenQuiz={handleOpenQuiz}
           />
         ) : null}

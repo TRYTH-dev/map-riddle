@@ -1,3 +1,4 @@
+
 // ランキング表示（累計／週間／デイリー × レベル／スタンプ／歩数）
 const RANKING_METRICS = {
   total: ['level', 'stamps', 'steps'],
@@ -38,16 +39,22 @@ function paintRankingTabs() {
   });
 }
 
+
+// ランキング表示
+
 async function loadRanking() {
   const listEl = document.getElementById('ranking-list');
   const statusEl = document.getElementById('ranking-status');
   if (!listEl) return;
 
+
   paintRankingTabs();
+
   if (statusEl) statusEl.textContent = '読み込み中…';
   listEl.innerHTML = '';
 
   try {
+
     const res = await fetch(
       `api/ranking.php?period=${rankingPeriod}&metric=${rankingMetric}&limit=50`,
       { credentials: 'same-origin' }
@@ -59,6 +66,12 @@ async function loadRanking() {
     if (!data.my_nickname) {
       showNicknameModal();
     }
+
+
+    const res = await fetch('api/ranking.php?limit=50', { credentials: 'same-origin' });
+    const data = await res.json();
+    if (!res.ok || data.status !== 'ok') throw new Error('ranking fetch failed');
+
 
     if (statusEl) statusEl.textContent = '';
 
@@ -83,6 +96,7 @@ async function loadRanking() {
 
       const nameEl = document.createElement('span');
       nameEl.className = 'flex-1 min-w-0 truncate text-sm text-slate-800';
+
       nameEl.textContent = row.nickname + (row.is_me ? '（あなた）' : '');
 
       const valueEl = document.createElement('span');
@@ -90,6 +104,21 @@ async function loadRanking() {
       valueEl.textContent = rankingValueText(rankingMetric, row.value);
 
       li.append(rankEl, nameEl, valueEl);
+
+      nameEl.textContent = row.user_name + (row.is_me ? '（あなた）' : '');
+
+      const scoreEl = document.createElement('span');
+      scoreEl.className = 'shrink-0 text-right';
+      const scoreNum = document.createElement('span');
+      scoreNum.className = 'text-base font-extrabold text-[#13805B]';
+      scoreNum.textContent = `${row.total_score}点`;
+      const badgeNum = document.createElement('span');
+      badgeNum.className = 'block text-[11px] text-slate-500';
+      badgeNum.textContent = `バッジ${row.badge_count}個`;
+      scoreEl.append(scoreNum, badgeNum);
+
+      li.append(rankEl, nameEl, scoreEl);
+
       listEl.appendChild(li);
     });
   } catch (e) {
@@ -97,6 +126,7 @@ async function loadRanking() {
     if (statusEl) statusEl.textContent = 'ランキングを読み込めませんでした';
   }
 }
+
 
 function showNicknameModal() {
   const modal = document.getElementById('nickname-modal');
@@ -161,3 +191,6 @@ document.addEventListener('DOMContentLoaded', () => {
   if (form) form.addEventListener('submit', submitNickname);
   loadRanking();
 });
+
+document.addEventListener('DOMContentLoaded', loadRanking);
+

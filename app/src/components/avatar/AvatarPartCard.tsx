@@ -22,7 +22,7 @@ export interface AvatarPartCardProps {
  * - Unlocked: interactive card with 66x88 composited thumbnail (`base_front` + part image),
  *   green `着用中` badge when currently saved, blue selection border/tint when previewed.
  * - Locked: non-interactive dashed card with black 35%-opacity silhouette, part name, and
- *   acquisition hint (`LvNで解放` / `バッジN個で解放` / `ガチャで入手`).
+ *   acquisition hint (`LvNで解放` / `バッジN個で解放` / `ガチャで入手` / `N月限定`).
  */
 export const AvatarPartCard = memo(function AvatarPartCard({
   name,

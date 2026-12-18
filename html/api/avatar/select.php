@@ -151,6 +151,10 @@ try {
         $unlocked = false;
         if ($unlockType === 'initial') {
             $unlocked = true;
+        } elseif ($unlockType === 'season') {
+            // 期間限定パーツ: unlock_value の月（Asia/Tokyo）の間だけ選択可。
+            // 過去に解放記録があっても期間外は選択できない。
+            $unlocked = ((int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Tokyo')))->format('n') === $unlockValue);
         } else {
             $stmtUnlocked = $pdo->prepare('
                 SELECT 1

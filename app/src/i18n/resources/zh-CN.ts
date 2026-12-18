@@ -224,6 +224,34 @@ export const zhCN: TranslationDict = {
   'spotCard.ctaPeek': '试看问答',
   'spotCard.ctaLocked': '在 {{radius}} 米范围内可答题',
 
+  // Route search & route panel
+  'route.searchButton': '从当前位置搜索路线',
+  'route.gpsOffButton': '开启GPS后可搜索路线',
+  'route.gpsOffAlert':
+    '由于GPS未开启，无法搜索路线。请开启定位并等待显示当前位置后重试。',
+  'route.gpsOffRetryAlert':
+    '由于GPS未开启，无法重新搜索路线。请开启定位。',
+  'route.panelTitle': '前往 {{name}} 的路线',
+  'route.panelTitleFallback': '路线搜索',
+  'route.clearA11y': '清除路线',
+  'route.searchingStatus': '正在搜索路线…',
+  'route.updateErrorStatus': '无法更新路线，请检查网络连接。',
+  'route.searchErrorAlert': '无法搜索路线，请检查网络连接后重试。',
+  'route.notFoundAlert': '未找到路线。',
+  'route.profileFoot': '步行',
+  'route.profileBike': '骑行',
+  'route.profileCar': '驾车',
+  'route.durationApproxMin': '约{{minutes}}分钟',
+  'route.durationApproxHours': '约{{hours}}小时',
+  'route.durationApproxHoursMin': '约{{hours}}小时{{minutes}}分钟',
+  'route.durationShortMin': '{{minutes}}分钟',
+  'route.durationShortHours': '{{hours}}小时',
+  'route.durationShortHoursMin': '{{hours}}小时{{minutes}}分',
+  'route.summaryLine': '{{profile}} ・ {{distance}} ・ {{duration}}',
+  'route.midpointJoiner': ' ・ ',
+  'route.midpointLabelA11y': '路线耗时 {{label}}（点击切换步行和骑行）',
+  'route.viewPanelBtn': '路线详情',
+
   // Map welcome guidance banner
   'welcome.regionA11y': '新手指南',
   'welcome.eyebrow': 'Welcome',
@@ -259,10 +287,21 @@ export const zhCN: TranslationDict = {
   'quiz.grading': '正在评分…',
   'quiz.peekFinishedScore': '试看已结束',
   'quiz.peekFinishedNote': '试看模式无法获得徽章，请前往实地挑战吧！',
-  'quiz.submitOutOfRange': '由于距离景点过远，无法保存答题结果',
-  'quiz.submitError': '无法保存答题结果。',
-  'quiz.retrySubmit': '重新提交',
+  'quiz.saveFailedTitle': '无法保存答题结果',
+  'quiz.retryingSubmit': '正在重试保存…',
+  'quiz.saveFailedNetwork': '网络通信失败，请检查网络环境后重试保存。',
+  'quiz.submitOutOfRange':
+    '由于距离景点过远，无法保存答题结果。请靠近景点后重试保存。',
+  'quiz.saveFailedBadRequest':
+    '无法确认位置信息或提交的数据，保存失败。请在允许定位权限的状态下重试保存。',
+  'quiz.saveFailedServer': '服务器端处理失败，请稍后重试保存。',
+  'quiz.saveFailedServerWithDetail':
+    '服务器端处理失败（{{message}}），请稍后重试保存。',
+  'quiz.submitError': '无法保存答题结果，请重试保存。',
+  'quiz.submitErrorWithDetail': '无法保存答题结果（{{message}}），请重试保存。',
+  'quiz.retrySubmit': '重试保存',
   'quiz.scoreSummary': '共{{total}}题，答对{{correct}}题！',
+  'quiz.firstClearBonus': '你是首位通关此景点的玩家！奖励中包含 {{coins}} 枚首通金币。',
   'quiz.rewardCoins': '+{{coins}} 金币',
   'quiz.rewardFirstTimeNote': '※经验值与通关奖励仅在首次达成时发放',
   'quiz.rewardItemsPrefix': '获得道具：{{items}}',
@@ -344,6 +383,7 @@ export const zhCN: TranslationDict = {
   'facilities.modalMapPreviewA11y': '{{name}}周边预览地图',
   'facilities.defaultExtractWithArea': '{{area}}的观光景点。',
   'facilities.defaultExtractGeneric': '观光景点。',
+  'facilities.wikiSourceAttribution': '来源：维基百科「{{title}}」',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': '头像菜单',
@@ -379,6 +419,7 @@ export const zhCN: TranslationDict = {
   'avatar.unlockLevel': 'Lv{{level}}解锁',
   'avatar.unlockBadgeCount': '收集{{count}}枚徽章解锁',
   'avatar.unlockGacha': '通过抽卡获得',
+  'avatar.unlockSeason': '{{month}}月限定',
 
   'items.sectionTitle': '道具',
   'items.ownedTitle': '持有道具',

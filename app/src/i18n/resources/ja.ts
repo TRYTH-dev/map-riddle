@@ -229,6 +229,35 @@ export const ja = {
   'spotCard.ctaPeek': 'おためしで見る',
   'spotCard.ctaLocked': '半径{{radius}}m以内で挑戦可能',
 
+  // Route search & route panel (html/script/map/map.js:392-910)
+  'route.searchButton': '現在地からルート検索',
+  'route.gpsOffButton': 'GPSをONにするとルート検索できます',
+  'route.gpsOffAlert':
+    'GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。',
+  'route.gpsOffRetryAlert':
+    'GPSがOFFのためルートを再検索できません。位置情報をONにしてください。',
+  'route.panelTitle': '{{name}} へのルート',
+  'route.panelTitleFallback': 'ルート検索',
+  'route.clearA11y': 'ルートを消す',
+  'route.searchingStatus': 'ルートを検索しています…',
+  'route.updateErrorStatus': 'ルートを更新できませんでした。通信環境を確認してください。',
+  'route.searchErrorAlert':
+    'ルートを検索できませんでした。通信環境を確認して、もう一度お試しください。',
+  'route.notFoundAlert': 'ルートが見つかりませんでした。',
+  'route.profileFoot': '徒歩',
+  'route.profileBike': '自転車',
+  'route.profileCar': '車',
+  'route.durationApproxMin': '約{{minutes}}分',
+  'route.durationApproxHours': '約{{hours}}時間',
+  'route.durationApproxHoursMin': '約{{hours}}時間{{minutes}}分',
+  'route.durationShortMin': '{{minutes}}分',
+  'route.durationShortHours': '{{hours}}時間',
+  'route.durationShortHoursMin': '{{hours}}時間{{minutes}}分',
+  'route.summaryLine': '{{profile}} ・ {{distance}} ・ {{duration}}',
+  'route.midpointJoiner': ' ・ ',
+  'route.midpointLabelA11y': 'ルート所要時間 {{label}}（タップで徒歩と自転車を切替）',
+  'route.viewPanelBtn': 'ルート詳細',
+
   // Map welcome guidance banner (html/map.html lines 92-119)
   'welcome.regionA11y': 'はじめての方へのご案内',
   'welcome.eyebrow': 'Welcome',
@@ -266,10 +295,24 @@ export const ja = {
   'quiz.grading': '採点中…',
   'quiz.peekFinishedScore': 'おためしが終了しました',
   'quiz.peekFinishedNote': 'おためし中はバッジを獲得できません。現地で挑戦してみよう！',
-  'quiz.submitOutOfRange': 'スポットから離れているため結果を保存できませんでした',
-  'quiz.submitError': '結果を保存できませんでした。',
-  'quiz.retrySubmit': 'もう一度送信する',
+  'quiz.saveFailedTitle': '結果を保存できませんでした',
+  'quiz.retryingSubmit': '保存を再試行中…',
+  'quiz.saveFailedNetwork':
+    '通信に失敗しました。通信環境を確認してから、保存を再試行してください。',
+  'quiz.submitOutOfRange':
+    'スポットから離れているため結果を保存できませんでした。スポットの近くで保存を再試行してください。',
+  'quiz.saveFailedBadRequest':
+    '位置情報または送信データを確認できなかったため保存できませんでした。位置情報を許可した状態で保存を再試行してください。',
+  'quiz.saveFailedServer':
+    'サーバー側の処理で失敗しました。時間をおいて保存を再試行してください。',
+  'quiz.saveFailedServerWithDetail':
+    'サーバー側の処理で失敗しました（{{message}}）。時間をおいて保存を再試行してください。',
+  'quiz.submitError': '結果を保存できませんでした。保存を再試行してください。',
+  'quiz.submitErrorWithDetail':
+    '結果を保存できませんでした（{{message}}）。保存を再試行してください。',
+  'quiz.retrySubmit': '保存を再試行する',
   'quiz.scoreSummary': '{{total}} 問中 {{correct}} 問正解！',
+  'quiz.firstClearBonus': 'このスポットで一番乗り！ 獲得コインのうち{{coins}}枚は一番乗りボーナスです。',
   'quiz.rewardCoins': '+{{coins}} コイン',
   'quiz.rewardFirstTimeNote': '※XP・クリア報酬は初回達成時のみ付与されます',
   'quiz.rewardItemsPrefix': '獲得アイテム：{{items}}',
@@ -351,6 +394,7 @@ export const ja = {
   'facilities.modalMapPreviewA11y': '{{name}}の周辺プレビュー地図',
   'facilities.defaultExtractWithArea': '{{area}}の観光スポット。',
   'facilities.defaultExtractGeneric': '観光スポットです。',
+  'facilities.wikiSourceAttribution': '出典: Wikipedia「{{title}}」',
 
   // Avatar, Items & Gacha
   'avatar.menuA11y': 'アバターメニュー',
@@ -386,6 +430,7 @@ export const ja = {
   'avatar.unlockLevel': 'Lv{{level}}で解放',
   'avatar.unlockBadgeCount': 'バッジ{{count}}個で解放',
   'avatar.unlockGacha': 'ガチャで入手',
+  'avatar.unlockSeason': '{{month}}月限定',
 
   'items.sectionTitle': 'アイテム',
   'items.ownedTitle': '所持アイテム',

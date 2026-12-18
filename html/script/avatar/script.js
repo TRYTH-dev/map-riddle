@@ -89,6 +89,12 @@ const mypageGachaState = {
   handlersInitialized: false,
 };
 
+function playKankoreSound(name, options) {
+  if (window.KankoreSound) {
+    window.KankoreSound.play(name, options);
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -175,10 +181,14 @@ function formatAvatarUnlockCondition(part) {
   if (type === "gacha") {
     return "ガチャで入手";
   }
+  if (type === "season") {
+    return `${val}月限定`;
+  }
   return "";
 }
 
 function showAvatarFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("avatarFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -539,6 +549,10 @@ function initAvatarSectionHandlers() {
 
   if (gridEl) {
     gridEl.addEventListener("click", (event) => {
+      if (event.target.closest(".avatar-card.is-locked")) {
+        playKankoreSound("error");
+        return;
+      }
       const cardBtn = event.target.closest("button.avatar-card.is-unlocked");
       if (!cardBtn || mypageAvatarState.saving) return;
 
@@ -549,21 +563,25 @@ function initAvatarSectionHandlers() {
       const isNone = cardBtn.getAttribute("data-part-none") === "true";
       if (isNone) {
         if (!slotDef.nullable) return;
+        if (mypageAvatarState.previewEquipped[slotKey] == null) return;
         mypageAvatarState.previewEquipped[slotKey] = null;
         updatePreviewSlotLayer(slotKey, null);
         hideAvatarFeedback();
         renderAvatarSection(false);
+        playKankoreSound("avatarRemove");
         return;
       }
 
       const code = cardBtn.getAttribute("data-part-code") || "";
       const target = findPartBySlotAndCode(slotKey, code);
       if (!target || !target.unlocked) return;
+      if (mypageAvatarState.previewEquipped[slotKey] === target.code) return;
 
       mypageAvatarState.previewEquipped[slotKey] = target.code;
       updatePreviewSlotLayer(slotKey, target.code);
       hideAvatarFeedback();
       renderAvatarSection(false);
+      playKankoreSound("avatarSelect");
     });
   }
 
@@ -691,6 +709,7 @@ function formatMypageItemRemainingMinutes(remainingSec) {
 }
 
 function showItemFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("itemFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -916,6 +935,7 @@ async function loadItemSection(currentUser = null) {
 }
 
 function showGachaFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("gachaFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -1010,17 +1030,20 @@ function playGachaVideo(result) {
   const playBtn = document.getElementById("gachaVideoPlayBtn");
   const errorEl = document.getElementById("gachaVideoError");
   const src = result ? GACHA_VIDEO_BY_CODE[result.code] : null;
-  if (!modalEl || !videoEl || !src) return Promise.resolve();
+  if (!modalEl || !videoEl || !src) {
+    return Promise.resolve({ status: "none", muted: false });
+  }
 
   return new Promise((resolve) => {
     let done = false;
-    const finish = () => {
+    const finish = (status = "ended") => {
       if (done) return;
       done = true;
+      const wasMuted = videoEl.muted;
       window.clearTimeout(timer);
-      videoEl.removeEventListener("ended", finish);
+      videoEl.removeEventListener("ended", onEnded);
       videoEl.removeEventListener("error", onError);
-      if (skipBtn) skipBtn.removeEventListener("click", finish);
+      if (skipBtn) skipBtn.removeEventListener("click", onSkip);
       if (playBtn) {
         playBtn.removeEventListener("click", onPlayClick);
         playBtn.style.display = "none";
@@ -1031,12 +1054,14 @@ function playGachaVideo(result) {
       videoEl.removeAttribute("src");
       videoEl.load();
       modalEl.style.display = "none";
-      resolve();
+      resolve({ status, muted: wasMuted });
     };
+    const onEnded = () => finish("ended");
+    const onSkip = () => finish("skipped");
     const onPlayClick = () => {
       if (playBtn) playBtn.style.display = "none";
       if (errorEl) errorEl.style.display = "none";
-      timer = window.setTimeout(finish, 9000);
+      timer = window.setTimeout(() => finish("timeout"), 9000);
       videoEl.muted = false;
       const p = videoEl.play();
       if (p && typeof p.catch === "function") {
@@ -1056,18 +1081,18 @@ function playGachaVideo(result) {
         errorEl.style.display = "block";
       }
       if (playBtn) playBtn.style.display = "block";
-      else finish();
+      else finish("error");
     };
     const onError = () => showFallback("読み込みエラー");
     const onBackdropClick = (event) => {
-      if (event.target === modalEl) finish();
+      if (event.target === modalEl) finish("skipped");
     };
     // 動画が固まっても結果表示へ進めるよう上限を設ける（動画は約5.2秒）
-    let timer = window.setTimeout(finish, 9000);
+    let timer = window.setTimeout(() => finish("timeout"), 9000);
 
-    videoEl.addEventListener("ended", finish);
+    videoEl.addEventListener("ended", onEnded);
     videoEl.addEventListener("error", onError);
-    if (skipBtn) skipBtn.addEventListener("click", finish);
+    if (skipBtn) skipBtn.addEventListener("click", onSkip);
     if (playBtn) playBtn.addEventListener("click", onPlayClick);
     modalEl.addEventListener("click", onBackdropClick);
 
@@ -1155,6 +1180,7 @@ async function openGachaRatesModal() {
     renderGachaRatesTable(data);
   } catch (err) {
     console.error("提供割合の取得エラー:", err);
+    playKankoreSound("error");
     bodyEl.innerHTML = `<div class="gacha-rates-error">提供割合の取得に失敗しました</div>`;
   }
 }
@@ -1205,8 +1231,22 @@ function initGachaSectionHandlers() {
         }
         await Promise.all(refreshTasks);
 
-        await playGachaVideo(data.result);
+        const videoOutcome = await playGachaVideo(data.result);
         openGachaResultModal(data.result);
+
+        const isAvatarResult =
+          data.result.type === "avatar" || data.result.type === "avatar_part";
+        const isNewAvatarResult = isAvatarResult && data.result.duplicate !== true;
+        const convertedCoin = Math.max(0, Number(data.result.converted_coin || 0));
+        if (convertedCoin > 0 || data.result.duplicate === true) {
+          playKankoreSound("coin");
+        } else if (
+          isNewAvatarResult ||
+          videoOutcome?.status !== "ended" ||
+          videoOutcome?.muted
+        ) {
+          playKankoreSound("gacha");
+        }
       } catch (err) {
         console.error("ガチャ実行エラー:", err);
         showGachaFeedback("通信エラーによりガチャを実行できませんでした", true);

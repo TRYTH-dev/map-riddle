@@ -18,17 +18,55 @@ export interface MapViewport {
   zoom: number;
 }
 
+export interface MapBoundsPadding {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+}
+
 export interface MapCameraFocusTarget {
   lat: number;
   lng: number;
   zoom?: number;
-  /** Optional [west, south, east, north] bounds for multi-spot fitBounds framing. */
+  /** Optional [west, south, east, north] bounds for multi-spot or route fitBounds framing. */
   bounds?: [number, number, number, number];
-  /** Optional maxZoom cap applied after fitBounds (e.g. 16 for search/area fit). */
+  /** Optional maxZoom cap applied after fitBounds (e.g. 16 for search/area fit, 17 for 3D route). */
   maxZoom?: number;
-  /** Optional uniform fitBounds padding in points (e.g. 50 for search/area fit). */
-  padding?: number;
+  /** Optional uniform or per-edge fitBounds padding in points. */
+  padding?: number | MapBoundsPadding;
   key: string;
+}
+
+export type RouteProfile = 'foot' | 'bike' | 'car';
+
+export interface RouteDestination {
+  spotId: number | null;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export interface ProfileRouteData {
+  distanceM: number;
+  durationSec: number;
+  geometry: GeoJSON.LineString;
+}
+
+export interface ActiveRouteState {
+  destination: RouteDestination;
+  profile: RouteProfile;
+  geojson: GeoJSON.Feature<GeoJSON.LineString> | null;
+  distanceM: number;
+  durationSec: number;
+  routesByProfile: Partial<Record<RouteProfile, ProfileRouteData>>;
+  origin: Coordinates;
+  fetchedAt: number;
+}
+
+export interface RouteMidpointLabel {
+  text: string;
+  lngLat: [number, number];
 }
 
 export interface MapViewHandle {
@@ -50,6 +88,11 @@ export interface SpotApiItem {
   prefecture: string;
   city: string;
   tags: string;
+  wiki_title?: string | null;
+  wiki_extract?: string | null;
+  wiki_url?: string | null;
+  wiki_thumbnail_url?: string | null;
+  wiki_fetched_at?: string | null;
 }
 
 export interface SpotsApiResponse {

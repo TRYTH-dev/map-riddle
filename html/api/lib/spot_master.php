@@ -62,6 +62,131 @@ function spotMasterHasGeoColumns(PDO $pdo): bool
 }
 
 /**
+ * spot_wiki_enrichments テーブルが存在するか確認する（リクエスト内キャッシュ）。
+ * マイグレーション未適用環境でも API が 500 で落ちないようにするために使用する。
+ */
+function spotMasterHasWikiEnrichmentsTable(PDO $pdo): bool
+{
+    static $cache = [];
+    $key = spl_object_id($pdo);
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
+
+    try {
+        $stmt = $pdo->query("
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = DATABASE()
+              AND table_name = 'spot_wiki_enrichments'
+        ");
+        $cache[$key] = ((int)$stmt->fetchColumn()) > 0;
+    } catch (Throwable $e) {
+        $cache[$key] = false;
+    }
+
+    return $cache[$key];
+}
+
+/**
+ * ja.wikipedia.org の HTTPS 記事 URL かどうかを検証する
+ */
+function spotMasterIsValidWikiArticleUrl(?string $url): bool
+{
+    if ($url === null) {
+        return false;
+    }
+    $trimmed = trim($url);
+    if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F\s]/', $trimmed) === 1) {
+        return false;
+    }
+    $parts = parse_url($trimmed);
+    if (!is_array($parts)) {
+        return false;
+    }
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    $host = strtolower((string)($parts['host'] ?? ''));
+    $path = (string)($parts['path'] ?? '');
+
+    return $scheme === 'https'
+        && $host === 'ja.wikipedia.org'
+        && str_starts_with($path, '/wiki/')
+        && strlen($path) > strlen('/wiki/');
+}
+
+/**
+ * サムネイル等の HTTPS URL かどうかを検証する
+ */
+function spotMasterIsValidHttpsUrl(?string $url): bool
+{
+    if ($url === null) {
+        return false;
+    }
+    $trimmed = trim($url);
+    if ($trimmed === '' || preg_match('/[\x00-\x1F\x7F\s]/', $trimmed) === 1) {
+        return false;
+    }
+    $parts = parse_url($trimmed);
+    if (!is_array($parts)) {
+        return false;
+    }
+    $scheme = strtolower((string)($parts['scheme'] ?? ''));
+    $host = (string)($parts['host'] ?? '');
+
+    return $scheme === 'https' && $host !== '';
+}
+
+/**
+ * LEFT JOIN 済みのスポット行からクライアント公開用の wiki_* 5 項目を抽出する。
+ * status = 'fetched' かつ wiki_extract がある場合のみ値を返し、それ以外はすべて null とする。
+ *
+ * @param array<string, mixed> $row
+ * @return array{
+ *     wiki_title: ?string,
+ *     wiki_extract: ?string,
+ *     wiki_url: ?string,
+ *     wiki_thumbnail_url: ?string,
+ *     wiki_fetched_at: ?string
+ * }
+ */
+function spotMasterExtractWikiFields(array $row, bool $hasWikiTable): array
+{
+    $empty = [
+        'wiki_title'         => null,
+        'wiki_extract'       => null,
+        'wiki_url'           => null,
+        'wiki_thumbnail_url' => null,
+        'wiki_fetched_at'    => null,
+    ];
+
+    if (!$hasWikiTable) {
+        return $empty;
+    }
+
+    if ((string)($row['wiki_status'] ?? '') !== 'fetched') {
+        return $empty;
+    }
+
+    $extract = isset($row['wiki_extract']) ? trim((string)$row['wiki_extract']) : '';
+    if ($extract === '') {
+        return $empty;
+    }
+
+    $title = isset($row['wiki_title']) ? trim((string)$row['wiki_title']) : '';
+    $url = isset($row['wiki_url']) ? trim((string)$row['wiki_url']) : '';
+    $thumb = isset($row['wiki_thumbnail_url']) ? trim((string)$row['wiki_thumbnail_url']) : '';
+    $fetchedAt = isset($row['wiki_fetched_at']) ? trim((string)$row['wiki_fetched_at']) : '';
+
+    return [
+        'wiki_title'         => $title !== '' ? $title : null,
+        'wiki_extract'       => $extract,
+        'wiki_url'           => spotMasterIsValidWikiArticleUrl($url) ? $url : null,
+        'wiki_thumbnail_url' => spotMasterIsValidHttpsUrl($thumb) ? $thumb : null,
+        'wiki_fetched_at'    => $fetchedAt !== '' ? $fetchedAt : null,
+    ];
+}
+
+/**
  * DBのspotsレコードと stamp_meta をマージして統一フォーマットを返す
  *
  * @param array<string, mixed> $row

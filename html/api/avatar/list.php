@@ -185,6 +185,9 @@ try {
             $unlocked = ($userLevel >= $unlockValue) || isset($unlockedPartIds[$partId]);
         } elseif ($unlockType === 'badge_count') {
             $unlocked = ($badgeCount >= $unlockValue) || isset($unlockedPartIds[$partId]);
+        } elseif ($unlockType === 'season') {
+            // 期間限定パーツ: unlock_value の月（Asia/Tokyo）の間だけ選択可
+            $unlocked = ((int)(new DateTimeImmutable('now', new DateTimeZone('Asia/Tokyo')))->format('n') === $unlockValue);
         } else {
             $unlocked = isset($unlockedPartIds[$partId]);
         }
