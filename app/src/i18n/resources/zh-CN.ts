@@ -49,6 +49,7 @@ export const zhCN: TranslationDict = {
   'nav.avatar': '头像',
   'nav.mypage': '个人中心',
   'nav.quiz': '观光问答',
+  'nav.ranking': '排行榜',
   'nav.facilities': '景点指南',
   'nav.stampsFacilitiesSwitch': '切换印章册与景点指南',
 
@@ -500,6 +501,7 @@ export const zhCN: TranslationDict = {
   'mypage.xpMaxLevel': '{{total}} XP（已达最高等级）',
   'mypage.xpToNext': '{{total}} XP（距离下一级还差 {{remaining}} XP）',
   'mypage.dressAvatarCta': '更换头像装扮',
+  'mypage.rankingCta': '查看排行榜',
   'mypage.profileProgressError': '获取等级、经验值与金币信息失败',
   'mypage.profileProgressApiError': '获取个人进度失败',
   'mypage.retryProgressA11y': '重新加载进度',
@@ -554,4 +556,11 @@ export const zhCN: TranslationDict = {
   'mypage.deleteKeywordErr': '请输入“{{keyword}}”以确认',
   'mypage.deleteSuccessTitle': '账号已删除',
   'mypage.deleteSuccessBody': '感谢您的使用。',
+
+  // Ranking (minimal screen — follow-up #341)
+  'ranking.loadError': '无法加载排行榜',
+  'ranking.empty': '暂无排行榜数据',
+  'ranking.rankNumber': '第{{rank}}名',
+  'ranking.meSuffix': '（你）',
+  'ranking.levelValue': 'Lv {{value}}',
 };

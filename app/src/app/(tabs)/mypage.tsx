@@ -248,6 +248,10 @@ export default function MyPageScreen() {
     router.navigate('/(tabs)/avatar');
   }, []);
 
+  const handleOpenRanking = useCallback(() => {
+    router.push('/ranking');
+  }, []);
+
   const palette = useMemo(
     () => ({
       pageBg: isDark ? '#0F172A' : '#F8F9FF',
@@ -326,6 +330,7 @@ export default function MyPageScreen() {
                 onSwitchAccount={() => void handleSwitchAccount()}
                 onLogout={handleLogoutPress}
                 onOpenAvatarTab={handleOpenAvatarTab}
+                onOpenRanking={handleOpenRanking}
               />
 
               {isLinked ? (

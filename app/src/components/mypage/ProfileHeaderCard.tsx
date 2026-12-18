@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SymbolView } from 'expo-symbols';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -36,7 +37,10 @@ export interface ProfileHeaderCardProps {
   onSwitchAccount: () => void;
   onLogout: () => void;
   onOpenAvatarTab: () => void;
+  onOpenRanking: () => void;
 }
+
+const RANKING_GRADIENT_COLORS = ['#0F766E', '#059669'] as const;
 
 interface FeedbackState {
   message: string;
@@ -84,6 +88,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   onSwitchAccount,
   onLogout,
   onOpenAvatarTab,
+  onOpenRanking,
 }: ProfileHeaderCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { t, localeTag } = useI18n();
@@ -556,6 +561,25 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
           >
             <Text style={styles.avatarCtaText}>{t('mypage.dressAvatarCta')}</Text>
           </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('mypage.rankingCta')}
+            onPress={onOpenRanking}
+            style={({ pressed }) => [
+              styles.rankingCtaWrapper,
+              pressed && styles.rankingCtaPressed,
+            ]}
+          >
+            <LinearGradient
+              colors={RANKING_GRADIENT_COLORS}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.rankingCtaGradient}
+            >
+              <Text style={styles.rankingCtaText}>{t('mypage.rankingCta')}</Text>
+            </LinearGradient>
+          </Pressable>
         </View>
       ) : isLinked && profileSummaryError ? (
         <View
@@ -827,6 +851,36 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   avatarCtaText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  rankingCtaWrapper: {
+    width: '100%',
+    borderRadius: 12,
+    shadowColor: '#059669',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  rankingCtaPressed: {
+    opacity: 0.92,
+    transform: [{ scale: 0.99 }],
+  },
+  rankingCtaGradient: {
+    width: '100%',
+    minHeight: 44,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    overflow: 'hidden',
+  },
+  rankingCtaText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '700',

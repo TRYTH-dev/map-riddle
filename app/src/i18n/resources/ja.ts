@@ -51,6 +51,7 @@ export const ja = {
   'nav.avatar': 'アバター',
   'nav.mypage': 'マイページ',
   'nav.quiz': '観光クイズ',
+  'nav.ranking': 'ランキング',
   'nav.facilities': '施設情報',
   'nav.stampsFacilitiesSwitch': 'スタンプ帳・施設情報の切り替え',
 
@@ -511,6 +512,7 @@ export const ja = {
   'mypage.xpMaxLevel': '{{total}} XP（最大レベル到達）',
   'mypage.xpToNext': '{{total}} XP（次のレベルまであと {{remaining}} XP）',
   'mypage.dressAvatarCta': 'アバターを着せ替える',
+  'mypage.rankingCta': 'ランキングを表示する',
   'mypage.profileProgressError': 'レベル・XP・コイン情報の取得に失敗しました',
   'mypage.profileProgressApiError': 'プロフィール進捗の取得に失敗しました',
   'mypage.retryProgressA11y': '進捗を再読み込み',
@@ -566,6 +568,13 @@ export const ja = {
   'mypage.deleteKeywordErr': '確認のため「{{keyword}}」と入力してください',
   'mypage.deleteSuccessTitle': 'アカウントを削除しました',
   'mypage.deleteSuccessBody': 'ご利用ありがとうございました。',
+
+  // Ranking (minimal screen — follow-up #341)
+  'ranking.loadError': 'ランキングを読み込めませんでした',
+  'ranking.empty': 'まだランキングデータがありません',
+  'ranking.rankNumber': '{{rank}}位',
+  'ranking.meSuffix': '（あなた）',
+  'ranking.levelValue': 'Lv {{value}}',
 } as const;
 
 export type TranslationKey = keyof typeof ja;
