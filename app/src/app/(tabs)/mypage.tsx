@@ -37,6 +37,7 @@ import {
 } from '@/hooks/use-mypage';
 import { useI18n } from '@/i18n';
 import { signInWithGoogle } from '@/lib/auth';
+import { isStoreBuild } from '@/lib/build-channel';
 import { getPrivacyUrl, getSpotAdminUrl, getTermsUrl } from '@/lib/mypage-api';
 import { useAuthStore } from '@/stores/auth-store';
 
@@ -77,9 +78,11 @@ export default function MyPageScreen() {
     ? currentUserQuery.data.user
     : storeUser;
 
+  const canShowSpotAdmin = !isStoreBuild();
+
   const profileSummaryQuery = useProfileSummary(isLinked);
   const avatarStateQuery = useAvatarState(isLinked);
-  const adminCheckQuery = useSpotAdminCheck(isLinked);
+  const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
   const progressSummaryQuery = useMypageProgressSummary(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
@@ -105,12 +108,15 @@ export default function MyPageScreen() {
         refetchProfileSummary(),
         refetchAvatarState(),
         refetchProgressSummary(),
-        refetchAdminCheck(),
         queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.progressAll })
       );
+      if (canShowSpotAdmin) {
+        tasks.push(refetchAdminCheck());
+      }
     }
     await Promise.all(tasks);
   }, [
+    canShowSpotAdmin,
     isLinked,
     queryClient,
     refetchAdminCheck,
@@ -321,7 +327,7 @@ export default function MyPageScreen() {
                 }
                 onRetryProfileSummary={() => void refetchProfileSummary()}
                 avatarState={avatarStateQuery.data}
-                isSpotAdmin={isLinked && adminCheckQuery.data === true}
+                isSpotAdmin={canShowSpotAdmin && isLinked && adminCheckQuery.data === true}
                 isSwitchingAccount={isSwitchingAccount}
                 isLoggingOut={isLoggingOut}
                 isSavingName={updateNameMutation.isPending}
