@@ -224,6 +224,34 @@ export const zhCN: TranslationDict = {
   'spotCard.ctaPeek': '试看问答',
   'spotCard.ctaLocked': '在 {{radius}} 米范围内可答题',
 
+  // Route search & route panel
+  'route.searchButton': '从当前位置搜索路线',
+  'route.gpsOffButton': '开启GPS后可搜索路线',
+  'route.gpsOffAlert':
+    '由于GPS未开启，无法搜索路线。请开启定位并等待显示当前位置后重试。',
+  'route.gpsOffRetryAlert':
+    '由于GPS未开启，无法重新搜索路线。请开启定位。',
+  'route.panelTitle': '前往 {{name}} 的路线',
+  'route.panelTitleFallback': '路线搜索',
+  'route.clearA11y': '清除路线',
+  'route.searchingStatus': '正在搜索路线…',
+  'route.updateErrorStatus': '无法更新路线，请检查网络连接。',
+  'route.searchErrorAlert': '无法搜索路线，请检查网络连接后重试。',
+  'route.notFoundAlert': '未找到路线。',
+  'route.profileFoot': '步行',
+  'route.profileBike': '骑行',
+  'route.profileCar': '驾车',
+  'route.durationApproxMin': '约{{minutes}}分钟',
+  'route.durationApproxHours': '约{{hours}}小时',
+  'route.durationApproxHoursMin': '约{{hours}}小时{{minutes}}分钟',
+  'route.durationShortMin': '{{minutes}}分钟',
+  'route.durationShortHours': '{{hours}}小时',
+  'route.durationShortHoursMin': '{{hours}}小时{{minutes}}分',
+  'route.summaryLine': '{{profile}} ・ {{distance}} ・ {{duration}}',
+  'route.midpointJoiner': ' ・ ',
+  'route.midpointLabelA11y': '路线耗时 {{label}}（点击切换步行和骑行）',
+  'route.viewPanelBtn': '路线详情',
+
   // Map welcome guidance banner
   'welcome.regionA11y': '新手指南',
   'welcome.eyebrow': 'Welcome',

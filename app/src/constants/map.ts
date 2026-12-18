@@ -219,6 +219,47 @@ export const AVATAR_WALK_SHADOW_MIN_SCALE = 0.85;
 export const AVATAR_WALK_SHADOW_MIN_OPACITY = 0.75;
 
 /**
+ * Route search & route line parity constants matching Web `html/script/map/map.js`:
+ * - Free OpenStreetMap.de OSRM routing endpoints (`ROUTE_PROFILES`, lines 401-414)
+ * - Route line casing & main stroke style (lines 661-664, 4244-4257)
+ * - Auto-refresh on movement thresholds (line 852: 50m / 20s)
+ * - Route fitBounds padding & 3D maxZoom (lines 817, 4299)
+ */
+export const OSRM_ROUTE_PROFILE_URLS = {
+  foot: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving',
+  bike: 'https://routing.openstreetmap.de/routed-bike/route/v1/driving',
+  car: 'https://routing.openstreetmap.de/routed-car/route/v1/driving',
+} as const;
+
+export const ROUTE_PROFILE_ORDER = ['foot', 'bike', 'car'] as const;
+
+export const ROUTE_LINE_CASING_COLOR = '#FFFFFF';
+export const ROUTE_LINE_CASING_WIDTH = 9;
+export const ROUTE_LINE_CASING_OPACITY = 0.9;
+export const ROUTE_LINE_MAIN_COLOR = '#2563EB';
+export const ROUTE_LINE_MAIN_WIDTH = 5;
+export const ROUTE_LINE_MAIN_OPACITY = 0.95;
+
+export const ROUTE_REFRESH_MIN_DISTANCE_M = 50;
+export const ROUTE_REFRESH_MIN_INTERVAL_MS = 20_000;
+
+export const ROUTE_FIT_PADDING_2D = {
+  top: 100,
+  right: 40,
+  bottom: 190,
+  left: 40,
+} as const;
+
+export const ROUTE_FIT_PADDING_3D = {
+  top: 100,
+  right: 50,
+  bottom: 190,
+  left: 50,
+} as const;
+
+export const ROUTE_FIT_MAX_ZOOM_3D = 17;
+
+/**
  * Minimal empty MapLibre style specification with OSM background color and OpenFreeMap glyphs.
  * Raster tiles are mounted via <RasterSource> + <Layer type="raster" /> inside <Map>.
  */

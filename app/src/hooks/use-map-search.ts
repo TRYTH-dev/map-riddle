@@ -35,6 +35,8 @@ export interface UseMapSearchParams {
   getActiveViewport: () => Promise<MapViewport>;
   onSelectSpotId: (spotId: number | null) => void;
   onSetFocusTarget: (target: MapCameraFocusTarget) => void;
+  onSearchMatched?: (primarySpot: MapSpot) => void;
+  onClearRoute?: () => void;
 }
 
 export interface UseMapSearchResult {
@@ -74,6 +76,8 @@ export function useMapSearch({
   getActiveViewport,
   onSelectSpotId,
   onSetFocusTarget,
+  onSearchMatched,
+  onClearRoute,
 }: UseMapSearchParams): UseMapSearchResult {
   const { t, localizeTerm } = useI18n();
 
@@ -244,6 +248,7 @@ export function useMapSearch({
       // 0-result handling reproducing Web map.js:2927-2989 (Issue #198 & Issue #269).
       if (matchedSpots.length === 0) {
         onSelectSpotId(null);
+        onClearRoute?.();
         setMatchedSpotIds(null);
         setSubmittedKeyword('');
 
@@ -287,12 +292,15 @@ export function useMapSearch({
         const primaryMatch = matchedSpots[0];
         onSelectSpotId(primaryMatch.spotId);
         fitCameraToSpots(matchedSpots, 'search-match');
+        onSearchMatched?.(primaryMatch);
       }
     },
     [
       cancelInFlightExternalSearch,
       fitCameraToSpots,
       nextFocusKey,
+      onClearRoute,
+      onSearchMatched,
       onSelectSpotId,
       onSetFocusTarget,
       spots,
@@ -324,8 +332,9 @@ export function useMapSearch({
     setSubmittedKeyword('');
     setExternalSearchError(false);
     onSelectSpotId(null);
+    onClearRoute?.();
     restoreSearchReturnView();
-  }, [cancelInFlightExternalSearch, onSelectSpotId, restoreSearchReturnView]);
+  }, [cancelInFlightExternalSearch, onClearRoute, onSelectSpotId, restoreSearchReturnView]);
 
   const onChangeKeyword = useCallback(
     (nextText: string) => {

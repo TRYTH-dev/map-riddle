@@ -223,6 +223,35 @@ export const ko: TranslationDict = {
   'spotCard.ctaPeek': '미리보기',
   'spotCard.ctaLocked': '반경 {{radius}}m 안에서 도전 가능',
 
+  // Route search & route panel
+  'route.searchButton': '현재 위치에서 경로 검색',
+  'route.gpsOffButton': 'GPS를 켜면 경로를 검색할 수 있습니다',
+  'route.gpsOffAlert':
+    'GPS가 꺼져 있어 경로를 검색할 수 없습니다. 위치 정보를 켜고 현재 위치가 표시된 뒤 다시 시도해 주세요.',
+  'route.gpsOffRetryAlert':
+    'GPS가 꺼져 있어 경로를 다시 검색할 수 없습니다. 위치 정보를 켜 주세요.',
+  'route.panelTitle': '{{name}} 경로',
+  'route.panelTitleFallback': '경로 검색',
+  'route.clearA11y': '경로 지우기',
+  'route.searchingStatus': '경로를 검색하고 있습니다…',
+  'route.updateErrorStatus': '경로를 업데이트하지 못했습니다. 네트워크 연결을 확인해 주세요.',
+  'route.searchErrorAlert':
+    '경로를 검색하지 못했습니다. 네트워크 연결을 확인한 뒤 다시 시도해 주세요.',
+  'route.notFoundAlert': '경로를 찾을 수 없습니다.',
+  'route.profileFoot': '도보',
+  'route.profileBike': '자전거',
+  'route.profileCar': '자동차',
+  'route.durationApproxMin': '약 {{minutes}}분',
+  'route.durationApproxHours': '약 {{hours}}시간',
+  'route.durationApproxHoursMin': '약 {{hours}}시간 {{minutes}}분',
+  'route.durationShortMin': '{{minutes}}분',
+  'route.durationShortHours': '{{hours}}시간',
+  'route.durationShortHoursMin': '{{hours}}시간 {{minutes}}분',
+  'route.summaryLine': '{{profile}} · {{distance}} · {{duration}}',
+  'route.midpointJoiner': ' · ',
+  'route.midpointLabelA11y': '경로 소요 시간 {{label}} (탭하여 도보와 자전거 전환)',
+  'route.viewPanelBtn': '경로 보기',
+
   // Map welcome guidance banner
   'welcome.regionA11y': '처음 오신 분을 위한 안내',
   'welcome.eyebrow': 'Welcome',

@@ -28,9 +28,18 @@ import {
   formatDistanceM,
   formatRemainingMinutes,
 } from '@/lib/geo';
+import {
+  formatRouteDuration,
+  getRouteProfileLabelKey,
+} from '@/lib/route-api';
 import { queryClient } from '@/lib/query-client';
 import { invalidateAfterItemUse, useRangeTicket } from '@/lib/quiz-api';
-import type { Coordinates, MapItemEffects, MapSpot } from '@/types/map';
+import type {
+  ActiveRouteState,
+  Coordinates,
+  MapItemEffects,
+  MapSpot,
+} from '@/types/map';
 
 const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
 
@@ -41,9 +50,16 @@ export interface SpotCardProps {
   canAskAgain: boolean;
   gpsStatusMessage: string | null;
   itemEffects: MapItemEffects;
+  isGpsAvailableForRoute: boolean;
+  isRouteSearching: boolean;
+  activeRoute: ActiveRouteState | null;
+  routeStatusText: string;
   onClose: () => void;
   onRetryLocation: () => Promise<Coordinates | null>;
   onOpenSettings: () => Promise<void>;
+  onSearchRoute: (spot: MapSpot) => Promise<void> | void;
+  onViewRoutePanel: () => void;
+  onClearRoute: () => void;
   onOpenQuiz: (params: {
     spot: MapSpot;
     mode: 'challenge' | 'peek';
@@ -65,9 +81,16 @@ export function SpotCard({
   canAskAgain,
   gpsStatusMessage,
   itemEffects,
+  isGpsAvailableForRoute,
+  isRouteSearching,
+  activeRoute,
+  routeStatusText,
   onClose,
   onRetryLocation,
   onOpenSettings,
+  onSearchRoute,
+  onViewRoutePanel,
+  onClearRoute,
   onOpenQuiz,
 }: SpotCardProps) {
   const colorScheme = useColorScheme();
@@ -298,6 +321,20 @@ export function SpotCard({
   };
 
   const areaLabel = [spot.prefecture, spot.city].filter(Boolean).join(' ');
+
+  const isActiveRouteForSpot = Boolean(
+    activeRoute && activeRoute.destination.spotId === spot.spotId
+  );
+  const inlineRouteSummary = isActiveRouteForSpot
+    ? routeStatusText ||
+      (activeRoute?.geojson
+        ? t('route.summaryLine', {
+            profile: t(getRouteProfileLabelKey(activeRoute.profile)),
+            distance: formatDistanceM(activeRoute.distanceM),
+            duration: formatRouteDuration(activeRoute.durationSec, t),
+          })
+        : '')
+    : '';
 
   return (
     <Animated.View
@@ -531,6 +568,103 @@ export function SpotCard({
         </Pressable>
       ) : null}
 
+      {/* Compact inline route summary when a route for this spot is active/loading */}
+      {isActiveRouteForSpot && inlineRouteSummary ? (
+        <View
+          style={[
+            styles.inlineRouteBanner,
+            {
+              backgroundColor: isDark ? '#172554' : '#EFF6FF',
+              borderColor: isDark ? '#1D4ED8' : '#BFDBFE',
+            },
+          ]}
+        >
+          {isRouteSearching ? (
+            <ActivityIndicator size="small" color="#2563EB" style={styles.inlineRouteSpinner} />
+          ) : null}
+          <Text
+            style={[
+              styles.inlineRouteText,
+              { color: isDark ? '#DBEAFE' : '#1E3A8A' },
+            ]}
+            numberOfLines={1}
+          >
+            {inlineRouteSummary}
+          </Text>
+          {activeRoute?.geojson ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={onViewRoutePanel}
+              hitSlop={6}
+              style={({ pressed }) => [
+                styles.inlineRouteViewBtn,
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.inlineRouteViewBtnText}>{t('route.viewPanelBtn')}</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('route.clearA11y')}
+            onPress={onClearRoute}
+            hitSlop={8}
+            style={({ pressed }) => [styles.inlineRouteClearBtn, pressed && styles.pressed]}
+          >
+            <SymbolView
+              name={{ ios: 'xmark', android: 'close', web: 'close' }}
+              tintColor={isDark ? '#93C5FD' : '#3B82F6'}
+              size={12}
+            />
+          </Pressable>
+        </View>
+      ) : null}
+
+      {/* Route search button matching Web createRouteSearchButton (map.js:469-497, 950) */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{
+          disabled: !isGpsAvailableForRoute,
+          busy: isRouteSearching && isActiveRouteForSpot,
+        }}
+        onPress={() => void onSearchRoute(spot)}
+        style={({ pressed }) => [
+          styles.routeButton,
+          isGpsAvailableForRoute
+            ? {
+                backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
+                borderColor: '#2563EB',
+              }
+            : {
+                backgroundColor: isDark ? '#1E293B' : '#F1F5F9',
+                borderColor: isDark ? '#334155' : '#CBD5E1',
+              },
+          pressed && styles.pressed,
+        ]}
+      >
+        {isRouteSearching && isActiveRouteForSpot ? (
+          <ActivityIndicator size="small" color="#2563EB" />
+        ) : (
+          <Text
+            style={[
+              styles.routeButtonText,
+              {
+                color: isGpsAvailableForRoute
+                  ? isDark
+                    ? '#60A5FA'
+                    : '#2563EB'
+                  : isDark
+                    ? '#64748B'
+                    : '#94A3B8',
+              },
+            ]}
+            numberOfLines={1}
+          >
+            {isGpsAvailableForRoute ? t('route.searchButton') : t('route.gpsOffButton')}
+          </Text>
+        )}
+      </Pressable>
+
       {/* Quiz CTA matching map.js:1136-1158 */}
       <Pressable
         accessibilityRole="button"
@@ -733,6 +867,49 @@ const styles = StyleSheet.create({
   },
   disabledTicketBtn: {
     opacity: 0.6,
+  },
+  inlineRouteBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    gap: 6,
+  },
+  inlineRouteSpinner: {
+    transform: [{ scale: 0.78 }],
+  },
+  inlineRouteText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  inlineRouteViewBtn: {
+    backgroundColor: '#2563EB',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 9999,
+  },
+  inlineRouteViewBtnText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  inlineRouteClearBtn: {
+    padding: 2,
+  },
+  routeButton: {
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.three,
+  },
+  routeButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   quizButton: {
     height: 44,

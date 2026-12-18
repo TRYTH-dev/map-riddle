@@ -229,6 +229,35 @@ export const ja = {
   'spotCard.ctaPeek': 'おためしで見る',
   'spotCard.ctaLocked': '半径{{radius}}m以内で挑戦可能',
 
+  // Route search & route panel (html/script/map/map.js:392-910)
+  'route.searchButton': '現在地からルート検索',
+  'route.gpsOffButton': 'GPSをONにするとルート検索できます',
+  'route.gpsOffAlert':
+    'GPSがOFFのためルート検索できません。位置情報をONにして、現在地が表示されてからもう一度お試しください。',
+  'route.gpsOffRetryAlert':
+    'GPSがOFFのためルートを再検索できません。位置情報をONにしてください。',
+  'route.panelTitle': '{{name}} へのルート',
+  'route.panelTitleFallback': 'ルート検索',
+  'route.clearA11y': 'ルートを消す',
+  'route.searchingStatus': 'ルートを検索しています…',
+  'route.updateErrorStatus': 'ルートを更新できませんでした。通信環境を確認してください。',
+  'route.searchErrorAlert':
+    'ルートを検索できませんでした。通信環境を確認して、もう一度お試しください。',
+  'route.notFoundAlert': 'ルートが見つかりませんでした。',
+  'route.profileFoot': '徒歩',
+  'route.profileBike': '自転車',
+  'route.profileCar': '車',
+  'route.durationApproxMin': '約{{minutes}}分',
+  'route.durationApproxHours': '約{{hours}}時間',
+  'route.durationApproxHoursMin': '約{{hours}}時間{{minutes}}分',
+  'route.durationShortMin': '{{minutes}}分',
+  'route.durationShortHours': '{{hours}}時間',
+  'route.durationShortHoursMin': '{{hours}}時間{{minutes}}分',
+  'route.summaryLine': '{{profile}} ・ {{distance}} ・ {{duration}}',
+  'route.midpointJoiner': ' ・ ',
+  'route.midpointLabelA11y': 'ルート所要時間 {{label}}（タップで徒歩と自転車を切替）',
+  'route.viewPanelBtn': 'ルート詳細',
+
   // Map welcome guidance banner (html/map.html lines 92-119)
   'welcome.regionA11y': 'はじめての方へのご案内',
   'welcome.eyebrow': 'Welcome',
