@@ -13,6 +13,12 @@ services:
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/share_state.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_badges.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_reset.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/auth.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/toggle.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/state.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/location.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/grant.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/reset.php:ro
       - ./deploy/prod-stubs/empty.js:/var/www/html/script/debug/debug.js:ro
       - ./deploy/prod-stubs/empty.css:/var/www/html/script/debug/debug.css:ro
     environment:
