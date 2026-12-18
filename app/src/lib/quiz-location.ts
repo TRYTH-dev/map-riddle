@@ -70,8 +70,19 @@ export function parseFallbackCoords(
  * - Never fabricates coordinates; if no fix is available, returns `coords: null`.
  */
 export async function acquireQuizStartCoords(
-  fallbackCoords: Coordinates | null
+  fallbackCoords: Coordinates | null,
+  mockCoords: Coordinates | null = null
 ): Promise<QuizLocationResult> {
+  // Staging debug mock location: return immediately without GPS or permissions.
+  if (mockCoords) {
+    return {
+      coords: mockCoords,
+      source: 'fresh',
+      permissionDenied: false,
+      canAskAgain: true,
+    };
+  }
+
   let permissionDenied = false;
   let canAskAgain = true;
 

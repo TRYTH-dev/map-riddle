@@ -14,6 +14,7 @@ export interface DebugUserInfo {
   id: number;
   email: string;
   nickname: string | null;
+  name: string | null;
 }
 
 export interface DebugProgressInfo {

@@ -57,7 +57,7 @@ $partsOwned = (int)$stmtPartsOwned->fetchColumn();
 $partsTotal = (int)$pdo->query('SELECT COUNT(*) FROM avatar_parts')->fetchColumn();
 
 // ユーザー基本情報
-$stmtUser = $pdo->prepare('SELECT email, nickname FROM users WHERE id = :user_id LIMIT 1');
+$stmtUser = $pdo->prepare('SELECT email, nickname, name FROM users WHERE id = :user_id LIMIT 1');
 $stmtUser->execute([':user_id' => $userId]);
 $userRow = $stmtUser->fetch() ?: [];
 
@@ -71,6 +71,7 @@ echo json_encode([
         'id'       => $userId,
         'email'    => (string)($userRow['email'] ?? ''),
         'nickname' => $userRow['nickname'] ?? null,
+        'name'     => $userRow['name'] ?? null,
     ],
     'progress'   => [
         'xp_total'     => $progress['xp_total'],

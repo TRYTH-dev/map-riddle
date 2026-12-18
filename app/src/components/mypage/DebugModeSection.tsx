@@ -16,6 +16,28 @@ import { useI18n } from '@/i18n';
 import { ApiError } from '@/lib/api';
 import { isStoreBuild } from '@/lib/build-channel';
 
+/** Formats the server ISO time in JST (e.g. `2026/12/19 07:36:40`); falls back to the raw string. */
+function formatServerTimeJst(raw: string, localeTag: string): string {
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) {
+    return raw;
+  }
+  try {
+    return new Intl.DateTimeFormat(localeTag, {
+      timeZone: 'Asia/Tokyo',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hourCycle: 'h23',
+    }).format(date);
+  } catch {
+    return raw;
+  }
+}
+
 export interface DebugModeSectionProps {
   isLinked: boolean;
 }
@@ -203,7 +225,14 @@ export const DebugModeSection = memo(function DebugModeSection({
 
   const trimmedNickname =
     typeof state.user.nickname === 'string' ? state.user.nickname.trim() : '';
-  const displayNickname = trimmedNickname.length > 0 ? trimmedNickname : t('mypage.nameUnset');
+  const trimmedName = typeof state.user.name === 'string' ? state.user.name.trim() : '';
+  const displayNickname =
+    trimmedNickname.length > 0
+      ? trimmedNickname
+      : trimmedName.length > 0
+        ? trimmedName
+        : t('mypage.nameUnset');
+  const serverTimeText = formatServerTimeJst(state.server_time, localeTag);
   const mockLocationText = state.mock_location
     ? `${state.mock_location.lat.toFixed(6)}, ${state.mock_location.lng.toFixed(6)}`
     : t('mypage.debugMockLocationUnset');
@@ -235,7 +264,7 @@ export const DebugModeSection = memo(function DebugModeSection({
     },
     {
       label: t('mypage.debugLabelServerTime'),
-      value: state.server_time,
+      value: serverTimeText,
     },
     {
       label: t('mypage.debugLabelEnvironment'),
