@@ -566,10 +566,31 @@ export const en: TranslationDict = {
   'mypage.deleteSuccessTitle': 'Account deleted',
   'mypage.deleteSuccessBody': 'Thank you for using Landmark Collection.',
 
-  // Ranking (minimal screen — follow-up #341)
+  // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'Failed to load ranking',
   'ranking.empty': 'No ranking data yet',
   'ranking.rankNumber': '#{{rank}}',
   'ranking.meSuffix': ' (You)',
   'ranking.levelValue': 'Lv {{value}}',
+  'ranking.stampsValue': '{{value}} stamps',
+  'ranking.stepsValue': '{{value}} steps',
+  'ranking.periodTabListA11y': 'Switch ranking period',
+  'ranking.metricTabListA11y': 'Switch ranking metric',
+  'ranking.periodTotal': 'All-Time',
+  'ranking.periodWeekly': 'Weekly',
+  'ranking.periodDaily': 'Daily',
+  'ranking.metricLevel': 'Level',
+  'ranking.metricStamps': 'Stamps',
+  'ranking.metricSteps': 'Steps',
+  'ranking.nicknameModalTitle': 'Register Nickname',
+  'ranking.nicknameModalDescription':
+    'Enter a nickname to show on the ranking (up to 20 characters).',
+  'ranking.nicknameInputPlaceholder': 'Nickname (max 20 chars)',
+  'ranking.nicknameInputA11y': 'Ranking nickname',
+  'ranking.nicknameCharCount': '{{count}} / {{max}}',
+  'ranking.nicknameSubmitBtn': 'Register',
+  'ranking.nicknameSubmittingA11y': 'Registering',
+  'ranking.nicknameTooLongError': 'Must be {{max}} characters or fewer',
+  'ranking.nicknameInvalidCharsError': 'Contains invalid characters',
+  'ranking.nicknameSaveError': 'Could not register. Please try again.',
 };

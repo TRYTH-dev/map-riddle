@@ -8,6 +8,7 @@ import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-nativ
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
+import { preloadSounds } from '@/lib/sound';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
 
@@ -23,6 +24,7 @@ export default function RootLayout() {
   const hydrateLanguage = useLanguageStore((state) => state.hydrate);
 
   useEffect(() => {
+    preloadSounds();
     void (async () => {
       await hydrateLanguage();
       await hydrate();

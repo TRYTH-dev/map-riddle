@@ -33,3 +33,24 @@ export interface RankingData {
   myNickname: string | null;
   ranking: RankingRow[];
 }
+
+export interface RankingNicknameApiResponse {
+  status: 'ok' | 'error';
+  nickname?: string | null;
+  message?: string;
+}
+
+export type RankingNicknameValidationReason = 'empty' | 'control_chars' | 'too_long';
+
+export interface RankingNicknameValidationResult {
+  valid: boolean;
+  trimmed: string;
+  reason?: RankingNicknameValidationReason;
+  errorMessage?: string;
+}
+
+export interface SaveRankingNicknameOutcome {
+  ok: boolean;
+  nickname?: string;
+  errorMessage?: string;
+}

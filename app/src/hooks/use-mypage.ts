@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useI18n, type ApiLangParam } from '@/i18n';
+import { isStoreBuild } from '@/lib/build-channel';
 import {
   checkSpotAdmin,
   deleteAccount,
@@ -68,12 +69,15 @@ export function useProfileSummary(enabled = true) {
 /**
  * Checks whether the current user is in the server-side spot-admin allowlist
  * (`GET /api/admin/check.php`). Non-admin users receive 404 -> `false` silently.
+ *
+ * Automatically disabled in store builds (`Updates.channel === 'production'`)
+ * where the spot-admin entry point is hidden.
  */
 export function useSpotAdminCheck(enabled = true) {
   return useQuery({
     queryKey: MYPAGE_QUERY_KEYS.adminCheck,
     queryFn: ({ signal }) => checkSpotAdmin(signal),
-    enabled,
+    enabled: enabled && !isStoreBuild(),
     staleTime: 60_000,
     retry: false,
   });
