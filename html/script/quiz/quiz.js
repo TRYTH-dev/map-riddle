@@ -661,6 +661,96 @@ function renderServerQuizResults(serverResults) {
   });
 }
 
+
+// 保存失敗の理由を、利用者が次に取る行動が分かる分類で返す（Issue #330）。
+// サーバー採点は位置検証を通過した場合にのみ返す設計のため、失敗時に
+// 正解数をクライアント側で推測表示はしない（正解情報を持っていない）。
+function describeSaveFailure(saveResult) {
+  const status = Number(saveResult?.status) || 0;
+  const serverMessage = typeof saveResult?.data?.message === "string" ? saveResult.data.message : "";
+  if (status === 0) {
+    return "通信に失敗しました。通信環境を確認してから、保存を再試行してください。";
+  }
+  if (status === 403) {
+    return "スポットから離れているため結果を保存できませんでした。スポットの近くで保存を再試行してください。";
+  }
+  if (status === 400) {
+    return "位置情報または送信データを確認できなかったため保存できませんでした。位置情報を許可した状態で保存を再試行してください。";
+  }
+  if (status >= 500) {
+    return serverMessage
+      ? `サーバー側の処理で失敗しました（${serverMessage}）。時間をおいて保存を再試行してください。`
+      : "サーバー側の処理で失敗しました。時間をおいて保存を再試行してください。";
+  }
+  return serverMessage
+    ? `結果を保存できませんでした（${serverMessage}）。保存を再試行してください。`
+    : "結果を保存できませんでした。保存を再試行してください。";
+}
+
+// 保存に失敗したときは、理由の分類と再試行ボタンを必ず表示する（Issue #330）。
+// 解答（answerRecords）は保持されているため、再試行は同じ解答で保存だけをやり直す。
+function showSaveFailure(saveResult) {
+  const scoreEl = document.getElementById("score-text");
+  if (scoreEl) scoreEl.textContent = "結果を保存できませんでした";
+  const badgeMsgEl = document.getElementById("badge-result-msg");
+  if (!badgeMsgEl) return;
+  badgeMsgEl.innerHTML = "";
+
+  const msgEl = document.createElement("p");
+  msgEl.textContent = describeSaveFailure(saveResult);
+  badgeMsgEl.appendChild(msgEl);
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "action-btn";
+  retryBtn.textContent = "保存を再試行する";
+  retryBtn.addEventListener("click", async () => {
+    retryBtn.disabled = true;
+    if (scoreEl) scoreEl.textContent = "保存を再試行中…";
+    const retryResult = await saveQuizResultToDb(spotId, answerRecords);
+    if (!retryResult.ok) {
+      showSaveFailure(retryResult);
+      return;
+    }
+    renderSuccessfulSaveResult(retryResult);
+  });
+  badgeMsgEl.appendChild(retryBtn);
+}
+
+// 保存に成功したときの結果表示（正解数・合否・バッジ等）。初回保存と再試行で共用する。
+function renderSuccessfulSaveResult(saveResult) {
+  const badgeMsgEl = document.getElementById("badge-result-msg");
+  const spotTitle = canonicalSpotName;
+
+  const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
+  const correctCount = serverResults.filter((r) => r.is_correct === true).length;
+  document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${correctCount} 問正解！`;
+
+  renderServerQuizResults(serverResults);
+
+  const bonus = saveResult.data?.rewards?.first_clear_bonus_coins;
+  const bonusEl = document.getElementById("first-clear-bonus");
+  if (bonusEl && Number.isInteger(bonus) && bonus > 0) {
+    bonusEl.textContent = `🏆 ${localizeQuizSpotName("一番乗りボーナス")} +${bonus} ${localizeQuizSpotName("コイン")}`;
+    bonusEl.hidden = false;
+  }
+
+  const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
+
+  if (serverCleared) {
+    saveBadgeEarned(spotId, spotTitle);
+  }
+
+  if (badgeMsgEl) {
+    badgeMsgEl.innerHTML = "";
+    if (serverCleared) {
+      renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
+    } else {
+      badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
+    }
+  }
+}
+
 document.getElementById("next-btn").onclick = async () => {
   currentIndex++;
   if (currentIndex < quizzes.length) {
@@ -691,41 +781,11 @@ document.getElementById("next-btn").onclick = async () => {
     const saveResult = await saveQuizResultToDb(spotId, answerRecords);
 
     if (!saveResult.ok) {
-      document.getElementById("score-text").textContent = "";
-      if (badgeMsgEl) {
-        badgeMsgEl.textContent = saveResult.status === 403
-          ? "スポットから離れているため結果を保存できませんでした"
-          : "結果を保存できませんでした。";
-      }
+      showSaveFailure(saveResult);
       return;
     }
 
-    const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
-    const correctCount = serverResults.filter((r) => r.is_correct === true).length;
-    document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${correctCount} 問正解！`;
-
-    renderServerQuizResults(serverResults);
-
-    const bonus = saveResult.data?.rewards?.first_clear_bonus_coins;
-    const bonusEl = document.getElementById("first-clear-bonus");
-    if (bonusEl && Number.isInteger(bonus) && bonus > 0) {
-      bonusEl.textContent = `🏆 ${localizeQuizSpotName("一番乗りボーナス")} +${bonus} ${localizeQuizSpotName("コイン")}`;
-      bonusEl.hidden = false;
-    }
-
-    const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
-
-    if (serverCleared) {
-      saveBadgeEarned(spotId, spotTitle);
-    }
-
-    if (badgeMsgEl) {
-      if (serverCleared) {
-        renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
-      } else {
-        badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
-      }
-    }
+    renderSuccessfulSaveResult(saveResult);
   }
 };
 
