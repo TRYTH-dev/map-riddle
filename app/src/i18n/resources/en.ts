@@ -226,6 +226,35 @@ export const en: TranslationDict = {
   'spotCard.ctaPeek': 'Preview quiz',
   'spotCard.ctaLocked': 'Get within {{radius}} m to play',
 
+  // Route search & route panel
+  'route.searchButton': 'Get directions from here',
+  'route.gpsOffButton': 'Enable GPS to search routes',
+  'route.gpsOffAlert':
+    'GPS is off, so route search is unavailable. Please turn on location services and wait until your current location appears.',
+  'route.gpsOffRetryAlert':
+    'GPS is off, so the route cannot be recalculated. Please turn on location services.',
+  'route.panelTitle': 'Route to {{name}}',
+  'route.panelTitleFallback': 'Route search',
+  'route.clearA11y': 'Clear route',
+  'route.searchingStatus': 'Searching for route…',
+  'route.updateErrorStatus': 'Could not update route. Please check your connection.',
+  'route.searchErrorAlert':
+    'Could not search for a route. Please check your connection and try again.',
+  'route.notFoundAlert': 'No route found.',
+  'route.profileFoot': 'Walk',
+  'route.profileBike': 'Bike',
+  'route.profileCar': 'Car',
+  'route.durationApproxMin': '~{{minutes}} min',
+  'route.durationApproxHours': '~{{hours}} hr',
+  'route.durationApproxHoursMin': '~{{hours}} hr {{minutes}} min',
+  'route.durationShortMin': '{{minutes}} min',
+  'route.durationShortHours': '{{hours}} hr',
+  'route.durationShortHoursMin': '{{hours}} hr {{minutes}} min',
+  'route.summaryLine': '{{profile}} · {{distance}} · {{duration}}',
+  'route.midpointJoiner': ' · ',
+  'route.midpointLabelA11y': 'Route duration {{label}} (tap to switch between walk and bike)',
+  'route.viewPanelBtn': 'Route',
+
   // Map welcome guidance banner
   'welcome.regionA11y': 'First-time guide',
   'welcome.eyebrow': 'Welcome',
