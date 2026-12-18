@@ -353,7 +353,6 @@
 
     window.applyLanguage(window.getCurrentLang());
   }
-
   const origToggleArea = window.toggleArea;
   window.toggleArea = function (btn) {
     if (typeof origToggleArea === "function") {
@@ -367,7 +366,6 @@
       btn.textContent = item.classList.contains("is-open") ? window.t("btn_close") : window.t("btn_open");
     }
   };
-
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initLanguageMenu);
   } else {
