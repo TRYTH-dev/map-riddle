@@ -376,6 +376,9 @@ async function searchVerifiedSpotWiki(
 // storing verified Wikipedia enrichments or `null` for verified no-match spots.
 const wikiSessionCache = new Map<string, FacilityEnrichmentData | null>();
 const wikiInFlight = new Map<string, Promise<FacilityEnrichmentData | null>>();
+// Session-level in-memory failure & one-time retry tracking (no persistence).
+const wikiFailedKeys = new Set<string>();
+const wikiRetriedKeys = new Set<string>();
 
 interface QueuedTask {
   run: () => void;
@@ -440,18 +443,36 @@ export function isFacilityEligibleForWikiEnrichment(
 }
 
 /**
+ * Returns true when a spot previously failed Wikipedia enrichment and is still
+ * eligible for its single in-session retry (not cached, not in flight, not yet retried).
+ */
+export function isFacilityWikiRetryEligible(
+  spot: Pick<WikiSpotTarget, 'id' | 'name'>
+): boolean {
+  const key = buildWikiCacheKey(spot);
+  return (
+    !wikiSessionCache.has(key) &&
+    !wikiInFlight.has(key) &&
+    wikiFailedKeys.has(key) &&
+    !wikiRetriedKeys.has(key)
+  );
+}
+
+/**
  * Fetches verified Wikipedia enrichment for a single facility spot through the shared
  * max-4 concurrent queue.
  *
  * Matches `fetchWebSummary` in `html/kankoupage.html` (lines 550-630):
  * - Skips excluded spots and spots with non-template DB descriptions
  * - Tries `${primaryName} ${areaWord}` first, then falls back to `${primaryName}`
+ *   with per-query error isolation so a failure in query 1 never skips query 2
  * - Caches verified results (and verified no-match responses) for the session
  * - On network/API failure, resolves silently to `null` (keeping DB content with no error UI)
+ *   and records the spot for at most one in-session retry on refocus
  */
 export function fetchFacilityWikiEnrichment(
   spot: WikiSpotTarget,
-  options?: { priority?: boolean; signal?: AbortSignal }
+  options?: { priority?: boolean; signal?: AbortSignal; allowRetry?: boolean }
 ): Promise<FacilityEnrichmentData | null> {
   if (!isFacilityEligibleForWikiEnrichment(spot)) {
     return Promise.resolve(null);
@@ -472,6 +493,14 @@ export function fetchFacilityWikiEnrichment(
     return Promise.resolve(null);
   }
 
+  if (wikiFailedKeys.has(cacheKey)) {
+    if (!options?.allowRetry || wikiRetriedKeys.has(cacheKey)) {
+      return Promise.resolve(null);
+    }
+    wikiRetriedKeys.add(cacheKey);
+    wikiFailedKeys.delete(cacheKey);
+  }
+
   const promise = enqueueWikiRequest(async () => {
     if (wikiSessionCache.has(cacheKey)) {
       return wikiSessionCache.get(cacheKey) ?? null;
@@ -486,9 +515,11 @@ export function fetchFacilityWikiEnrichment(
       spot.shortArea || (spot.categoryName ? spot.categoryName.split('・')[0] : '') || '';
 
     let result: FacilityEnrichmentData | null = null;
+    let query1Failed = false;
+    let query2Failed = false;
 
-    try {
-      if (areaWord) {
+    if (areaWord) {
+      try {
         result = await searchVerifiedSpotWiki(
           `${primaryName} ${areaWord}`,
           variants,
@@ -496,9 +527,14 @@ export function fetchFacilityWikiEnrichment(
           spot.categoryName,
           signal
         );
+      } catch {
+        // Isolate query 1 failures so query 2 (spot-name-only fallback) still runs.
+        query1Failed = true;
       }
+    }
 
-      if (!result && !signal?.aborted) {
+    if (!result && !signal?.aborted) {
+      try {
         result = await searchVerifiedSpotWiki(
           primaryName,
           variants,
@@ -506,18 +542,31 @@ export function fetchFacilityWikiEnrichment(
           spot.categoryName,
           signal
         );
+      } catch {
+        query2Failed = true;
       }
-    } catch {
-      // Failure silently keeps DB content (matching Web kankoupage.html:992-994; no error UI).
-      return null;
     }
 
     if (signal?.aborted) {
       return null;
     }
 
-    wikiSessionCache.set(cacheKey, result);
-    return result;
+    if (result) {
+      wikiFailedKeys.delete(cacheKey);
+      wikiSessionCache.set(cacheKey, result);
+      return result;
+    }
+
+    if (query1Failed || query2Failed) {
+      // Failure silently keeps DB content (matching Web kankoupage.html:992-994; no error UI)
+      // and records the failure in memory so refocus can retry this spot at most once.
+      wikiFailedKeys.add(cacheKey);
+      return null;
+    }
+
+    wikiFailedKeys.delete(cacheKey);
+    wikiSessionCache.set(cacheKey, null);
+    return null;
   }, options?.priority ?? false).finally(() => {
     wikiInFlight.delete(cacheKey);
   });
@@ -563,7 +612,7 @@ export function startFacilityBackgroundEnrichment(
         continue;
       }
 
-      const fetched = await fetchFacilityWikiEnrichment(spot);
+      const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
       if (!cancelled && fetched) {
         onEnriched(spot.id, fetched);
       }
@@ -571,6 +620,56 @@ export function startFacilityBackgroundEnrichment(
   };
 
   const workerCount = Math.min(WIKI_ENRICH_CONCURRENCY, spotsToEnrich.length);
+  for (let i = 0; i < workerCount; i++) {
+    void runWorker();
+  }
+
+  return {
+    cancel: () => {
+      cancelled = true;
+    },
+  };
+}
+
+/**
+ * Retries Wikipedia enrichment once per session for spots whose earlier attempt failed.
+ * Uses the same max-4 concurrent queue as initial background enrichment.
+ */
+export function retryFailedFacilityEnrichments(
+  facilities: readonly FacilityItem[],
+  onEnriched: (spotId: number, enrichment: FacilityEnrichmentData) => void
+): BackgroundEnrichmentController {
+  const spotsToRetry = facilities.filter(
+    (spot) =>
+      spot.needsEnrichment &&
+      isFacilityEligibleForWikiEnrichment(spot) &&
+      isFacilityWikiRetryEligible(spot)
+  );
+
+  let cancelled = false;
+  if (spotsToRetry.length === 0) {
+    return { cancel: () => {} };
+  }
+
+  let nextIndex = 0;
+
+  const runWorker = async () => {
+    while (!cancelled && nextIndex < spotsToRetry.length) {
+      const spot = spotsToRetry[nextIndex++];
+      if (!spot) continue;
+
+      if (!isFacilityWikiRetryEligible(spot)) {
+        continue;
+      }
+
+      const fetched = await fetchFacilityWikiEnrichment(spot, { allowRetry: true });
+      if (fetched) {
+        onEnriched(spot.id, fetched);
+      }
+    }
+  };
+
+  const workerCount = Math.min(WIKI_ENRICH_CONCURRENCY, spotsToRetry.length);
   for (let i = 0; i < workerCount; i++) {
     void runWorker();
   }
