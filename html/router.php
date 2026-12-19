@@ -14,6 +14,7 @@ $allowed_pages = [
     '/ranking.html',
     '/avatar.html',
     '/privacy.html',
+    '/delete-account.html',
     '/terms.html',
     '/share.html',
     '/quiz.html'
