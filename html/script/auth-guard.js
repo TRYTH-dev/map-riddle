@@ -1,6 +1,6 @@
 (function () {
   // 1. 公開ページ（ログイン画面・規約など）では動かさない
-  const PUBLIC_PAGES = ["/", "/index.html", "/terms.html", "/privacy.html"];
+  const PUBLIC_PAGES = ["/", "/index.html", "/terms.html", "/privacy.html", "/delete-account.html"];
   const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
 
   if (PUBLIC_PAGES.some((page) => currentPath === page || currentPath.endsWith(page))) {

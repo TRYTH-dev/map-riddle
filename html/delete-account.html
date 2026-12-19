@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport" />
+    <title>アカウント削除について - 観コレ</title>
+    <link rel="icon" type="image/png" href="ico/ico.png?v=1" />
+    <link rel="apple-touch-icon" href="ico/ico.png?v=1" />
+    <link rel="manifest" href="/manifest.json" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script id="tailwind-config">
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              "surface": "#f8f9ff",
+              "surface-container": "#e5eeff",
+              "surface-container-low": "#eff4ff",
+              "surface-container-lowest": "#ffffff",
+              "surface-container-high": "#dce9ff",
+              "primary": "#081534",
+              "primary-container": "#1e2a4a",
+              "secondary": "#0051d5",
+              "secondary-fixed": "#dbe1ff",
+              "on-surface": "#0b1c30",
+              "on-surface-variant": "#45464e",
+              "on-secondary-fixed": "#00174b",
+              "outline": "#76777f",
+              "outline-variant": "#c6c6cf"
+            },
+            fontFamily: {
+              sans: ["Plus Jakarta Sans", "Noto Sans JP", "sans-serif"]
+            }
+          }
+        }
+      };
+    </script>
+    <style>
+      @layer base {
+        html, body {
+          width: 100%;
+          min-height: 100vh;
+          margin: 0;
+          padding: 0;
+          -webkit-tap-highlight-color: transparent;
+          scroll-behavior: smooth;
+        }
+        body {
+          overscroll-behavior-y: none;
+        }
+        .pb-safe {
+          padding-bottom: max(env(safe-area-inset-bottom, 20px), 20px);
+        }
+        .pt-safe {
+          padding-top: max(env(safe-area-inset-top, 12px), 12px);
+        }
+      }
+      ::-webkit-scrollbar {
+        display: none;
+      }
+      section[id] {
+        scroll-margin-top: 120px;
+      }
+    </style>
+  </head>
+  <body class="bg-surface-container-low font-sans text-on-surface flex justify-center min-h-screen antialiased selection:bg-secondary-fixed selection:text-on-secondary-fixed overflow-x-hidden">
+    <main class="w-full max-w-5xl bg-surface min-h-screen flex flex-col md:shadow-2xl relative md:border-x border-slate-200/80">
+
+      <!-- Sticky Top Header -->
+      <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-slate-200/80 px-4 md:px-6 lg:px-8 pt-safe pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-semibold tracking-wider text-secondary uppercase">Account &amp; Data</p>
+            <h1 class="text-lg md:text-xl font-bold text-on-surface leading-tight">アカウント削除について</h1>
+          </div>
+          <a href="index.html" class="text-secondary hover:text-on-surface transition-colors text-sm font-medium shrink-0">
+            ログイン画面
+          </a>
+        </div>
+      </header>
+
+      <div class="flex-1 px-4 md:px-6 lg:px-8 py-5 md:py-6 flex flex-col gap-5 text-[13px] md:text-sm leading-relaxed text-on-surface-variant">
+
+        <p>
+          このページは、観光地コレクション（略称「観コレ」、以下「本サービス」といいます。運営：観光地コレクション運営事務局）における<strong class="text-on-surface">アカウントの削除方法</strong>と、削除されるデータ・保持されるデータについてご案内するものです。本サービスのアカウントは、アプリ内（Web版・アプリ版共通）のマイページから、いつでもご自身で削除できます。
+        </p>
+
+        <section id="steps">
+          <h2 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            削除の手順
+          </h2>
+          <ol class="list-decimal pl-5 space-y-1.5">
+            <li>本サービスにログインします。</li>
+            <li>画面下部のタブから<strong class="text-on-surface">「マイページ」</strong>を開きます。</li>
+            <li>マイページ下部の<strong class="text-on-surface">「アカウントを削除」</strong>ボタンを押します。</li>
+            <li>確認画面が表示されるので、案内に従って入力欄に<strong class="text-on-surface">「削除」</strong>と入力します。</li>
+            <li><strong class="text-on-surface">「本当に削除する」</strong>を押します。</li>
+            <li>削除が即時に実行され、自動的にログアウトします。<strong class="text-on-surface">削除したアカウントとデータは復元できません。</strong></li>
+          </ol>
+          <p class="mt-2">
+            アプリにログインできないなど、上記の手順で削除できない場合は、登録しているメールアドレスから、件名を「アカウント削除依頼」として、下記のお問い合わせ窓口（<a href="mailto:tryth.dev@gmail.com" class="text-secondary hover:underline">tryth.dev@gmail.com</a>）までご連絡ください。本人確認のうえ、運営にて削除いたします。
+          </p>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="deleted-data">
+          <h2 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            削除されるデータ
+          </h2>
+          <p class="mb-2">アカウントを削除すると、以下のデータが即時に削除されます。</p>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>アカウント情報（メールアドレス、表示名、言語設定、Googleアカウントの認証識別子）</li>
+            <li>プロフィール画像（ログイン連携のために一時的に保持されるものを含みます）</li>
+            <li>クイズの解答履歴・スコア</li>
+            <li>獲得したバッジ（スタンプ帳の記録）</li>
+            <li>経験値（XP）・レベル・コイン残高、およびこれらの増減履歴</li>
+            <li>アバターの設定・所持アバター</li>
+            <li>アバター着せ替えパーツの所持・装着データ</li>
+            <li>所持アイテム・アイテムの利用履歴、ガチャの履歴、クイズのヒント利用履歴</li>
+            <li>アプリ連携用の未使用のログインコード</li>
+          </ul>
+          <p class="mt-2">
+            削除後に同じGoogleアカウントで再度登録することはできますが、削除前のデータは引き継がれません。
+          </p>
+        </section>
+
+        <hr class="border-slate-100" />
+
+        <section id="retained-data">
+          <h2 class="text-sm md:text-base font-bold text-on-surface mb-2 flex items-center gap-2">
+            <span class="w-1.5 h-4 rounded-full bg-secondary inline-block shrink-0"></span>
+            保持されるデータと保持期間
+          </h2>
+          <ul class="list-disc pl-5 space-y-1">
+            <li>サーバーのアクセスログ・エラーログ（IPアドレス、アクセス日時、リクエスト内容等の技術的ログ）は、不正利用の防止とセキュリティ維持のため、<strong class="text-on-surface">最大14日間</strong>保持し、期間を過ぎたものから自動的に削除されます。</li>
+          </ul>
+          <p class="mt-2">
+            上記以外の個人データは、アカウント削除後も保持することはありません。個人情報の取扱い全般については<a href="privacy.html" class="text-secondary hover:underline">プライバシーポリシー</a>をご覧ください。
+          </p>
+        </section>
+
+        <!-- Contact Box -->
+        <div class="bg-surface-container-low rounded-2xl p-4 md:p-5 lg:p-6 border border-slate-200/70 text-xs md:text-[13px] text-on-surface-variant flex items-start gap-3">
+          <svg class="w-4 h-4 text-secondary shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect width="20" height="16" x="2" y="4" rx="2" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </svg>
+          <div class="min-w-0">
+            <p class="font-semibold text-on-surface mb-0.5">お問い合わせ窓口</p>
+            <p class="leading-relaxed">
+              アカウント削除に関するお問い合わせは、観光地コレクション運営事務局（<a href="mailto:tryth.dev@gmail.com" class="text-secondary hover:underline">tryth.dev@gmail.com</a>）までご連絡ください。
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <footer class="w-full flex flex-col items-center text-center gap-2 px-4 pt-2 pb-safe">
+        <div class="flex items-center justify-center gap-4 text-[13px] font-medium">
+          <a href="privacy.html" class="text-secondary hover:text-on-surface transition-colors">
+            プライバシーポリシー
+          </a>
+          <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+          <a href="terms.html" class="text-secondary hover:text-on-surface transition-colors">
+            利用規約
+          </a>
+          <span class="w-1 h-1 rounded-full bg-outline-variant"></span>
+          <a href="index.html" class="text-secondary hover:text-on-surface transition-colors">
+            ログイン画面
+          </a>
+        </div>
+        <p class="text-[11px] font-semibold text-outline tracking-wider">
+          観光地コレクション運営事務局
+        </p>
+      </footer>
+    </main>
+  </body>
+</html>
