@@ -688,6 +688,8 @@ export const en: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'Failed to load ranking',
   'ranking.empty': 'No ranking data yet',
+  'ranking.heroTitle': 'Score Ranking',
+  'ranking.heroDescription': 'Ranked by total quiz score. Ties are broken by the number of badges earned.',
   'ranking.rankNumber': '#{{rank}}',
   'ranking.meSuffix': ' (You)',
   'ranking.levelValue': 'Lv {{value}}',

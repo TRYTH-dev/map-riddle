@@ -691,6 +691,8 @@ export const ja = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'ランキングを読み込めませんでした',
   'ranking.empty': 'まだランキングデータがありません',
+  'ranking.heroTitle': 'スコアランキング',
+  'ranking.heroDescription': 'クイズの合計得点順。同点の場合はバッジ獲得数順です。',
   'ranking.rankNumber': '{{rank}}位',
   'ranking.meSuffix': '（あなた）',
   'ranking.levelValue': 'Lv {{value}}',
