@@ -15,6 +15,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { QuizResultView } from '@/components/quiz/QuizResultView';
 import { Colors, Spacing } from '@/constants/theme';
+import { useDebugState } from '@/hooks/use-debug';
 import { getLocationPermissionInstructions } from '@/hooks/use-user-location';
 import { useI18n } from '@/i18n';
 import { formatDistanceM } from '@/lib/geo';
@@ -82,6 +83,22 @@ export default function QuizScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const { lang, t } = useI18n();
+
+  // Staging debug mock location (query disabled in store builds => always null there).
+  const { data: debugState } = useDebugState();
+  const mockLat =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lat
+      : null;
+  const mockLng =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lng
+      : null;
+  const mockCoordsRef = useRef<Coordinates | null>(null);
+  mockCoordsRef.current =
+    mockLat !== null && mockLng !== null && Number.isFinite(mockLat) && Number.isFinite(mockLng)
+      ? { lat: mockLat, lng: mockLng }
+      : null;
 
   const params = useLocalSearchParams<{
     spot_id?: string;
@@ -238,7 +255,7 @@ export default function QuizScreen() {
     // Match Web quiz.js `initQuizPage` (lines 296-317):
     // Acquire fresh GPS via expo-location (fallback to route lat/lng only if fresh fails).
     const fallbackCoords = parseFallbackCoords(fallbackLat, fallbackLng);
-    const locResult = await acquireQuizStartCoords(fallbackCoords);
+    const locResult = await acquireQuizStartCoords(fallbackCoords, mockCoordsRef.current);
     if (controller.signal.aborted) return;
 
     if (!locResult.coords) {

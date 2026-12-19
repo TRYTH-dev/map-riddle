@@ -31,6 +31,7 @@ import { useMapRoute } from '@/hooks/use-map-route';
 import { useMapSearch } from '@/hooks/use-map-search';
 import { useMapSpots } from '@/hooks/use-map-spots';
 import { MYPAGE_QUERY_KEYS } from '@/hooks/use-mypage';
+import { useDebugState } from '@/hooks/use-debug';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
 import { useI18n } from '@/i18n';
@@ -54,6 +55,12 @@ export default function MapScreen() {
   const colors = Colors[isDark ? 'dark' : 'light'];
   const navigation = useNavigation();
   const { t } = useI18n();
+
+  // Spec §6.1: persistent indicator while the staging debug mock location is in use.
+  const { data: debugState } = useDebugState();
+  const isMockLocationActive = Boolean(
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+  );
 
   const {
     spots,
@@ -671,6 +678,17 @@ export default function MapScreen() {
           </View>
         ) : null}
 
+        {/* Persistent debug mock-location banner (staging debug mode only; display-only) */}
+        {isMockLocationActive ? (
+          <View
+            pointerEvents="none"
+            accessibilityRole="alert"
+            style={styles.mockBanner}
+          >
+            <Text style={styles.mockBannerText}>{t('mypage.debugMockActiveBanner')}</Text>
+          </View>
+        ) : null}
+
         {/* Persistent location error banner (matches #locate-error) */}
         {locateErrorBanner ? (
           <LocateErrorBanner
@@ -782,6 +800,24 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  mockBanner: {
+    position: 'absolute',
+    bottom: 76,
+    left: 12,
+    right: 108,
+    alignSelf: 'flex-start',
+    borderRadius: 9999,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    backgroundColor: 'rgba(254, 243, 199, 0.96)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  mockBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#92400E',
   },
   modeToggleButton: {
     height: 30,

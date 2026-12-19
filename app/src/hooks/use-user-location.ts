@@ -1,5 +1,5 @@
 import * as Location from 'expo-location';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Platform } from 'react-native';
 
 import {
@@ -8,6 +8,7 @@ import {
   LOCATION_WATCH_DISTANCE_INTERVAL_M,
   LOCATION_WATCH_TIME_INTERVAL_MS,
 } from '@/constants/map';
+import { useDebugState } from '@/hooks/use-debug';
 import { translate, tStatic, type LanguageCode } from '@/i18n';
 import { playSound } from '@/lib/sound';
 import type { Coordinates } from '@/types/map';
@@ -90,6 +91,26 @@ function toCourseDeg(location: Location.LocationObject): number | null {
  * html/script/map/map.js (lines 2382-2578).
  */
 export function useUserLocation(): UseUserLocationResult {
+  // Staging debug mock location (disabled in store builds; no data => real GPS behavior).
+  const { data: debugState } = useDebugState();
+  const mockLat =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lat
+      : null;
+  const mockLng =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lng
+      : null;
+  const mockLocation = useMemo<Coordinates | null>(
+    () =>
+      mockLat !== null && mockLng !== null && Number.isFinite(mockLat) && Number.isFinite(mockLng)
+        ? { lat: mockLat, lng: mockLng }
+        : null,
+    [mockLat, mockLng]
+  );
+  const mockLocationRef = useRef<Coordinates | null>(mockLocation);
+  mockLocationRef.current = mockLocation;
+
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [userCourseDeg, setUserCourseDeg] = useState<number | null>(null);
   const [permissionState, setPermissionState] = useState<LocationPermissionState>('unknown');
@@ -220,6 +241,11 @@ export function useUserLocation(): UseUserLocationResult {
   }, [applyLocationFix, clearInitialTimer, startWatchingLocation]);
 
   const requestCurrentLocation = useCallback(async (): Promise<Coordinates | null> => {
+    // Debug mock active: resolve immediately without touching GPS.
+    if (mockLocationRef.current) {
+      return mockLocationRef.current;
+    }
+
     setIsLocating(true);
     setLocateErrorBanner(null);
 
@@ -294,15 +320,17 @@ export function useUserLocation(): UseUserLocationResult {
     }
   }, []);
 
+  // While a mock is active it masks GPS output; GPS updates keep flowing into
+  // internal state but never replace the mock that is returned.
   return {
-    userLocation,
-    userCourseDeg,
+    userLocation: mockLocation ?? userLocation,
+    userCourseDeg: mockLocation ? null : userCourseDeg,
     permissionState,
     canAskAgain,
     gpsStatusMessage,
     locateErrorBanner,
-    isLocating,
-    initialGeoResolved,
+    isLocating: mockLocation ? false : isLocating,
+    initialGeoResolved: mockLocation ? true : initialGeoResolved,
     requestCurrentLocation,
     dismissLocateError,
     openDeviceSettings,
