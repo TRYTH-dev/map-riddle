@@ -68,10 +68,6 @@ async function loadRanking() {
     }
 
 
-    const res = await fetch('api/ranking.php?limit=50', { credentials: 'same-origin' });
-    const data = await res.json();
-    if (!res.ok || data.status !== 'ok') throw new Error('ranking fetch failed');
-
 
     if (statusEl) statusEl.textContent = '';
 
@@ -104,20 +100,6 @@ async function loadRanking() {
       valueEl.textContent = rankingValueText(rankingMetric, row.value);
 
       li.append(rankEl, nameEl, valueEl);
-
-      nameEl.textContent = row.user_name + (row.is_me ? '（あなた）' : '');
-
-      const scoreEl = document.createElement('span');
-      scoreEl.className = 'shrink-0 text-right';
-      const scoreNum = document.createElement('span');
-      scoreNum.className = 'text-base font-extrabold text-[#13805B]';
-      scoreNum.textContent = `${row.total_score}点`;
-      const badgeNum = document.createElement('span');
-      badgeNum.className = 'block text-[11px] text-slate-500';
-      badgeNum.textContent = `バッジ${row.badge_count}個`;
-      scoreEl.append(scoreNum, badgeNum);
-
-      li.append(rankEl, nameEl, scoreEl);
 
       listEl.appendChild(li);
     });
@@ -192,5 +174,4 @@ document.addEventListener('DOMContentLoaded', () => {
   loadRanking();
 });
 
-document.addEventListener('DOMContentLoaded', loadRanking);
 

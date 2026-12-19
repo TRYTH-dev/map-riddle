@@ -39,12 +39,36 @@
         <p class="text-xs text-white/80 mt-1">クイズの合計得点順。同点の場合はバッジ獲得数順です。</p>
       </section>
 
+      <div class="flex gap-1 p-1 rounded-2xl bg-slate-100" role="tablist" aria-label="期間">
+        <button type="button" class="ranking-period-tab" data-period="total">累計</button>
+        <button type="button" class="ranking-period-tab" data-period="weekly">週間</button>
+        <button type="button" class="ranking-period-tab" data-period="daily">デイリー</button>
+      </div>
+
+      <div class="flex gap-2" role="tablist" aria-label="指標">
+        <button type="button" class="ranking-metric-tab" data-metric="level">レベル</button>
+        <button type="button" class="ranking-metric-tab" data-metric="stamps">スタンプ</button>
+        <button type="button" class="ranking-metric-tab" data-metric="steps">歩数</button>
+      </div>
+
       <p id="ranking-status" class="text-sm text-slate-500 text-center" aria-live="polite"></p>
 
       <ol id="ranking-list" class="divide-y divide-slate-100 rounded-2xl border border-slate-200/60 bg-white shadow-sm overflow-hidden"></ol>
     </div>
 
   </main>
-  <script src="script/ranking/ranking.js?v=1"></script>
+
+  <div id="nickname-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 px-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h2 class="text-base font-bold text-slate-900 mb-2">ニックネーム登録</h2>
+      <p class="text-sm text-slate-500 mb-4">ランキングに表示するニックネームを登録してください。</p>
+      <form id="nickname-form" class="space-y-3">
+        <input id="nickname-input" type="text" maxlength="20" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="ニックネーム">
+        <p id="nickname-error" class="hidden text-sm text-red-600"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#13805B] text-white text-sm font-bold">登録する</button>
+      </form>
+    </div>
+  </div>
+  <script src="script/ranking/ranking.js?v=2"></script>
 </body>
 </html>
