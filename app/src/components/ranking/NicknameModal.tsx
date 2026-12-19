@@ -81,9 +81,8 @@ export function NicknameModal({
     () => Array.from(trimRankingNickname(nicknameInput)).length,
     [nicknameInput]
   );
-  const isEmptyAfterTrim = trimmedLength === 0;
   const isOverLimit = trimmedLength > RANKING_NICKNAME_MAX_LENGTH;
-  const canPressSubmit = !isSubmitting && !isEmptyAfterTrim;
+  const canPressSubmit = !isSubmitting;
 
   const handleChangeText = useCallback((nextValue: string) => {
     setNicknameInput(nextValue);
@@ -100,8 +99,8 @@ export function NicknameModal({
 
     const validation = validateRankingNickname(nicknameInput);
     if (!validation.valid) {
-      // Empty input does not submit (matches Web `if (!nickname) return;`).
       if (validation.reason === 'empty') {
+        setErrorMessage(t('ranking.nicknameEmptyError'));
         return;
       }
       setErrorMessage(validation.errorMessage ?? t('ranking.nicknameSaveError'));
@@ -134,7 +133,14 @@ export function NicknameModal({
         <Animated.View
           entering={FadeIn.duration(160)}
           style={[StyleSheet.absoluteFill, styles.backdrop]}
-        />
+        >
+          <Pressable
+            accessible={false}
+            disabled={isSubmitting}
+            onPress={handleRequestClose}
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
 
         <Animated.View
           entering={ZoomIn.duration(180)}
@@ -207,7 +213,7 @@ export function NicknameModal({
           <View style={styles.actionsRow}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={t('common.cancel')}
+              accessibilityLabel={t('ranking.nicknameLaterBtn')}
               disabled={isSubmitting}
               onPress={handleRequestClose}
               style={({ pressed }) => [
@@ -221,7 +227,7 @@ export function NicknameModal({
               ]}
             >
               <Text style={[styles.cancelButtonText, { color: palette.cancelText }]}>
-                {t('common.cancel')}
+                {t('ranking.nicknameLaterBtn')}
               </Text>
             </Pressable>
 
@@ -251,6 +257,10 @@ export function NicknameModal({
               )}
             </Pressable>
           </View>
+
+          <Text style={[styles.optionalNote, { color: palette.textSub }]}>
+            {t('ranking.nicknameOptionalNote')}
+          </Text>
         </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
@@ -309,6 +319,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     lineHeight: 19,
+  },
+  optionalNote: {
+    fontSize: 12,
+    lineHeight: 18,
+    textAlign: 'center',
   },
   actionsRow: {
     flexDirection: 'row',

@@ -688,8 +688,8 @@ export const en: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'Failed to load ranking',
   'ranking.empty': 'No ranking data yet',
-  'ranking.heroTitle': 'Score Ranking',
-  'ranking.heroDescription': 'Ranked by total quiz score. Ties are broken by the number of badges earned.',
+  'ranking.heroTitle': 'Ranking',
+  'ranking.heroDescription': 'Compete by level, stamps and steps. Use the period tabs to switch between total, weekly and daily.',
   'ranking.rankNumber': '#{{rank}}',
   'ranking.meSuffix': ' (You)',
   'ranking.levelValue': 'Lv {{value}}',
@@ -712,6 +712,10 @@ export const en: TranslationDict = {
   'ranking.nicknameSubmitBtn': 'Register',
   'ranking.nicknameSubmittingA11y': 'Registering',
   'ranking.nicknameTooLongError': 'Must be {{max}} characters or fewer',
+  'ranking.nicknameEmptyError': 'Please enter a nickname.',
+  'ranking.nicknameLaterBtn': 'Register later',
+  'ranking.nicknameOptionalNote': 'You can view the ranking without registering.',
+  'ranking.nicknameRegisterEntry': 'Register a nickname to join',
   'ranking.nicknameInvalidCharsError': 'Contains invalid characters',
   'ranking.nicknameSaveError': 'Could not register. Please try again.',
 };
