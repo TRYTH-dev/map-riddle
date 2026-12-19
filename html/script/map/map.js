@@ -3162,11 +3162,19 @@ async function loadPlayerHud() {
   }
 }
 
+function hideMapPageLoading() {
+  const el = document.getElementById("pageLoading");
+  if (el) el.classList.add("is-hidden");
+}
+
 renderAreaFilterChips();
-loadPlaces(false);
+// 初期読み込み表示（Issue #372）は、スポット取得とプレイヤー情報取得が
+// 成否にかかわらず終わったら必ず消す。長時間化した場合の保険として
+// 20秒でも消し、以降の案内は既存のステータス表示に任せる。
+Promise.allSettled([loadPlaces(false), loadPlayerHud()]).finally(hideMapPageLoading);
+setTimeout(hideMapPageLoading, 20000);
 loadAcquiredSpotIds();
 loadUserAvatarProfile();
-loadPlayerHud();
 loadMapItemState();
 initAdminRadiusToggle();
 
