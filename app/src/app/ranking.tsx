@@ -171,6 +171,8 @@ export default function RankingScreen() {
   );
 
   const rows = rankingQuery.data?.ranking ?? [];
+  const showNicknameEntry =
+    !!rankingQuery.data && rankingQuery.data.myNickname === null && !isNicknameModalOpen;
   const activeDataMetric = rankingQuery.data?.metric ?? metric;
   const isInitialLoading = rankingQuery.isLoading && !rankingQuery.data;
   const isUnauthorized =
@@ -281,6 +283,25 @@ export default function RankingScreen() {
             {t('ranking.heroDescription')}
           </Text>
         </LinearGradient>
+        {showNicknameEntry ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('ranking.nicknameRegisterEntry')}
+            onPress={() => setIsNicknameModalOpen(true)}
+            style={({ pressed }) => [
+              styles.nicknameEntryButton,
+              {
+                backgroundColor: palette.metricInactiveBg,
+                borderColor: '#13805B',
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.nicknameEntryText, { color: palette.metricInactiveText }]}>
+              {t('ranking.nicknameRegisterEntry')}
+            </Text>
+          </Pressable>
+        ) : null}
         {hasStaleRefetchError ? (
           <View
             accessibilityRole="alert"
@@ -311,7 +332,7 @@ export default function RankingScreen() {
         ) : null}
       </>
     );
-  }, [hasStaleRefetchError, palette, refetchRanking, t]);
+  }, [hasStaleRefetchError, palette, refetchRanking, showNicknameEntry, t]);
 
   const renderEmptyState = useCallback(() => {
     if (isInitialLoading) {
@@ -690,6 +711,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     opacity: 0.9,
+  },
+  nicknameEntryButton: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  nicknameEntryText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   inlineErrorCard: {
     width: '100%',
