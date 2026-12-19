@@ -17,6 +17,7 @@ import {
   EXPANDED_CHECKIN_RADIUS_M,
 } from '@/constants/map';
 import { Colors, Spacing } from '@/constants/theme';
+import { useDebugState } from '@/hooks/use-debug';
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
 import {
   getLocationPermissionInstructions,
@@ -98,6 +99,10 @@ export function SpotCard({
   const isDark = colorScheme === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const { lang, t, localizeTerm } = useI18n();
+  // Staging debug mode (query disabled in store builds => absent => false).
+  // The server bypasses the distance check while debug is ON, so skip the client radius gate too.
+  const { data: debugState } = useDebugState();
+  const isDebugOn = Boolean(debugState && debugState.registered && debugState.on);
 
   // Re-evaluate expiring ticket timers every 15s while the card is open.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
@@ -139,7 +144,7 @@ export function SpotCard({
     : spot.presetDistanceM;
 
   const isWithinRange = distanceM !== null && distanceM <= effectiveAllowedRadiusM;
-  const canChallenge = isWithinRange;
+  const canChallenge = isWithinRange || isDebugOn;
   const canPeek = !canChallenge && Boolean(activePeekEffect);
 
   let statusText: string;
@@ -310,7 +315,7 @@ export function SpotCard({
       spot.latitude,
       spot.longitude
     );
-    if (latestDistance > effectiveAllowedRadiusM) {
+    if (!isDebugOn && latestDistance > effectiveAllowedRadiusM) {
       Alert.alert(
         t('spotCard.outOfRangeTitle'),
         t('spotCard.outOfRangeBody', {
