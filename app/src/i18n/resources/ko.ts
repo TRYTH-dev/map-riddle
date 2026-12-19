@@ -684,8 +684,8 @@ export const ko: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '랭킹을 불러오지 못했습니다',
   'ranking.empty': '아직 랭킹 데이터가 없습니다',
-  'ranking.heroTitle': '스코어 랭킹',
-  'ranking.heroDescription': '퀴즈 총득점 순입니다. 동점인 경우 배지 획득 수 순입니다.',
+  'ranking.heroTitle': '랭킹',
+  'ranking.heroDescription': '레벨・스탬프・걸음 수로 경쟁하는 랭킹입니다. 기간 탭에서 누적/주간/일일을 전환할 수 있습니다.',
   'ranking.rankNumber': '{{rank}}위',
   'ranking.meSuffix': ' (나)',
   'ranking.levelValue': 'Lv {{value}}',
@@ -707,6 +707,10 @@ export const ko: TranslationDict = {
   'ranking.nicknameSubmitBtn': '등록하기',
   'ranking.nicknameSubmittingA11y': '등록 중',
   'ranking.nicknameTooLongError': '{{max}}자 이내로 입력하세요',
+  'ranking.nicknameEmptyError': '닉네임을 입력해 주세요.',
+  'ranking.nicknameLaterBtn': '나중에 등록하기',
+  'ranking.nicknameOptionalNote': '등록하지 않아도 랭킹을 볼 수 있습니다.',
+  'ranking.nicknameRegisterEntry': '닉네임을 등록하고 참여하기',
   'ranking.nicknameInvalidCharsError': '사용할 수 없는 문자가 포함되어 있습니다',
   'ranking.nicknameSaveError': '등록할 수 없습니다. 다시 시도해 주세요.',
 };

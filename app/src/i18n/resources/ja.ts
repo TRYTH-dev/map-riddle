@@ -691,8 +691,8 @@ export const ja = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': 'ランキングを読み込めませんでした',
   'ranking.empty': 'まだランキングデータがありません',
-  'ranking.heroTitle': 'スコアランキング',
-  'ranking.heroDescription': 'クイズの合計得点順。同点の場合はバッジ獲得数順です。',
+  'ranking.heroTitle': 'ランキング',
+  'ranking.heroDescription': 'レベル・スタンプ・歩数で競うランキングです。期間タブで累計／週間／デイリーを切り替えられます。',
   'ranking.rankNumber': '{{rank}}位',
   'ranking.meSuffix': '（あなた）',
   'ranking.levelValue': 'Lv {{value}}',
@@ -715,6 +715,10 @@ export const ja = {
   'ranking.nicknameSubmitBtn': '登録する',
   'ranking.nicknameSubmittingA11y': '登録中',
   'ranking.nicknameTooLongError': '{{max}}文字以内で入力してください',
+  'ranking.nicknameEmptyError': 'ニックネームを入力してください。',
+  'ranking.nicknameLaterBtn': 'あとで登録する',
+  'ranking.nicknameOptionalNote': '登録しなくてもランキングは閲覧できます',
+  'ranking.nicknameRegisterEntry': 'ニックネームを登録して参加する',
   'ranking.nicknameInvalidCharsError': '使用できない文字が含まれています',
   'ranking.nicknameSaveError': '登録できませんでした。もう一度お試しください。',
 } as const;

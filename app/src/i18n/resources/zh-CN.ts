@@ -679,8 +679,8 @@ export const zhCN: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '无法加载排行榜',
   'ranking.empty': '暂无排行榜数据',
-  'ranking.heroTitle': '积分排行榜',
-  'ranking.heroDescription': '按测验总分排序。同分时按徽章获得数量排序。',
+  'ranking.heroTitle': '排行榜',
+  'ranking.heroDescription': '按等级、印章和步数竞争的排行榜。可通过期间选项卡切换累计/每周/每日。',
   'ranking.rankNumber': '第{{rank}}名',
   'ranking.meSuffix': '（你）',
   'ranking.levelValue': 'Lv {{value}}',
@@ -702,6 +702,10 @@ export const zhCN: TranslationDict = {
   'ranking.nicknameSubmitBtn': '注册',
   'ranking.nicknameSubmittingA11y': '注册中',
   'ranking.nicknameTooLongError': '请输入{{max}}字以内',
+  'ranking.nicknameEmptyError': '请输入昵称。',
+  'ranking.nicknameLaterBtn': '稍后注册',
+  'ranking.nicknameOptionalNote': '不注册也可以查看排行榜。',
+  'ranking.nicknameRegisterEntry': '注册昵称并参与',
   'ranking.nicknameInvalidCharsError': '包含无效字符',
   'ranking.nicknameSaveError': '无法注册，请重试。',
 };
