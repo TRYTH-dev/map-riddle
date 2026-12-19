@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 
 import { useExchangeItem, useUseXpBoost } from '@/hooks/use-items-gacha';
-import { useI18n } from '@/i18n';
+import { useI18n, type TranslationKey } from '@/i18n';
 import { formatRemainingMinutes } from '@/lib/geo';
 import {
   formatCoinAmount,
@@ -19,6 +19,13 @@ import {
 } from '@/lib/items-gacha-api';
 import { playSound } from '@/lib/sound';
 import type { ItemListEntry, ItemsListData } from '@/types/items-gacha';
+
+const USAGE_GUIDE_KEYS: Record<string, TranslationKey | undefined> = {
+  xp_boost: 'items.usageGuide.xp_boost',
+  range_ticket: 'items.usageGuide.range_ticket',
+  hint_ticket: 'items.usageGuide.hint_ticket',
+  peek_ticket: 'items.usageGuide.peek_ticket',
+};
 
 interface ItemFeedbackState {
   message: string;
@@ -255,6 +262,7 @@ export function ItemsSection({
   }
 
   const items = data.items;
+  const coinBalance = Math.max(0, Number(data.coinBalance || 0));
   const exchangeableItems = items.filter(
     (item) => item.coin_price !== null && item.coin_price !== undefined
   );
@@ -275,6 +283,34 @@ export function ItemsSection({
         <Text style={[styles.sectionTitle, { color: palette.textMain }]}>
           {t('items.sectionTitle')}
         </Text>
+      </View>
+
+      {/* Coin balance summary row (Web #373: 所持コイン) */}
+      <View
+        style={[
+          styles.summaryRow,
+          {
+            backgroundColor: palette.surfaceBg,
+            borderColor: palette.borderLight,
+          },
+        ]}
+      >
+        <Text style={[styles.summaryLabel, { color: palette.textSub }]}>
+          {t('gacha.heldCoinsLabel')}
+        </Text>
+        <View
+          style={[
+            styles.coinPill,
+            {
+              backgroundColor: palette.coinPillBg,
+              borderColor: palette.coinPillBorder,
+            },
+          ]}
+        >
+          <Text style={[styles.coinPillText, { color: palette.coinPillText }]}>
+            {t('items.priceCoins', { coins: formatCoinAmount(coinBalance) })}
+          </Text>
+        </View>
       </View>
 
       {/* Feedback banner (matching .item-feedback) */}
@@ -321,6 +357,7 @@ export function ItemsSection({
                 : 0;
 
               const isXpBoost = item.code === 'xp_boost';
+              const usageGuideKey = USAGE_GUIDE_KEYS[item.code];
               const useDisabled = isBusy || qty <= 0 || isEffectActive;
               const useLabel = isEffectActive ? t('items.activeShort') : t('items.useBtn');
 
@@ -364,6 +401,11 @@ export function ItemsSection({
                     {item.description ? (
                       <Text style={[styles.itemDesc, { color: palette.textSub }]}>
                         {item.description}
+                      </Text>
+                    ) : null}
+                    {usageGuideKey ? (
+                      <Text style={[styles.itemDesc, { color: palette.textSub }]}>
+                        {t(usageGuideKey)}
                       </Text>
                     ) : null}
                   </View>
@@ -471,6 +513,14 @@ export function ItemsSection({
                   ? t('items.insufficientCoinsHint')
                   : undefined;
 
+              const shortageNote = isAtLimit
+                ? t('items.atLimitHint')
+                : !isAffordable
+                  ? t('items.shortageNote', {
+                      remaining: formatCoinAmount(price - data.coinBalance),
+                    })
+                  : null;
+
               return (
                 <View
                   key={item.code}
@@ -497,6 +547,11 @@ export function ItemsSection({
                           : t('items.holdingCount', { qty })}
                       </Text>
                     </View>
+                    {shortageNote ? (
+                      <Text style={[styles.exchangeHolding, { color: palette.textSub }]}>
+                        {shortageNote}
+                      </Text>
+                    ) : null}
                   </View>
 
                   <Pressable
@@ -587,6 +642,20 @@ const styles = StyleSheet.create({
   },
   subsectionTitle: {
     fontSize: 14,
+    fontWeight: '700',
+  },
+  summaryRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  summaryLabel: {
+    fontSize: 13,
     fontWeight: '700',
   },
   coinPill: {
