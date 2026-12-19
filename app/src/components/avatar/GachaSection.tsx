@@ -292,7 +292,12 @@ export function GachaSection({
   const drawDisabled = isDrawingOrPresenting || hasInsufficientCoins;
   const drawButtonLabel = isDrawingOrPresenting
     ? t('gacha.drawingBtn')
-    : t('gacha.drawBtn', { cost: GACHA_COST_COIN });
+    : hasInsufficientCoins
+      ? t('gacha.drawBtnShortage', {
+          cost: GACHA_COST_COIN,
+          remaining: formatCoinAmount(GACHA_COST_COIN - coinBalance),
+        })
+      : t('gacha.drawBtn', { cost: GACHA_COST_COIN });
 
   return (
     <View
