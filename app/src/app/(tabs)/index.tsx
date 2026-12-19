@@ -30,7 +30,7 @@ import { Colors } from '@/constants/theme';
 import { useMapRoute } from '@/hooks/use-map-route';
 import { useMapSearch } from '@/hooks/use-map-search';
 import { useMapSpots } from '@/hooks/use-map-spots';
-import { MYPAGE_QUERY_KEYS } from '@/hooks/use-mypage';
+import { MYPAGE_QUERY_KEYS, useProfileSummary } from '@/hooks/use-mypage';
 import { useDebugState } from '@/hooks/use-debug';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
@@ -39,6 +39,7 @@ import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
 import { calculateDistanceMeters } from '@/lib/geo';
 import { queryClient } from '@/lib/query-client';
 import { playSound } from '@/lib/sound';
+import { useAuthStore } from '@/stores/auth-store';
 import type { MapJumpTarget } from '@/types/facilities';
 import type {
   Coordinates,
@@ -48,6 +49,8 @@ import type {
   MapViewHandle,
   MapViewport,
 } from '@/types/map';
+
+const INITIAL_LOADING_TIMEOUT_MS = 20_000;
 
 export default function MapScreen() {
   const colorScheme = useColorScheme();
@@ -73,6 +76,29 @@ export default function MapScreen() {
     error,
     refetchAll,
   } = useMapSpots();
+
+  // Initial loading overlay (Web #pageLoading): hide once spots AND player HUD profile have
+  // settled (success or error), or after a 20s safety timeout. Never re-shown after hiding.
+  const authStatus = useAuthStore((state) => state.status);
+  const isSignedIn = authStatus === 'signedIn';
+  const profileQuery = useProfileSummary(isSignedIn);
+  const isSpotsSettled = !isLoading;
+  // Guests: profile query is disabled and the HUD is hidden, so treat as settled.
+  // 'unknown' auth means the session is still being restored, so keep waiting.
+  const isHudSettled = authStatus === 'signedOut' || (isSignedIn && !profileQuery.isLoading);
+  const [isInitialLoadingVisible, setIsInitialLoadingVisible] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (isInitialLoadingVisible && isSpotsSettled && isHudSettled) {
+      setIsInitialLoadingVisible(false);
+    }
+  }, [isInitialLoadingVisible, isSpotsSettled, isHudSettled]);
+
+  useEffect(() => {
+    if (!isInitialLoadingVisible) return;
+    const timer = setTimeout(() => setIsInitialLoadingVisible(false), INITIAL_LOADING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [isInitialLoadingVisible]);
 
   const { visible: showWelcomeGuide, dismiss: dismissWelcomeGuide } = useWelcomeGuide({
     userBadges,
@@ -629,21 +655,20 @@ export default function MapScreen() {
           onSelectNearbySpot={onSelectNearbySpot}
         />
 
-        {/* Initial spots loading indicator */}
-        {isLoading ? (
+        {/* Initial loading overlay (matches Web #pageLoading) */}
+        {isInitialLoadingVisible ? (
           <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('common.loadingA11y')}
             style={[
-              styles.loadingPill,
+              styles.initialLoadingOverlay,
               {
-                backgroundColor: colors.background,
-                borderColor: colors.border,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.92)',
               },
             ]}
           >
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.text }]}>
-              {t('map.loadingSpots')}
-            </Text>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.text }]}>{t('common.loading')}</Text>
           </View>
         ) : null}
 
@@ -751,25 +776,16 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
   },
-  loadingPill: {
-    position: 'absolute',
-    bottom: 36,
-    left: 12,
-    flexDirection: 'row',
+  initialLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9999,
-    borderWidth: 1,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    elevation: 4,
+    justifyContent: 'center',
+    gap: 12,
+    zIndex: 50,
+    elevation: 50,
   },
   loadingText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   errorBanner: {
