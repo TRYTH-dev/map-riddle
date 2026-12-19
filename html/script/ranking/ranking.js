@@ -62,9 +62,13 @@ async function loadRanking() {
     const data = await res.json();
     if (!res.ok || data.status !== 'ok') throw new Error('ranking fetch failed');
 
-    // 初回（ニックネーム未登録）は登録モーダルを出す
+    // 初回（ニックネーム未登録）は登録モーダルを出す（閉じて閲覧だけも可能）
+    const entryBtn = document.getElementById('nickname-register-entry');
     if (!data.my_nickname) {
+      if (entryBtn) entryBtn.classList.remove('hidden');
       showNicknameModal();
+    } else if (entryBtn) {
+      entryBtn.classList.add('hidden');
     }
 
 
@@ -131,7 +135,14 @@ async function submitNickname(event) {
   const input = document.getElementById('nickname-input');
   const errorEl = document.getElementById('nickname-error');
   const nickname = input ? input.value.trim() : '';
-  if (!nickname) return;
+  if (!nickname) {
+    if (errorEl) {
+      errorEl.textContent = 'ニックネームを入力してください。';
+      errorEl.classList.remove('hidden');
+    }
+    if (input) input.focus();
+    return;
+  }
 
   try {
     const res = await fetch('api/ranking_nickname.php', {
@@ -171,6 +182,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   const form = document.getElementById('nickname-form');
   if (form) form.addEventListener('submit', submitNickname);
+  const laterBtn = document.getElementById('nickname-later-btn');
+  if (laterBtn) laterBtn.addEventListener('click', hideNicknameModal);
+  const entryBtn = document.getElementById('nickname-register-entry');
+  if (entryBtn) entryBtn.addEventListener('click', showNicknameModal);
+  const modal = document.getElementById('nickname-modal');
+  if (modal) {
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) hideNicknameModal();
+    });
+  }
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') hideNicknameModal();
+  });
   loadRanking();
 });
 
