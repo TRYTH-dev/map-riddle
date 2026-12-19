@@ -684,6 +684,8 @@ export const ko: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '랭킹을 불러오지 못했습니다',
   'ranking.empty': '아직 랭킹 데이터가 없습니다',
+  'ranking.heroTitle': '스코어 랭킹',
+  'ranking.heroDescription': '퀴즈 총득점 순입니다. 동점인 경우 배지 획득 수 순입니다.',
   'ranking.rankNumber': '{{rank}}위',
   'ranking.meSuffix': ' (나)',
   'ranking.levelValue': 'Lv {{value}}',

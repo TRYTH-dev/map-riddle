@@ -27,6 +27,7 @@ import {
 import type { RankingMetric, RankingPeriod, RankingRow } from '@/types/ranking';
 
 const PERIOD_ACTIVE_GRADIENT = ['#13805B', '#0E6648'] as const;
+const HERO_GRADIENT = ['#059669', '#0F766E'] as const;
 
 const PERIOD_LABEL_KEYS: Readonly<Record<RankingPeriod, TranslationKey>> = {
   total: 'ranking.periodTotal',
@@ -261,37 +262,54 @@ export default function RankingScreen() {
   const keyExtractor = useCallback((item: RankingRow) => String(item.userId), []);
 
   const renderListHeader = useCallback(() => {
-    if (!hasStaleRefetchError) {
-      return null;
-    }
-
     return (
-      <View
-        accessibilityRole="alert"
-        style={[
-          styles.inlineErrorCard,
-          {
-            backgroundColor: palette.inlineErrorBg,
-            borderColor: palette.inlineErrorBorder,
-          },
-        ]}
-      >
-        <Text style={[styles.inlineErrorText, { color: palette.errorText }]}>
-          {t('ranking.loadError')}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('common.retry')}
-          onPress={() => void refetchRanking()}
-          style={({ pressed }) => [
-            styles.inlineRetryButton,
-            { backgroundColor: palette.retryBtnBg },
-            pressed && styles.pressed,
-          ]}
+      <>
+        <LinearGradient
+          colors={HERO_GRADIENT}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.hero}
         >
-          <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
-        </Pressable>
-      </View>
+          <View pointerEvents="none" style={styles.heroCircle} />
+          <View style={styles.heroBadge}>
+            <Text style={styles.heroBadgeText}>Landmark Collection</Text>
+          </View>
+          <Text accessibilityRole="header" style={styles.heroTitle}>
+            {t('ranking.heroTitle')}
+          </Text>
+          <Text style={styles.heroDescription}>
+            {t('ranking.heroDescription')}
+          </Text>
+        </LinearGradient>
+        {hasStaleRefetchError ? (
+          <View
+            accessibilityRole="alert"
+            style={[
+              styles.inlineErrorCard,
+              {
+                backgroundColor: palette.inlineErrorBg,
+                borderColor: palette.inlineErrorBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.inlineErrorText, { color: palette.errorText }]}>
+              {t('ranking.loadError')}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('common.retry')}
+              onPress={() => void refetchRanking()}
+              style={({ pressed }) => [
+                styles.inlineRetryButton,
+                { backgroundColor: palette.retryBtnBg },
+                pressed && styles.pressed,
+              ]}
+            >
+              <Text style={styles.retryButtonText}>{t('common.retry')}</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </>
     );
   }, [hasStaleRefetchError, palette, refetchRanking, t]);
 
@@ -371,140 +389,151 @@ export default function RankingScreen() {
     t,
   ]);
 
-  return (
-    <View style={[styles.screen, { backgroundColor: palette.pageBg }]}>
+  // The tab rows live in the list header (not a sibling View above the list):
+  // with a native-stack header, only a ScrollView/FlatList that is the screen's
+  // root view gets the automatic top content inset.
+  const tabsHeaderNode = (
+    <View
+      style={[
+        styles.tabsHeader,
+        {
+          backgroundColor: palette.tabsBarBg,
+          borderBottomColor: palette.tabsBarBorder,
+        },
+      ]}
+    >
+      {/* Row 1: Period tabs (累計 / 週間 / デイリー) */}
       <View
+        accessibilityRole="tablist"
+        accessibilityLabel={t('ranking.periodTabListA11y')}
         style={[
-          styles.tabsHeader,
+          styles.periodTrack,
           {
-            backgroundColor: palette.tabsBarBg,
-            borderBottomColor: palette.tabsBarBorder,
+            backgroundColor: palette.periodTrackBg,
+            borderColor: palette.periodTrackBorder,
           },
         ]}
       >
-        {/* Row 1: Period tabs (累計 / 週間 / デイリー) */}
-        <View
-          accessibilityRole="tablist"
-          accessibilityLabel={t('ranking.periodTabListA11y')}
-          style={[
-            styles.periodTrack,
-            {
-              backgroundColor: palette.periodTrackBg,
-              borderColor: palette.periodTrackBorder,
-            },
-          ]}
-        >
-          {RANKING_PERIODS.map((tabPeriod) => {
-            const isActive = tabPeriod === period;
-            const label = t(PERIOD_LABEL_KEYS[tabPeriod]);
+        {RANKING_PERIODS.map((tabPeriod) => {
+          const isActive = tabPeriod === period;
+          const label = t(PERIOD_LABEL_KEYS[tabPeriod]);
 
-            return (
-              <Pressable
-                key={tabPeriod}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive }}
-                accessibilityLabel={label}
-                onPress={() => handleSelectPeriod(tabPeriod)}
-                style={({ pressed }) => [
-                  styles.periodTabPressable,
-                  isActive && styles.periodTabActiveShadow,
-                  !isActive &&
-                    pressed && {
-                      backgroundColor: palette.periodInactivePressedBg,
-                    },
-                ]}
-              >
-                {isActive ? (
-                  <LinearGradient
-                    colors={PERIOD_ACTIVE_GRADIENT}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.periodTabActiveFill}
-                  >
-                    <Text numberOfLines={1} style={styles.periodTabActiveText}>
-                      {label}
-                    </Text>
-                  </LinearGradient>
-                ) : (
-                  <View style={styles.periodTabInactiveFill}>
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.periodTabInactiveText,
-                        { color: palette.periodInactiveText },
-                      ]}
-                    >
-                      {label}
-                    </Text>
-                  </View>
-                )}
-              </Pressable>
-            );
-          })}
-        </View>
-
-        {/* Row 2: Metric tabs (レベル / スタンプ / 歩数) */}
-        <View
-          accessibilityRole="tablist"
-          accessibilityLabel={t('ranking.metricTabListA11y')}
-          style={styles.metricRow}
-        >
-          {RANKING_METRICS.map((tabMetric) => {
-            const isAllowed = isRankingMetricAllowed(period, tabMetric);
-            const isActive = isAllowed && tabMetric === metric;
-            const label = t(METRIC_LABEL_KEYS[tabMetric]);
-
-            return (
-              <Pressable
-                key={tabMetric}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: isActive, disabled: !isAllowed }}
-                accessibilityLabel={label}
-                disabled={!isAllowed}
-                onPress={() => handleSelectMetric(tabMetric)}
-                style={({ pressed }) => [
-                  styles.metricTab,
-                  !isAllowed
-                    ? {
-                        backgroundColor: palette.metricDisabledBg,
-                        borderColor: palette.metricDisabledBorder,
-                      }
-                    : isActive
-                      ? {
-                          backgroundColor: palette.metricActiveBg,
-                          borderColor: palette.metricActiveBorder,
-                        }
-                      : {
-                          backgroundColor: palette.metricInactiveBg,
-                          borderColor: palette.metricInactiveBorder,
-                        },
-                  isAllowed && pressed && styles.pressed,
-                ]}
-              >
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.metricTabText,
-                    !isAllowed
-                      ? { color: palette.metricDisabledText }
-                      : isActive
-                        ? styles.metricTabActiveText
-                        : { color: palette.metricInactiveText },
-                  ]}
+          return (
+            <Pressable
+              key={tabPeriod}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={label}
+              onPress={() => handleSelectPeriod(tabPeriod)}
+              style={({ pressed }) => [
+                styles.periodTabPressable,
+                isActive && styles.periodTabActiveShadow,
+                !isActive &&
+                  pressed && {
+                    backgroundColor: palette.periodInactivePressedBg,
+                  },
+              ]}
+            >
+              {isActive ? (
+                <LinearGradient
+                  colors={PERIOD_ACTIVE_GRADIENT}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={styles.periodTabActiveFill}
                 >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+                  <Text numberOfLines={1} style={styles.periodTabActiveText}>
+                    {label}
+                  </Text>
+                </LinearGradient>
+              ) : (
+                <View style={styles.periodTabInactiveFill}>
+                  <Text
+                    numberOfLines={1}
+                    style={[
+                      styles.periodTabInactiveText,
+                      { color: palette.periodInactiveText },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
       </View>
 
+      {/* Row 2: Metric tabs (レベル / スタンプ / 歩数) */}
+      <View
+        accessibilityRole="tablist"
+        accessibilityLabel={t('ranking.metricTabListA11y')}
+        style={styles.metricRow}
+      >
+        {RANKING_METRICS.map((tabMetric) => {
+          const isAllowed = isRankingMetricAllowed(period, tabMetric);
+          const isActive = isAllowed && tabMetric === metric;
+          const label = t(METRIC_LABEL_KEYS[tabMetric]);
+
+          return (
+            <Pressable
+              key={tabMetric}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive, disabled: !isAllowed }}
+              accessibilityLabel={label}
+              disabled={!isAllowed}
+              onPress={() => handleSelectMetric(tabMetric)}
+              style={({ pressed }) => [
+                styles.metricTab,
+                !isAllowed
+                  ? {
+                      backgroundColor: palette.metricDisabledBg,
+                      borderColor: palette.metricDisabledBorder,
+                    }
+                  : isActive
+                    ? {
+                        backgroundColor: palette.metricActiveBg,
+                        borderColor: palette.metricActiveBorder,
+                      }
+                    : {
+                        backgroundColor: palette.metricInactiveBg,
+                        borderColor: palette.metricInactiveBorder,
+                      },
+                isAllowed && pressed && styles.pressed,
+              ]}
+            >
+              <Text
+                numberOfLines={1}
+                style={[
+                  styles.metricTabText,
+                  !isAllowed
+                    ? { color: palette.metricDisabledText }
+                    : isActive
+                      ? styles.metricTabActiveText
+                      : { color: palette.metricInactiveText },
+                ]}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+
+  return (
+    <View style={[styles.screen, { backgroundColor: palette.pageBg }]}>
       <FlatList
         data={isInitialLoading || isBlockingError ? [] : rows}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
-        ListHeaderComponent={renderListHeader}
+        ListHeaderComponent={
+          <>
+            {tabsHeaderNode}
+            <View style={styles.listHeaderBody}>{renderListHeader()}</View>
+          </>
+        }
+        contentInsetAdjustmentBehavior="automatic"
         ListEmptyComponent={renderEmptyState}
         style={[styles.list, { backgroundColor: palette.pageBg }]}
         contentContainerStyle={styles.listContent}
@@ -532,6 +561,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   tabsHeader: {
+    marginHorizontal: -16,
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 12,
@@ -612,8 +642,54 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 14,
     paddingBottom: 36,
+  },
+  listHeaderBody: {
+    paddingTop: 14,
+  },
+  hero: {
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    alignSelf: 'center',
+    padding: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 12,
+    gap: 8,
+  },
+  heroCircle: {
+    position: 'absolute',
+    right: -32,
+    bottom: -32,
+    width: 128,
+    height: 128,
+    borderRadius: 64,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  heroBadge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  heroBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  heroTitle: {
+    color: '#FFFFFF',
+    fontSize: 24,
+    fontWeight: '800',
+  },
+  heroDescription: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    lineHeight: 19,
+    opacity: 0.9,
   },
   inlineErrorCard: {
     width: '100%',

@@ -679,6 +679,8 @@ export const zhCN: TranslationDict = {
   // Ranking (follow-up #341 + #346)
   'ranking.loadError': '无法加载排行榜',
   'ranking.empty': '暂无排行榜数据',
+  'ranking.heroTitle': '积分排行榜',
+  'ranking.heroDescription': '按测验总分排序。同分时按徽章获得数量排序。',
   'ranking.rankNumber': '第{{rank}}名',
   'ranking.meSuffix': '（你）',
   'ranking.levelValue': 'Lv {{value}}',
