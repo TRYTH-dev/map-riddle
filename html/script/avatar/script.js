@@ -738,10 +738,23 @@ function getMatchedItemEffects(item) {
   });
 }
 
+// アイテムごとの使い方・使用場所（Issue #373）。実在する使用導線にのみ案内する。
+const ITEM_USAGE_GUIDE = {
+  xp_boost: "使い方：この画面の「使う」ボタンから使います（30分間、獲得XPが1.5倍）",
+  range_ticket: "使い方：マップでスポットの詳細を開き、挑戦範囲の外にいるときに使います（30分間、挑戦範囲が200mに拡大）",
+  hint_ticket: "使い方：クイズ画面で使います（不正解の選択肢を1つ消します）",
+  peek_ticket: "使い方：スポットから離れているとき、クイズ画面の案内から使います（30分間、現地に行かなくてもクイズをおためし閲覧できます）",
+};
+
 function renderItemSection() {
   const listEl = document.getElementById("itemList");
   const exchangeEl = document.getElementById("exchangeArea");
   if (!listEl || !exchangeEl) return;
+
+  const balanceEl = document.getElementById("itemCoinBalance");
+  if (balanceEl) {
+    balanceEl.textContent = `${Math.max(0, Number(mypageItemState.coinBalance || 0)).toLocaleString("ja-JP")} コイン`;
+  }
 
   const items = Array.isArray(mypageItemState.items) ? mypageItemState.items : [];
 
@@ -771,6 +784,7 @@ function renderItemSection() {
             ${activeBadgeHtml}
           </div>
           <div class="item-desc">${escapeHtml(item.description || "")}</div>
+          ${ITEM_USAGE_GUIDE[item.code] ? `<div class="item-desc item-usage">${escapeHtml(ITEM_USAGE_GUIDE[item.code])}</div>` : ""}
         </div>
         <div class="item-row-right">
           <span class="item-qty">×${qty}</span>
@@ -788,6 +802,11 @@ function renderItemSection() {
     const isAtLimit = maxHold > 0 && qty >= maxHold;
     const isAffordable = mypageItemState.coinBalance >= price;
     const btnDisabled = mypageItemState.busy || !isAffordable || isAtLimit;
+    const shortageNote = isAtLimit
+      ? "所持上限に達しています"
+      : !isAffordable
+        ? `あと ${(price - mypageItemState.coinBalance).toLocaleString("ja-JP")} コインで交換できます`
+        : "";
 
     return `
       <div class="exchange-card">
@@ -796,6 +815,7 @@ function renderItemSection() {
           <div class="exchange-meta">
             <span class="exchange-price">${price.toLocaleString("ja-JP")} コイン</span>
             <span>所持：×${qty}${maxHold > 0 ? ` / ${maxHold}` : ""}</span>
+            ${shortageNote ? `<span class="exchange-shortage">${escapeHtml(shortageNote)}</span>` : ""}
           </div>
         </div>
         <button
@@ -963,7 +983,9 @@ function renderGachaSection() {
     drawBtn.disabled = mypageGachaState.drawing || balance < GACHA_COST_COIN;
     drawBtn.textContent = mypageGachaState.drawing
       ? "抽選中…"
-      : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
+      : balance < GACHA_COST_COIN
+        ? `ガチャを引く（${GACHA_COST_COIN}コイン・あと ${(GACHA_COST_COIN - balance).toLocaleString("ja-JP")} コイン）`
+        : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
   }
 }
 
