@@ -861,10 +861,13 @@
     if (viewDelete) {
       viewDelete.classList.add('hidden');
     }
+    review.views.forEach(function (v) {
+      v.classList.add('hidden');
+    });
 
     target.classList.remove('hidden');
 
-    if (target === viewList || target === viewDelete || mode === 'edit') {
+    if (target === viewList || target === viewDelete || review.views.indexOf(target) !== -1 || mode === 'edit') {
       updateTabState('list');
     } else {
       updateTabState('create');
@@ -1307,6 +1310,10 @@
       });
       actions.appendChild(deleteBtn);
 
+      if (review.available && spot._debug) {
+        reviewDecorateRow(row, titleLine, meta, actions, spot);
+      }
+
       row.appendChild(left);
       row.appendChild(actions);
       spotListContainer.appendChild(row);
@@ -1352,7 +1359,7 @@
         return;
       }
 
-      renderSpotList(data.spots);
+      await applyListData(data.spots);
     } catch (err) {
       showListError(err && err.message ? err.message : '通信エラーが発生しました。');
     } finally {
@@ -1679,6 +1686,1197 @@
   addAnotherBtn.addEventListener('click', function () {
     enterCreateMode();
   });
+
+  // =====================================================================
+  // スポット管理（レビューモード）
+  // GET api/debug/spots.php が成功した場合のみ UI を JS から生成する（fail-closed）。
+  // 書き込みはすべて api/debug/* のみ（api/admin/* は使わない）。
+  // =====================================================================
+  const REVIEW_STATUS_LABELS = {
+    unreviewed: '未確認',
+    adjusted: '調整済み',
+    accepted: '確認済み許容',
+    recheck: '要再検証',
+  };
+
+  const REVIEW_FILTERS = [
+    ['all', '全件'],
+    ['flagged', '要検討のみ'],
+    ['FAIL', 'FAILのみ'],
+    ['WARN', 'WARNのみ'],
+    ['unreviewed', '未確認のみ'],
+    ['adjusted', '調整済み'],
+    ['accepted', '確認済み許容'],
+    ['recheck', '要再検証'],
+  ];
+
+  const LINKED_COUNT_LABELS = {
+    quiz_logs: 'クイズ回答履歴',
+    quizzes: 'クイズ',
+    user_badges: '獲得バッジ',
+    spot_first_clears: '初クリア記録',
+    spot_wiki_enrichments: 'Wiki補強データ',
+    user_quiz_scores: 'クイズスコア',
+    xp_events: 'XPイベント',
+    user_item_effects: 'アイテム効果',
+    spot_review_flags: 'レビューフラグ',
+  };
+
+  const METERS_PER_DEG_LAT = 111320;
+
+  const RV_BTN_PRIMARY = 'px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer';
+  const RV_BTN_SUB = 'px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-800 text-sm font-semibold transition-colors cursor-pointer';
+  const RV_BTN_DANGER = 'px-4 py-2 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 disabled:cursor-not-allowed text-rose-700 text-sm font-semibold transition-colors cursor-pointer';
+  const RV_BTN_SMALL = 'px-3.5 py-1.5 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-semibold transition-colors cursor-pointer';
+  const RV_CARD = 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4';
+
+  const review = {
+    available: false,
+    adminSpots: [],
+    debugSpots: [],
+    summary: null,
+    filter: 'all',
+    q: '',
+    pref: '',
+    ui: null,
+    views: [],
+    editor: null,
+    adder: null,
+    deleter: null,
+  };
+
+  function rvEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) {
+      e.className = cls;
+    }
+    if (text !== undefined && text !== null) {
+      e.textContent = text;
+    }
+    return e;
+  }
+
+  function rvButton(label, cls, onClick) {
+    const b = rvEl('button', cls, label);
+    b.type = 'button';
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function rvField(labelText, control) {
+    const wrap = rvEl('div');
+    const label = rvEl('label', 'block text-sm font-semibold text-slate-700 mb-1.5', labelText);
+    wrap.appendChild(label);
+    wrap.appendChild(control);
+    return wrap;
+  }
+
+  function rvShowMsg(box, kind, text) {
+    box.textContent = text;
+    box.className = kind === 'ok'
+      ? 'bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-sm font-medium break-words'
+      : 'bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-3 text-sm font-medium break-words';
+  }
+
+  function rvHideMsg(box) {
+    box.textContent = '';
+    box.className = 'hidden';
+  }
+
+  function rvVerdictBadge(verdict) {
+    return rvEl(
+      'span',
+      'verdict-badge ' + (verdict === 'FAIL' ? 'is-fail' : 'is-warn'),
+      '要検討 ' + verdict
+    );
+  }
+
+  function rvHaversineM(lat1, lng1, lat2, lng2) {
+    const R = 6371008.8;
+    const toRad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * toRad;
+    const dLng = (lng2 - lng1) * toRad;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+      + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  function rvFormatDistance(m) {
+    return m < 100 ? m.toFixed(1) : String(Math.round(m));
+  }
+
+  function rvRound7(v) {
+    return Number(v.toFixed(7));
+  }
+
+  function rvParseCoord(inputLat, inputLng) {
+    const sLat = String(inputLat.value).trim();
+    const sLng = String(inputLng.value).trim();
+    if (sLat === '' || sLng === '') {
+      return null;
+    }
+    const lat = Number(sLat);
+    const lng = Number(sLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      return null;
+    }
+    return { lat: rvRound7(lat), lng: rvRound7(lng) };
+  }
+
+  function rvAddTiles(map) {
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+  }
+
+  async function rvDebugPost(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    if (!res.ok || !data || data.status !== 'ok') {
+      const msg = (data && data.message) ? data.message : '処理に失敗しました（HTTP ' + res.status + '）。';
+      throw new Error(msg);
+    }
+    return data;
+  }
+
+  async function fetchDebugSpots() {
+    try {
+      const res = await fetch('api/debug/spots.php', {
+        method: 'GET',
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) {
+        return null;
+      }
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (_) {
+        return null;
+      }
+      if (!data || data.status !== 'ok' || !Array.isArray(data.spots) || !data.summary) {
+        return null;
+      }
+      return data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // サーバーと同じ並び: 未確認FAIL → 未確認WARN → その他、各グループ内は id 昇順
+  function rvGroup(s) {
+    if (!s.flag || s.flag.status !== 'unreviewed') {
+      return 2;
+    }
+    return s.flag.verdict === 'FAIL' ? 0 : 1;
+  }
+
+  function rvSort(spots) {
+    return spots.slice().sort(function (a, b) {
+      return (rvGroup(a) - rvGroup(b)) || (a.id - b.id);
+    });
+  }
+
+  function rvComputeSummary(spots) {
+    const by = { unreviewed: 0, adjusted: 0, accepted: 0, recheck: 0 };
+    let flagged = 0;
+    spots.forEach(function (s) {
+      if (s.flag) {
+        flagged += 1;
+        if (Object.prototype.hasOwnProperty.call(by, s.flag.status)) {
+          by[s.flag.status] += 1;
+        }
+      }
+    });
+    return { total_spots: spots.length, flagged: flagged, by_status: by };
+  }
+
+  // 一覧データを受け取り、デバッグAPIが成功すればレビューUIを重ねる。失敗時は従来表示のみ。
+  async function applyListData(adminSpots) {
+    const dbg = await fetchDebugSpots();
+    if (!dbg) {
+      rvDestroyUi();
+      renderSpotList(adminSpots);
+      return;
+    }
+    review.available = true;
+    review.adminSpots = adminSpots;
+    review.debugSpots = rvSort(dbg.spots.map(function (s) {
+      return Object.assign({}, s, { id: Number(s.id) });
+    }));
+    review.summary = dbg.summary;
+    rvEnsureUi();
+    rvRefreshList();
+  }
+
+  function rvDestroyUi() {
+    review.available = false;
+    review.adminSpots = [];
+    review.debugSpots = [];
+    review.summary = null;
+    if (review.ui) {
+      review.ui.root.remove();
+      review.ui = null;
+    }
+    rvTeardownEditor();
+    rvTeardownAdder();
+    review.views.forEach(function (v) {
+      v.remove();
+    });
+    review.views = [];
+    review.editor = null;
+    review.adder = null;
+    review.deleter = null;
+  }
+
+  function rvMergedList() {
+    const adminById = new Map();
+    review.adminSpots.forEach(function (a) {
+      adminById.set(Number(a.id), a);
+    });
+    const out = [];
+    const seen = new Set();
+    review.debugSpots.forEach(function (d) {
+      const a = adminById.get(d.id);
+      if (a) {
+        out.push(Object.assign({}, a, { _debug: d }));
+        seen.add(d.id);
+      }
+    });
+    review.adminSpots.forEach(function (a) {
+      if (!seen.has(Number(a.id))) {
+        out.push(Object.assign({}, a, { _debug: null }));
+      }
+    });
+    return out;
+  }
+
+  function rvMatches(item) {
+    const d = item._debug;
+    const f = d ? d.flag : null;
+    const filter = review.filter;
+    if (filter === 'flagged') {
+      if (!f) {
+        return false;
+      }
+    } else if (filter === 'FAIL' || filter === 'WARN') {
+      if (!f || f.verdict !== filter) {
+        return false;
+      }
+    } else if (filter !== 'all') {
+      if (!f || f.status !== filter) {
+        return false;
+      }
+    }
+    const pref = item.prefecture || (d ? d.prefecture : '') || '';
+    if (review.pref && pref !== review.pref) {
+      return false;
+    }
+    const q = review.q.trim().toLowerCase();
+    if (q && String(item.name || '').toLowerCase().indexOf(q) === -1) {
+      return false;
+    }
+    return true;
+  }
+
+  function rvSummaryText(summary) {
+    const by = summary.by_status || {};
+    let text = '要検討 ' + String(summary.flagged) + '件中 未確認 ' + String(by.unreviewed || 0)
+      + ' / 調整済み ' + String(by.adjusted || 0)
+      + ' / 確認済み許容 ' + String(by.accepted || 0);
+    if ((by.recheck || 0) > 0) {
+      text += ' / 要再検証 ' + String(by.recheck);
+    }
+    return text;
+  }
+
+  function rvRefreshPrefOptions() {
+    const ui = review.ui;
+    const set = new Set();
+    review.adminSpots.forEach(function (a) {
+      if (a.prefecture) {
+        set.add(a.prefecture);
+      }
+    });
+    review.debugSpots.forEach(function (d) {
+      if (d.prefecture) {
+        set.add(d.prefecture);
+      }
+    });
+    const list = Array.from(set).sort(function (a, b) {
+      return a.localeCompare(b, 'ja');
+    });
+    ui.prefSel.textContent = '';
+    const all = rvEl('option', '', 'すべての都道府県');
+    all.value = '';
+    ui.prefSel.appendChild(all);
+    list.forEach(function (p) {
+      const o = rvEl('option', '', p);
+      o.value = p;
+      ui.prefSel.appendChild(o);
+    });
+    if (review.pref && !set.has(review.pref)) {
+      review.pref = '';
+    }
+    ui.prefSel.value = review.pref;
+  }
+
+  function rvRefreshList() {
+    const ui = review.ui;
+    if (!ui) {
+      return;
+    }
+    ui.summary.textContent = rvSummaryText(review.summary);
+    rvRefreshPrefOptions();
+    const merged = rvMergedList();
+    const filtered = merged.filter(rvMatches);
+    renderSpotList(filtered);
+    ui.count.textContent = '表示 ' + String(filtered.length) + ' / ' + String(merged.length) + '件';
+    if (filtered.length === 0 && merged.length > 0) {
+      if (listEmpty) {
+        listEmpty.classList.add('hidden');
+      }
+      ui.emptyMsg.classList.remove('hidden');
+    } else {
+      ui.emptyMsg.classList.add('hidden');
+    }
+  }
+
+  function rvEnsureUi() {
+    if (review.ui) {
+      return;
+    }
+    const root = rvEl('div', 'space-y-3');
+
+    const summary = rvEl('div', 'rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-800 break-words');
+    root.appendChild(summary);
+
+    const notice = rvEl('div', 'hidden');
+    root.appendChild(notice);
+
+    const controls = rvEl('div', 'grid grid-cols-1 sm:grid-cols-3 gap-2');
+    const filterSel = rvEl('select', 'field-input bg-white');
+    REVIEW_FILTERS.forEach(function (f) {
+      const o = rvEl('option', '', f[1]);
+      o.value = f[0];
+      filterSel.appendChild(o);
+    });
+    filterSel.value = review.filter;
+    filterSel.setAttribute('aria-label', '絞り込み');
+    filterSel.addEventListener('change', function () {
+      review.filter = filterSel.value;
+      rvRefreshList();
+    });
+    const prefSel = rvEl('select', 'field-input bg-white');
+    prefSel.setAttribute('aria-label', '都道府県');
+    prefSel.addEventListener('change', function () {
+      review.pref = prefSel.value;
+      rvRefreshList();
+    });
+    const qInput = rvEl('input', 'field-input');
+    qInput.type = 'search';
+    qInput.placeholder = 'スポット名で検索';
+    qInput.setAttribute('aria-label', 'スポット名検索');
+    qInput.addEventListener('input', function () {
+      review.q = qInput.value;
+      rvRefreshList();
+    });
+    controls.appendChild(filterSel);
+    controls.appendChild(prefSel);
+    controls.appendChild(qInput);
+    root.appendChild(controls);
+
+    const bar = rvEl('div', 'flex flex-wrap items-center justify-between gap-2');
+    const count = rvEl('span', 'text-xs font-semibold text-slate-600');
+    bar.appendChild(count);
+    bar.appendChild(rvButton('スポット追加（ピン管理）', RV_BTN_SMALL, function () {
+      rvOpenAdder();
+    }));
+    root.appendChild(bar);
+
+    const emptyMsg = rvEl('div', 'hidden py-8 text-center text-sm text-slate-500', '条件に一致するスポットがありません。');
+    root.appendChild(emptyMsg);
+
+    listErrorBox.parentNode.insertBefore(root, listErrorBox);
+    review.ui = {
+      root: root,
+      summary: summary,
+      notice: notice,
+      count: count,
+      prefSel: prefSel,
+      emptyMsg: emptyMsg,
+    };
+  }
+
+  // 行へのオーバーレイ（renderSpotList から呼ばれる）
+  function reviewDecorateRow(row, titleLine, meta, actions, spot) {
+    const d = spot._debug;
+    const f = d.flag;
+    if (f) {
+      row.classList.add(f.verdict === 'FAIL' ? 'is-flag-fail' : 'is-flag-warn');
+      titleLine.appendChild(rvVerdictBadge(f.verdict));
+      titleLine.appendChild(rvEl(
+        'span',
+        'inline-flex items-center px-2 py-0.5 rounded-full bg-white border border-slate-300 text-slate-700 text-xs font-semibold',
+        REVIEW_STATUS_LABELS[f.status] || f.status
+      ));
+      const reasons = Array.isArray(f.reasons) ? f.reasons : [];
+      let text = reasons.length > 0 && reasons[0] ? String(reasons[0].reason || '') : '';
+      if (reasons.length > 1) {
+        text += '（他' + String(reasons.length - 1) + '件）';
+      }
+      if (text) {
+        meta.appendChild(rvEl('div', 'text-xs text-slate-700 break-words', text));
+      }
+    }
+    actions.classList.add('flex-wrap');
+    const pinBtn = rvButton('ピン調整', RV_BTN_SMALL, function () {
+      rvOpenEditor(d.id);
+    });
+    actions.insertBefore(pinBtn, actions.firstChild);
+  }
+
+  function rvBackToList(noticeKind, noticeText) {
+    showView(viewList);
+    rvRefreshList();
+    if (review.ui) {
+      if (noticeText) {
+        rvShowMsg(review.ui.notice, noticeKind, noticeText);
+      } else {
+        rvHideMsg(review.ui.notice);
+      }
+    }
+  }
+
+  // ------------------------- ピンエディタ -------------------------
+  function rvBuildEditor() {
+    const view = rvEl('section', 'hidden space-y-4');
+    view.id = 'view-pin-editor';
+    const card = rvEl('div', RV_CARD);
+
+    const head = rvEl('div', 'flex flex-wrap items-center gap-2 border-b border-slate-100 pb-3');
+    const title = rvEl('h2', 'text-base font-bold text-slate-900 break-words');
+    head.appendChild(title);
+    card.appendChild(head);
+
+    const info = rvEl('div', 'space-y-1 text-sm text-slate-600');
+    const loc = rvEl('div');
+    const badges = rvEl('div', 'flex flex-wrap items-center gap-2');
+    const reasons = rvEl('ul', 'list-disc pl-5 space-y-0.5 text-xs text-slate-700 break-words');
+    const statusLine = rvEl('div', 'text-xs text-slate-600 break-words');
+    info.appendChild(loc);
+    info.appendChild(badges);
+    info.appendChild(reasons);
+    info.appendChild(statusLine);
+    card.appendChild(info);
+
+    const mapEl = rvEl('div', 'review-map');
+    card.appendChild(mapEl);
+
+    const coordGrid = rvEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+    const latIn = rvEl('input', 'field-input font-mono');
+    latIn.type = 'text';
+    latIn.inputMode = 'decimal';
+    const lngIn = rvEl('input', 'field-input font-mono');
+    lngIn.type = 'text';
+    lngIn.inputMode = 'decimal';
+    coordGrid.appendChild(rvField('緯度', latIn));
+    coordGrid.appendChild(rvField('経度', lngIn));
+    card.appendChild(coordGrid);
+
+    const distRow = rvEl('div', 'flex flex-wrap items-center justify-between gap-2');
+    const dist = rvEl('span', 'text-sm font-bold text-slate-900');
+    const revertBtn = rvButton('元に戻す', RV_BTN_SUB, function () {
+      rvEditorRevert();
+    });
+    distRow.appendChild(dist);
+    distRow.appendChild(revertBtn);
+    card.appendChild(distRow);
+    card.appendChild(rvEl('p', 'text-xs text-slate-500', 'ピンをドラッグ／地図をタップで移動。矢印キーで1m、Shift+矢印キーで10m移動できます（入力欄にフォーカスがない時）。'));
+
+    const saveBox = rvEl('div', 'space-y-3 border-t border-slate-100 pt-4');
+    const statusSel = rvEl('select', 'field-input bg-white');
+    Object.keys(REVIEW_STATUS_LABELS).forEach(function (k) {
+      const o = rvEl('option', '', REVIEW_STATUS_LABELS[k]);
+      o.value = k;
+      statusSel.appendChild(o);
+    });
+    statusSel.addEventListener('change', function () {
+      review.editor.statusTouched = true;
+    });
+    const noteIn = rvEl('input', 'field-input');
+    noteIn.type = 'text';
+    noteIn.maxLength = 1000;
+    noteIn.placeholder = '任意メモ（1000文字以内）';
+    const saveGrid = rvEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+    saveGrid.appendChild(rvField('レビューステータス', statusSel));
+    saveGrid.appendChild(rvField('メモ', noteIn));
+    saveBox.appendChild(saveGrid);
+    card.appendChild(saveBox);
+
+    const msg = rvEl('div', 'hidden');
+    card.appendChild(msg);
+
+    const btns = rvEl('div', 'flex flex-wrap items-center gap-2');
+    const saveBtn = rvButton('保存', RV_BTN_PRIMARY, function () {
+      rvEditorSave();
+    });
+    const backBtn = rvButton('一覧へ戻る', RV_BTN_SUB, function () {
+      rvTeardownEditor();
+      rvBackToList();
+    });
+    const deleteBtn = rvButton('このスポットを削除（デバッグ）', RV_BTN_DANGER, function () {
+      const sp = review.editor.spot;
+      if (sp) {
+        rvOpenDeleter(sp.id);
+      }
+    });
+    btns.appendChild(saveBtn);
+    btns.appendChild(backBtn);
+    btns.appendChild(deleteBtn);
+    card.appendChild(btns);
+
+    view.appendChild(card);
+    viewList.parentNode.insertBefore(view, viewList.nextSibling);
+    review.views.push(view);
+
+    const ed = {
+      view: view, title: title, loc: loc, badges: badges, reasons: reasons, statusLine: statusLine,
+      mapEl: mapEl, latIn: latIn, lngIn: lngIn, dist: dist, saveBox: saveBox, statusSel: statusSel,
+      noteIn: noteIn, msg: msg, saveBtn: saveBtn, backBtn: backBtn, deleteBtn: deleteBtn,
+      map: null, marker: null, origMarker: null,
+      spot: null, saved: null, base: null, statusTouched: false,
+    };
+
+    function onCoordInput() {
+      const pos = rvParseCoord(latIn, lngIn);
+      if (pos && ed.marker) {
+        ed.marker.setLatLng([pos.lat, pos.lng]);
+        ed.map.panTo([pos.lat, pos.lng]);
+      }
+      rvEditorDerived();
+    }
+    latIn.addEventListener('input', onCoordInput);
+    lngIn.addEventListener('input', onCoordInput);
+    return ed;
+  }
+
+  function rvEditorMoved(pos) {
+    const s = review.editor.saved;
+    return !!pos && (pos.lat !== rvRound7(s.lat) || pos.lng !== rvRound7(s.lng));
+  }
+
+  // 距離表示と、ステータスの自動既定値（未操作時のみ）を更新
+  function rvEditorDerived() {
+    const ed = review.editor;
+    if (!ed || !ed.spot) {
+      return;
+    }
+    const pos = rvParseCoord(ed.latIn, ed.lngIn);
+    if (!pos) {
+      ed.dist.textContent = '座標が不正です';
+      return;
+    }
+    const m = rvHaversineM(ed.base.lat, ed.base.lng, pos.lat, pos.lng);
+    ed.dist.textContent = '元の位置から ' + rvFormatDistance(m) + 'm';
+    const f = ed.spot.flag;
+    if (f && !ed.statusTouched) {
+      ed.statusSel.value = rvEditorMoved(pos) ? 'adjusted' : f.status;
+    }
+  }
+
+  function rvEditorSetPos(lat, lng, pan) {
+    const ed = review.editor;
+    if (!ed || !ed.marker) {
+      return;
+    }
+    const nLat = rvRound7(lat);
+    const nLng = rvRound7(lng);
+    ed.marker.setLatLng([nLat, nLng]);
+    ed.latIn.value = nLat.toFixed(7);
+    ed.lngIn.value = nLng.toFixed(7);
+    if (pan === 'always') {
+      ed.map.panTo([nLat, nLng]);
+    } else if (pan === 'ifOut' && !ed.map.getBounds().contains([nLat, nLng])) {
+      ed.map.panTo([nLat, nLng]);
+    }
+    rvEditorDerived();
+  }
+
+  function rvEditorRevert() {
+    const ed = review.editor;
+    if (!ed || !ed.spot) {
+      return;
+    }
+    rvEditorSetPos(ed.base.lat, ed.base.lng, 'always');
+  }
+
+  function rvTeardownEditor() {
+    const ed = review.editor;
+    if (!ed) {
+      return;
+    }
+    if (ed.map) {
+      ed.map.remove();
+    }
+    ed.map = null;
+    ed.marker = null;
+    ed.origMarker = null;
+    ed.spot = null;
+    ed.mapEl.textContent = '';
+  }
+
+  function rvOpenEditor(spotId) {
+    const item = review.debugSpots.find(function (s) {
+      return s.id === Number(spotId);
+    });
+    if (!item) {
+      return;
+    }
+    if (!review.editor) {
+      review.editor = rvBuildEditor();
+    }
+    const ed = review.editor;
+    rvTeardownEditor();
+
+    const f = item.flag;
+    ed.spot = item;
+    ed.saved = { lat: item.latitude, lng: item.longitude };
+    ed.base = f ? { lat: f.original_latitude, lng: f.original_longitude } : ed.saved;
+    ed.statusTouched = false;
+
+    ed.title.textContent = '#' + String(item.id) + ' ' + item.name;
+    ed.loc.textContent = ((item.prefecture || '') + ' ' + (item.city || '')).trim() || '所在地未設定';
+    ed.badges.textContent = '';
+    ed.reasons.textContent = '';
+    if (f) {
+      ed.badges.appendChild(rvVerdictBadge(f.verdict));
+      (Array.isArray(f.reasons) ? f.reasons : []).forEach(function (r) {
+        ed.reasons.appendChild(rvEl('li', '', String((r && r.reason) || '')));
+      });
+      let st = '現在のステータス: ' + (REVIEW_STATUS_LABELS[f.status] || f.status);
+      if (f.note) {
+        st += ' / メモ: ' + f.note;
+      }
+      ed.statusLine.textContent = st;
+      ed.statusSel.value = f.status;
+      ed.noteIn.value = f.note || '';
+      ed.saveBox.classList.remove('hidden');
+    } else {
+      ed.statusLine.textContent = '要検討フラグなし（座標のみ調整できます）';
+      ed.saveBox.classList.add('hidden');
+    }
+    ed.latIn.value = item.latitude.toFixed(7);
+    ed.lngIn.value = item.longitude.toFixed(7);
+    rvHideMsg(ed.msg);
+    ed.saveBtn.disabled = false;
+
+    showView(ed.view);
+
+    if (typeof L === 'undefined') {
+      rvShowMsg(ed.msg, 'error', '地図ライブラリを読み込めませんでした。');
+      return;
+    }
+    ed.map = L.map(ed.mapEl, {
+      center: [item.latitude, item.longitude],
+      zoom: 17,
+      keyboard: false, // 矢印キーはピンの微調整に使う
+    });
+    rvAddTiles(ed.map);
+    if (f && (rvRound7(f.original_latitude) !== rvRound7(item.latitude) || rvRound7(f.original_longitude) !== rvRound7(item.longitude))) {
+      ed.origMarker = L.circleMarker([f.original_latitude, f.original_longitude], {
+        radius: 9,
+        color: '#b91c1c',
+        weight: 2,
+        fillColor: '#fecaca',
+        fillOpacity: 0.8,
+      }).addTo(ed.map);
+      ed.origMarker.bindTooltip('元の位置');
+    }
+    ed.marker = L.marker([item.latitude, item.longitude], { draggable: true }).addTo(ed.map);
+    ed.marker.on('dragend', function () {
+      const p = ed.marker.getLatLng();
+      rvEditorSetPos(p.lat, p.lng, null);
+    });
+    ed.map.on('click', function (ev) {
+      rvEditorSetPos(ev.latlng.lat, ev.latlng.lng, null);
+    });
+    rvEditorDerived();
+    window.setTimeout(function () {
+      if (ed.map) {
+        ed.map.invalidateSize();
+      }
+    }, 50);
+  }
+
+  document.addEventListener('keydown', function (ev) {
+    const ed = review.editor;
+    if (!ed || !ed.spot || !ed.marker || ed.view.classList.contains('hidden')) {
+      return;
+    }
+    const t = ev.target;
+    const tag = t && t.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) {
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) {
+      return;
+    }
+    const key = ev.key;
+    if (key !== 'ArrowUp' && key !== 'ArrowDown' && key !== 'ArrowLeft' && key !== 'ArrowRight') {
+      return;
+    }
+    ev.preventDefault();
+    const step = ev.shiftKey ? 10 : 1; // メートル
+    const cur = ed.marker.getLatLng();
+    const dLat = step / METERS_PER_DEG_LAT;
+    const dLng = step / (METERS_PER_DEG_LAT * Math.cos(cur.lat * Math.PI / 180));
+    let lat = cur.lat;
+    let lng = cur.lng;
+    if (key === 'ArrowUp') {
+      lat += dLat;
+    } else if (key === 'ArrowDown') {
+      lat -= dLat;
+    } else if (key === 'ArrowLeft') {
+      lng -= dLng;
+    } else {
+      lng += dLng;
+    }
+    if (lat > 90 || lat < -90 || lng > 180 || lng < -180) {
+      return;
+    }
+    rvEditorSetPos(lat, lng, 'ifOut');
+  });
+
+  // 保存ペイロード構築（純関数的に分離してトレースしやすくする）
+  function rvBuildUpdatePayload(spot, pos, status, noteRaw) {
+    const f = spot.flag;
+    const payload = { spot_id: spot.id };
+    const s = spot;
+    const moved = pos.lat !== rvRound7(s.latitude) || pos.lng !== rvRound7(s.longitude);
+    if (moved) {
+      payload.latitude = pos.lat;
+      payload.longitude = pos.lng;
+    }
+    let statusChanged = false;
+    let noteChanged = false;
+    if (f) {
+      const noteNorm = noteRaw.trim();
+      statusChanged = status !== f.status;
+      noteChanged = noteNorm !== (f.note || '').trim();
+      if (moved || statusChanged || noteChanged) {
+        payload.status = status;
+      }
+      if (noteChanged) {
+        payload.note = noteNorm === '' ? null : noteNorm;
+      }
+    }
+    const changed = moved || statusChanged || noteChanged;
+    return { payload: payload, changed: changed };
+  }
+
+  async function rvEditorSave() {
+    const ed = review.editor;
+    if (!ed || !ed.spot) {
+      return;
+    }
+    rvHideMsg(ed.msg);
+    const pos = rvParseCoord(ed.latIn, ed.lngIn);
+    if (!pos) {
+      rvShowMsg(ed.msg, 'error', '緯度・経度が不正です（緯度 -90〜90 / 経度 -180〜180）。');
+      return;
+    }
+    const noteRaw = ed.noteIn.value;
+    if (Array.from(noteRaw.trim()).length > 1000) {
+      rvShowMsg(ed.msg, 'error', 'メモは1000文字以内で入力してください。');
+      return;
+    }
+    const built = rvBuildUpdatePayload(ed.spot, pos, ed.statusSel.value, noteRaw);
+    if (!built.changed) {
+      rvShowMsg(ed.msg, 'error', '変更がありません');
+      return;
+    }
+
+    ed.saveBtn.disabled = true;
+    ed.backBtn.disabled = true;
+    ed.deleteBtn.disabled = true;
+    const label = ed.saveBtn.textContent;
+    ed.saveBtn.textContent = '保存中...';
+    try {
+      const data = await rvDebugPost('api/debug/spot_update.php', built.payload);
+      if (!data.spot || typeof data.spot !== 'object') {
+        throw new Error('サーバー応答が不正です。');
+      }
+      const updated = Object.assign({}, data.spot, { id: Number(data.spot.id) });
+      review.debugSpots = rvSort(review.debugSpots.map(function (s) {
+        return s.id === updated.id ? updated : s;
+      }));
+      review.summary = rvComputeSummary(review.debugSpots);
+      rvTeardownEditor();
+      rvBackToList('ok', '#' + String(updated.id) + ' ' + updated.name + ' を保存しました。');
+    } catch (err) {
+      rvShowMsg(ed.msg, 'error', err && err.message ? err.message : '通信エラーが発生しました。');
+    } finally {
+      ed.saveBtn.disabled = false;
+      ed.backBtn.disabled = false;
+      ed.deleteBtn.disabled = false;
+      ed.saveBtn.textContent = label;
+    }
+  }
+
+  // ------------------------- 削除（デバッグAPI） -------------------------
+  function rvBuildDeleter() {
+    const view = rvEl('section', 'hidden space-y-4');
+    view.id = 'view-pin-delete';
+    const card = rvEl('div', RV_CARD);
+
+    const confirmPanel = rvEl('div', 'space-y-4');
+    confirmPanel.appendChild(rvEl('h2', 'text-base font-bold text-rose-700', 'スポットを削除（ピン管理）'));
+    const target = rvEl('div', 'text-sm text-slate-800 font-semibold break-words');
+    confirmPanel.appendChild(target);
+    const counts = rvEl('div', 'rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-sm text-slate-700 space-y-1');
+    const countsList = rvEl('div');
+    counts.appendChild(rvEl('div', 'font-semibold', '一覧データによる関連件数'));
+    counts.appendChild(countsList);
+    counts.appendChild(rvEl('div', 'text-xs text-slate-500', '※一覧データの値です。そのほかの関連データの件数は削除後に表示されます。'));
+    confirmPanel.appendChild(counts);
+    confirmPanel.appendChild(rvEl('p', 'text-sm text-rose-700 font-medium', 'この操作は取り消せません。関連データも削除されます。'));
+
+    const expected = rvEl('code', 'block bg-slate-100 rounded-lg px-3 py-2 text-sm break-all');
+    const input = rvEl('input', 'field-input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.placeholder = 'スポット名を入力';
+    const confirmField = rvEl('div', 'space-y-2');
+    confirmField.appendChild(rvEl('div', 'text-sm font-semibold text-slate-700', '確認のため、次のスポット名を正確に入力してください'));
+    confirmField.appendChild(expected);
+    confirmField.appendChild(input);
+    confirmPanel.appendChild(confirmField);
+
+    const err = rvEl('div', 'hidden');
+    confirmPanel.appendChild(err);
+
+    const btns = rvEl('div', 'flex flex-wrap items-center gap-2');
+    const exec = rvButton('削除する', RV_BTN_DANGER, function () {
+      rvDeleterExecute();
+    });
+    exec.disabled = true;
+    const cancel = rvButton('キャンセル（一覧へ）', RV_BTN_SUB, function () {
+      review.deleter.target = null;
+      rvBackToList();
+    });
+    btns.appendChild(exec);
+    btns.appendChild(cancel);
+    confirmPanel.appendChild(btns);
+
+    const resultPanel = rvEl('div', 'hidden space-y-4');
+    resultPanel.appendChild(rvEl('h2', 'text-base font-bold text-emerald-700', '削除しました'));
+    const doneName = rvEl('div', 'text-sm font-semibold text-slate-800 break-words');
+    resultPanel.appendChild(doneName);
+    const doneList = rvEl('ul', 'list-disc pl-5 text-sm text-slate-700 space-y-0.5');
+    resultPanel.appendChild(rvEl('div', 'text-sm font-semibold text-slate-700', '削除された関連データ件数'));
+    resultPanel.appendChild(doneList);
+    resultPanel.appendChild(rvButton('一覧へ戻る', RV_BTN_PRIMARY, function () {
+      review.deleter.target = null;
+      openListView();
+    }));
+
+    card.appendChild(confirmPanel);
+    card.appendChild(resultPanel);
+    view.appendChild(card);
+    viewList.parentNode.insertBefore(view, viewList.nextSibling);
+    review.views.push(view);
+
+    const dl = {
+      view: view, confirmPanel: confirmPanel, resultPanel: resultPanel, target: target, countsList: countsList,
+      expected: expected, input: input, err: err, exec: exec, cancel: cancel, doneName: doneName, doneList: doneList,
+      spot: null,
+    };
+    input.addEventListener('input', function () {
+      dl.exec.disabled = !dl.spot || input.value !== dl.spot.name;
+    });
+    return dl;
+  }
+
+  function rvOpenDeleter(spotId) {
+    const item = review.debugSpots.find(function (s) {
+      return s.id === Number(spotId);
+    });
+    if (!item) {
+      return;
+    }
+    const admin = review.adminSpots.find(function (a) {
+      return Number(a.id) === item.id;
+    });
+    rvTeardownEditor();
+    if (!review.deleter) {
+      review.deleter = rvBuildDeleter();
+    }
+    const dl = review.deleter;
+    dl.spot = { id: item.id, name: item.name };
+    dl.target.textContent = '#' + String(item.id) + ' ' + item.name
+      + '（' + (((item.prefecture || '') + ' ' + (item.city || '')).trim() || '所在地未設定') + '）';
+    dl.countsList.textContent = '';
+    dl.countsList.appendChild(rvEl('div', '', 'クイズ数: ' + (admin ? String(admin.quiz_count ?? 0) + '問' : '不明')));
+    dl.countsList.appendChild(rvEl('div', '', '獲得ユーザー数: ' + (admin ? String(admin.badge_user_count ?? 0) + '人' : '不明')));
+    dl.expected.textContent = item.name;
+    dl.input.value = '';
+    dl.exec.disabled = true;
+    dl.cancel.disabled = false;
+    rvHideMsg(dl.err);
+    dl.confirmPanel.classList.remove('hidden');
+    dl.resultPanel.classList.add('hidden');
+    showView(dl.view);
+  }
+
+  async function rvDeleterExecute() {
+    const dl = review.deleter;
+    if (!dl || !dl.spot) {
+      return;
+    }
+    // 厳密一致（サーバーも厳密一致のため trim しない）
+    if (dl.input.value !== dl.spot.name) {
+      rvShowMsg(dl.err, 'error', '確認のため、スポット名を正確に入力してください。');
+      return;
+    }
+    rvHideMsg(dl.err);
+    dl.exec.disabled = true;
+    dl.cancel.disabled = true;
+    const label = dl.exec.textContent;
+    dl.exec.textContent = '削除中...';
+    try {
+      const data = await rvDebugPost('api/debug/spot_delete.php', { spot_id: dl.spot.id, name: dl.spot.name });
+      const counts = (data.linked_counts && typeof data.linked_counts === 'object') ? data.linked_counts : {};
+      dl.doneName.textContent = '#' + String(dl.spot.id) + ' ' + dl.spot.name;
+      dl.doneList.textContent = '';
+      Object.keys(counts).forEach(function (k) {
+        dl.doneList.appendChild(rvEl('li', '', (LINKED_COUNT_LABELS[k] || k) + ': ' + String(counts[k])));
+      });
+      dl.confirmPanel.classList.add('hidden');
+      dl.resultPanel.classList.remove('hidden');
+      dl.spot = null;
+    } catch (e) {
+      rvShowMsg(dl.err, 'error', e && e.message ? e.message : '通信エラーが発生しました。');
+      dl.exec.disabled = !dl.spot || dl.input.value !== dl.spot.name;
+    } finally {
+      dl.cancel.disabled = false;
+      dl.exec.textContent = label;
+    }
+  }
+
+  // ------------------------- 追加（デバッグAPI） -------------------------
+  function rvBuildAdder() {
+    const view = rvEl('section', 'hidden space-y-4');
+    view.id = 'view-pin-add';
+    const card = rvEl('div', RV_CARD);
+    card.appendChild(rvEl('h2', 'text-base font-bold text-slate-900 border-b border-slate-100 pb-3', 'スポット追加（ピン管理）'));
+    card.appendChild(rvEl('p', 'text-sm text-slate-600', 'スポット本体のみを追加します。クイズ・バッジはここでは作成されません（後付けで編集画面から追加してください）。'));
+
+    const nameIn = rvEl('input', 'field-input');
+    nameIn.type = 'text';
+    const catIn = rvEl('input', 'field-input');
+    catIn.type = 'text';
+    catIn.maxLength = 50;
+    const prefSel = rvEl('select', 'field-input bg-white');
+    if (inputPrefecture) {
+      Array.prototype.forEach.call(inputPrefecture.options, function (o) {
+        prefSel.appendChild(o.cloneNode(true));
+      });
+      prefSel.value = '';
+    }
+    const cityIn = rvEl('input', 'field-input');
+    cityIn.type = 'text';
+
+    const grid = rvEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+    grid.appendChild(rvField('スポット名 *', nameIn));
+    grid.appendChild(rvField('カテゴリ *', catIn));
+    grid.appendChild(rvField('都道府県 *', prefSel));
+    grid.appendChild(rvField('市区町村 *', cityIn));
+    card.appendChild(grid);
+
+    card.appendChild(rvEl('p', 'text-xs text-slate-500', '地図をタップしてピンを置き、ドラッグで微調整できます。'));
+    const mapEl = rvEl('div', 'review-map');
+    card.appendChild(mapEl);
+
+    const latIn = rvEl('input', 'field-input font-mono');
+    latIn.type = 'text';
+    latIn.inputMode = 'decimal';
+    const lngIn = rvEl('input', 'field-input font-mono');
+    lngIn.type = 'text';
+    lngIn.inputMode = 'decimal';
+    const cgrid = rvEl('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+    cgrid.appendChild(rvField('緯度 *', latIn));
+    cgrid.appendChild(rvField('経度 *', lngIn));
+    card.appendChild(cgrid);
+
+    const msg = rvEl('div', 'hidden');
+    card.appendChild(msg);
+
+    const btns = rvEl('div', 'flex flex-wrap items-center gap-2');
+    const submitBtn = rvButton('追加する', RV_BTN_PRIMARY, function () {
+      rvAdderSubmit();
+    });
+    const backBtn = rvButton('一覧へ戻る', RV_BTN_SUB, function () {
+      rvTeardownAdder();
+      rvBackToList();
+    });
+    btns.appendChild(submitBtn);
+    btns.appendChild(backBtn);
+    card.appendChild(btns);
+
+    view.appendChild(card);
+    viewList.parentNode.insertBefore(view, viewList.nextSibling);
+    review.views.push(view);
+
+    const ad = {
+      view: view, nameIn: nameIn, catIn: catIn, prefSel: prefSel, cityIn: cityIn, mapEl: mapEl,
+      latIn: latIn, lngIn: lngIn, msg: msg, submitBtn: submitBtn, backBtn: backBtn, map: null, marker: null,
+    };
+
+    function onCoordInput() {
+      const pos = rvParseCoord(latIn, lngIn);
+      if (pos && ad.map) {
+        rvAdderPlace(pos.lat, pos.lng, false);
+        ad.map.panTo([pos.lat, pos.lng]);
+      }
+    }
+    latIn.addEventListener('input', onCoordInput);
+    lngIn.addEventListener('input', onCoordInput);
+    return ad;
+  }
+
+  function rvAdderPlace(lat, lng, writeInputs) {
+    const ad = review.adder;
+    if (!ad || !ad.map) {
+      return;
+    }
+    if (!ad.marker) {
+      ad.marker = L.marker([lat, lng], { draggable: true }).addTo(ad.map);
+      ad.marker.on('dragend', function () {
+        const p = ad.marker.getLatLng();
+        rvAdderPlace(p.lat, p.lng, true);
+      });
+    } else {
+      ad.marker.setLatLng([lat, lng]);
+    }
+    if (writeInputs) {
+      ad.latIn.value = rvRound7(lat).toFixed(7);
+      ad.lngIn.value = rvRound7(lng).toFixed(7);
+    }
+  }
+
+  function rvTeardownAdder() {
+    const ad = review.adder;
+    if (!ad) {
+      return;
+    }
+    if (ad.map) {
+      ad.map.remove();
+    }
+    ad.map = null;
+    ad.marker = null;
+    ad.mapEl.textContent = '';
+  }
+
+  function rvOpenAdder() {
+    if (!review.adder) {
+      review.adder = rvBuildAdder();
+    }
+    const ad = review.adder;
+    rvTeardownAdder();
+    ad.nameIn.value = '';
+    ad.catIn.value = '';
+    ad.prefSel.value = '';
+    ad.cityIn.value = '';
+    ad.latIn.value = '';
+    ad.lngIn.value = '';
+    rvHideMsg(ad.msg);
+    ad.submitBtn.disabled = false;
+    showView(ad.view);
+    if (typeof L === 'undefined') {
+      rvShowMsg(ad.msg, 'error', '地図ライブラリを読み込めませんでした。');
+      return;
+    }
+    ad.map = L.map(ad.mapEl, { center: [DEFAULT_LAT, DEFAULT_LNG], zoom: DEFAULT_ZOOM });
+    rvAddTiles(ad.map);
+    ad.map.on('click', function (ev) {
+      rvAdderPlace(ev.latlng.lat, ev.latlng.lng, true);
+    });
+    window.setTimeout(function () {
+      if (ad.map) {
+        ad.map.invalidateSize();
+      }
+    }, 50);
+  }
+
+  async function rvAdderSubmit() {
+    const ad = review.adder;
+    if (!ad) {
+      return;
+    }
+    rvHideMsg(ad.msg);
+    const name = ad.nameIn.value.trim();
+    const category = ad.catIn.value.trim();
+    const prefecture = ad.prefSel.value.trim();
+    const city = ad.cityIn.value.trim();
+    const missing = [];
+    if (!name) {
+      missing.push('スポット名');
+    }
+    if (!category) {
+      missing.push('カテゴリ');
+    }
+    if (!prefecture) {
+      missing.push('都道府県');
+    }
+    if (!city) {
+      missing.push('市区町村');
+    }
+    const pos = rvParseCoord(ad.latIn, ad.lngIn);
+    if (!pos) {
+      missing.push('緯度・経度（地図をタップして指定）');
+    }
+    if (missing.length > 0) {
+      rvShowMsg(ad.msg, 'error', '次の項目を入力してください: ' + missing.join('、'));
+      return;
+    }
+
+    ad.submitBtn.disabled = true;
+    ad.backBtn.disabled = true;
+    const label = ad.submitBtn.textContent;
+    ad.submitBtn.textContent = '追加中...';
+    try {
+      const data = await rvDebugPost('api/debug/spot_create.php', {
+        name: name,
+        category: category,
+        prefecture: prefecture,
+        city: city,
+        latitude: pos.lat,
+        longitude: pos.lng,
+      });
+      rvTeardownAdder();
+      rvBackToList('ok', 'スポットを追加しました（spot_id: ' + String(data.spot_id) + '）。クイズ・バッジは未作成です。');
+      loadSpotList();
+    } catch (e) {
+      rvShowMsg(ad.msg, 'error', e && e.message ? e.message : '通信エラーが発生しました。');
+    } finally {
+      ad.submitBtn.disabled = false;
+      ad.backBtn.disabled = false;
+      ad.submitBtn.textContent = label;
+    }
+  }
 
   initPickerMap();
   applyModeCopy();
