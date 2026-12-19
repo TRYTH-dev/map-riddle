@@ -19,6 +19,10 @@ services:
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/location.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/grant.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/reset.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spots.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_update.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_create.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_delete.php:ro
       - ./deploy/prod-stubs/empty.js:/var/www/html/script/debug/debug.js:ro
       - ./deploy/prod-stubs/empty.css:/var/www/html/script/debug/debug.css:ro
     environment:
