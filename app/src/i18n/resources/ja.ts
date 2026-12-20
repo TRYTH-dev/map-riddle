@@ -149,6 +149,7 @@ export const ja = {
     '「設定」アプリ→「アプリ」→「観コレ」→「権限」→「位置情報」で「アプリの使用中のみ許可」を選択してください。',
   'location.instructionsGeneric': '端末またはブラウザの設定で位置情報の利用を許可してください。',
   'location.instructionsPrefix': '位置情報の許可手順：{{steps}}',
+  'location.guideInBannerNote': '位置情報の許可手順は、画面上の案内バナーに表示しています。',
   'location.retryAfterPermission': '許可を変更したら「現在地を再取得」を押してください。',
   'location.retryLocationBtn': '現在地を再取得',
   'location.retrySignalHint': '電波の届く場所で、もう一度「現在地」ボタンを押してください。',

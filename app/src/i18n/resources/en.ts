@@ -146,6 +146,7 @@ export const en: TranslationDict = {
   'location.instructionsGeneric':
     'Allow location access in your device or browser settings.',
   'location.instructionsPrefix': 'How to enable location: {{steps}}',
+  'location.guideInBannerNote': 'Location permission instructions are shown in the banner at the top of the screen.',
   'location.retryAfterPermission': 'After changing permissions, tap "Retry location".',
   'location.retryLocationBtn': 'Retry location',
   'location.retrySignalHint': 'Move to an area with better reception and tap "Location" again.',

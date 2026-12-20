@@ -143,6 +143,7 @@ export const ko: TranslationDict = {
     '「설정」 앱 → 「애플리케이션」 → 「観コレ」 → 「권한」 → 「위치」에서 「앱 사용 중에만 허용」을 선택해 주세요.',
   'location.instructionsGeneric': '기기 또는 브라우저 설정에서 위치 정보 사용을 허용해 주세요.',
   'location.instructionsPrefix': '위치 권한 허용 방법: {{steps}}',
+  'location.guideInBannerNote': '위치 정보 허용 절차는 화면 상단의 안내 배너에 표시되어 있습니다.',
   'location.retryAfterPermission': '권한을 변경한 후 「현재 위치 다시 가져오기」를 눌러 주세요.',
   'location.retryLocationBtn': '현재 위치 다시 가져오기',
   'location.retrySignalHint': '전파가 잘 잡히는 곳에서 다시 「현재 위치」 버튼을 눌러 주세요.',
