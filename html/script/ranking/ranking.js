@@ -9,6 +9,7 @@ const RANKING_UNITS = { level: 'Lv', stamps: '個', steps: '歩' };
 
 let rankingPeriod = 'total';
 let rankingMetric = 'level';
+let nicknameModalDismissed = false;
 
 function rankingValueText(metric, value) {
   if (metric === 'level') return `Lv ${value}`;
@@ -66,7 +67,7 @@ async function loadRanking() {
     const entryBtn = document.getElementById('nickname-register-entry');
     if (!data.my_nickname) {
       if (entryBtn) entryBtn.classList.remove('hidden');
-      showNicknameModal();
+      if (!nicknameModalDismissed) showNicknameModal();
     } else if (entryBtn) {
       entryBtn.classList.add('hidden');
     }
@@ -124,6 +125,7 @@ function showNicknameModal() {
 }
 
 function hideNicknameModal() {
+  nicknameModalDismissed = true;
   const modal = document.getElementById('nickname-modal');
   if (!modal) return;
   modal.classList.add('hidden');
@@ -185,7 +187,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const laterBtn = document.getElementById('nickname-later-btn');
   if (laterBtn) laterBtn.addEventListener('click', hideNicknameModal);
   const entryBtn = document.getElementById('nickname-register-entry');
-  if (entryBtn) entryBtn.addEventListener('click', showNicknameModal);
+  if (entryBtn) entryBtn.addEventListener('click', () => { nicknameModalDismissed = false; showNicknameModal(); });
   const modal = document.getElementById('nickname-modal');
   if (modal) {
     modal.addEventListener('click', (event) => {
