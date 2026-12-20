@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useColorScheme,
@@ -56,6 +57,7 @@ export interface SpotCardProps {
   isRouteSearching: boolean;
   activeRoute: ActiveRouteState | null;
   routeStatusText: string;
+  maxHeight?: number;
   onClose: () => void;
   onRetryLocation: () => Promise<Coordinates | null>;
   onOpenSettings: () => Promise<void>;
@@ -87,6 +89,7 @@ export function SpotCard({
   isRouteSearching,
   activeRoute,
   routeStatusText,
+  maxHeight,
   onClose,
   onRetryLocation,
   onOpenSettings,
@@ -107,6 +110,12 @@ export function SpotCard({
   // Re-evaluate expiring ticket timers every 15s while the card is open.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isUsingRangeTicket, setIsUsingRangeTicket] = useState<boolean>(false);
+  const bodyScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    bodyScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [spot.spotId]);
+
   useEffect(() => {
     const interval = setInterval(() => {
       setNowMs(Date.now());
@@ -355,6 +364,7 @@ export function SpotCard({
           backgroundColor: colors.background,
           borderColor: colors.border,
         },
+        maxHeight !== undefined && { maxHeight },
       ]}
     >
       {/* Header row: badge preview + title + acquired status + close */}
@@ -451,6 +461,15 @@ export function SpotCard({
         </Pressable>
       </View>
 
+      {/* Scrollable body so header (spot name) stays pinned within maxHeight */}
+      <ScrollView
+        ref={bodyScrollRef}
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyContent}
+        bounces={false}
+        showsVerticalScrollIndicator
+        keyboardShouldPersistTaps="handled"
+      >
       {/* Distance & challenge range status */}
       <View
         style={[
@@ -710,6 +729,7 @@ export function SpotCard({
               : t('spotCard.ctaLocked', { radius: effectiveAllowedRadiusM })}
         </Text>
       </Pressable>
+      </ScrollView>
     </Animated.View>
   );
 }
@@ -729,10 +749,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 14,
     elevation: 8,
+    zIndex: 25,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: 10,
+    flexShrink: 0,
+  },
+  bodyScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyContent: {
     gap: 10,
   },
   badgeThumbWrapper: {
