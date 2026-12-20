@@ -1702,7 +1702,39 @@ map.on("popupopen", (e) => {
   // 読めなくなることがある（Issue #270）。Leaflet の autoPan はパネルの
   // 占有領域を知らないため、表示後に実測で重なりを検出してずらす。
   ensurePopupClearOfSearchPanel(e.popup);
+  // 検索直後はポップアップの上部が画面外にはみ出し、スポット名が見えない
+  // ことがある（Issue #381）。検索パネルとの重なりだけでなく、画面
+  // （ビューポート）の端からのはみ出しも実測して収め直す。ポップアップ内
+  // の画像等の読み込みで高さが後から変わる場合に備え、少し遅れて再確認する。
+  ensurePopupWithinViewport(e.popup);
+  const popupForRecheck = e.popup;
+  setTimeout(() => {
+    if (popupForRecheck && typeof popupForRecheck.isOpen === "function" && popupForRecheck.isOpen()) {
+      ensurePopupClearOfSearchPanel(popupForRecheck);
+      ensurePopupWithinViewport(popupForRecheck);
+    }
+  }, 400);
 });
+
+// ポップアップが画面の上下左右の端からはみ出していたら、はみ出した分だけ
+// 地図をパンして全体が画面内に収まる位置へずらす（Issue #381）。
+// panBy は地図をずらす操作で、表示物は逆方向へ動くため符号は逆になる。
+function ensurePopupWithinViewport(popup) {
+  if (!popup || typeof popup.getElement !== "function") return;
+  requestAnimationFrame(() => {
+    const popupEl = popup.getElement();
+    if (!popupEl) return;
+    const rect = popupEl.getBoundingClientRect();
+    const margin = 8;
+    let dx = 0;
+    let dy = 0;
+    if (rect.top < margin) dy = rect.top - margin;
+    else if (rect.bottom > window.innerHeight - margin) dy = rect.bottom - (window.innerHeight - margin);
+    if (rect.left < margin) dx = rect.left - margin;
+    else if (rect.right > window.innerWidth - margin) dx = rect.right - (window.innerWidth - margin);
+    if (dx !== 0 || dy !== 0) map.panBy([dx, dy], { animate: true });
+  });
+}
 
 // ポップアップと検索パネルが重なっていたら、パネルと反対方向へ地図をパンして
 // ポップアップ全体が見える位置へずらす。パネルが下配置（search-bottom）の
@@ -2813,7 +2845,8 @@ function renderSpots(spots = [], highlightedKeys = null) {
     marker.bindPopup(popupContent, {
       maxWidth: 400,
       closeButton: true,
-      autoPan: true
+      autoPan: true,
+      autoPanPadding: L.point(20, 20)
     });
 
     newMarkers.push(marker);
