@@ -568,7 +568,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 8,
     marginBottom: 12,
     overflow: 'hidden',
   },

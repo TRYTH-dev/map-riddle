@@ -1558,7 +1558,6 @@ function getAcquiredBadgeIcon(spotId, spotName = "", isHighlighted = false, badg
           display: flex;
           align-items: center;
           justify-content: center;
-          padding: 2px;
         ">
           <img
             src="${imgUrl}"
