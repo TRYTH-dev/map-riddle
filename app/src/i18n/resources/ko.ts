@@ -563,6 +563,7 @@ export const ko: TranslationDict = {
   'footprints.noPointsForDay': '이 날의 발자취가 없습니다',
   'footprints.emptyState': '발자취 기록을 켜면 걸어온 경로가 여기에 표시됩니다',
   'footprints.visitDate': '방문일: {{date}}',
+  'footprints.fogCaption': '걸어간 곳만 안개가 걷힙니다',
   'mypage.achievementsCount': '{{reached}} / {{total}} 달성',
   'mypage.achievementsNext': '다음 업적({{threshold}} 스팟)까지 {{remaining}} 스팟 남음',
   'mypage.achievementsAllReached': '모든 누적 클리어 업적을 달성했습니다!',

@@ -18,6 +18,20 @@ const MAX_IMPLIED_SPEED_MPS = 55;
 const DEFAULT_GEOHASH_PRECISION = 7;
 
 const GEOHASH_BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+const GEOHASH_DECODE_MAP: Record<string, number> = (() => {
+  const map: Record<string, number> = {};
+  for (let i = 0; i < GEOHASH_BASE32.length; i += 1) {
+    map[GEOHASH_BASE32[i]] = i;
+  }
+  return map;
+})();
+
+export interface GeohashBounds {
+  minLat: number;
+  minLng: number;
+  maxLat: number;
+  maxLng: number;
+}
 
 export interface FootprintPoint {
   id: number;
@@ -120,6 +134,48 @@ export function encodeGeohash(
   }
 
   return hash;
+}
+
+/**
+ * Decodes a standard base32 geohash string into its WGS84 bounding box.
+ * Returns null if the input is empty or contains invalid geohash characters.
+ */
+export function decodeGeohashBounds(cell: string): GeohashBounds | null {
+  if (typeof cell !== 'string') return null;
+  const normalized = cell.trim().toLowerCase();
+  if (normalized.length === 0) return null;
+
+  let minLat = -90;
+  let maxLat = 90;
+  let minLng = -180;
+  let maxLng = 180;
+  let isEven = true;
+
+  for (let i = 0; i < normalized.length; i += 1) {
+    const val = GEOHASH_DECODE_MAP[normalized[i]];
+    if (val === undefined) return null;
+
+    for (let mask = 16; mask > 0; mask >>= 1) {
+      if (isEven) {
+        const mid = (minLng + maxLng) / 2;
+        if ((val & mask) !== 0) {
+          minLng = mid;
+        } else {
+          maxLng = mid;
+        }
+      } else {
+        const mid = (minLat + maxLat) / 2;
+        if ((val & mask) !== 0) {
+          minLat = mid;
+        } else {
+          maxLat = mid;
+        }
+      }
+      isEven = !isEven;
+    }
+  }
+
+  return { minLat, minLng, maxLat, maxLng };
 }
 
 async function getDb(): Promise<SQLite.SQLiteDatabase> {

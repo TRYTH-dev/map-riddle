@@ -3,13 +3,16 @@ import {
   type CameraRef,
   GeoJSONSource,
   Layer,
+  type LngLatBounds,
   Map as MapLibreMap,
   type MapRef,
   type PressEventWithFeatures,
   RasterSource,
   TransformRequestManager,
+  type ViewStateChangeEvent,
 } from '@maplibre/maplibre-react-native';
 import * as Location from 'expo-location';
+import { useFocusEffect } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -41,8 +44,10 @@ import { Colors } from '@/constants/theme';
 import { useMapSpots } from '@/hooks/use-map-spots';
 import { type LanguageCode, useI18n } from '@/i18n';
 import {
+  decodeGeohashBounds,
   encodeGeohash,
   type FootprintPoint,
+  type GeohashBounds,
   getPointsForDate,
   getVisitedCells,
   hasAnyFootprintPoints,
@@ -55,6 +60,198 @@ import type { Coordinates, MapSpot } from '@/types/map';
 const BRAND_GREEN = Colors.light.primary;
 const TRAJECTORY_FIT_MAX_ZOOM = 17;
 const SINGLE_POINT_ZOOM = 16;
+
+const FOG_FILL_COLOR = '#d7dce1';
+const FOG_FILL_OPACITY = 0.55;
+const FOG_MAX_HOLES = 20000;
+const FOG_VIEWPORT_MARGIN_RATIO = 0.5;
+const FOG_VIEWPORT_DEBOUNCE_MS = 300;
+const FOG_MIN_LAT = -85;
+const FOG_MAX_LAT = 85;
+const FOG_MIN_LNG = -180;
+const FOG_MAX_LNG = 180;
+
+// RFC 7946 counterclockwise exterior ring covering the Web Mercator world.
+const WORLD_FOG_OUTER_RING: GeoJSON.Position[] = [
+  [FOG_MIN_LNG, FOG_MIN_LAT],
+  [FOG_MAX_LNG, FOG_MIN_LAT],
+  [FOG_MAX_LNG, FOG_MAX_LAT],
+  [FOG_MIN_LNG, FOG_MAX_LAT],
+  [FOG_MIN_LNG, FOG_MIN_LAT],
+];
+
+interface DecodedCell {
+  cell: string;
+  bounds: GeohashBounds;
+  centerLat: number;
+  centerLng: number;
+}
+
+function isValidLngLatBounds(bounds: unknown): bounds is LngLatBounds {
+  return (
+    Array.isArray(bounds) &&
+    bounds.length === 4 &&
+    typeof bounds[0] === 'number' &&
+    typeof bounds[1] === 'number' &&
+    typeof bounds[2] === 'number' &&
+    typeof bounds[3] === 'number' &&
+    Number.isFinite(bounds[0]) &&
+    Number.isFinite(bounds[1]) &&
+    Number.isFinite(bounds[2]) &&
+    Number.isFinite(bounds[3])
+  );
+}
+
+/**
+ * Converts a geohash cell's bounds to an RFC 7946 clockwise interior hole ring.
+ */
+function cellBoundsToHoleRing(bounds: GeohashBounds): GeoJSON.Position[] | null {
+  const minLat = Math.max(FOG_MIN_LAT, Math.min(FOG_MAX_LAT, bounds.minLat));
+  const maxLat = Math.max(FOG_MIN_LAT, Math.min(FOG_MAX_LAT, bounds.maxLat));
+  const minLng = Math.max(FOG_MIN_LNG, Math.min(FOG_MAX_LNG, bounds.minLng));
+  const maxLng = Math.max(FOG_MIN_LNG, Math.min(FOG_MAX_LNG, bounds.maxLng));
+
+  if (maxLat <= minLat || maxLng <= minLng) return null;
+
+  return [
+    [minLng, minLat],
+    [minLng, maxLat],
+    [maxLng, maxLat],
+    [maxLng, minLat],
+    [minLng, minLat],
+  ];
+}
+
+function buildFogGeoJson(
+  decodedVisitedCells: readonly DecodedCell[],
+  trajectoryPoints: readonly FootprintPoint[],
+  viewportBounds: LngLatBounds | null,
+  fallbackCenter: readonly [number, number]
+): GeoJSON.FeatureCollection<GeoJSON.Polygon> {
+  // 1. Always include cells containing points of the currently displayed day's trajectory.
+  const trajectoryCellIds = new Set<string>();
+  const trajectoryCells: DecodedCell[] = [];
+
+  for (const pt of trajectoryPoints) {
+    if (!Number.isFinite(pt.lat) || !Number.isFinite(pt.lng)) continue;
+    const cell = encodeGeohash(pt.lat, pt.lng, 7);
+    if (trajectoryCellIds.has(cell)) continue;
+    trajectoryCellIds.add(cell);
+
+    const bounds = decodeGeohashBounds(cell);
+    if (!bounds) continue;
+    trajectoryCells.push({
+      cell,
+      bounds,
+      centerLat: (bounds.minLat + bounds.maxLat) / 2,
+      centerLng: (bounds.minLng + bounds.maxLng) / 2,
+    });
+  }
+
+  // Compute viewport center and expanded viewport bounds (+50% margin on each side).
+  let centerLng = fallbackCenter[0];
+  let centerLat = fallbackCenter[1];
+  let expSouth = FOG_MIN_LAT;
+  let expNorth = FOG_MAX_LAT;
+  let expWest = FOG_MIN_LNG;
+  let expEast = FOG_MAX_LNG;
+  let wrapsAntimeridian = false;
+
+  if (viewportBounds) {
+    const [west, south, east, north] = viewportBounds;
+    const latSpan = Math.max(0.001, north - south);
+    const latMargin = latSpan * FOG_VIEWPORT_MARGIN_RATIO;
+    expSouth = Math.max(FOG_MIN_LAT, south - latMargin);
+    expNorth = Math.min(FOG_MAX_LAT, north + latMargin);
+    centerLat = (south + north) / 2;
+
+    if (east >= west) {
+      const lngSpan = Math.max(0.001, east - west);
+      const lngMargin = lngSpan * FOG_VIEWPORT_MARGIN_RATIO;
+      expWest = Math.max(FOG_MIN_LNG, west - lngMargin);
+      expEast = Math.min(FOG_MAX_LNG, east + lngMargin);
+      centerLng = (west + east) / 2;
+    } else {
+      wrapsAntimeridian = true;
+      const lngSpan = Math.max(0.001, 360 - (west - east));
+      const lngMargin = lngSpan * FOG_VIEWPORT_MARGIN_RATIO;
+      expWest = Math.max(FOG_MIN_LNG, west - lngMargin);
+      expEast = Math.min(FOG_MAX_LNG, east + lngMargin);
+      const rawCenter = west + lngSpan / 2;
+      centerLng = rawCenter > 180 ? rawCenter - 360 : rawCenter;
+    }
+  }
+
+  const cosLat = Math.max(0.1, Math.cos((centerLat * Math.PI) / 180));
+  const distSqToCenter = (item: DecodedCell): number => {
+    const dLat = item.centerLat - centerLat;
+    let dLng = item.centerLng - centerLng;
+    if (dLng > 180) dLng -= 360;
+    else if (dLng < -180) dLng += 360;
+    const scaledDLng = dLng * cosLat;
+    return dLat * dLat + scaledDLng * scaledDLng;
+  };
+
+  let selectedTrajectory = trajectoryCells;
+  if (selectedTrajectory.length > FOG_MAX_HOLES) {
+    selectedTrajectory = [...selectedTrajectory]
+      .sort((a, b) => distSqToCenter(a) - distSqToCenter(b))
+      .slice(0, FOG_MAX_HOLES);
+  }
+
+  const remainingBudget = FOG_MAX_HOLES - selectedTrajectory.length;
+  let selectedVisited: DecodedCell[] = [];
+
+  if (remainingBudget > 0 && decodedVisitedCells.length > 0) {
+    const candidates: DecodedCell[] = [];
+    for (const item of decodedVisitedCells) {
+      if (trajectoryCellIds.has(item.cell)) continue;
+      if (viewportBounds) {
+        const b = item.bounds;
+        if (b.maxLat < expSouth || b.minLat > expNorth) continue;
+        if (wrapsAntimeridian) {
+          const inWestBand = b.maxLng >= expWest;
+          const inEastBand = b.minLng <= expEast;
+          if (!inWestBand && !inEastBand) continue;
+        } else if (b.maxLng < expWest || b.minLng > expEast) {
+          continue;
+        }
+      }
+      candidates.push(item);
+    }
+
+    if (candidates.length > remainingBudget) {
+      candidates.sort((a, b) => distSqToCenter(a) - distSqToCenter(b));
+      selectedVisited = candidates.slice(0, remainingBudget);
+    } else {
+      selectedVisited = candidates;
+    }
+  }
+
+  const coordinates: GeoJSON.Position[][] = [WORLD_FOG_OUTER_RING];
+  for (const item of selectedTrajectory) {
+    const ring = cellBoundsToHoleRing(item.bounds);
+    if (ring) coordinates.push(ring);
+  }
+  for (const item of selectedVisited) {
+    const ring = cellBoundsToHoleRing(item.bounds);
+    if (ring) coordinates.push(ring);
+  }
+
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {},
+        geometry: {
+          type: 'Polygon',
+          coordinates,
+        },
+      },
+    ],
+  };
+}
 
 const JA_WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'] as const;
 const ZH_WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'] as const;
@@ -174,6 +371,7 @@ export default function FootprintsMapScreen() {
   const loadSeqRef = useRef(0);
   const initialFallbackAppliedRef = useRef(false);
   const lastFittedKeyRef = useRef<string | null>(null);
+  const viewportDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => getLocalStartOfDay(new Date()));
   const [points, setPoints] = useState<FootprintPoint[]>([]);
@@ -183,6 +381,7 @@ export default function FootprintsMapScreen() {
   const [isMapReady, setIsMapReady] = useState<boolean>(false);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
+  const [viewportBounds, setViewportBounds] = useState<LngLatBounds | null>(null);
 
   const { spots } = useMapSpots();
 
@@ -269,9 +468,20 @@ export default function FootprintsMapScreen() {
     }
   }, []);
 
+  useFocusEffect(
+    useCallback(() => {
+      void loadDayData(selectedDateKey);
+    }, [loadDayData, selectedDateKey])
+  );
+
   useEffect(() => {
-    void loadDayData(selectedDateKey);
-  }, [loadDayData, selectedDateKey]);
+    return () => {
+      if (viewportDebounceTimerRef.current) {
+        clearTimeout(viewportDebounceTimerRef.current);
+        viewportDebounceTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     return subscribeFootprintUpdates(() => {
@@ -286,6 +496,31 @@ export default function FootprintsMapScreen() {
     }
     return map;
   }, [visitedCells]);
+
+  const decodedVisitedCells = useMemo<DecodedCell[]>(() => {
+    const decoded: DecodedCell[] = [];
+    for (const item of visitedCells) {
+      const bounds = decodeGeohashBounds(item.cell);
+      if (!bounds) continue;
+      decoded.push({
+        cell: item.cell,
+        bounds,
+        centerLat: (bounds.minLat + bounds.maxLat) / 2,
+        centerLng: (bounds.minLng + bounds.maxLng) / 2,
+      });
+    }
+    return decoded;
+  }, [visitedCells]);
+
+  const fogFallbackCenter = useMemo<readonly [number, number]>(
+    () => (userLocation ? [userLocation.lng, userLocation.lat] : DEFAULT_MAP_CENTER),
+    [userLocation]
+  );
+
+  const fogGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Polygon>>(
+    () => buildFogGeoJson(decodedVisitedCells, points, viewportBounds, fogFallbackCenter),
+    [decodedVisitedCells, points, viewportBounds, fogFallbackCenter]
+  );
 
   // Checked-in / cleared spots from existing `useMapSpots` hook, with visit date resolved
   // from badge `earnedDate` first, falling back to local `visited_cells.firstDate` via geohash-7.
@@ -473,11 +708,38 @@ export default function FootprintsMapScreen() {
 
   const handleMapReady = useCallback(() => {
     setIsMapReady(true);
+    void mapRef.current
+      ?.getBounds()
+      .then((bounds) => {
+        if (isValidLngLatBounds(bounds)) {
+          setViewportBounds((prev) => prev ?? bounds);
+        }
+      })
+      .catch(() => {
+        // Ignore if native map view is not ready yet; onRegionDidChange will populate bounds.
+      });
   }, []);
+
+  const handleRegionDidChange = useCallback(
+    (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      const bounds = event.nativeEvent.bounds;
+      if (!isValidLngLatBounds(bounds)) return;
+
+      if (viewportDebounceTimerRef.current) {
+        clearTimeout(viewportDebounceTimerRef.current);
+      }
+      viewportDebounceTimerRef.current = setTimeout(() => {
+        viewportDebounceTimerRef.current = null;
+        setViewportBounds(bounds);
+      }, FOG_VIEWPORT_DEBOUNCE_MS);
+    },
+    []
+  );
 
   const palette = useMemo(
     () => ({
       surface: isDark ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.96)',
+      quietSurface: isDark ? 'rgba(30, 41, 59, 0.82)' : 'rgba(255, 255, 255, 0.84)',
       surfaceBorder: isDark ? '#334155' : '#E2E8F0',
       textMain: isDark ? '#F1F5F9' : '#0B1C30',
       textSub: isDark ? '#94A3B8' : '#475569',
@@ -503,6 +765,7 @@ export default function FootprintsMapScreen() {
         attributionPosition={{ bottom: Math.max(8, insets.bottom), left: 8 }}
         logo={false}
         onPress={handleMapPress}
+        onRegionDidChange={handleRegionDidChange}
         onDidFinishLoadingStyle={handleMapReady}
         onDidFinishLoadingMap={handleMapReady}
       >
@@ -527,6 +790,18 @@ export default function FootprintsMapScreen() {
         >
           <Layer id="footprint-osm-raster-layer" type="raster" />
         </RasterSource>
+
+        {/* Fog layer: light monochrome veil that lifts over visited cells & active day trajectory */}
+        <GeoJSONSource id="footprint-fog-source" data={fogGeoJson}>
+          <Layer
+            id="footprint-fog-fill"
+            type="fill"
+            paint={{
+              'fill-color': FOG_FILL_COLOR,
+              'fill-opacity': FOG_FILL_OPACITY,
+            }}
+          />
+        </GeoJSONSource>
 
         {/* Trajectory polyline (2+ points) */}
         <GeoJSONSource id="footprint-trajectory-source" data={trajectoryLineGeoJson}>
@@ -690,6 +965,31 @@ export default function FootprintsMapScreen() {
           </View>
         ) : null}
       </View>
+
+      {/* Quiet fog caption chip (hidden while a spot callout occupies the bottom area) */}
+      {!selectedVisitedSpot ? (
+        <View
+          style={[
+            styles.fogCaptionWrapper,
+            { bottom: Math.max(12, insets.bottom + 4) },
+          ]}
+          pointerEvents="none"
+        >
+          <View
+            style={[
+              styles.fogCaptionChip,
+              {
+                backgroundColor: palette.quietSurface,
+                borderColor: palette.surfaceBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.fogCaptionText, { color: palette.textSub }]} numberOfLines={1}>
+              {t('footprints.fogCaption')}
+            </Text>
+          </View>
+        </View>
+      ) : null}
 
       {/* Selected visited-spot callout card */}
       {selectedVisitedSpot ? (
@@ -892,5 +1192,20 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.72,
+  },
+  fogCaptionWrapper: {
+    position: 'absolute',
+    right: 12,
+    alignItems: 'flex-end',
+  },
+  fogCaptionChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 9999,
+    borderWidth: 1,
+  },
+  fogCaptionText: {
+    fontSize: 11,
+    fontWeight: '500',
   },
 });
