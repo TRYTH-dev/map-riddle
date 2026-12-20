@@ -71,6 +71,14 @@ export default function RootLayout() {
                   headerBackTitle: t('nav.mypage'),
                 }}
               />
+              <Stack.Screen
+                name="footprints"
+                options={{
+                  headerShown: true,
+                  title: t('nav.footprints'),
+                  headerBackTitle: t('nav.mypage'),
+                }}
+              />
             </Stack.Protected>
             <Stack.Protected guard={!isSignedIn} redirectTo={{ name: '(tabs)' }}>
               <Stack.Screen name="login" />

@@ -462,6 +462,17 @@ export async function getVisitedCells(): Promise<VisitedCell[]> {
   }
 }
 
+export async function hasAnyFootprintPoints(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ one: number }>(`SELECT 1 AS one FROM points LIMIT 1`);
+    return Boolean(row);
+  } catch {
+    return false;
+  }
+}
+
 export async function getPointsForDate(dateKey: string): Promise<FootprintPoint[]> {
   if (Platform.OS === 'web') return [];
   const bounds = getLocalDayBoundsMs(dateKey);
