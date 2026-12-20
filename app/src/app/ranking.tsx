@@ -63,6 +63,7 @@ export default function RankingScreen() {
   const rankingQuery = useRanking(period, metric, DEFAULT_RANKING_LIMIT);
   const saveNicknameMutation = useSaveRankingNickname();
   const lastPromptedUpdateRef = useRef<number>(0);
+  const nicknameModalDismissedRef = useRef(false);
 
   const refetchRanking = rankingQuery.refetch;
 
@@ -75,6 +76,7 @@ export default function RankingScreen() {
       return;
     }
     if (
+      !nicknameModalDismissedRef.current &&
       rankingQuery.dataUpdatedAt > 0 &&
       lastPromptedUpdateRef.current !== rankingQuery.dataUpdatedAt
     ) {
@@ -133,6 +135,7 @@ export default function RankingScreen() {
 
   const handleDismissNicknameModal = useCallback(() => {
     if (saveNicknameMutation.isPending) return;
+    nicknameModalDismissedRef.current = true;
     setIsNicknameModalOpen(false);
   }, [saveNicknameMutation.isPending]);
 
@@ -287,7 +290,10 @@ export default function RankingScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('ranking.nicknameRegisterEntry')}
-            onPress={() => setIsNicknameModalOpen(true)}
+            onPress={() => {
+              nicknameModalDismissedRef.current = false;
+              setIsNicknameModalOpen(true);
+            }}
             style={({ pressed }) => [
               styles.nicknameEntryButton,
               {
