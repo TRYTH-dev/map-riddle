@@ -779,7 +779,7 @@ function renderFilteredResultView(container) {
 
   if (matched.length === 0) {
     container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
+      <div class="stamp-empty-state bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
         <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
