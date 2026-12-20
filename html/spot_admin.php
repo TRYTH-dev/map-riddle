@@ -9,8 +9,82 @@ require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
 
 $pdo = getDbConnection();
-// ブラウザ向けページのため、許可外時は JSON ではなくデザイン済み 404 ページを返す
-$adminUser = requireSpotAdminUser($pdo, true);
+$adminUser = findSpotAdminUser($pdo);
+if ($adminUser === null) {
+    if (!debugIsStagingHost()) {
+        spotAdminNotFoundPage();
+    }
+
+    $sessionUser = findSpotAdminSessionUser($pdo);
+    http_response_code(200);
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store');
+?>
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>スポット管理（管理用）</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>body { font-family: 'Noto Sans JP', sans-serif; }</style>
+</head>
+<body class="min-h-screen grid place-items-center bg-slate-50 p-4 text-slate-800">
+  <main class="w-full max-w-md space-y-5 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+    <h1 class="text-xl font-bold">スポット管理（管理用）</h1>
+    <?php if ($sessionUser === null): ?>
+      <p>この画面を利用するにはログインが必要です。</p>
+      <a class="block rounded-lg bg-slate-900 p-3 text-center font-semibold text-white hover:bg-slate-700" href="api/auth/google/login.php">Googleでログイン</a>
+      <p class="text-sm text-slate-600">ログイン後は地図画面に戻ります。もう一度このページを開いてください。</p>
+    <?php else: ?>
+      <p class="break-all text-sm text-slate-600">ログイン中のアカウント<br><?= htmlspecialchars($sessionUser['email'], ENT_QUOTES, 'UTF-8') ?></p>
+      <p>初回のみ、チーム共通のパスワードが必要です。React Native アプリのデバッグモードと同じパスワードを入力してください。</p>
+      <form id="entry" method="post" autocomplete="off" class="space-y-3">
+        <label for="password" class="block text-sm font-semibold">パスワード</label>
+        <input id="password" type="password" required class="w-full rounded-lg border border-slate-300 p-3">
+        <p id="error" role="alert" class="text-sm text-red-700"></p>
+        <button type="submit" class="w-full rounded-lg bg-slate-900 p-3 font-semibold text-white hover:bg-slate-700 disabled:opacity-50">入室する</button>
+      </form>
+      <a class="inline-block text-sm text-slate-600 underline" href="api/auth/google/login.php">別のアカウントでログイン</a>
+      <script>
+        const form = document.getElementById('entry');
+        const input = document.getElementById('password');
+        const button = form.querySelector('button');
+        const error = document.getElementById('error');
+        const fallback = '認証できませんでした。もう一度お試しください。';
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          button.disabled = true;
+          error.textContent = '';
+          try {
+            const request = fetch('api/debug/auth.php', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: input.value })
+            });
+            input.value = '';
+            const response = await request;
+            if (response.ok) {
+              location.reload();
+              return;
+            }
+            const data = await response.json();
+            error.textContent = data.message || fallback;
+          } catch {
+            error.textContent = fallback;
+          } finally {
+            button.disabled = false;
+          }
+        });
+      </script>
+    <?php endif; ?>
+  </main>
+</body>
+</html>
+<?php
+    exit;
+}
 
 header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
