@@ -537,6 +537,28 @@ export const en: TranslationDict = {
     'Allow motion & fitness access to view your step counts.',
   'mypage.stepsPermissionBtn': 'Show Steps',
   'mypage.stepsUnavailable': 'Step counting is not available on this device',
+  'mypage.footprintDistanceTodayLabel': "Today's Distance",
+  'mypage.footprintToggleLabel': 'Record Footprints',
+  'mypage.footprintDisclosureTitle': 'About Footprint Recording',
+  'mypage.footprintDisclosureBody':
+    'Turning on "Record Footprints" collects your location even when you are not using the app and stores your movement trajectory only on this device. Raw trajectory data is never sent to the server. Only your daily total distance walked and visited areas (approx. 150m grid cells) are sent to the server. You can turn recording off at any time and delete recorded data from within the app.',
+  'mypage.footprintDisclosureAgree': 'Agree and Continue',
+  'mypage.footprintDisclosureCancel': 'Cancel',
+  'mypage.footprintAlwaysTitle': 'Background Recording',
+  'mypage.footprintAlwaysBody':
+    'To keep recording footprints while the app is closed, change location permission to "Always Allow". Recording still works with "While Using the App", but movement while the app is closed will not be recorded.',
+  'mypage.footprintAlwaysUpgradeBtn': 'Change to Always Allow',
+  'mypage.footprintAlwaysKeepWhenInUseBtn': 'Record Only While Using for Now',
+  'mypage.footprintPermissionIncompleteNote':
+    'Location access is set to "While Using the App", so movement while the app is closed is not recorded and footprints may be incomplete.',
+  'mypage.footprintPermissionDeniedNote':
+    'Location permission is denied, so footprints cannot be recorded. Enable location access in your device settings.',
+  'mypage.footprintDeleteBtn': 'Delete Footprint Data',
+  'mypage.footprintDeleteConfirmTitle': 'Delete Footprint Data',
+  'mypage.footprintDeleteConfirmBody':
+    'Delete your footprint data? Recorded trajectories, distances, and visited areas will be removed from this device.',
+  'mypage.footprintDeleteConfirmBtn': 'Delete',
+  'mypage.footprintDeleteCancelBtn': 'Cancel',
   'mypage.achievementsCount': '{{reached}} / {{total}} Reached',
   'mypage.achievementsNext': '{{remaining}} spots left to next milestone ({{threshold}} spots)',
   'mypage.achievementsAllReached': 'All cumulative clear achievements reached!',

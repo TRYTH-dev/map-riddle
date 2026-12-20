@@ -36,6 +36,7 @@ import {
   useSpotAdminCheck,
   useUpdateProfileName,
 } from '@/hooks/use-mypage';
+import { useFootprints } from '@/hooks/use-footprints';
 import { useSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
 import { signInWithGoogle } from '@/lib/auth';
@@ -106,6 +107,7 @@ export default function MyPageScreen() {
   const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
   const achievementsQuery = useAchievements(isLinked);
   const steps = useSteps(isLinked);
+  const footprints = useFootprints(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
   const deleteAccountMutation = useDeleteAccount();
@@ -122,6 +124,7 @@ export default function MyPageScreen() {
   const refetchAchievements = achievementsQuery.refetch;
   const refetchAdminCheck = adminCheckQuery.refetch;
   const refreshSteps = steps.refresh;
+  const refreshFootprints = footprints.refresh;
 
   const refetchAll = useCallback(async () => {
     const tasks: Promise<unknown>[] = [refetchCurrentUser()];
@@ -130,7 +133,8 @@ export default function MyPageScreen() {
         refetchProfileSummary(),
         refetchAvatarState(),
         refetchAchievements(),
-        refreshSteps()
+        refreshSteps(),
+        refreshFootprints()
       );
       if (canShowSpotAdmin) {
         tasks.push(
@@ -149,6 +153,7 @@ export default function MyPageScreen() {
     refetchAvatarState,
     refetchCurrentUser,
     refetchProfileSummary,
+    refreshFootprints,
     refreshSteps,
   ]);
 
@@ -355,6 +360,19 @@ export default function MyPageScreen() {
                     weekSteps={steps.weekSteps}
                     isRequestingPermission={steps.isRequestingPermission}
                     onRequestPermission={() => void steps.requestPermission()}
+                    footprintSupported={footprints.isSupported}
+                    footprintEnabled={footprints.isEnabled}
+                    footprintBusy={footprints.isBusy}
+                    todayDistanceM={footprints.todayDistanceM}
+                    footprintPermissionNote={footprints.permissionNote}
+                    showDisclosureModal={footprints.showDisclosureModal}
+                    showAlwaysUpgradeModal={footprints.showAlwaysUpgradeModal}
+                    onToggleFootprint={(nextValue) => void footprints.onToggleRecording(nextValue)}
+                    onConfirmDisclosure={() => void footprints.onConfirmDisclosure()}
+                    onCancelDisclosure={footprints.onCancelDisclosure}
+                    onConfirmAlwaysUpgrade={() => void footprints.onConfirmAlwaysUpgrade()}
+                    onDismissAlwaysUpgrade={footprints.onDismissAlwaysUpgrade}
+                    onDeleteFootprintData={() => void footprints.onDeleteAllData()}
                   />
 
                   <AchievementsSectionCard

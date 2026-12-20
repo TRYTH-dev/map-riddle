@@ -19,7 +19,10 @@
         "backgroundColor": "#EFEDE1",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.ACTIVITY_RECOGNITION"
+      ]
     },
     "web": {
       "output": "server",
@@ -42,13 +45,16 @@
         }
       ],
       "expo-secure-store",
+      "expo-sqlite",
       "expo-web-browser",
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "周辺の観光スポットとの距離を測り、クイズに挑戦するために現在地を使用します。",
-          "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "locationAlwaysAndWhenInUsePermission": "足跡の記録を ON にした場合に、アプリを使っていない間もあなたの移動をこの端末内に記録し、歩いた場所を地図で振り返れるようにします。",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "@maplibre/maplibre-react-native",

@@ -1,0 +1,549 @@
+import * as Location from 'expo-location';
+import * as SQLite from 'expo-sqlite';
+import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
+
+import { Colors } from '@/constants/theme';
+import { calculateDistanceMeters } from '@/lib/geo';
+import { formatLocalDateKey } from '@/lib/steps';
+
+export const FOOTPRINT_RECORDING_TASK = 'kankore-footprint-recording';
+
+const DB_NAME = 'kankore_footprints.db';
+const META_RECORDING_ENABLED_KEY = 'recording_enabled';
+const RAW_POINTS_RETENTION_DAYS = 90;
+const RAW_POINTS_RETENTION_MS = RAW_POINTS_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const MAX_ACCEPTED_ACCURACY_M = 50;
+const MAX_IMPLIED_SPEED_MPS = 55;
+const DEFAULT_GEOHASH_PRECISION = 7;
+
+const GEOHASH_BASE32 = '0123456789bcdefghjkmnpqrstuvwxyz';
+
+export interface FootprintPoint {
+  id: number;
+  ts: number;
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+}
+
+export interface VisitedCell {
+  cell: string;
+  firstDate: string;
+  lastDate: string;
+}
+
+interface IncomingPoint {
+  ts: number;
+  lat: number;
+  lng: number;
+  accuracy: number | null;
+}
+
+interface LocationTaskPayload {
+  locations?: Location.LocationObject[];
+  location?: Location.LocationObject;
+}
+
+type FootprintListener = () => void;
+
+const updateListeners = new Set<FootprintListener>();
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
+let writeQueue: Promise<void> = Promise.resolve();
+
+function emitFootprintUpdate(): void {
+  updateListeners.forEach((listener) => {
+    try {
+      listener();
+    } catch {
+      // Ignore subscriber errors.
+    }
+  });
+}
+
+export function subscribeFootprintUpdates(listener: FootprintListener): () => void {
+  updateListeners.add(listener);
+  return () => {
+    updateListeners.delete(listener);
+  };
+}
+
+/**
+ * Encodes WGS84 (lat, lng) into a standard base32 geohash of the given precision.
+ * Precision 7 corresponds to roughly a 153m x 153m cell.
+ */
+export function encodeGeohash(
+  lat: number,
+  lng: number,
+  precision: number = DEFAULT_GEOHASH_PRECISION
+): string {
+  const clampedLat = Math.max(-90, Math.min(90, lat));
+  const clampedLng = Math.max(-180, Math.min(180, lng));
+  const targetLen = Math.max(1, Math.floor(precision));
+
+  let latMin = -90;
+  let latMax = 90;
+  let lngMin = -180;
+  let lngMax = 180;
+  let isEven = true;
+  let bit = 0;
+  let ch = 0;
+  let hash = '';
+
+  while (hash.length < targetLen) {
+    if (isEven) {
+      const mid = (lngMin + lngMax) / 2;
+      if (clampedLng >= mid) {
+        ch |= 1 << (4 - bit);
+        lngMin = mid;
+      } else {
+        lngMax = mid;
+      }
+    } else {
+      const mid = (latMin + latMax) / 2;
+      if (clampedLat >= mid) {
+        ch |= 1 << (4 - bit);
+        latMin = mid;
+      } else {
+        latMax = mid;
+      }
+    }
+
+    isEven = !isEven;
+    if (bit < 4) {
+      bit += 1;
+    } else {
+      hash += GEOHASH_BASE32[ch];
+      bit = 0;
+      ch = 0;
+    }
+  }
+
+  return hash;
+}
+
+async function getDb(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const db = await SQLite.openDatabaseAsync(DB_NAME);
+      await db.execAsync(`
+        PRAGMA journal_mode = WAL;
+        CREATE TABLE IF NOT EXISTS points (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          ts INTEGER NOT NULL,
+          lat REAL NOT NULL,
+          lng REAL NOT NULL,
+          accuracy REAL
+        );
+        CREATE INDEX IF NOT EXISTS idx_points_ts ON points (ts);
+        CREATE TABLE IF NOT EXISTS daily_aggregates (
+          date TEXT PRIMARY KEY,
+          distance_m REAL NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS visited_cells (
+          cell TEXT PRIMARY KEY,
+          first_date TEXT NOT NULL,
+          last_date TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS meta (
+          key TEXT PRIMARY KEY,
+          value TEXT
+        );
+      `);
+      return db;
+    })().catch((error) => {
+      dbPromise = null;
+      throw error;
+    });
+  }
+  return dbPromise;
+}
+
+function enqueueWrite<T>(work: () => Promise<T>): Promise<T> {
+  const run = writeQueue.then(work, work);
+  writeQueue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function getLocalDayBoundsMs(dateKey: string): { startMs: number; endMs: number } | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateKey);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const start = new Date(year, month, day, 0, 0, 0, 0);
+  const end = new Date(year, month, day + 1, 0, 0, 0, 0);
+  return { startMs: start.getTime(), endMs: end.getTime() };
+}
+
+function isAcceptableAccuracy(accuracy: number | null): boolean {
+  return (
+    accuracy !== null &&
+    Number.isFinite(accuracy) &&
+    accuracy >= 0 &&
+    accuracy <= MAX_ACCEPTED_ACCURACY_M
+  );
+}
+
+function extractIncomingPoints(data: unknown): IncomingPoint[] {
+  if (!data || typeof data !== 'object') return [];
+
+  const payload = data as LocationTaskPayload & Partial<Location.LocationObject>;
+  let rawLocations: Location.LocationObject[] = [];
+
+  if (Array.isArray(payload.locations)) {
+    rawLocations = payload.locations;
+  } else if (payload.location && typeof payload.location === 'object') {
+    rawLocations = [payload.location];
+  } else if (payload.coords && typeof payload.coords === 'object') {
+    rawLocations = [payload as Location.LocationObject];
+  }
+
+  const parsed: IncomingPoint[] = [];
+  for (const loc of rawLocations) {
+    if (!loc || typeof loc !== 'object' || !loc.coords) continue;
+    const { latitude, longitude, accuracy } = loc.coords;
+    if (
+      typeof latitude !== 'number' ||
+      !Number.isFinite(latitude) ||
+      typeof longitude !== 'number' ||
+      !Number.isFinite(longitude)
+    ) {
+      continue;
+    }
+    const ts =
+      typeof loc.timestamp === 'number' && Number.isFinite(loc.timestamp) && loc.timestamp > 0
+        ? Math.floor(loc.timestamp)
+        : Date.now();
+    const normalizedAccuracy =
+      typeof accuracy === 'number' && Number.isFinite(accuracy) ? accuracy : null;
+
+    parsed.push({
+      ts,
+      lat: latitude,
+      lng: longitude,
+      accuracy: normalizedAccuracy,
+    });
+  }
+
+  parsed.sort((a, b) => a.ts - b.ts);
+  return parsed;
+}
+
+async function upsertVisitedCellWithDb(
+  db: SQLite.SQLiteDatabase,
+  cell: string,
+  dateKey: string
+): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO visited_cells (cell, first_date, last_date)
+     VALUES (?, ?, ?)
+     ON CONFLICT(cell) DO UPDATE SET
+       first_date = CASE
+         WHEN excluded.first_date < visited_cells.first_date THEN excluded.first_date
+         ELSE visited_cells.first_date
+       END,
+       last_date = CASE
+         WHEN excluded.last_date > visited_cells.last_date THEN excluded.last_date
+         ELSE visited_cells.last_date
+       END`,
+    cell,
+    dateKey,
+    dateKey
+  );
+}
+
+async function processLocationBatch(points: IncomingPoint[]): Promise<void> {
+  if (Platform.OS === 'web' || points.length === 0) return;
+
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    const cutoffMs = Date.now() - RAW_POINTS_RETENTION_MS;
+
+    await db.withTransactionAsync(async () => {
+      for (const point of points) {
+        const dateKey = formatLocalDateKey(new Date(point.ts));
+        const dayBounds = getLocalDayBoundsMs(dateKey);
+
+        let prev: { ts: number; lat: number; lng: number; accuracy: number | null } | null = null;
+        if (dayBounds) {
+          prev = await db.getFirstAsync<{
+            ts: number;
+            lat: number;
+            lng: number;
+            accuracy: number | null;
+          }>(
+            `SELECT ts, lat, lng, accuracy
+             FROM points
+             WHERE ts >= ? AND ts <= ?
+             ORDER BY ts DESC, id DESC
+             LIMIT 1`,
+            dayBounds.startMs,
+            point.ts
+          );
+        }
+
+        await db.runAsync(
+          `INSERT INTO points (ts, lat, lng, accuracy) VALUES (?, ?, ?, ?)`,
+          point.ts,
+          point.lat,
+          point.lng,
+          point.accuracy
+        );
+
+        if (
+          prev &&
+          isAcceptableAccuracy(prev.accuracy) &&
+          isAcceptableAccuracy(point.accuracy)
+        ) {
+          const dtSec = (point.ts - prev.ts) / 1000;
+          if (dtSec > 0) {
+            const distM = calculateDistanceMeters(prev.lat, prev.lng, point.lat, point.lng);
+            if (Number.isFinite(distM) && distM > 0 && distM / dtSec <= MAX_IMPLIED_SPEED_MPS) {
+              await db.runAsync(
+                `INSERT INTO daily_aggregates (date, distance_m)
+                 VALUES (?, ?)
+                 ON CONFLICT(date) DO UPDATE SET
+                   distance_m = daily_aggregates.distance_m + excluded.distance_m`,
+                dateKey,
+                distM
+              );
+            }
+          }
+        }
+
+        const cell = encodeGeohash(point.lat, point.lng, DEFAULT_GEOHASH_PRECISION);
+        await upsertVisitedCellWithDb(db, cell, dateKey);
+      }
+
+      // Prune raw points older than 90 days once per batch.
+      await db.runAsync(`DELETE FROM points WHERE ts < ?`, cutoffMs);
+    });
+  });
+
+  emitFootprintUpdate();
+}
+
+// Register the background location task at module scope so headless OS launches find it.
+if (Platform.OS !== 'web') {
+  try {
+    if (!TaskManager.isTaskDefined(FOOTPRINT_RECORDING_TASK)) {
+      TaskManager.defineTask(FOOTPRINT_RECORDING_TASK, async ({ data, error }) => {
+        try {
+          if (error) {
+            console.warn('[footprints] location task error:', error.message ?? error);
+            return;
+          }
+          const points = extractIncomingPoints(data);
+          if (points.length === 0) return;
+          await processLocationBatch(points);
+        } catch (err) {
+          console.warn('[footprints] failed to process location batch:', err);
+        }
+      });
+    }
+  } catch (err) {
+    console.warn('[footprints] failed to define background task:', err);
+  }
+}
+
+export async function isFootprintEnabled(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ value: string }>(
+      `SELECT value FROM meta WHERE key = ?`,
+      META_RECORDING_ENABLED_KEY
+    );
+    return row?.value === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function setFootprintEnabled(enabled: boolean): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    await db.runAsync(
+      `INSERT INTO meta (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      META_RECORDING_ENABLED_KEY,
+      enabled ? '1' : '0'
+    );
+  });
+  emitFootprintUpdate();
+}
+
+export async function isFootprintRecordingActive(): Promise<boolean> {
+  if (Platform.OS === 'web') return false;
+  try {
+    return await Location.hasStartedLocationUpdatesAsync(FOOTPRINT_RECORDING_TASK);
+  } catch {
+    return false;
+  }
+}
+
+export async function startFootprintRecording(): Promise<void> {
+  if (Platform.OS === 'web') return;
+
+  const alreadyStarted = await isFootprintRecordingActive();
+  if (!alreadyStarted) {
+    await Location.startLocationUpdatesAsync(FOOTPRINT_RECORDING_TASK, {
+      accuracy: Location.Accuracy.Balanced,
+      distanceInterval: 50,
+      deferredUpdatesInterval: 60000,
+      pausesUpdatesAutomatically: true,
+      showsBackgroundLocationIndicator: true,
+      foregroundService: {
+        notificationTitle: '観コレ',
+        notificationBody: '足跡を記録しています',
+        notificationColor: Colors.light.primary,
+      },
+    });
+  }
+
+  await setFootprintEnabled(true);
+}
+
+export async function stopFootprintRecording(): Promise<void> {
+  if (Platform.OS === 'web') return;
+
+  try {
+    const started = await isFootprintRecordingActive();
+    if (started) {
+      await Location.stopLocationUpdatesAsync(FOOTPRINT_RECORDING_TASK);
+    }
+  } catch (err) {
+    console.warn('[footprints] stopLocationUpdatesAsync error:', err);
+  }
+
+  await setFootprintEnabled(false);
+}
+
+export async function getDailyDistance(dateKey: string): Promise<number> {
+  if (Platform.OS === 'web') return 0;
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ distance_m: number }>(
+      `SELECT distance_m FROM daily_aggregates WHERE date = ?`,
+      dateKey
+    );
+    const val = row?.distance_m;
+    return typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function getTodayDistanceMeters(now = new Date()): Promise<number> {
+  return getDailyDistance(formatLocalDateKey(now));
+}
+
+export async function getVisitedCells(): Promise<VisitedCell[]> {
+  if (Platform.OS === 'web') return [];
+  try {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{
+      cell: string;
+      first_date: string;
+      last_date: string;
+    }>(`SELECT cell, first_date, last_date FROM visited_cells ORDER BY last_date DESC, cell ASC`);
+    return rows.map((row) => ({
+      cell: row.cell,
+      firstDate: row.first_date,
+      lastDate: row.last_date,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function getPointsForDate(dateKey: string): Promise<FootprintPoint[]> {
+  if (Platform.OS === 'web') return [];
+  const bounds = getLocalDayBoundsMs(dateKey);
+  if (!bounds) return [];
+  try {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{
+      id: number;
+      ts: number;
+      lat: number;
+      lng: number;
+      accuracy: number | null;
+    }>(
+      `SELECT id, ts, lat, lng, accuracy
+       FROM points
+       WHERE ts >= ? AND ts < ?
+       ORDER BY ts ASC, id ASC`,
+      bounds.startMs,
+      bounds.endMs
+    );
+    return rows;
+  } catch {
+    return [];
+  }
+}
+
+export async function recordVisitedCell(
+  lat: number,
+  lng: number,
+  dateKey: string = formatLocalDateKey(new Date())
+): Promise<void> {
+  if (Platform.OS === 'web') return;
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+  const cell = encodeGeohash(lat, lng, DEFAULT_GEOHASH_PRECISION);
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    await upsertVisitedCellWithDb(db, cell, dateKey);
+  });
+  emitFootprintUpdate();
+}
+
+export async function deleteAllFootprintData(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    await db.withTransactionAsync(async () => {
+      await db.runAsync(`DELETE FROM points`);
+      await db.runAsync(`DELETE FROM daily_aggregates`);
+      await db.runAsync(`DELETE FROM visited_cells`);
+    });
+  });
+  emitFootprintUpdate();
+}
+
+export async function pruneOldFootprintPoints(nowMs = Date.now()): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const cutoffMs = nowMs - RAW_POINTS_RETENTION_MS;
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    await db.runAsync(`DELETE FROM points WHERE ts < ?`, cutoffMs);
+  });
+}
+
+/**
+ * Called on app start (when signed in): prunes expired raw points and resumes
+ * background location recording if the user left it enabled and permissions allow.
+ */
+export async function resumeFootprintRecordingIfEnabled(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    await pruneOldFootprintPoints();
+    const enabled = await isFootprintEnabled();
+    if (!enabled) return;
+
+    const fgPerm = await Location.getForegroundPermissionsAsync();
+    if (!fgPerm.granted) return;
+
+    const active = await isFootprintRecordingActive();
+    if (!active) {
+      await startFootprintRecording();
+    }
+  } catch (err) {
+    console.warn('[footprints] resumeFootprintRecordingIfEnabled error:', err);
+  }
+}

@@ -541,6 +541,28 @@ export const ja = {
     'モーションとフィットネスの許可をオンにすると歩数を表示できます。',
   'mypage.stepsPermissionBtn': '歩数を表示する',
   'mypage.stepsUnavailable': 'この端末では歩数を取得できません',
+  'mypage.footprintDistanceTodayLabel': '今日の移動距離',
+  'mypage.footprintToggleLabel': '足跡を記録する',
+  'mypage.footprintDisclosureTitle': '足跡の記録について',
+  'mypage.footprintDisclosureBody':
+    '「足跡を記録する」を ON にすると、アプリを使っていない間も位置情報を取得し、あなたの移動の軌跡をこの端末の中にだけ記録します。生の軌跡データがサーバーに送られることはありません。サーバーへ送られるのは、歩いた距離の日次合計と、訪れたエリア（約150m四方のマス目）だけです。記録はいつでも OFF にでき、記録したデータはアプリ内から削除できます。',
+  'mypage.footprintDisclosureAgree': '同意して続ける',
+  'mypage.footprintDisclosureCancel': 'キャンセル',
+  'mypage.footprintAlwaysTitle': 'バックグラウンドでの記録',
+  'mypage.footprintAlwaysBody':
+    'アプリを閉じている間も足跡を記録するには、位置情報の許可を「常に許可」に変更してください。「アプリの使用中のみ」でも記録はできますが、アプリを開いていない間の移動は記録されません。',
+  'mypage.footprintAlwaysUpgradeBtn': '常に許可に変更する',
+  'mypage.footprintAlwaysKeepWhenInUseBtn': '今は使用中のみで記録する',
+  'mypage.footprintPermissionIncompleteNote':
+    '位置情報の許可が「アプリの使用中のみ」のため、アプリを開いていない間の移動は記録されず、足跡が不完全になります。',
+  'mypage.footprintPermissionDeniedNote':
+    '位置情報の許可がないため足跡を記録できません。端末の設定から位置情報を許可してください。',
+  'mypage.footprintDeleteBtn': '足跡データを削除',
+  'mypage.footprintDeleteConfirmTitle': '足跡データを削除',
+  'mypage.footprintDeleteConfirmBody':
+    '足跡データを削除しますか？記録した軌跡・距離・訪問エリアがこの端末から消えます。',
+  'mypage.footprintDeleteConfirmBtn': '削除する',
+  'mypage.footprintDeleteCancelBtn': 'キャンセル',
   'mypage.achievementsCount': '{{reached}} / {{total}} 達成',
   'mypage.achievementsNext': '次の実績（{{threshold}}スポット）まであと {{remaining}} スポット',
   'mypage.achievementsAllReached': 'すべての累計クリア実績を達成しました！',

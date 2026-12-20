@@ -529,6 +529,28 @@ export const zhCN: TranslationDict = {
     '允许访问运动与健身数据后即可查看步数。',
   'mypage.stepsPermissionBtn': '显示步数',
   'mypage.stepsUnavailable': '此设备无法获取步数',
+  'mypage.footprintDistanceTodayLabel': '今日移动距离',
+  'mypage.footprintToggleLabel': '记录足迹',
+  'mypage.footprintDisclosureTitle': '关于足迹记录',
+  'mypage.footprintDisclosureBody':
+    '开启“记录足迹”后，即使未使用应用也会获取位置信息，并仅在此设备本地记录您的移动轨迹。原始轨迹数据不会发送到服务器。发送到服务器的仅包括每日行走总距离和到访区域（约150米见方的网格）。您可以随时关闭记录，并在应用内删除已记录的数据。',
+  'mypage.footprintDisclosureAgree': '同意并继续',
+  'mypage.footprintDisclosureCancel': '取消',
+  'mypage.footprintAlwaysTitle': '后台记录说明',
+  'mypage.footprintAlwaysBody':
+    '若要在关闭应用期间继续记录足迹，请将位置权限更改为“始终允许”。选择“仅使用应用期间”也可记录，但未打开应用期间的移动不会被记录。',
+  'mypage.footprintAlwaysUpgradeBtn': '更改为始终允许',
+  'mypage.footprintAlwaysKeepWhenInUseBtn': '暂仅在使用期间记录',
+  'mypage.footprintPermissionIncompleteNote':
+    '当前位置权限为“仅使用应用期间”，未打开应用时的移动不会被记录，足迹可能不完整。',
+  'mypage.footprintPermissionDeniedNote':
+    '未授予位置权限，无法记录足迹。请在设备设置中允许位置访问。',
+  'mypage.footprintDeleteBtn': '删除足迹数据',
+  'mypage.footprintDeleteConfirmTitle': '删除足迹数据',
+  'mypage.footprintDeleteConfirmBody':
+    '确定要删除足迹数据吗？此设备上记录的轨迹、距离和到访区域将被清除。',
+  'mypage.footprintDeleteConfirmBtn': '删除',
+  'mypage.footprintDeleteCancelBtn': '取消',
   'mypage.achievementsCount': '已达成 {{reached}} / {{total}}',
   'mypage.achievementsNext': '距离下一成就（{{threshold}}处景点）还差 {{remaining}} 处',
   'mypage.achievementsAllReached': '已达成全部累计通关成就！',
