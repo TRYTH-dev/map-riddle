@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { memo, useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
@@ -35,6 +36,7 @@ export interface FootprintStepsCardProps {
   onConfirmAlwaysUpgrade: () => void;
   onDismissAlwaysUpgrade: () => void;
   onDeleteFootprintData: () => void;
+  onOpenFootprintMap: () => void;
 }
 
 /**
@@ -65,6 +67,7 @@ export const FootprintStepsCard = memo(function FootprintStepsCard({
   onConfirmAlwaysUpgrade,
   onDismissAlwaysUpgrade,
   onDeleteFootprintData,
+  onOpenFootprintMap,
 }: FootprintStepsCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { t, localeTag } = useI18n();
@@ -343,6 +346,33 @@ export const FootprintStepsCard = memo(function FootprintStepsCard({
               </Text>
             </Pressable>
           </View>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('mypage.footprintMapLink')}
+            onPress={onOpenFootprintMap}
+            style={({ pressed }) => [
+              styles.mapLinkRow,
+              {
+                backgroundColor: palette.tileBg,
+                borderColor: palette.tileBorder,
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={[styles.mapLinkText, { color: palette.textMain }]}>
+              {t('mypage.footprintMapLink')}
+            </Text>
+            <SymbolView
+              name={{
+                ios: 'chevron.right',
+                android: 'chevron_right',
+                web: 'chevron_right',
+              }}
+              tintColor={palette.textMuted}
+              size={16}
+            />
+          </Pressable>
         </View>
       ) : null}
 
@@ -586,6 +616,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     textDecorationLine: 'underline',
+  },
+  mapLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  mapLinkText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
   modalBackdrop: {
     flex: 1,

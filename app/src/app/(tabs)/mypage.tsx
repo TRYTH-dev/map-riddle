@@ -275,6 +275,10 @@ export default function MyPageScreen() {
     router.push('/ranking');
   }, []);
 
+  const handleOpenFootprintMap = useCallback(() => {
+    router.push('/footprints');
+  }, []);
+
   const palette = useMemo(
     () => ({
       pageBg: isDark ? '#0F172A' : '#F8F9FF',
@@ -373,6 +377,7 @@ export default function MyPageScreen() {
                     onConfirmAlwaysUpgrade={() => void footprints.onConfirmAlwaysUpgrade()}
                     onDismissAlwaysUpgrade={footprints.onDismissAlwaysUpgrade}
                     onDeleteFootprintData={() => void footprints.onDeleteAllData()}
+                    onOpenFootprintMap={handleOpenFootprintMap}
                   />
 
                   <AchievementsSectionCard
