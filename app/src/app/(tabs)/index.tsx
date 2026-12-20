@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  type LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
@@ -51,6 +52,9 @@ import type {
 } from '@/types/map';
 
 const INITIAL_LOADING_TIMEOUT_MS = 20_000;
+const SPOT_CARD_BOTTOM_INSET = 12;
+const SPOT_CARD_VIEWPORT_MARGIN = 8;
+const SPOT_CARD_MIN_HEIGHT = 120;
 
 export default function MapScreen() {
   const colorScheme = useColorScheme();
@@ -137,6 +141,8 @@ export default function MapScreen() {
     lat: DEFAULT_MAP_CENTER[1],
     lng: DEFAULT_MAP_CENTER[0],
   }));
+  const [mapAreaHeight, setMapAreaHeight] = useState<number>(0);
+  const [searchPanelBottom, setSearchPanelBottom] = useState<number>(0);
 
   const hasFocusedOnceRef = useRef<boolean>(false);
   const isScreenFocusedRef = useRef<boolean>(true);
@@ -580,12 +586,43 @@ export default function MapScreen() {
   const routeDestinationSpotId = activeRoute?.destination.spotId ?? null;
   const bottomControlsOffset = hasVisibleRoutePanel ? 124 : 0;
 
+  const handleMapAreaLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.floor(event.nativeEvent.layout.height);
+    setMapAreaHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
+
+  const handleSearchPanelLayout = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    const nextBottom = Math.ceil(y + height);
+    setSearchPanelBottom((prev) => (prev === nextBottom ? prev : nextBottom));
+  }, []);
+
+  // Keep SpotCard strictly within mapArea and below MapSearchPanel (8pt clearance)
+  // so its header (spot name) is never clipped or obscured even after async content growth
+  // (e.g. inline route banner after search) or search panel expansion (RN follow-up #383).
+  const spotCardMaxHeight = useMemo(() => {
+    if (mapAreaHeight <= 0) return undefined;
+    const maxInMapArea = Math.max(
+      0,
+      mapAreaHeight - SPOT_CARD_BOTTOM_INSET - SPOT_CARD_VIEWPORT_MARGIN
+    );
+    const topClearance = Math.max(
+      SPOT_CARD_VIEWPORT_MARGIN,
+      searchPanelBottom + SPOT_CARD_VIEWPORT_MARGIN
+    );
+    const availableBelowSearch = Math.max(
+      0,
+      mapAreaHeight - SPOT_CARD_BOTTOM_INSET - topClearance
+    );
+    return Math.min(maxInMapArea, Math.max(SPOT_CARD_MIN_HEIGHT, availableBelowSearch));
+  }, [mapAreaHeight, searchPanelBottom]);
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Player HUD bar at top of map (matches html/map.html #player-hud) */}
       <MapHud />
 
-      <View style={styles.mapArea}>
+      <View style={styles.mapArea} onLayout={handleMapAreaLayout}>
         {mapMode === '3d' ? (
           <Map3DView
             ref={map3DRef}
@@ -653,6 +690,7 @@ export default function MapScreen() {
           onSelectAreaFilter={onSelectAreaFilter}
           onToggleListOpen={onToggleListOpen}
           onSelectNearbySpot={onSelectNearbySpot}
+          onLayout={handleSearchPanelLayout}
         />
 
         {/* Initial loading overlay (matches Web #pageLoading) */}
@@ -754,6 +792,7 @@ export default function MapScreen() {
             isRouteSearching={isSearchingRoute}
             activeRoute={activeRoute}
             routeStatusText={routeStatusText}
+            maxHeight={spotCardMaxHeight}
             onClose={() => setSelectedSpotId(null)}
             onRetryLocation={requestCurrentLocation}
             onOpenSettings={openDeviceSettings}
