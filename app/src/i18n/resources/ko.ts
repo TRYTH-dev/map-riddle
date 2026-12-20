@@ -526,6 +526,14 @@ export const ko: TranslationDict = {
   'mypage.progressEmpty': '등록된 관광지・퀴즈 데이터가 없습니다.',
 
   'mypage.achievementsTitle': '누적 클리어 업적',
+  'mypage.stepsTitle': '발자취 · 걸음 수',
+  'mypage.stepsTodayLabel': '오늘 걸음 수',
+  'mypage.stepsWeekLabel': '이번 주 합계',
+  'mypage.stepsValue': '{{count}} 보',
+  'mypage.stepsPermissionPrompt':
+    '동작 및 피트니스 접근을 허용하면 걸음 수를 확인할 수 있습니다.',
+  'mypage.stepsPermissionBtn': '걸음 수 표시하기',
+  'mypage.stepsUnavailable': '이 기기에서는 걸음 수를 측정할 수 없습니다',
   'mypage.achievementsCount': '{{reached}} / {{total}} 달성',
   'mypage.achievementsNext': '다음 업적({{threshold}} 스팟)까지 {{remaining}} 스팟 남음',
   'mypage.achievementsAllReached': '모든 누적 클리어 업적을 달성했습니다!',

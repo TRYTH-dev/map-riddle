@@ -61,6 +61,12 @@
           "enableBackgroundPlayback": false,
           "enableBackgroundRecording": false
         }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "マイページに今日の歩数と今週の合計を表示するために使います。"
+        }
       ]
     ],
     "experiments": {

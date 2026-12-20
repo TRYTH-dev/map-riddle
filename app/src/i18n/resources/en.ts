@@ -529,6 +529,14 @@ export const en: TranslationDict = {
   'mypage.progressEmpty': 'No spots or quizzes found.',
 
   'mypage.achievementsTitle': 'Cumulative Clear Achievements',
+  'mypage.stepsTitle': 'Footprint & Steps',
+  'mypage.stepsTodayLabel': "Today's Steps",
+  'mypage.stepsWeekLabel': 'This Week',
+  'mypage.stepsValue': '{{count}} steps',
+  'mypage.stepsPermissionPrompt':
+    'Allow motion & fitness access to view your step counts.',
+  'mypage.stepsPermissionBtn': 'Show Steps',
+  'mypage.stepsUnavailable': 'Step counting is not available on this device',
   'mypage.achievementsCount': '{{reached}} / {{total}} Reached',
   'mypage.achievementsNext': '{{remaining}} spots left to next milestone ({{threshold}} spots)',
   'mypage.achievementsAllReached': 'All cumulative clear achievements reached!',
