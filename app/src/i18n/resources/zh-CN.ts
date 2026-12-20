@@ -144,6 +144,7 @@ export const zhCN: TranslationDict = {
     '请打开“设置”→“应用”→“観コレ”→“权限”→“位置信息”，并选择“仅在使用该应用时允许”。',
   'location.instructionsGeneric': '请在设备或浏览器设置中允许访问位置信息。',
   'location.instructionsPrefix': '位置信息开启步骤：{{steps}}',
+  'location.guideInBannerNote': '位置权限的设置步骤显示在屏幕上方的提示横幅中。',
   'location.retryAfterPermission': '更改权限后，请点击“重新定位”。',
   'location.retryLocationBtn': '重新定位',
   'location.retrySignalHint': '请在信号良好的地方再次点击“当前位置”按钮。',

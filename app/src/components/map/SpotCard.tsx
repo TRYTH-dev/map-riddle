@@ -20,10 +20,7 @@ import {
 import { Colors, Spacing } from '@/constants/theme';
 import { useDebugState } from '@/hooks/use-debug';
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
-import {
-  getLocationPermissionInstructions,
-  type LocationPermissionState,
-} from '@/hooks/use-user-location';
+import type { LocationPermissionState } from '@/hooks/use-user-location';
 import { useI18n } from '@/i18n';
 import {
   calculateDistanceMeters,
@@ -50,7 +47,6 @@ export interface SpotCardProps {
   spot: MapSpot;
   userLocation: Coordinates | null;
   permissionState: LocationPermissionState;
-  canAskAgain: boolean;
   gpsStatusMessage: string | null;
   itemEffects: MapItemEffects;
   isGpsAvailableForRoute: boolean;
@@ -59,8 +55,6 @@ export interface SpotCardProps {
   routeStatusText: string;
   maxHeight?: number;
   onClose: () => void;
-  onRetryLocation: () => Promise<Coordinates | null>;
-  onOpenSettings: () => Promise<void>;
   onSearchRoute: (spot: MapSpot) => Promise<void> | void;
   onViewRoutePanel: () => void;
   onClearRoute: () => void;
@@ -82,7 +76,6 @@ export function SpotCard({
   spot,
   userLocation,
   permissionState,
-  canAskAgain,
   gpsStatusMessage,
   itemEffects,
   isGpsAvailableForRoute,
@@ -91,8 +84,6 @@ export function SpotCard({
   routeStatusText,
   maxHeight,
   onClose,
-  onRetryLocation,
-  onOpenSettings,
   onSearchRoute,
   onViewRoutePanel,
   onClearRoute,
@@ -101,7 +92,7 @@ export function SpotCard({
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
-  const { lang, t, localizeTerm } = useI18n();
+  const { t, localizeTerm } = useI18n();
   // Staging debug mode (query disabled in store builds => absent => false).
   // The server bypasses the distance check while debug is ON, so skip the client radius gate too.
   const { data: debugState } = useDebugState();
@@ -493,51 +484,10 @@ export function SpotCard({
         </Text>
       </View>
 
-      {/* Permission guide when location is denied (matches map.js:1035-1038) */}
       {distanceM === null && permissionState === 'denied' ? (
-        <View
-          style={[
-            styles.guideBox,
-            {
-              backgroundColor: colors.backgroundElement,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <Text style={[styles.guideText, { color: colors.text }]}>
-            {t('location.instructionsPrefix', {
-              steps: getLocationPermissionInstructions(lang),
-            })}
-          </Text>
-          <View style={styles.guideActions}>
-            {!canAskAgain ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void onOpenSettings()}
-                style={({ pressed }) => [
-                  styles.guideSecondaryBtn,
-                  { borderColor: colors.border, backgroundColor: colors.background },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.guideSecondaryBtnText, { color: colors.text }]}>
-                  {t('common.openSettings')}
-                </Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void onRetryLocation()}
-              style={({ pressed }) => [
-                styles.guideRetryBtn,
-                { backgroundColor: colors.background },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.guideRetryBtnText}>{t('location.retryLocationBtn')}</Text>
-            </Pressable>
-          </View>
-        </View>
+        <Text style={[styles.guideNote, { color: colors.textSecondary }]}>
+          {t('location.guideInBannerNote')}
+        </Text>
       ) : null}
 
       {/* Range expansion ticket area matching map.js:1040-1134 */}
@@ -839,45 +789,9 @@ const styles = StyleSheet.create({
   radiusNote: {
     fontSize: 11,
   },
-  guideBox: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    gap: 8,
-  },
-  guideText: {
+  guideNote: {
     fontSize: 12,
-    lineHeight: 17,
-  },
-  guideActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  guideSecondaryBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideSecondaryBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  guideRetryBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#2563EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideRetryBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
+    textAlign: 'left',
   },
   ticketStatusBox: {
     borderWidth: 1,
