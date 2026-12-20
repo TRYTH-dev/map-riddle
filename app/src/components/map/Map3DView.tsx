@@ -173,6 +173,7 @@ export function Map3DView({
   const initialCenter = initialViewport.center;
 
   const currentZoomRef = useRef<number>(clampedInitialZoom);
+  const playbackRef = useRef<UserAvatarMarkerHandle>(null);
   const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
@@ -181,6 +182,7 @@ export function Map3DView({
 
   const syncAvatarZoomScale = useCallback((zoom: number) => {
     avatarMarkerRef.current?.setZoom(zoom);
+    playbackRef.current?.setZoom(zoom);
   }, []);
 
   // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
@@ -362,6 +364,22 @@ export function Map3DView({
     onConsumeFocusTarget?.(focusTarget.key);
   }, [focusTarget, onConsumeFocusTarget, syncAvatarZoomScale]);
 
+  const playback = footprintOverlay?.playback;
+  const stopFollowing = playback?.stopFollowing;
+  const { lng, lat } = playback?.following ? playback.coordinate : { lng: undefined, lat: undefined };
+  const segment = playback?.segment;
+  const previousSegment = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const jump = previousSegment.current !== segment;
+    previousSegment.current = segment;
+    if (lng === undefined || lat === undefined) return;
+    setIsFollowingUser(false);
+    cameraRef.current?.easeTo({
+      center: [lng, lat],
+      duration: jump ? 0 : 90,
+    });
+  }, [lng, lat, segment]);
+
   // Keep camera centered when follow mode is active and user moves.
   useEffect(() => {
     if (!isFollowingUser || !userLocation) return;
@@ -396,10 +414,11 @@ export function Map3DView({
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
       if (event.nativeEvent.userInteraction) {
+        stopFollowing?.();
         setIsFollowingUser(false);
       }
     },
-    []
+    [stopFollowing]
   );
 
   const handleRegionDidChange = useCallback(
@@ -453,6 +472,7 @@ export function Map3DView({
   }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
+    stopFollowing?.();
     const coords = await onRequestLocate();
     if (!coords) {
       setIsFollowingUser(false);
@@ -469,9 +489,10 @@ export function Map3DView({
     } catch {
       // Ignore if native camera is not yet mounted.
     }
-  }, [onRequestLocate]);
+  }, [onRequestLocate, stopFollowing]);
 
   const handleZoomStep = useCallback(async (delta: number) => {
+    stopFollowing?.();
     let baseZoom = currentZoomRef.current;
     try {
       const nativeZoom = await mapRef.current?.getZoom();
@@ -487,7 +508,7 @@ export function Map3DView({
     } catch {
       // Ignore if native camera is not yet mounted.
     }
-  }, []);
+  }, [stopFollowing]);
 
   // Matches Web `window.__kuroMap3D.resetView` (map.js:4590): ease back to default bearing & pitch.
   const handleReset3DView = useCallback(() => {
@@ -734,7 +755,14 @@ export function Map3DView({
           </Marker>
         ) : null}
         {/* [footprints] */}
-        {footprintOverlay ? <FootprintOverlay variant="3d" {...footprintOverlay} /> : null}
+        {footprintOverlay ? (
+          <FootprintOverlay
+            markerRef={playbackRef}
+            initialZoom={currentZoomRef.current}
+            variant="3d"
+            {...footprintOverlay}
+          />
+        ) : null}
       </Map>
 
       {/* Right-side control stack matching html/map.html #map-control-stack (with 3D-only N reset) */}

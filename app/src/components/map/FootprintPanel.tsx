@@ -1,4 +1,6 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useMemo, useRef } from 'react';
+import { durations } from './useFootprintPlayback';
+import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -17,6 +19,16 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
   const { lang, t } = useI18n();
   const colors = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const { period, setPeriod, loading, overlay, selected, dismiss } = footprints;
+  const p = footprints.playback;
+  const playing = p.status === 'playing';
+  const width = useRef(1);
+  const { seekToFraction } = p;
+  const responder = useMemo(() => PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: e => seekToFraction(e.nativeEvent.locationX / width.current),
+    onPanResponderMove: e => seekToFraction(e.nativeEvent.locationX / width.current),
+  }), [seekToFraction]);
+  const date = p.datetime;
   const now = new Date();
   const today = formatLocalDateKey(now);
   const floor = getLocalStartOfDay(now);
@@ -90,6 +102,53 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
         </View>
         {dateRow(true)}
         {dateRow(false)}
+        {p.available && date && (
+          <View>
+            <View style={styles.row}>
+              <Pressable accessibilityRole="button" style={[styles.chip, styles.active]}
+                onPress={playing ? p.pause : p.play}>
+                <Text style={[styles.caption, styles.white]}>
+                  {t(playing ? 'footprints.pause' : 'footprints.play')}
+                </Text>
+              </Pressable>
+              {p.marker && (
+                <Text style={[styles.date, text]}>
+                  {formatLocalDateKey(date).replace(/-/g, '/')}
+                  {p.mode === 'trajectory' && ' ' + date.toTimeString().slice(0, 5)}
+                </Text>
+              )}
+            </View>
+            {p.marker && (
+              <>
+                {p.mode === 'pin' && <Text style={[styles.caption, text]}>{t('footprints.pinPlayback')}</Text>}
+                {p.inGap && <Text style={[styles.caption, text]}>{t('footprints.gap')}</Text>}
+                <View style={styles.seek} onLayout={e => { width.current = e.nativeEvent.layout.width || 1; }}
+                  {...responder.panHandlers}>
+                  <View pointerEvents="none" style={[styles.track, { backgroundColor: colors.border }]}>
+                    <View style={[styles.active, styles.thumb, { left: `${100 * p.fraction}%` }]} />
+                  </View>
+                </View>
+                <View style={styles.row}>
+                  {durations.map(seconds => (
+                    <Pressable key={seconds} accessibilityRole="button"
+                      accessibilityState={{ selected: seconds === p.duration }}
+                      style={[styles.chip, seconds === p.duration && styles.active]}
+                      onPress={() => p.setDuration(seconds)}>
+                      <Text style={[styles.caption, seconds === p.duration ? styles.white : text]}>
+                        {t(`footprints.duration${seconds}`)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {!p.following && (
+                  <Pressable accessibilityRole="button" style={styles.chip} onPress={() => p.setFollowing(true)}>
+                    <Text style={[styles.caption, text]}>{t('footprints.follow')}</Text>
+                  </Pressable>
+                )}
+              </>
+            )}
+          </View>
+        )}
         {loading || spotsLoading ? (
           <ActivityIndicator size="small" color={colors.primary} />
         ) : !overlay?.points.length && !overlay?.visitedItems.length ? (
@@ -120,6 +179,9 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
 }
 
 const styles = StyleSheet.create({
+  seek: { height: 32, justifyContent: 'center', marginHorizontal: 7 },
+  track: { height: 4, borderRadius: 2 },
+  thumb: { width: 14, height: 14, marginLeft: -7, marginTop: -5 },
   container: { position: 'absolute', left: 12, width: 268, maxWidth: '88%', gap: 6, zIndex: 15 },
   panel: { borderRadius: 12, borderWidth: 1, padding: 7 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

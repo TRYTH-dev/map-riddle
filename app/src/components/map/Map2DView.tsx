@@ -176,6 +176,7 @@ export function Map2DView({
   const initialViewCancelledRef = useRef<boolean>(Boolean(restoredViewport));
   const lastAppliedFocusKeyRef = useRef<string | null>(null);
   const currentZoomRef = useRef<number>(initialZoom);
+  const playbackRef = useRef<UserAvatarMarkerHandle>(null);
   const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
@@ -184,6 +185,7 @@ export function Map2DView({
 
   const syncAvatarZoomScale = useCallback((zoom: number) => {
     avatarMarkerRef.current?.setZoom(zoom);
+    playbackRef.current?.setZoom(zoom);
   }, []);
 
   // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
@@ -415,6 +417,23 @@ export function Map2DView({
     }
   }, [focusTarget, hasLoadedSpots, userLocation, initialGeoResolved, spots]);
 
+  const playback = footprintOverlay?.playback;
+  const stopFollowing = playback?.stopFollowing;
+  const { lng, lat } = playback?.following ? playback.coordinate : { lng: undefined, lat: undefined };
+  const segment = playback?.segment;
+  const previousSegment = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const jump = previousSegment.current !== segment;
+    previousSegment.current = segment;
+    if (lng === undefined || lat === undefined) return;
+    cancelInitialView();
+    setIsFollowingUser(false);
+    cameraRef.current?.easeTo({
+      center: [lng, lat],
+      duration: jump ? 0 : 90,
+    });
+  }, [lng, lat, segment, cancelInitialView]);
+
   // Keep camera centered when follow mode is active and user moves.
   useEffect(() => {
     if (!isFollowingUser || !userLocation) return;
@@ -427,11 +446,12 @@ export function Map2DView({
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
       if (event.nativeEvent.userInteraction) {
+        stopFollowing?.();
         cancelInitialView();
         setIsFollowingUser(false);
       }
     },
-    [cancelInitialView]
+    [cancelInitialView, stopFollowing]
   );
 
   const handleRegionDidChange = useCallback(
@@ -529,6 +549,7 @@ export function Map2DView({
 
   const handleLocatePress = useCallback(async () => {
     cancelInitialView();
+    stopFollowing?.();
     const coords = await onRequestLocate();
     if (!coords) {
       setIsFollowingUser(false);
@@ -541,10 +562,11 @@ export function Map2DView({
       zoom: LOCATE_CENTER_ZOOM,
       duration: CAMERA_ANIMATION_DURATION_MS,
     });
-  }, [cancelInitialView, onRequestLocate]);
+  }, [cancelInitialView, onRequestLocate, stopFollowing]);
 
   const handleZoomStep = useCallback(
     async (delta: number) => {
+      stopFollowing?.();
       cancelInitialView();
       let baseZoom = currentZoomRef.current;
       try {
@@ -558,7 +580,7 @@ export function Map2DView({
       const nextZoom = Math.max(OSM_MIN_ZOOM, Math.min(OSM_MAX_ZOOM, baseZoom + delta));
       cameraRef.current?.zoomTo(nextZoom, { duration: 220 });
     },
-    [cancelInitialView]
+    [cancelInitialView, stopFollowing]
   );
 
   return (
@@ -841,7 +863,14 @@ export function Map2DView({
           </Marker>
         ) : null}
         {/* [footprints] */}
-        {footprintOverlay ? <FootprintOverlay variant="2d" {...footprintOverlay} /> : null}
+        {footprintOverlay ? (
+          <FootprintOverlay
+            markerRef={playbackRef}
+            initialZoom={currentZoomRef.current}
+            variant="2d"
+            {...footprintOverlay}
+          />
+        ) : null}
       </Map>
       {customStyle && (
         <Text pointerEvents="none" style={styles.vectorCredit}>

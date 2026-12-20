@@ -1,3 +1,4 @@
+import { useFootprintPlayback } from './useFootprintPlayback';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
@@ -92,8 +93,11 @@ export function useFootprintOverlay(spots: readonly MapSpot[], clearSpot: () => 
     return { points: result.points, visitedItems, onVisitedSpotPress };
   }, [footprintsVisible, items, result, period, selectedId, onVisitedSpotPress]);
 
+  const playback = useFootprintPlayback(overlay, period);
   return {
-    footprintsVisible, toggle, dismiss, period, setPeriod, overlay,
+    playback,
+    footprintsVisible, toggle, dismiss, period, setPeriod,
+    overlay: overlay && playback.marker ? { ...overlay, playback: playback.marker } : overlay,
     loading: loading || !overlay,
     selected: overlay?.visitedItems.find((item) => item.isSelected),
   };

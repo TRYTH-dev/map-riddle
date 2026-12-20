@@ -64,7 +64,7 @@ export function filterVisitedSpotItemsByPeriod(
 }
 
 // Both geometry types use the same boundaries in the time-ordered query result.
-function* segments(points: readonly FootprintPoint[]) {
+export function* segments(points: readonly FootprintPoint[]) {
   let start = 0;
   let midnight = 0;
   for (let i = 0; i < points.length; i++) {

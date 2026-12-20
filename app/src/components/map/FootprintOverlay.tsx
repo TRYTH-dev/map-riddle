@@ -1,3 +1,6 @@
+import { UserAvatarMarker, type UserAvatarMarkerHandle } from './UserAvatarMarker';
+import type { Coordinates } from '@/types/map';
+import type { Ref } from 'react';
 import { GeoJSONSource, Layer } from '@maplibre/maplibre-react-native';
 import { useMemo } from 'react';
 
@@ -14,17 +17,24 @@ import {
 const BRAND_GREEN = Colors.light.primary;
 
 export interface FootprintOverlayData {
+  playback?: {
+    coordinate: Coordinates;
+    bearing: number | null;
+    segment: number;
+    following: boolean;
+    stopFollowing: () => void;
+  };
   points: FootprintPoint[];
   visitedItems: VisitedSpotItem[];
   onVisitedSpotPress: (item: VisitedSpotItem) => void;
 }
 
 export function FootprintOverlay({
-  variant,
+  variant, initialZoom, markerRef, playback,
   points,
   visitedItems,
   onVisitedSpotPress,
-}: FootprintOverlayData & { variant: '2d' | '3d' }) {
+}: FootprintOverlayData & { variant: '2d' | '3d'; initialZoom: number; markerRef: Ref<UserAvatarMarkerHandle> }) {
   const suffix = variant === '3d' ? '-3d' : '';
   const trajectoryLineGeoJson = useMemo(() => buildTrajectoryGeoJson(points), [points]);
   const singlePointGeoJson = useMemo(() => buildSinglePointGeoJson(points), [points]);
@@ -105,6 +115,17 @@ export function FootprintOverlay({
           }}
         />
       </GeoJSONSource>
+      {playback && (
+        <UserAvatarMarker
+          key={playback.segment}
+          ref={markerRef}
+          idPrefix={'footprint-playback' + suffix}
+          userLocation={playback.coordinate}
+          movementCourseDeg={playback.bearing}
+          initialZoom={initialZoom}
+          mode={variant}
+        />
+      )}
     </>
   );
 }
