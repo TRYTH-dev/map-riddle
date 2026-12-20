@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>観コレ ニックネーム登録</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png?v=1"/>
+  <link rel="apple-touch-icon" href="../ico/ico.png?v=1"/>
+  <link rel="manifest" href="/manifest.json"/>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <script src="/script/auth-guard.js?v=8"></script>
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 font-sans antialiased">
+  <main class="min-h-screen flex items-center justify-center px-4">
+    <section class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-md border border-slate-200/60">
+      <span class="text-xs font-semibold uppercase tracking-wider bg-emerald-50 text-[#13805B] px-2 py-0.5 rounded-full inline-block mb-2">Landmark Collection</span>
+      <h1 class="text-lg font-bold text-slate-900">ニックネーム登録</h1>
+      <p class="mt-1 text-xs text-slate-500">ランキングなどに表示される名前です（20文字まで）。登録するとマップ画面へ進みます。</p>
+      <form id="nickname-form" class="mt-4 space-y-3">
+        <input id="nickname-input" type="text" maxlength="20" autocomplete="nickname" required
+               class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-[#13805B] focus:outline-none"
+               placeholder="ニックネーム">
+        <p id="nickname-error" class="hidden text-xs text-red-600" aria-live="polite"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl text-sm font-extrabold text-white bg-gradient-to-r from-[#13805B] to-[#0E6648] shadow-md">
+          登録してマップへ
+        </button>
+      </form>
+    </section>
+  </main>
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      let next = params.get('next') || '/map.html';
+      const allowed = ['/map.html', '/mypage.html', '/ranking.html', '/badge.html', '/quiz.html', '/avatar.html', '/dashboard.html', '/kankoupage.html', '/share.html'];
+      if (!allowed.includes(next)) next = '/map.html';
+      const form = document.getElementById('nickname-form');
+      const input = document.getElementById('nickname-input');
+      const errorEl = document.getElementById('nickname-error');
+      if (input) input.focus();
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const nickname = input.value.trim();
+        if (!nickname) return;
+        try {
+          const res = await fetch('/api/ranking_nickname.php', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nickname }),
+          });
+          const data = await res.json();
+          if (!res.ok || data.status !== 'ok') throw new Error('nickname save failed');
+          window.location.replace(next);
+        } catch (e) {
+          console.warn('nickname save failed', e);
+          errorEl.textContent = '登録できませんでした。もう一度お試しください。';
+          errorEl.classList.remove('hidden');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

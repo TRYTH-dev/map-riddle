@@ -50,6 +50,25 @@
         return;
       }
 
+      // ニックネーム未登録なら登録画面へ（登録画面自体では止める）
+      if (currentPath !== "/nickname.html") {
+        const nickRes = await fetch("/api/ranking_nickname.php", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
+        if (nickRes.ok) {
+          const nickData = await nickRes.json();
+          if (!nickData?.nickname) {
+            const next = encodeURIComponent(currentPath);
+            window.location.replace(`/nickname.html?next=${next}`);
+            return;
+          }
+        }
+        // ニックネーム確認に失敗した場合は画面を止めない（従来動作）
+      }
+
       // ログイン済みなら画面を表示（再読み込みしてもそのまま留まる）
       document.documentElement.style.visibility = "visible";
     } catch (err) {
