@@ -187,11 +187,47 @@
     });
   }
 
+  let prefCitySeq = 0;
+
+  async function reverseGeocodePrefCity(lat, lng) {
+    try {
+      const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=ja`);
+      if (!response.ok) {
+        return null;
+      }
+      const data = await response.json();
+      const address = data.address;
+      if (!address) {
+        return null;
+      }
+      const base = address.city || address.town || address.village || '';
+      const ward = address.city_district || '';
+      const city = ward && !base.endsWith(ward) ? base + ward : base;
+      return { prefecture: address.state || '', city: city };
+    } catch (e) {
+      return null;
+    }
+  }
+
   function syncLatLngInputs(lat, lng) {
     inputLat.value = lat.toFixed(7);
     inputLng.value = lng.toFixed(7);
     clearFieldError(inputLat, 'err-latitude');
     clearFieldError(inputLng, 'err-longitude');
+    const seq = ++prefCitySeq;
+    reverseGeocodePrefCity(lat, lng).then(function (result) {
+      if (!result || seq !== prefCitySeq) {
+        return;
+      }
+      if (result.prefecture && Array.from(inputPrefecture.options).some(o => o.value === result.prefecture)) {
+        inputPrefecture.value = result.prefecture;
+        clearFieldError(inputPrefecture, 'err-prefecture');
+      }
+      if (result.city) {
+        inputCity.value = result.city;
+        clearFieldError(inputCity, 'err-city');
+      }
+    });
   }
 
   function syncMarkerFromInputs() {
@@ -415,11 +451,13 @@
       refreshBadgePreview();
     }
   });
-  inputCategory.addEventListener('input', function () {
+  function refreshCategoryPreview() {
     if (badgeState === 'template') {
       refreshBadgePreview();
     }
-  });
+  }
+  inputCategory.addEventListener('input', refreshCategoryPreview);
+  inputCategory.addEventListener('change', refreshCategoryPreview);
 
   badgeUploadInput.addEventListener('change', function () {
     clearFieldError(badgeUploadInput, 'err-badge');
@@ -623,10 +661,10 @@
     const category = inputCategory.value.trim();
     if (category === '') {
       if (!isOriginallyEmpty('category')) {
-        recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
+        recordError(inputCategory, 'err-category', 'カテゴリを選択してください。');
       }
     } else if (Array.from(category).length > 50) {
-      recordError(inputCategory, 'err-category', 'カテゴリは1〜50文字で入力してください。');
+      recordError(inputCategory, 'err-category', 'カテゴリを選択してください。');
     }
 
     const prefecture = inputPrefecture.value.trim();
@@ -2688,9 +2726,13 @@
 
     const nameIn = rvEl('input', 'field-input');
     nameIn.type = 'text';
-    const catIn = rvEl('input', 'field-input');
-    catIn.type = 'text';
-    catIn.maxLength = 50;
+    const catIn = rvEl('select', 'field-input bg-white');
+    if (inputCategory) {
+      Array.prototype.forEach.call(inputCategory.options, function (o) {
+        catIn.appendChild(o.cloneNode(true));
+      });
+      catIn.value = '';
+    }
     const prefSel = rvEl('select', 'field-input bg-white');
     if (inputPrefecture) {
       Array.prototype.forEach.call(inputPrefecture.options, function (o) {
@@ -2743,7 +2785,7 @@
     review.views.push(view);
 
     const ad = {
-      view: view, nameIn: nameIn, catIn: catIn, prefSel: prefSel, cityIn: cityIn, mapEl: mapEl,
+      geocodeSeq: 0, view: view, nameIn: nameIn, catIn: catIn, prefSel: prefSel, cityIn: cityIn, mapEl: mapEl,
       latIn: latIn, lngIn: lngIn, msg: msg, submitBtn: submitBtn, backBtn: backBtn, map: null, marker: null,
     };
 
@@ -2776,6 +2818,18 @@
     if (writeInputs) {
       ad.latIn.value = rvRound7(lat).toFixed(7);
       ad.lngIn.value = rvRound7(lng).toFixed(7);
+      const seq = ++ad.geocodeSeq;
+      reverseGeocodePrefCity(lat, lng).then(function (result) {
+        if (!result || review.adder !== ad || seq !== ad.geocodeSeq) {
+          return;
+        }
+        if (result.prefecture && Array.from(ad.prefSel.options).some(o => o.value === result.prefecture)) {
+          ad.prefSel.value = result.prefecture;
+        }
+        if (result.city) {
+          ad.cityIn.value = result.city;
+        }
+      });
     }
   }
 
@@ -2784,6 +2838,7 @@
     if (!ad) {
       return;
     }
+    ad.geocodeSeq++;
     if (ad.map) {
       ad.map.remove();
     }
