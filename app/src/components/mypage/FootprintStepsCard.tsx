@@ -1,15 +1,20 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  Modal,
   Pressable,
   StyleSheet,
+  Switch,
   Text,
   useColorScheme,
   View,
 } from 'react-native';
 
+import type { FootprintPermissionNote } from '@/hooks/use-footprints';
 import type { StepsStatus } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
+import { formatDistanceM } from '@/lib/geo';
 
 export interface FootprintStepsCardProps {
   status: StepsStatus;
@@ -17,15 +22,29 @@ export interface FootprintStepsCardProps {
   weekSteps: number;
   isRequestingPermission: boolean;
   onRequestPermission: () => void;
+  footprintSupported: boolean;
+  footprintEnabled: boolean;
+  footprintBusy: boolean;
+  todayDistanceM: number;
+  footprintPermissionNote: FootprintPermissionNote;
+  showDisclosureModal: boolean;
+  showAlwaysUpgradeModal: boolean;
+  onToggleFootprint: (nextValue: boolean) => void;
+  onConfirmDisclosure: () => void;
+  onCancelDisclosure: () => void;
+  onConfirmAlwaysUpgrade: () => void;
+  onDismissAlwaysUpgrade: () => void;
+  onDeleteFootprintData: () => void;
 }
 
 /**
- * My Page "Footprint & Steps" block (Phase 1 §2 slice 1).
+ * My Page "Footprint & Steps" block (Phase 1 §2 slices 1 & 2).
  *
  * Placed directly under the progress block and above the cumulative achievements card.
- * This slice renders today's steps and this week's total (Monday 00:00 local -> now),
- * or a muted permission prompt / unavailable note when step data cannot be shown.
- * Later slices will extend this component with distance, a recording toggle, and a map link.
+ * - Slice 1: today's steps and this week's total (Monday 00:00 local -> now).
+ * - Slice 2: today's distance, background footprint recording toggle with prominent
+ *   disclosure / staged iOS Always-upgrade prompts, muted permission notes, and
+ *   local footprint data deletion.
  */
 export const FootprintStepsCard = memo(function FootprintStepsCard({
   status,
@@ -33,6 +52,19 @@ export const FootprintStepsCard = memo(function FootprintStepsCard({
   weekSteps,
   isRequestingPermission,
   onRequestPermission,
+  footprintSupported,
+  footprintEnabled,
+  footprintBusy,
+  todayDistanceM,
+  footprintPermissionNote,
+  showDisclosureModal,
+  showAlwaysUpgradeModal,
+  onToggleFootprint,
+  onConfirmDisclosure,
+  onCancelDisclosure,
+  onConfirmAlwaysUpgrade,
+  onDismissAlwaysUpgrade,
+  onDeleteFootprintData,
 }: FootprintStepsCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { t, localeTag } = useI18n();
@@ -46,10 +78,38 @@ export const FootprintStepsCard = memo(function FootprintStepsCard({
       tileBorder: isDark ? '#334155' : '#E2E8F0',
       textMain: isDark ? '#F1F5F9' : '#0B1C30',
       textSub: isDark ? '#94A3B8' : '#45464E',
+      textMuted: isDark ? '#94A3B8' : '#64748B',
       secondary: isDark ? '#3B82F6' : '#0051D5',
+      switchTrackOff: isDark ? '#475569' : '#CBD5E1',
+      switchTrackOn: isDark ? '#22C55E' : '#15803D',
+      modalOverlay: 'rgba(15, 23, 42, 0.55)',
+      modalBg: isDark ? '#1E293B' : '#FFFFFF',
+      modalBorder: isDark ? '#334155' : '#E2E8F0',
     }),
     [isDark]
   );
+
+  const safeDistanceM =
+    typeof todayDistanceM === 'number' && Number.isFinite(todayDistanceM) && todayDistanceM > 0
+      ? todayDistanceM
+      : 0;
+  const formattedDistance = formatDistanceM(safeDistanceM);
+
+  const handleDeletePress = useCallback(() => {
+    if (footprintBusy) return;
+    Alert.alert(
+      t('mypage.footprintDeleteConfirmTitle'),
+      t('mypage.footprintDeleteConfirmBody'),
+      [
+        { text: t('mypage.footprintDeleteCancelBtn'), style: 'cancel' },
+        {
+          text: t('mypage.footprintDeleteConfirmBtn'),
+          style: 'destructive',
+          onPress: onDeleteFootprintData,
+        },
+      ]
+    );
+  }, [footprintBusy, onDeleteFootprintData, t]);
 
   return (
     <View
@@ -187,6 +247,218 @@ export const FootprintStepsCard = memo(function FootprintStepsCard({
           </View>
         </View>
       )}
+
+      {footprintSupported ? (
+        <View style={[styles.footprintSection, { borderTopColor: palette.borderLight }]}>
+          <View
+            accessible
+            accessibilityLabel={`${t('mypage.footprintDistanceTodayLabel')} ${formattedDistance}`}
+            style={[
+              styles.footprintRow,
+              {
+                backgroundColor: palette.tileBg,
+                borderColor: palette.tileBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.rowLabel, { color: palette.textSub }]}>
+              {t('mypage.footprintDistanceTodayLabel')}
+            </Text>
+            <Text style={[styles.distanceValue, { color: palette.textMain }]}>
+              {formattedDistance}
+            </Text>
+          </View>
+
+          <View
+            style={[
+              styles.footprintRow,
+              {
+                backgroundColor: palette.tileBg,
+                borderColor: palette.tileBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.rowLabel, { color: palette.textMain }]}>
+              {t('mypage.footprintToggleLabel')}
+            </Text>
+            <Switch
+              accessibilityLabel={t('mypage.footprintToggleLabel')}
+              value={footprintEnabled}
+              disabled={footprintBusy}
+              onValueChange={onToggleFootprint}
+              trackColor={{
+                false: palette.switchTrackOff,
+                true: palette.switchTrackOn,
+              }}
+              thumbColor="#FFFFFF"
+            />
+          </View>
+
+          {footprintPermissionNote === 'incomplete' ? (
+            <View
+              style={[
+                styles.noteBox,
+                {
+                  backgroundColor: palette.tileBg,
+                  borderColor: palette.tileBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.noteText, { color: palette.textSub }]}>
+                {t('mypage.footprintPermissionIncompleteNote')}
+              </Text>
+            </View>
+          ) : footprintPermissionNote === 'denied' ? (
+            <View
+              style={[
+                styles.noteBox,
+                {
+                  backgroundColor: palette.tileBg,
+                  borderColor: palette.tileBorder,
+                },
+              ]}
+            >
+              <Text style={[styles.noteText, { color: palette.textSub }]}>
+                {t('mypage.footprintPermissionDeniedNote')}
+              </Text>
+            </View>
+          ) : null}
+
+          <View style={styles.deleteRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('mypage.footprintDeleteBtn')}
+              accessibilityState={{ disabled: footprintBusy }}
+              disabled={footprintBusy}
+              onPress={handleDeletePress}
+              hitSlop={8}
+              style={({ pressed }) => [
+                styles.deleteButton,
+                footprintBusy && styles.disabled,
+                pressed && !footprintBusy && styles.pressed,
+              ]}
+            >
+              <Text style={[styles.deleteButtonText, { color: palette.textMuted }]}>
+                {t('mypage.footprintDeleteBtn')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {/* Prominent disclosure modal (shown before any system location permission dialog) */}
+      <Modal
+        visible={showDisclosureModal}
+        transparent
+        animationType="fade"
+        onRequestClose={onCancelDisclosure}
+      >
+        <View style={[styles.modalBackdrop, { backgroundColor: palette.modalOverlay }]}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: palette.modalBg,
+                borderColor: palette.modalBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: palette.textMain }]}>
+              {t('mypage.footprintDisclosureTitle')}
+            </Text>
+            <Text style={[styles.modalBody, { color: palette.textSub }]}>
+              {t('mypage.footprintDisclosureBody')}
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('mypage.footprintDisclosureAgree')}
+                onPress={onConfirmDisclosure}
+                style={({ pressed }) => [
+                  styles.modalPrimaryBtn,
+                  { backgroundColor: palette.secondary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modalPrimaryBtnText}>
+                  {t('mypage.footprintDisclosureAgree')}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('mypage.footprintDisclosureCancel')}
+                onPress={onCancelDisclosure}
+                style={({ pressed }) => [
+                  styles.modalSecondaryBtn,
+                  { borderColor: palette.tileBorder, backgroundColor: palette.tileBg },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.modalSecondaryBtnText, { color: palette.textMain }]}>
+                  {t('mypage.footprintDisclosureCancel')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* iOS staged Always-upgrade explanation modal */}
+      <Modal
+        visible={showAlwaysUpgradeModal}
+        transparent
+        animationType="fade"
+        onRequestClose={onDismissAlwaysUpgrade}
+      >
+        <View style={[styles.modalBackdrop, { backgroundColor: palette.modalOverlay }]}>
+          <View
+            style={[
+              styles.modalCard,
+              {
+                backgroundColor: palette.modalBg,
+                borderColor: palette.modalBorder,
+              },
+            ]}
+          >
+            <Text style={[styles.modalTitle, { color: palette.textMain }]}>
+              {t('mypage.footprintAlwaysTitle')}
+            </Text>
+            <Text style={[styles.modalBody, { color: palette.textSub }]}>
+              {t('mypage.footprintAlwaysBody')}
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('mypage.footprintAlwaysUpgradeBtn')}
+                onPress={onConfirmAlwaysUpgrade}
+                style={({ pressed }) => [
+                  styles.modalPrimaryBtn,
+                  { backgroundColor: palette.secondary },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.modalPrimaryBtnText}>
+                  {t('mypage.footprintAlwaysUpgradeBtn')}
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('mypage.footprintAlwaysKeepWhenInUseBtn')}
+                onPress={onDismissAlwaysUpgrade}
+                style={({ pressed }) => [
+                  styles.modalSecondaryBtn,
+                  { borderColor: palette.tileBorder, backgroundColor: palette.tileBg },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.modalSecondaryBtnText, { color: palette.textMain }]}>
+                  {t('mypage.footprintAlwaysKeepWhenInUseBtn')}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 });
@@ -267,6 +539,105 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 20,
     fontWeight: '700',
+  },
+  footprintSection: {
+    borderTopWidth: 1,
+    paddingTop: 14,
+    gap: 10,
+  },
+  footprintRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  rowLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    flexShrink: 1,
+  },
+  distanceValue: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  noteBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+  },
+  noteText: {
+    fontSize: 12,
+    lineHeight: 18,
+  },
+  deleteRow: {
+    alignItems: 'flex-end',
+    paddingTop: 2,
+  },
+  deleteButton: {
+    paddingVertical: 4,
+    paddingHorizontal: 6,
+  },
+  deleteButtonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    textDecorationLine: 'underline',
+  },
+  modalBackdrop: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 420,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 20,
+    gap: 14,
+  },
+  modalTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  modalBody: {
+    fontSize: 13,
+    lineHeight: 20,
+  },
+  modalActions: {
+    gap: 10,
+    marginTop: 4,
+  },
+  modalPrimaryBtn: {
+    minHeight: 42,
+    borderRadius: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalPrimaryBtnText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalSecondaryBtn: {
+    minHeight: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalSecondaryBtnText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   pressed: {
     opacity: 0.8,

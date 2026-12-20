@@ -534,6 +534,28 @@ export const ko: TranslationDict = {
     '동작 및 피트니스 접근을 허용하면 걸음 수를 확인할 수 있습니다.',
   'mypage.stepsPermissionBtn': '걸음 수 표시하기',
   'mypage.stepsUnavailable': '이 기기에서는 걸음 수를 측정할 수 없습니다',
+  'mypage.footprintDistanceTodayLabel': '오늘 이동 거리',
+  'mypage.footprintToggleLabel': '발자취 기록하기',
+  'mypage.footprintDisclosureTitle': '발자취 기록 안내',
+  'mypage.footprintDisclosureBody':
+    '"발자취 기록하기"를 켜면 앱을 사용하지 않는 동안에도 위치 정보를 수집하여 이동 경로를 이 기기 내부에만 저장합니다. 원본 경로 데이터는 서버로 전송되지 않습니다. 서버로 전송되는 정보는 일별 총 이동 거리와 방문한 구역(약 150m 정사각형 칸)뿐입니다. 기록은 언제든지 끌 수 있으며, 저장된 데이터는 앱 내에서 삭제할 수 있습니다.',
+  'mypage.footprintDisclosureAgree': '동의하고 계속하기',
+  'mypage.footprintDisclosureCancel': '취소',
+  'mypage.footprintAlwaysTitle': '백그라운드 기록 안내',
+  'mypage.footprintAlwaysBody':
+    '앱을 닫아 둔 상태에서도 발자취를 기록하려면 위치 권한을 "항상 허용"으로 변경해 주세요. "앱을 사용하는 동안"으로도 기록할 수 있지만, 앱을 열지 않은 동안의 이동은 기록되지 않습니다.',
+  'mypage.footprintAlwaysUpgradeBtn': '항상 허용으로 변경',
+  'mypage.footprintAlwaysKeepWhenInUseBtn': '지금은 사용 중에만 기록',
+  'mypage.footprintPermissionIncompleteNote':
+    '위치 권한이 "앱을 사용하는 동안"으로 설정되어 있어 앱을 열지 않은 동안의 이동은 기록되지 않으며 발자취가 불완전할 수 있습니다.',
+  'mypage.footprintPermissionDeniedNote':
+    '위치 권한이 허용되지 않아 발자취를 기록할 수 없습니다. 기기 설정에서 위치 권한을 허용해 주세요.',
+  'mypage.footprintDeleteBtn': '발자취 데이터 삭제',
+  'mypage.footprintDeleteConfirmTitle': '발자취 데이터 삭제',
+  'mypage.footprintDeleteConfirmBody':
+    '발자취 데이터를 삭제하시겠습니까? 기록된 경로, 거리, 방문 구역이 이 기기에서 삭제됩니다.',
+  'mypage.footprintDeleteConfirmBtn': '삭제하기',
+  'mypage.footprintDeleteCancelBtn': '취소',
   'mypage.achievementsCount': '{{reached}} / {{total}} 달성',
   'mypage.achievementsNext': '다음 업적({{threshold}} 스팟)까지 {{remaining}} 스팟 남음',
   'mypage.achievementsAllReached': '모든 누적 클리어 업적을 달성했습니다!',
