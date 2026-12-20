@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -13,6 +13,7 @@ import { queryClient } from '@/lib/query-client';
 import { preloadSounds } from '@/lib/sound';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useNicknameGateStore } from '@/stores/nickname-gate-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -40,6 +41,21 @@ export default function RootLayout() {
   }, [status]);
 
   const isSignedIn = status === 'signedIn';
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const { userId: checkedUserId, result, check } = useNicknameGateStore();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    void check(isSignedIn ? userId : undefined);
+  }, [check, isSignedIn, userId]);
+
+  useEffect(() => {
+    if (isSignedIn && checkedUserId === userId && result === 'unregistered' && pathname !== '/nickname') {
+      router.replace('/nickname');
+    }
+  }, [checkedUserId, isSignedIn, pathname, result, router, userId]);
+
   useAndroidForegroundSteps(isSignedIn);
   useFootprintResume(isSignedIn);
 
@@ -55,6 +71,7 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen
                 name="quiz"
                 options={{

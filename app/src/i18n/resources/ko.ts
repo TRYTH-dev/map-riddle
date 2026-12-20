@@ -743,6 +743,11 @@ export const ko: TranslationDict = {
   'ranking.metricLevel': '레벨',
   'ranking.metricStamps': '스탬프',
   'ranking.metricSteps': '걸음 수',
+  'ranking.nicknameGateTitle': '닉네임 등록',
+  'ranking.nicknameGateDescription':
+    '랭킹 등에 표시되는 이름입니다(20자 이내). 등록하면 지도 화면으로 이동합니다.',
+  'ranking.nicknameGateSubmitBtn': '등록하고 지도로 이동',
+  'ranking.nicknameGateInputPlaceholder': '닉네임',
   'ranking.nicknameModalTitle': '닉네임 등록',
   'ranking.nicknameModalDescription': '랭킹에 표시할 닉네임을 입력하세요 (20자 이내).',
   'ranking.nicknameInputPlaceholder': '닉네임 (20자 이내)',

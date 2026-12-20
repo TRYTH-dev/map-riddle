@@ -738,6 +738,11 @@ export const zhCN: TranslationDict = {
   'ranking.metricLevel': '等级',
   'ranking.metricStamps': '印章',
   'ranking.metricSteps': '步数',
+  'ranking.nicknameGateTitle': '注册昵称',
+  'ranking.nicknameGateDescription':
+    '昵称将显示在排行榜等页面（最多20个字符）。注册后将进入地图页面。',
+  'ranking.nicknameGateSubmitBtn': '注册并前往地图',
+  'ranking.nicknameGateInputPlaceholder': '昵称',
   'ranking.nicknameModalTitle': '注册昵称',
   'ranking.nicknameModalDescription': '请输入显示在排行榜中的昵称（20字以内）。',
   'ranking.nicknameInputPlaceholder': '昵称（20字以内）',

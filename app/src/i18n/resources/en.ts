@@ -747,6 +747,11 @@ export const en: TranslationDict = {
   'ranking.metricLevel': 'Level',
   'ranking.metricStamps': 'Stamps',
   'ranking.metricSteps': 'Steps',
+  'ranking.nicknameGateTitle': 'Register Nickname',
+  'ranking.nicknameGateDescription':
+    'Your nickname will appear on the ranking and elsewhere (up to 20 characters). After registration, you’ll go to the map.',
+  'ranking.nicknameGateSubmitBtn': 'Register and Go to Map',
+  'ranking.nicknameGateInputPlaceholder': 'Nickname',
   'ranking.nicknameModalTitle': 'Register Nickname',
   'ranking.nicknameModalDescription':
     'Enter a nickname to show on the ranking (up to 20 characters).',
