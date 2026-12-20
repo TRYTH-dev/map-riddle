@@ -608,6 +608,26 @@ export async function getPointsForDate(dateKey: string): Promise<FootprintPoint[
   }
 }
 
+export async function getPointsForRange(
+  startTsMs: number,
+  endTsMs: number
+): Promise<FootprintPoint[]> {
+  if (Platform.OS === 'web') return [];
+  try {
+    const db = await getDb();
+    return await db.getAllAsync<FootprintPoint>(
+      `SELECT id, ts, lat, lng, accuracy
+       FROM points
+       WHERE ts >= ? AND ts <= ?
+       ORDER BY ts ASC, id ASC`,
+      startTsMs,
+      endTsMs
+    );
+  } catch {
+    return [];
+  }
+}
+
 export async function recordVisitedCell(
   lat: number,
   lng: number,

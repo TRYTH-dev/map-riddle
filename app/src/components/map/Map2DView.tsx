@@ -74,6 +74,7 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { computeSpotsBounds, createRangeCircleGeoJson } from '@/lib/geo';
@@ -116,6 +117,7 @@ export interface Map2DViewProps {
   userCourseDeg?: number | null;
   initialGeoResolved: boolean;
   isLocating: boolean;
+  footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
   onToggleFootBikeRoute?: () => void;
@@ -149,6 +151,7 @@ export function Map2DView({
   userCourseDeg = null,
   initialGeoResolved,
   isLocating,
+  footprintOverlay,
   onSelectSpot,
   onRequestLocate,
   onToggleFootBikeRoute,
@@ -519,10 +522,10 @@ export function Map2DView({
   );
 
   const handleMapPress = useCallback(() => {
-    if (selectedSpot) {
+    if (selectedSpot || footprintOverlay?.visitedItems.some((item) => item.isSelected)) {
       onSelectSpot(null);
     }
-  }, [selectedSpot, onSelectSpot]);
+  }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
     cancelInitialView();
@@ -837,6 +840,8 @@ export function Map2DView({
             </View>
           </Marker>
         ) : null}
+        {/* [footprints] */}
+        {footprintOverlay ? <FootprintOverlay variant="2d" {...footprintOverlay} /> : null}
       </Map>
       {customStyle && (
         <Text pointerEvents="none" style={styles.vectorCredit}>

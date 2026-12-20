@@ -77,6 +77,7 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { createRangeCircleGeoJson } from '@/lib/geo';
@@ -115,6 +116,7 @@ export interface Map3DViewProps {
   userLocation: Coordinates | null;
   userCourseDeg?: number | null;
   isLocating: boolean;
+  footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
   onToggleFootBikeRoute?: () => void;
@@ -147,6 +149,7 @@ export function Map3DView({
   userLocation,
   userCourseDeg = null,
   isLocating,
+  footprintOverlay,
   onSelectSpot,
   onRequestLocate,
   onToggleFootBikeRoute,
@@ -444,10 +447,10 @@ export function Map3DView({
   );
 
   const handleMapPress = useCallback(() => {
-    if (selectedSpot) {
+    if (selectedSpot || footprintOverlay?.visitedItems.some((item) => item.isSelected)) {
       onSelectSpot(null);
     }
-  }, [selectedSpot, onSelectSpot]);
+  }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
     const coords = await onRequestLocate();
@@ -730,6 +733,8 @@ export function Map3DView({
             </View>
           </Marker>
         ) : null}
+        {/* [footprints] */}
+        {footprintOverlay ? <FootprintOverlay variant="3d" {...footprintOverlay} /> : null}
       </Map>
 
       {/* Right-side control stack matching html/map.html #map-control-stack (with 3D-only N reset) */}
