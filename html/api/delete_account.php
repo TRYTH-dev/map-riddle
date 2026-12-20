@@ -54,7 +54,8 @@ try {
     // 外部キー（ON DELETE CASCADE）が無いテーブルは、先に明示的に削除する。
     // - app_login_codes: アプリ向けワンタイムコード（FK なし）
     // - user_unlocked_parts / user_avatar_parts: アバター部位の所持・装着（FK なし）
-    foreach (['app_login_codes', 'user_unlocked_parts', 'user_avatar_parts'] as $table) {
+    // - user_daily_distances / user_visited_cells: 足あと集計（日別距離・訪問セル）（FK なし）
+    foreach (['app_login_codes', 'user_unlocked_parts', 'user_avatar_parts', 'user_daily_distances', 'user_visited_cells'] as $table) {
         $stmt = $pdo->prepare("DELETE FROM {$table} WHERE user_id = :id");
         $stmt->execute([':id' => $userId]);
     }

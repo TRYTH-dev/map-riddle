@@ -499,6 +499,59 @@ export async function getTodayDistanceMeters(now = new Date()): Promise<number> 
   return getDailyDistance(formatLocalDateKey(now));
 }
 
+export async function getAllDailyAggregates(): Promise<{ date: string; distanceM: number }[]> {
+  if (Platform.OS === 'web') return [];
+  try {
+    const db = await getDb();
+    return await db.getAllAsync<{ date: string; distanceM: number }>(
+      `SELECT date, distance_m AS distanceM FROM daily_aggregates ORDER BY date ASC`
+    );
+  } catch {
+    return [];
+  }
+}
+
+export interface FootprintSyncState {
+  daily: Record<string, number>;
+  cells: Record<string, { firstDate: string; lastDate: string }>;
+}
+
+export async function getFootprintSyncState(): Promise<FootprintSyncState> {
+  const empty = { daily: {}, cells: {} };
+  if (Platform.OS === 'web') return empty;
+  try {
+    const db = await getDb();
+    const row = await db.getFirstAsync<{ value: string }>(
+      `SELECT value FROM meta WHERE key = 'upload_sync_state'`
+    );
+    if (!row) return empty;
+    const state: FootprintSyncState = JSON.parse(row.value);
+    if (
+      !state?.daily || typeof state.daily !== 'object' || Array.isArray(state.daily) ||
+      !state.cells || typeof state.cells !== 'object' || Array.isArray(state.cells) ||
+      !Object.values(state.daily).every(Number.isFinite) ||
+      !Object.values(state.cells).every(
+        (c) => typeof c?.firstDate === 'string' && typeof c.lastDate === 'string'
+      )
+    ) return empty;
+    return state;
+  } catch {
+    return empty;
+  }
+}
+
+export async function saveFootprintSyncState(state: FootprintSyncState): Promise<void> {
+  if (Platform.OS === 'web') return;
+  await enqueueWrite(async () => {
+    const db = await getDb();
+    await db.runAsync(
+      `INSERT INTO meta (key, value) VALUES ('upload_sync_state', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      JSON.stringify(state)
+    );
+  });
+}
+
 export async function getVisitedCells(): Promise<VisitedCell[]> {
   if (Platform.OS === 'web') return [];
   try {
@@ -578,6 +631,7 @@ export async function deleteAllFootprintData(): Promise<void> {
       await db.runAsync(`DELETE FROM points`);
       await db.runAsync(`DELETE FROM daily_aggregates`);
       await db.runAsync(`DELETE FROM visited_cells`);
+      await db.runAsync(`DELETE FROM meta WHERE key = 'upload_sync_state'`);
     });
   });
   emitFootprintUpdate();

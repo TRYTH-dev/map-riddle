@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { syncFootprintAggregates } from '@/lib/footprint-sync';
 import {
   deleteAllFootprintData,
   getTodayDistanceMeters,
@@ -43,10 +44,12 @@ export function useFootprintResume(enabled: boolean): void {
     if (!enabled || Platform.OS === 'web') return;
 
     void resumeFootprintRecordingIfEnabled();
+    void syncFootprintAggregates();
 
     const sub = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void resumeFootprintRecordingIfEnabled();
+        void syncFootprintAggregates();
       }
     });
 
