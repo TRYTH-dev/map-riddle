@@ -77,6 +77,7 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { MainMapBrightness } from './MainMapBrightness';
 import { MainMapFog, useFogViewport } from './MainMapFog';
 import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
@@ -585,6 +586,9 @@ export function Map3DView({
           fallbackCenter={initialCenter}
           suffix="-3d"
         />
+
+        {/* [brightness] */}
+        <MainMapBrightness suffix="-3d" />
 
         {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>
