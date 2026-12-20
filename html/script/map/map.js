@@ -1633,6 +1633,16 @@ function refreshSpotPopups(userPos = null) {
     });
     marker.setPopupContent(popupEl);
   });
+  // 開いているポップアップは setPopupContent で内容だけが差し替わり
+  // popupopen が発火しないため、高さ変化後に画面内補正をかけ直す（Issue #404）。
+  if (openPopupMarkerKey) {
+    const openEntry = spotMarkerEntries.find((e) => e.key === openPopupMarkerKey);
+    const openPopup =
+      openEntry && typeof openEntry.marker.getPopup === "function"
+        ? openEntry.marker.getPopup()
+        : null;
+    if (openPopup) schedulePopupViewportFit(openPopup);
+  }
 }
 
 // =====================================
@@ -1707,14 +1717,24 @@ map.on("popupopen", (e) => {
   // （ビューポート）の端からのはみ出しも実測して収め直す。ポップアップ内
   // の画像等の読み込みで高さが後から変わる場合に備え、少し遅れて再確認する。
   ensurePopupWithinViewport(e.popup);
-  const popupForRecheck = e.popup;
-  setTimeout(() => {
-    if (popupForRecheck && typeof popupForRecheck.isOpen === "function" && popupForRecheck.isOpen()) {
-      ensurePopupClearOfSearchPanel(popupForRecheck);
-      ensurePopupWithinViewport(popupForRecheck);
-    }
-  }, 400);
+  schedulePopupViewportFit(e.popup);
 });
+
+// ポップアップ表示後の画面内補正を複数回かけ直す（Issue #404）。
+// 再検索や連打では、既に開いているポップアップの内容差し替えや遅れて
+// 読み込まれる画像で高さが後から変わり、400ms時点の1回だけでは
+// 補正が効かない経路が残っていたため、遅延を分けて再確認する。
+function schedulePopupViewportFit(popup) {
+  if (!popup) return;
+  [400, 1000].forEach((delayMs) => {
+    setTimeout(() => {
+      if (typeof popup.isOpen === "function" && popup.isOpen()) {
+        ensurePopupClearOfSearchPanel(popup);
+        ensurePopupWithinViewport(popup);
+      }
+    }, delayMs);
+  });
+}
 
 // ポップアップが画面の上下左右の端からはみ出していたら、はみ出した分だけ
 // 地図をパンして全体が画面内に収まる位置へずらす（Issue #381）。
@@ -1726,9 +1746,18 @@ function ensurePopupWithinViewport(popup) {
     if (!popupEl) return;
     const rect = popupEl.getBoundingClientRect();
     const margin = 8;
+    // 上端の基準には固定ヘッダー（#top-app-header）の下端を含める。
+    // ビューポート上端だけを基準にすると、ヘッダーの下にタイトルと
+    // 閉じるボタンが潜ったまま「収まっている」と判定してしまう（Issue #404）。
+    let topMargin = margin;
+    const headerEl = document.getElementById("top-app-header");
+    if (headerEl) {
+      const headerRect = headerEl.getBoundingClientRect();
+      if (headerRect.bottom > 0) topMargin = Math.max(topMargin, headerRect.bottom + margin);
+    }
     let dx = 0;
     let dy = 0;
-    if (rect.top < margin) dy = rect.top - margin;
+    if (rect.top < topMargin) dy = rect.top - topMargin;
     else if (rect.bottom > window.innerHeight - margin) dy = rect.bottom - (window.innerHeight - margin);
     if (rect.left < margin) dx = rect.left - margin;
     else if (rect.right > window.innerWidth - margin) dx = rect.right - (window.innerWidth - margin);
@@ -1779,6 +1808,10 @@ function openSpotMarkerPopup(marker, onShown = null) {
       onShown(marker);
     }
     marker.openPopup();
+    // 既に同じポップアップが開いている再検索・再表示では popupopen が
+    // 発火しないことがあるため、開いた直後にも明示的に補正を予約する（Issue #404）。
+    const openedPopup = typeof marker.getPopup === "function" ? marker.getPopup() : null;
+    if (openedPopup) schedulePopupViewportFit(openedPopup);
   };
   if (typeof markers.zoomToShowLayer === "function" && markers.hasLayer(marker)) {
     markers.zoomToShowLayer(marker, openAfterShown);
