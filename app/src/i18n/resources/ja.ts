@@ -570,6 +570,7 @@ export const ja = {
   'footprints.noPointsForDay': 'この日の足跡はありません',
   'footprints.emptyState': '足跡の記録をオンにすると、歩いた軌跡がここに表示されます',
   'footprints.visitDate': '訪問日： {{date}}',
+  'footprints.fogCaption': '歩いた場所だけ霧が晴れます',
   'mypage.achievementsCount': '{{reached}} / {{total}} 達成',
   'mypage.achievementsNext': '次の実績（{{threshold}}スポット）まであと {{remaining}} スポット',
   'mypage.achievementsAllReached': 'すべての累計クリア実績を達成しました！',

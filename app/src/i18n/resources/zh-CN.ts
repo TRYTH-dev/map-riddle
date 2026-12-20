@@ -558,6 +558,7 @@ export const zhCN: TranslationDict = {
   'footprints.noPointsForDay': '这一天没有足迹记录',
   'footprints.emptyState': '开启足迹记录后，您走过的轨迹将显示在这里',
   'footprints.visitDate': '访问日期：{{date}}',
+  'footprints.fogCaption': '只有走过的地方雾才会散去',
   'mypage.achievementsCount': '已达成 {{reached}} / {{total}}',
   'mypage.achievementsNext': '距离下一成就（{{threshold}}处景点）还差 {{remaining}} 处',
   'mypage.achievementsAllReached': '已达成全部累计通关成就！',

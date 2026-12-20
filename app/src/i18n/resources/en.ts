@@ -566,6 +566,7 @@ export const en: TranslationDict = {
   'footprints.noPointsForDay': 'No footprints recorded for this day',
   'footprints.emptyState': 'Turn on footprint recording to see your walked paths here',
   'footprints.visitDate': 'Visited: {{date}}',
+  'footprints.fogCaption': 'The fog lifts wherever you have walked',
   'mypage.achievementsCount': '{{reached}} / {{total}} Reached',
   'mypage.achievementsNext': '{{remaining}} spots left to next milestone ({{threshold}} spots)',
   'mypage.achievementsAllReached': 'All cumulative clear achievements reached!',
