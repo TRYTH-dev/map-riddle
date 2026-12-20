@@ -1,4 +1,4 @@
-import { tStatic, type ApiLangParam } from '@/i18n';
+import { tStatic } from '@/i18n';
 import { apiFetch, apiFetchRaw, buildApiUrl } from '@/lib/api';
 import type { AuthUser, RetarnResponse } from '@/types/auth';
 import type {
@@ -7,8 +7,6 @@ import type {
   AchievementsData,
   AchievementTierItem,
   DeleteAccountApiResponse,
-  MypagePrefectureDetailResponse,
-  MypageProgressSummaryResponse,
   ProfileSummaryApiResponse,
   ProfileSummaryData,
   SpotAdminCheckApiResponse,
@@ -17,7 +15,6 @@ import type {
 
 export const RETARN_API_PATH = '/api/retarn.php';
 export const PROFILE_SUMMARY_API_PATH = '/api/profile_summary.php';
-export const MYPAGE_PROGRESS_API_PATH = '/api/mypage_progress.php';
 export const ACHIEVEMENTS_API_PATH = '/api/achievements.php';
 export const UPDATE_PROFILE_API_PATH = '/api/update_profile.php';
 export const DELETE_ACCOUNT_API_PATH = '/api/delete_account.php';
@@ -67,18 +64,6 @@ export function levelForXp(xp: number): number {
     level -= 1;
   }
   return level;
-}
-
-/**
- * Clamps a progress percentage to an integer in [0, 100].
- * Mirrors `clampProgressPercent` in `html/script/mypage/script.js` (lines 472-476).
- */
-export function clampProgressPercent(value: unknown): number {
-  const num = Number(value);
-  if (!Number.isFinite(num)) {
-    return 0;
-  }
-  return Math.max(0, Math.min(100, Math.round(num)));
 }
 
 /**
@@ -244,61 +229,6 @@ export async function fetchProfileSummary(signal?: AbortSignal): Promise<Profile
     coinBalance: Number.isFinite(coinBalance) ? coinBalance : 0,
     xpProgressPercent,
   };
-}
-
-/**
- * Fetches the signed-in user's national & per-prefecture progress summary via
- * `GET /api/mypage_progress.php?mode=summary&lang=ja`.
- *
- * Security rule: NEVER passes `user_id` or `email` query parameters; always relies exclusively
- * on the authenticated `PHPSESSID` session cookie so other users' progress can never be requested.
- */
-export async function fetchMypageProgressSummary(
-  lang: ApiLangParam = 'ja',
-  signal?: AbortSignal
-): Promise<MypageProgressSummaryResponse> {
-  const response = await apiFetch<MypageProgressSummaryResponse>(MYPAGE_PROGRESS_API_PATH, {
-    method: 'GET',
-    query: {
-      mode: 'summary',
-      lang,
-    },
-    signal,
-  });
-
-  if (!response || response.status !== 'ok') {
-    throw new Error(tStatic('mypage.progressLoadError'));
-  }
-
-  return response;
-}
-
-/**
- * Fetches the signed-in user's spot-level quiz progress for a single prefecture via
- * `GET /api/mypage_progress.php?mode=detail&prefecture=<pref>&lang=<lang>`.
- *
- * Security rule: NEVER passes `user_id` or `email` query parameters.
- */
-export async function fetchMypagePrefectureDetail(
-  prefecture: string,
-  lang: ApiLangParam = 'ja',
-  signal?: AbortSignal
-): Promise<MypagePrefectureDetailResponse> {
-  const response = await apiFetch<MypagePrefectureDetailResponse>(MYPAGE_PROGRESS_API_PATH, {
-    method: 'GET',
-    query: {
-      mode: 'detail',
-      prefecture,
-      lang,
-    },
-    signal,
-  });
-
-  if (!response || response.status !== 'ok' || !Array.isArray(response.spots)) {
-    throw new Error(tStatic('mypage.prefDetailError'));
-  }
-
-  return response;
 }
 
 /**

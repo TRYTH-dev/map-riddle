@@ -1,14 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useI18n, type ApiLangParam } from '@/i18n';
 import { isStoreBuild } from '@/lib/build-channel';
 import {
   checkSpotAdmin,
   deleteAccount,
   fetchAchievements,
   fetchCurrentUser,
-  fetchMypagePrefectureDetail,
-  fetchMypageProgressSummary,
   fetchProfileSummary,
   updateProfileName,
   type CurrentUserResult,
@@ -30,9 +27,6 @@ export const MYPAGE_QUERY_KEYS = {
   profileSummary: ['profile', 'summary'] as const,
   adminCheck: ['profile', 'adminCheck'] as const,
   progressAll: ['progress'] as const,
-  progressSummary: (lang: ApiLangParam = 'ja') => ['progress', 'summary', lang] as const,
-  progressDetail: (prefecture: string, lang: ApiLangParam = 'ja') =>
-    ['progress', 'detail', prefecture, lang] as const,
   achievements: ['progress', 'achievements'] as const,
 };
 
@@ -84,20 +78,6 @@ export function useSpotAdminCheck(enabled = true) {
 }
 
 /**
- * Loads national & per-prefecture progress summary (`GET /api/mypage_progress.php?mode=summary`).
- */
-export function useMypageProgressSummary(enabled = true) {
-  const { apiLang } = useI18n();
-  return useQuery({
-    queryKey: MYPAGE_QUERY_KEYS.progressSummary(apiLang),
-    queryFn: ({ signal }) => fetchMypageProgressSummary(apiLang, signal),
-    enabled,
-    staleTime: 0,
-    refetchOnMount: 'always',
-  });
-}
-
-/**
  * Loads server-aggregated cumulative-clear achievements (`GET /api/achievements.php`).
  */
 export function useAchievements(enabled = true) {
@@ -107,21 +87,6 @@ export function useAchievements(enabled = true) {
     enabled,
     staleTime: 0,
     refetchOnMount: 'always',
-  });
-}
-
-/**
- * Lazy-loads spot-level quiz progress for an expanded prefecture row
- * (`GET /api/mypage_progress.php?mode=detail&prefecture=...&lang=...`).
- */
-export function usePrefectureProgressDetail(prefecture: string, enabled: boolean) {
-  const { apiLang } = useI18n();
-  return useQuery({
-    queryKey: MYPAGE_QUERY_KEYS.progressDetail(prefecture, apiLang),
-    queryFn: ({ signal }) => fetchMypagePrefectureDetail(prefecture, apiLang, signal),
-    enabled: enabled && prefecture.trim().length > 0,
-    staleTime: 30_000,
-    retry: 0,
   });
 }
 

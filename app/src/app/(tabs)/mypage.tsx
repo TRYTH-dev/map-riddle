@@ -23,18 +23,14 @@ import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
 import { DebugModeSection } from '@/components/mypage/DebugModeSection';
-import { NationalSummaryCard } from '@/components/mypage/NationalSummaryCard';
-import { PrefectureProgressCard } from '@/components/mypage/PrefectureProgressCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
 import { DEBUG_QUERY_KEYS } from '@/hooks/use-debug';
 import {
-  MYPAGE_QUERY_KEYS,
   useAchievements,
   useCurrentUser,
   useDeleteAccount,
-  useMypageProgressSummary,
   useProfileSummary,
   useSpotAdminCheck,
   useUpdateProfileName,
@@ -74,10 +70,7 @@ function formatOtaDiagnostics(): string {
  *   (`POST /api/update_profile.php`), allowlist-gated Spot Admin link (`GET /api/admin/check.php`),
  *   Switch Account, Logout, and layered 2D avatar + Level/XP/Coins block
  *   (`GET /api/profile_summary.php` + slice-2a `GET /api/avatar/state.php`).
- * - National progress summary card (`GET /api/mypage_progress.php?mode=summary` — session cookie only).
  * - Cumulative-clear achievements card (`GET /api/achievements.php` — session cookie only).
- * - Region-grouped prefecture progress card with lazy-loaded spot cards
- *   (`GET /api/mypage_progress.php?mode=detail&prefecture=...` — session cookie only).
  * - Account deletion flow with mandatory 「削除」 confirmation (`POST /api/delete_account.php`).
  * - Terms of Service & Privacy Policy footer links.
  */
@@ -109,13 +102,11 @@ export default function MyPageScreen() {
   const profileSummaryQuery = useProfileSummary(isLinked);
   const avatarStateQuery = useAvatarState(isLinked);
   const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
-  const progressSummaryQuery = useMypageProgressSummary(isLinked);
   const achievementsQuery = useAchievements(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
   const deleteAccountMutation = useDeleteAccount();
 
-  const [openPrefectures, setOpenPrefectures] = useState<Set<string>>(() => new Set());
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
@@ -125,7 +116,6 @@ export default function MyPageScreen() {
   const refetchCurrentUser = currentUserQuery.refetch;
   const refetchProfileSummary = profileSummaryQuery.refetch;
   const refetchAvatarState = avatarStateQuery.refetch;
-  const refetchProgressSummary = progressSummaryQuery.refetch;
   const refetchAchievements = achievementsQuery.refetch;
   const refetchAdminCheck = adminCheckQuery.refetch;
 
@@ -135,9 +125,7 @@ export default function MyPageScreen() {
       tasks.push(
         refetchProfileSummary(),
         refetchAvatarState(),
-        refetchProgressSummary(),
-        refetchAchievements(),
-        queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.progressAll })
+        refetchAchievements()
       );
       if (canShowSpotAdmin) {
         tasks.push(
@@ -156,7 +144,6 @@ export default function MyPageScreen() {
     refetchAvatarState,
     refetchCurrentUser,
     refetchProfileSummary,
-    refetchProgressSummary,
   ]);
 
   // Refetch on returning to the My Page tab so quiz clears (1c) and avatar edits (2a)
@@ -188,19 +175,6 @@ export default function MyPageScreen() {
       setIsManualRefreshing(false);
     }
   }, [refetchAll]);
-
-  const handleTogglePrefecture = useCallback((prefName: string) => {
-    if (!prefName) return;
-    setOpenPrefectures((prev) => {
-      const next = new Set(prev);
-      if (next.has(prefName)) {
-        next.delete(prefName);
-      } else {
-        next.add(prefName);
-      }
-      return next;
-    });
-  }, []);
 
   const handleSaveDisplayName = useCallback(
     async (rawName: string) => {
@@ -236,7 +210,6 @@ export default function MyPageScreen() {
     try {
       const result = await signInWithGoogle();
       if (result.ok) {
-        setOpenPrefectures(new Set());
         await refetchAll();
       } else if (result.reason !== 'cancelled') {
         Alert.alert(t('mypage.switchAccount'), result.message);
@@ -309,10 +282,6 @@ export default function MyPageScreen() {
   const isInitialLoading =
     currentUserQuery.isLoading && !currentUserQuery.data && !storeUser;
 
-  const progressSummary = progressSummaryQuery.data ?? null;
-  const nationalSummary = progressSummary?.national ?? null;
-  const prefectures = progressSummary?.prefectures ?? [];
-
   return (
     <KeyboardAvoidingView
       style={styles.flex}
@@ -374,25 +343,11 @@ export default function MyPageScreen() {
 
               {isLinked ? (
                 <>
-                  <NationalSummaryCard
-                    national={nationalSummary}
-                    hasPrefectures={prefectures.length > 0}
-                    isLoading={progressSummaryQuery.isLoading}
-                    isError={progressSummaryQuery.isError}
-                    onRetry={() => void refetchProgressSummary()}
-                  />
-
                   <AchievementsSectionCard
                     achievements={achievementsQuery.data ?? null}
                     isLoading={achievementsQuery.isLoading}
                     isError={achievementsQuery.isError}
                     onRetry={() => void refetchAchievements()}
-                  />
-
-                  <PrefectureProgressCard
-                    prefectures={prefectures}
-                    openPrefectures={openPrefectures}
-                    onTogglePrefecture={handleTogglePrefecture}
                   />
 
                   <AccountDeletionSection
