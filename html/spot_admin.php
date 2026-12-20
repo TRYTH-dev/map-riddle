@@ -100,6 +100,14 @@ $prefectures = [
     '福岡県', '佐賀県', '長崎県', '熊本県', '大分県', '宮崎県', '鹿児島県',
     '沖縄県',
 ];
+
+$categories = [];
+try {
+    $stmt = $pdo->query("SELECT DISTINCT category FROM spots WHERE category IS NOT NULL AND TRIM(category) <> '' ORDER BY category ASC");
+    $categories = $stmt->fetchAll(PDO::FETCH_COLUMN);
+} catch (Throwable $e) {
+    $categories = [];
+}
 ?>
 <!DOCTYPE html>
 <html lang="ja">
@@ -204,15 +212,12 @@ $prefectures = [
               <label for="spot-category" class="block text-sm font-semibold text-slate-700 mb-1.5">
                 カテゴリ <span class="text-rose-600">*</span><span id="unset-category" class="unset-badge hidden">未設定</span>
               </label>
-              <input
-                id="spot-category"
-                name="category"
-                type="text"
-                maxlength="50"
-                required
-                placeholder="例: 歴史・建築 / 神社仏閣 / 展望・自然 / グルメ・街並み"
-                class="field-input"
-              >
+              <select id="spot-category" name="category" required class="field-input bg-white">
+                <option value="">選択してください</option>
+                <?php foreach ($categories as $category): ?>
+                  <option value="<?= htmlspecialchars($category, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($category, ENT_QUOTES, 'UTF-8') ?></option>
+                <?php endforeach; ?>
+              </select>
               <p id="err-category" class="field-error hidden"></p>
             </div>
 
@@ -714,6 +719,6 @@ $prefectures = [
 
   </main>
 
-  <script src="script/admin/spot_admin.js?v=5"></script>
+  <script src="script/admin/spot_admin.js?v=6"></script>
 </body>
 </html>
