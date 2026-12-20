@@ -1040,10 +1040,19 @@ function buildSpotPopupElement({
       }
     }
 
-    // 位置情報が未許可のときは、許可手順（ブラウザ別）と再取得ボタンを案内する（Issue #200）
+    // 位置情報が未許可のときの許可手順と再取得ボタンは、専用バナー
+    // （#locate-error）に一本化する（Issue #310）。ポップアップ内にも
+    // 手順本体を出すと、バナーと同時表示で手順が2か所に重複するため、
+    // ここでは短い誘導文だけを表示する（Issue #408）。
     locationGuideContainer.innerHTML = "";
     if (isRadius50mEnabled && distanceM === null && gpsPermissionDenied) {
-      locationGuideContainer.appendChild(buildLocationGuideElement(false));
+      const guideNote = document.createElement("div");
+      guideNote.style.fontSize = "12px";
+      guideNote.style.margin = "0 0 8px";
+      guideNote.style.color = "#64748b";
+      guideNote.style.textAlign = "left";
+      guideNote.textContent = "位置情報の許可手順は、画面上の案内バナーに表示しています。";
+      locationGuideContainer.appendChild(guideNote);
     }
 
     // チケット操作エリア
