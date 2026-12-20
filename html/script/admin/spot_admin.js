@@ -1908,6 +1908,7 @@
     const dbg = await fetchDebugSpots();
     if (!dbg) {
       rvDestroyUi();
+      dbgSyncState(false);
       renderSpotList(adminSpots);
       return;
     }
@@ -1917,6 +1918,7 @@
       return Object.assign({}, s, { id: Number(s.id) });
     }));
     review.summary = dbg.summary;
+    dbgSyncState(true);
     rvEnsureUi();
     rvRefreshList();
   }
@@ -2878,7 +2880,384 @@
     }
   }
 
+  // =====================================================================
+  // デバッグモード入室・OFFコントロール（ステージング専用）
+  // ページ読み込み時の自動認証は行わない（未登録アカウントの失敗カウンタ保護）。
+  // =====================================================================
+  const DEBUG_STAGING_HOSTS = [
+    'stage-map-riddle.zyuuuukak1n.dev',
+    'localhost',
+    '127.0.0.1',
+  ];
+
+  const isDebugStagingHost = DEBUG_STAGING_HOSTS.indexOf(
+    String(window.location.hostname || '').toLowerCase()
+  ) !== -1;
+
+  const dbgCtrl = {
+    mounted: false,
+    hidden: false,
+    isOn: false,
+    busy: false,
+    needsPassword: false,
+    ui: null,
+  };
+
+  function dbgHideControl() {
+    dbgCtrl.hidden = true;
+    dbgCtrl.needsPassword = false;
+    if (dbgCtrl.ui) {
+      dbgCtrl.ui.mount.textContent = '';
+      dbgCtrl.ui.mount.className = 'relative hidden';
+    }
+  }
+
+  function dbgHidePanel() {
+    if (!dbgCtrl.ui) {
+      return;
+    }
+    dbgCtrl.ui.panel.classList.add('hidden');
+    dbgCtrl.ui.pwForm.classList.add('hidden');
+    dbgCtrl.ui.errBox.textContent = '';
+    dbgCtrl.ui.errBox.classList.add('hidden');
+  }
+
+  function dbgShowPanel(options) {
+    if (!dbgCtrl.ui || dbgCtrl.hidden) {
+      return;
+    }
+    const opts = options || {};
+    const showForm = Boolean(opts.showForm);
+    const errorText = opts.errorText ? String(opts.errorText) : '';
+
+    if (!showForm && !errorText) {
+      dbgHidePanel();
+      return;
+    }
+
+    if (showForm) {
+      dbgCtrl.ui.pwForm.classList.remove('hidden');
+    } else {
+      dbgCtrl.ui.pwForm.classList.add('hidden');
+    }
+
+    if (errorText) {
+      dbgCtrl.ui.errBox.textContent = errorText;
+      dbgCtrl.ui.errBox.classList.remove('hidden');
+    } else {
+      dbgCtrl.ui.errBox.textContent = '';
+      dbgCtrl.ui.errBox.classList.add('hidden');
+    }
+
+    dbgCtrl.ui.panel.classList.remove('hidden');
+    if (showForm && opts.focusInput) {
+      dbgCtrl.ui.pwInput.focus();
+    }
+  }
+
+  function dbgRenderState() {
+    if (!dbgCtrl.ui || dbgCtrl.hidden) {
+      return;
+    }
+    if (dbgCtrl.isOn) {
+      dbgCtrl.ui.enterBtn.classList.add('hidden');
+      dbgCtrl.ui.onBadge.classList.remove('hidden');
+      dbgCtrl.ui.offBtn.classList.remove('hidden');
+    } else {
+      dbgCtrl.ui.enterBtn.classList.remove('hidden');
+      dbgCtrl.ui.onBadge.classList.add('hidden');
+      dbgCtrl.ui.offBtn.classList.add('hidden');
+    }
+  }
+
+  function dbgSyncState(isOn) {
+    if (!isDebugStagingHost || !dbgCtrl.mounted || dbgCtrl.hidden) {
+      return;
+    }
+    dbgCtrl.isOn = Boolean(isOn);
+    if (dbgCtrl.isOn) {
+      dbgCtrl.needsPassword = false;
+      dbgHidePanel();
+    }
+    dbgRenderState();
+  }
+
+  function dbgSetBusy(busy) {
+    dbgCtrl.busy = Boolean(busy);
+    if (!dbgCtrl.ui) {
+      return;
+    }
+    dbgCtrl.ui.enterBtn.disabled = dbgCtrl.busy;
+    dbgCtrl.ui.offBtn.disabled = dbgCtrl.busy;
+    dbgCtrl.ui.pwInput.disabled = dbgCtrl.busy;
+    dbgCtrl.ui.pwSubmitBtn.disabled = dbgCtrl.busy;
+  }
+
+  async function dbgPostJson(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (_) {
+      data = null;
+    }
+    return { res: res, data: data };
+  }
+
+  async function dbgHandleEnterClick() {
+    if (!isDebugStagingHost || dbgCtrl.hidden || dbgCtrl.busy) {
+      return;
+    }
+    if (dbgCtrl.needsPassword) {
+      dbgShowPanel({ showForm: true, focusInput: true });
+      return;
+    }
+    dbgSetBusy(true);
+    dbgHidePanel();
+    try {
+      const result = await dbgPostJson('api/debug/auth.php', {});
+      const res = result.res;
+      const data = result.data;
+
+      if (res.status === 404) {
+        dbgHideControl();
+        return;
+      }
+      if (res.ok && data && data.status === 'ok') {
+        dbgCtrl.needsPassword = false;
+        dbgSyncState(true);
+        await loadSpotList();
+        return;
+      }
+      if (res.status === 403) {
+        dbgCtrl.needsPassword = true;
+        dbgShowPanel({ showForm: true, focusInput: true });
+        return;
+      }
+      const msg = (data && data.message)
+        ? data.message
+        : 'デバッグ入室に失敗しました（HTTP ' + res.status + '）。';
+      dbgShowPanel({ showForm: false, errorText: msg });
+    } catch (err) {
+      dbgShowPanel({
+        showForm: false,
+        errorText: err && err.message ? err.message : '通信エラーが発生しました。',
+      });
+    } finally {
+      dbgSetBusy(false);
+    }
+  }
+
+  async function dbgHandlePasswordSubmit(e) {
+    e.preventDefault();
+    if (!isDebugStagingHost || dbgCtrl.hidden || dbgCtrl.busy || !dbgCtrl.ui) {
+      return;
+    }
+    const pw = dbgCtrl.ui.pwInput.value;
+    dbgCtrl.ui.pwInput.value = '';
+
+    if (!pw) {
+      dbgShowPanel({
+        showForm: true,
+        errorText: 'パスワードを入力してください。',
+        focusInput: true,
+      });
+      return;
+    }
+
+    dbgSetBusy(true);
+    try {
+      const result = await dbgPostJson('api/debug/auth.php', { password: pw });
+      const res = result.res;
+      const data = result.data;
+
+      if (res.status === 404) {
+        dbgHideControl();
+        return;
+      }
+      if (res.ok && data && data.status === 'ok') {
+        dbgCtrl.needsPassword = false;
+        dbgSyncState(true);
+        await loadSpotList();
+        return;
+      }
+      const msg = (data && data.message)
+        ? data.message
+        : 'デバッグ入室に失敗しました（HTTP ' + res.status + '）。';
+      dbgShowPanel({
+        showForm: res.status === 403,
+        errorText: msg,
+        focusInput: res.status === 403,
+      });
+      if (res.status !== 403) {
+        dbgCtrl.needsPassword = false;
+      }
+    } catch (err) {
+      dbgShowPanel({
+        showForm: true,
+        errorText: err && err.message ? err.message : '通信エラーが発生しました。',
+        focusInput: true,
+      });
+    } finally {
+      dbgSetBusy(false);
+    }
+  }
+
+  async function dbgHandleOffClick() {
+    if (!isDebugStagingHost || dbgCtrl.hidden || dbgCtrl.busy) {
+      return;
+    }
+    dbgSetBusy(true);
+    dbgHidePanel();
+    try {
+      const result = await dbgPostJson('api/debug/toggle.php', { on: false });
+      const res = result.res;
+      const data = result.data;
+
+      if (res.status === 404) {
+        dbgHideControl();
+        return;
+      }
+      if (res.ok && data && data.status === 'ok') {
+        const wasInReviewView = review.views.some(function (v) {
+          return !v.classList.contains('hidden');
+        });
+        const prevAdminSpots = review.adminSpots.slice();
+        rvDestroyUi();
+        dbgCtrl.needsPassword = false;
+        dbgSyncState(false);
+        if (wasInReviewView) {
+          showView(viewList);
+        }
+        if (prevAdminSpots.length > 0) {
+          renderSpotList(prevAdminSpots);
+        } else if (viewList && !viewList.classList.contains('hidden')) {
+          await loadSpotList();
+        }
+        return;
+      }
+      const msg = (data && data.message)
+        ? data.message
+        : 'デバッグモードのOFFに失敗しました（HTTP ' + res.status + '）。';
+      dbgShowPanel({ showForm: false, errorText: msg });
+    } catch (err) {
+      dbgShowPanel({
+        showForm: false,
+        errorText: err && err.message ? err.message : '通信エラーが発生しました。',
+      });
+    } finally {
+      dbgSetBusy(false);
+    }
+  }
+
+  function dbgInitControl() {
+    if (!isDebugStagingHost) {
+      return;
+    }
+    const mount = document.getElementById('debug-mode-mount');
+    if (!mount) {
+      return;
+    }
+
+    mount.textContent = '';
+    mount.className = 'relative flex items-center gap-1.5';
+
+    const enterBtn = rvButton(
+      'デバッグ入室',
+      'px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-semibold transition-colors cursor-pointer',
+      dbgHandleEnterClick
+    );
+
+    const onBadge = rvEl(
+      'span',
+      'hidden inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-xs font-bold',
+      'デバッグ ON'
+    );
+
+    const offBtn = rvButton(
+      'OFFにする',
+      'hidden px-2.5 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 active:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-semibold transition-colors cursor-pointer',
+      dbgHandleOffClick
+    );
+
+    const panel = rvEl(
+      'div',
+      'hidden absolute right-0 top-full mt-2 w-72 sm:w-80 max-w-[calc(100vw-1.5rem)] bg-white border border-slate-200 rounded-xl shadow-lg p-3 space-y-2.5 z-40'
+    );
+
+    const panelHead = rvEl('div', 'flex items-center justify-between gap-2');
+    panelHead.appendChild(rvEl('span', 'text-xs font-bold text-slate-800', 'デバッグモード'));
+    const closeBtn = rvButton(
+      '閉じる',
+      'px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 text-xs font-medium transition-colors cursor-pointer',
+      dbgHidePanel
+    );
+    panelHead.appendChild(closeBtn);
+    panel.appendChild(panelHead);
+
+    const pwForm = rvEl('form', 'hidden space-y-2');
+    pwForm.appendChild(rvEl(
+      'p',
+      'text-xs text-slate-700 leading-relaxed',
+      'このアカウントは未登録のため、チーム共有パスワードが必要です'
+    ));
+
+    const pwRow = rvEl('div', 'flex items-center gap-1.5');
+    const pwInput = rvEl(
+      'input',
+      'flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-400'
+    );
+    pwInput.type = 'password';
+    pwInput.autocomplete = 'off';
+    pwInput.placeholder = 'パスワード';
+    pwInput.setAttribute('aria-label', 'デバッグパスワード');
+
+    const pwSubmitBtn = rvEl(
+      'button',
+      'px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold transition-colors cursor-pointer shrink-0',
+      '入室'
+    );
+    pwSubmitBtn.type = 'submit';
+
+    pwRow.appendChild(pwInput);
+    pwRow.appendChild(pwSubmitBtn);
+    pwForm.appendChild(pwRow);
+    pwForm.addEventListener('submit', dbgHandlePasswordSubmit);
+    panel.appendChild(pwForm);
+
+    const errBox = rvEl(
+      'div',
+      'hidden text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-2 break-words'
+    );
+    panel.appendChild(errBox);
+
+    mount.appendChild(enterBtn);
+    mount.appendChild(onBadge);
+    mount.appendChild(offBtn);
+    mount.appendChild(panel);
+
+    dbgCtrl.ui = {
+      mount: mount,
+      enterBtn: enterBtn,
+      onBadge: onBadge,
+      offBtn: offBtn,
+      panel: panel,
+      pwForm: pwForm,
+      pwInput: pwInput,
+      pwSubmitBtn: pwSubmitBtn,
+      errBox: errBox,
+    };
+    dbgCtrl.mounted = true;
+    dbgRenderState();
+  }
+
   initPickerMap();
   applyModeCopy();
   refreshBadgePreview();
+  dbgInitControl();
 })();

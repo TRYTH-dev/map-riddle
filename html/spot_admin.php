@@ -63,6 +63,7 @@ $prefectures = [
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
+      <div id="debug-mode-mount" class="relative hidden"></div>
       <span class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-xs font-medium border border-slate-200">
         <?= htmlspecialchars($adminUser['email'], ENT_QUOTES, 'UTF-8') ?>
       </span>
@@ -639,6 +640,6 @@ $prefectures = [
 
   </main>
 
-  <script src="script/admin/spot_admin.js?v=4"></script>
+  <script src="script/admin/spot_admin.js?v=5"></script>
 </body>
 </html>
