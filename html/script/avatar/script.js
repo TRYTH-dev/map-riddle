@@ -1299,19 +1299,32 @@ function initGachaSectionHandlers() {
   if (ratesCloseBtn) {
     ratesCloseBtn.addEventListener("click", closeGachaRatesModal);
   }
-  if (ratesModal) {
-    ratesModal.addEventListener("click", (event) => {
-      if (event.target === ratesModal) {
-        closeGachaRatesModal();
-      }
+  // Esc / 背景タップでの閉じる操作は共通モーダル基盤へ統一 (Issue #406)
+  if (window.KankoreModal) {
+    if (ratesModal) {
+      window.KankoreModal.registerModal(ratesModal, { onClose: closeGachaRatesModal });
+    }
+    if (resultModal) {
+      // 結果モーダルは表示側で独自の背景クリック処理も持つため Esc のみ共通化する
+      window.KankoreModal.registerModal(resultModal, {
+        onClose: closeGachaResultModal,
+        closeOnBackdrop: false,
+      });
+    }
+  } else {
+    if (ratesModal) {
+      ratesModal.addEventListener("click", (event) => {
+        if (event.target === ratesModal) {
+          closeGachaRatesModal();
+        }
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      closeGachaResultModal();
+      closeGachaRatesModal();
     });
   }
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    closeGachaResultModal();
-    closeGachaRatesModal();
-  });
 }
 
 function initGachaSection(currentUser = null) {

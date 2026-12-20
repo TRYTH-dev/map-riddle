@@ -334,6 +334,16 @@ async function initQuizPage() {
   await loadQuizzesAndStart(coords, badgeInfoPromise);
 }
 
+// クイズ出題中の中断導線 (Issue #406): 確認ダイアログで保存されない旨を明示する
+(function setupQuizInterrupt() {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const ok = window.confirm("クイズを中断してマップに戻りますか？\n途中解答は保存されません。");
+    if (ok) window.location.href = "map.html";
+  });
+})();
+
 if (!spotId) {
   const alertMsg = typeof KobeLanguage !== "undefined"
     ? KobeLanguage.text("スポットが指定されていません")
@@ -447,7 +457,13 @@ function renderHintArea() {
   hintArea.appendChild(emptyEl);
 }
 
+function setQuizInterruptVisible(visible) {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (btn) btn.style.display = visible ? "" : "none";
+}
+
 function showQuestion() {
+  setQuizInterruptVisible(true);
   const q = quizzes[currentIndex];
   isCurrentQuestionAnswered = false;
   document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
@@ -789,6 +805,7 @@ document.getElementById("next-btn").onclick = async () => {
   if (currentIndex < quizzes.length) {
     showQuestion();
   } else {
+    setQuizInterruptVisible(false);
     document.getElementById("quiz-body").style.display = "none";
     document.getElementById("question-progress").textContent = "完了";
     document.getElementById("result-body").style.display = "block";
