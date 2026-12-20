@@ -724,7 +724,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
   },
   badgeThumb: {
     width: '100%',
