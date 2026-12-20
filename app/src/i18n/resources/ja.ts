@@ -750,6 +750,11 @@ export const ja = {
   'ranking.metricLevel': 'レベル',
   'ranking.metricStamps': 'スタンプ',
   'ranking.metricSteps': '歩数',
+  'ranking.nicknameGateTitle': 'ニックネーム登録',
+  'ranking.nicknameGateDescription':
+    'ランキングなどに表示される名前です（20文字まで）。登録するとマップ画面へ進みます。',
+  'ranking.nicknameGateSubmitBtn': '登録してマップへ',
+  'ranking.nicknameGateInputPlaceholder': 'ニックネーム',
   'ranking.nicknameModalTitle': 'ニックネームを登録',
   'ranking.nicknameModalDescription':
     'ランキングに表示するニックネームを入力してください（20文字以内）。',
