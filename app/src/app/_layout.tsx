@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useAndroidForegroundSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
 import { preloadSounds } from '@/lib/sound';
@@ -38,6 +39,7 @@ export default function RootLayout() {
   }, [status]);
 
   const isSignedIn = status === 'signedIn';
+  useAndroidForegroundSteps(isSignedIn);
 
   return (
     <QueryClientProvider client={queryClient}>

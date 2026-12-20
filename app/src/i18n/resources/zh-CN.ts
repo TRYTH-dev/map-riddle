@@ -521,6 +521,14 @@ export const zhCN: TranslationDict = {
   'mypage.progressEmpty': '暂无景点或问答数据。',
 
   'mypage.achievementsTitle': '累计通关成就',
+  'mypage.stepsTitle': '足迹与步数',
+  'mypage.stepsTodayLabel': '今日步数',
+  'mypage.stepsWeekLabel': '本周累计',
+  'mypage.stepsValue': '{{count}} 步',
+  'mypage.stepsPermissionPrompt':
+    '允许访问运动与健身数据后即可查看步数。',
+  'mypage.stepsPermissionBtn': '显示步数',
+  'mypage.stepsUnavailable': '此设备无法获取步数',
   'mypage.achievementsCount': '已达成 {{reached}} / {{total}}',
   'mypage.achievementsNext': '距离下一成就（{{threshold}}处景点）还差 {{remaining}} 处',
   'mypage.achievementsAllReached': '已达成全部累计通关成就！',

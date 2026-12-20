@@ -23,6 +23,7 @@ import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
 import { DebugModeSection } from '@/components/mypage/DebugModeSection';
+import { FootprintStepsCard } from '@/components/mypage/FootprintStepsCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
@@ -35,6 +36,7 @@ import {
   useSpotAdminCheck,
   useUpdateProfileName,
 } from '@/hooks/use-mypage';
+import { useSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
 import { signInWithGoogle } from '@/lib/auth';
 import { isStoreBuild } from '@/lib/build-channel';
@@ -103,6 +105,7 @@ export default function MyPageScreen() {
   const avatarStateQuery = useAvatarState(isLinked);
   const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
   const achievementsQuery = useAchievements(isLinked);
+  const steps = useSteps(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
   const deleteAccountMutation = useDeleteAccount();
@@ -118,6 +121,7 @@ export default function MyPageScreen() {
   const refetchAvatarState = avatarStateQuery.refetch;
   const refetchAchievements = achievementsQuery.refetch;
   const refetchAdminCheck = adminCheckQuery.refetch;
+  const refreshSteps = steps.refresh;
 
   const refetchAll = useCallback(async () => {
     const tasks: Promise<unknown>[] = [refetchCurrentUser()];
@@ -125,7 +129,8 @@ export default function MyPageScreen() {
       tasks.push(
         refetchProfileSummary(),
         refetchAvatarState(),
-        refetchAchievements()
+        refetchAchievements(),
+        refreshSteps()
       );
       if (canShowSpotAdmin) {
         tasks.push(
@@ -144,6 +149,7 @@ export default function MyPageScreen() {
     refetchAvatarState,
     refetchCurrentUser,
     refetchProfileSummary,
+    refreshSteps,
   ]);
 
   // Refetch on returning to the My Page tab so quiz clears (1c) and avatar edits (2a)
@@ -343,6 +349,14 @@ export default function MyPageScreen() {
 
               {isLinked ? (
                 <>
+                  <FootprintStepsCard
+                    status={steps.status}
+                    todaySteps={steps.todaySteps}
+                    weekSteps={steps.weekSteps}
+                    isRequestingPermission={steps.isRequestingPermission}
+                    onRequestPermission={() => void steps.requestPermission()}
+                  />
+
                   <AchievementsSectionCard
                     achievements={achievementsQuery.data ?? null}
                     isLoading={achievementsQuery.isLoading}

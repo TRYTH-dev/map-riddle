@@ -533,6 +533,14 @@ export const ja = {
   'mypage.progressEmpty': 'スポット・クイズデータが登録されていません。',
 
   'mypage.achievementsTitle': '累計クリア実績',
+  'mypage.stepsTitle': '足跡・歩数',
+  'mypage.stepsTodayLabel': '今日の歩数',
+  'mypage.stepsWeekLabel': '今週の合計',
+  'mypage.stepsValue': '{{count}} 歩',
+  'mypage.stepsPermissionPrompt':
+    'モーションとフィットネスの許可をオンにすると歩数を表示できます。',
+  'mypage.stepsPermissionBtn': '歩数を表示する',
+  'mypage.stepsUnavailable': 'この端末では歩数を取得できません',
   'mypage.achievementsCount': '{{reached}} / {{total}} 達成',
   'mypage.achievementsNext': '次の実績（{{threshold}}スポット）まであと {{remaining}} スポット',
   'mypage.achievementsAllReached': 'すべての累計クリア実績を達成しました！',
