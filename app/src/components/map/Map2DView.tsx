@@ -58,6 +58,7 @@ import {
   OSM_TILE_HOST_PATTERN,
   OSM_TILE_SIZE,
   OSM_USER_AGENT,
+  VECTOR_ATTRIBUTION,
   ROUTE_LINE_CASING_COLOR,
   ROUTE_LINE_CASING_OPACITY,
   ROUTE_LINE_CASING_WIDTH,
@@ -72,6 +73,7 @@ import {
   USER_RANGE_CIRCLE_STROKE_OPACITY,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
+import { useCustomMapStyle } from './useCustomMapStyle';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { computeSpotsBounds, createRangeCircleGeoJson } from '@/lib/geo';
@@ -153,6 +155,7 @@ export function Map2DView({
   onConsumeFocusTarget,
   onViewportIdle,
 }: Map2DViewProps) {
+  const { customStyle, fallback } = useCustomMapStyle();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
@@ -560,10 +563,11 @@ export function Map2DView({
       <Map
         ref={mapRef}
         style={styles.map}
-        mapStyle={BASE_RASTER_MAP_STYLE}
+        mapStyle={customStyle ?? BASE_RASTER_MAP_STYLE}
         touchRotate={false}
         touchPitch={false}
         compass={false}
+        onDidFailLoadingMap={customStyle ? fallback : undefined}
         attribution
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}
@@ -581,19 +585,21 @@ export function Map2DView({
           maxZoom={OSM_MAX_ZOOM}
         />
 
-        {/* OSM 2D Raster tiles matching Web Leaflet */}
-        <RasterSource
-          id="osm-raster-source"
-          tiles={[OSM_RASTER_TILE_URL]}
-          tileSize={OSM_TILE_SIZE}
-          minzoom={OSM_MIN_ZOOM}
-          maxzoom={OSM_MAX_ZOOM}
-          attribution={OSM_ATTRIBUTION}
-        >
-          <Layer id="osm-raster-layer" type="raster" />
-        </RasterSource>
+        {/* [base] OSM 2D Raster tiles matching Web Leaflet */}
+        {!customStyle && (
+          <RasterSource
+            id="osm-raster-source"
+            tiles={[OSM_RASTER_TILE_URL]}
+            tileSize={OSM_TILE_SIZE}
+            minzoom={OSM_MIN_ZOOM}
+            maxzoom={OSM_MAX_ZOOM}
+            attribution={OSM_ATTRIBUTION}
+          >
+            <Layer id="osm-raster-layer" type="raster" />
+          </RasterSource>
+        )}
 
-        {/* 50m Check-in Range Circle around User Location */}
+        {/* [range] 50m Check-in Range Circle around User Location */}
         <GeoJSONSource id="user-range-source" data={userRangeCircleGeoJson}>
           <Layer
             id="user-range-fill"
@@ -614,7 +620,7 @@ export function Map2DView({
           />
         </GeoJSONSource>
 
-        {/* Active route line (white 9px casing + blue 5px main stroke, matching map.js:661-664) */}
+        {/* [route] Active route line (white 9px casing + blue 5px main stroke, matching map.js:661-664) */}
         <GeoJSONSource id="route-line-source" data={routeLineCollection}>
           <Layer
             id="route-line-casing"
@@ -644,10 +650,10 @@ export function Map2DView({
           />
         </GeoJSONSource>
 
-        {/* Pin & acquired badge image sprites */}
+        {/* [spots] Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
-        {/* Spots & Clustering (radius 60, disabled at zoom >= 16) */}
+        {/* [spots] Spots & Clustering (radius 60, disabled at zoom >= 16) */}
         <GeoJSONSource
           ref={spotsSourceRef}
           id="spots-source"
@@ -777,7 +783,7 @@ export function Map2DView({
           />
         </GeoJSONSource>
 
-        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
+        {/* [avatar] Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
           <UserAvatarMarker
             ref={avatarMarkerRef}
@@ -832,6 +838,11 @@ export function Map2DView({
           </Marker>
         ) : null}
       </Map>
+      {customStyle && (
+        <Text pointerEvents="none" style={styles.vectorCredit}>
+          {VECTOR_ATTRIBUTION}
+        </Text>
+      )}
 
       {/* Right-side control stack matching html/map.html #map-control-stack */}
       <View
@@ -918,6 +929,14 @@ export function Map2DView({
 }
 
 const styles = StyleSheet.create({
+  vectorCredit: {
+    position: 'absolute',
+    bottom: 8,
+    left: 40,
+    fontSize: 10,
+    color: '#222',
+    backgroundColor: 'rgba(255,255,255,0.85)',
+  },
   container: {
     flex: 1,
     position: 'relative',

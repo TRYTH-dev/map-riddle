@@ -76,6 +76,7 @@ import {
   SPOT_FOCUS_ZOOM,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
+import { useCustomMapStyle } from './useCustomMapStyle';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { createRangeCircleGeoJson } from '@/lib/geo';
@@ -154,6 +155,7 @@ export function Map3DView({
   onStyleReady,
   onStyleError,
 }: Map3DViewProps) {
+  const { customStyle, fallback } = useCustomMapStyle();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
@@ -376,12 +378,17 @@ export function Map3DView({
   }, [onStyleReady]);
 
   const handleDidFailLoadingMap = useCallback(() => {
+    if (customStyle) {
+      hasStyleLoadedRef.current = false;
+      fallback();
+      return;
+    }
     if (hasStyleLoadedRef.current || hasReportedErrorRef.current) {
       return;
     }
     hasReportedErrorRef.current = true;
     onStyleError?.();
-  }, [onStyleError]);
+  }, [customStyle, fallback, onStyleError]);
 
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
@@ -498,7 +505,7 @@ export function Map3DView({
       <Map
         ref={mapRef}
         style={styles.map}
-        mapStyle={OPENFREEMAP_LIBERTY_STYLE_URL}
+        mapStyle={customStyle ?? OPENFREEMAP_LIBERTY_STYLE_URL}
         touchRotate
         touchPitch
         compass={false}
@@ -523,7 +530,7 @@ export function Map3DView({
           maxZoom={MAP_3D_MAX_ZOOM}
         />
 
-        {/* Custom 3D buildings layer matching Web map.js:3932-3970 (extrudes at zoom >= 14) */}
+        {/* [base] Custom 3D buildings layer matching Web map.js:3932-3970 (extrudes at zoom >= 14) */}
         <Layer
           id={MAP_3D_BUILDINGS_LAYER_ID}
           type="fill-extrusion"
@@ -540,7 +547,7 @@ export function Map3DView({
           }}
         />
 
-        {/* 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
+        {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>
           <Layer
             id="user-range-3d-fill"
@@ -561,7 +568,7 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Active route line (white 9px casing + blue 5px main stroke, matching map.js:4240-4258) */}
+        {/* [route] Active route line (white 9px casing + blue 5px main stroke, matching map.js:4240-4258) */}
         <GeoJSONSource id="route-line-3d-source" data={routeLineCollection}>
           <Layer
             id="route-line-3d-casing"
@@ -591,10 +598,10 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Pin & acquired badge image sprites */}
+        {/* [spots] Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
-        {/* Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413) */}
+        {/* [spots] Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413) */}
         <GeoJSONSource
           id="spots-3d-source"
           data={spotsGeoJson}
@@ -669,7 +676,7 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
+        {/* [avatar] Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
           <UserAvatarMarker
             ref={avatarMarkerRef}

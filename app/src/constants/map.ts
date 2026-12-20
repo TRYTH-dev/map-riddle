@@ -1,4 +1,5 @@
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
+import liberty from '../assets/map-styles/kankore-liberty.json';
 
 /**
  * Map configuration and parity constants.
@@ -277,3 +278,47 @@ export const BASE_RASTER_MAP_STYLE: StyleSpecification = {
     },
   ],
 };
+
+export type BaseStyleMode = 'raster-osm' | 'vector-custom';
+export const BASE_STYLE_MODE: BaseStyleMode =
+  process.env.EXPO_PUBLIC_BASE_STYLE_MODE === 'vector-custom' ? 'vector-custom' : 'raster-osm';
+export const BUNDLED_CUSTOM_STYLE = liberty as unknown as StyleSpecification;
+export const VECTOR_ATTRIBUTION = '© OpenMapTiles © OpenStreetMap contributors';
+
+export async function resolveCustomStyle(): Promise<StyleSpecification> {
+  const url = process.env.EXPO_PUBLIC_MAP_STYLE_URL;
+  if (BASE_STYLE_MODE !== 'vector-custom' || !url) return BUNDLED_CUSTOM_STYLE;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (response.status !== 200) return BUNDLED_CUSTOM_STYLE;
+    const style = await response.json();
+    // Both maps share the style, including the source required by 3D buildings.
+    if (
+      style?.version !== 8 ||
+      !Array.isArray(style.layers) ||
+      !style.layers.length ||
+      style.sources?.[OPENFREEMAP_VECTOR_SOURCE_ID]?.type !== 'vector'
+    ) {
+      return BUNDLED_CUSTOM_STYLE;
+    }
+    return style;
+  } catch {
+    return BUNDLED_CUSTOM_STYLE;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/** Main maps, bottom to top. Fog (OM-1c) and brightness (OM-1d) are empty slots. */
+export const MAIN_MAP_SLOTS = [
+  'base', 'fog', 'brightness', 'range', 'route', 'spots', 'avatar',
+] as const;
+
+/** OM-1b toggle group above the main stack when enabled. */
+export const FOOTPRINT_TOGGLE_SLOTS = ['trajectory', 'single-point', 'visited-spots'] as const;
+
+/** Independent footprints screen, bottom to top. */
+export const FOOTPRINTS_SCREEN_SLOTS = ['base', 'fog', ...FOOTPRINT_TOGGLE_SLOTS] as const;
