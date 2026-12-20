@@ -16,9 +16,12 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { QuizResultView } from '@/components/quiz/QuizResultView';
 import { Colors, Spacing } from '@/constants/theme';
 import { useDebugState } from '@/hooks/use-debug';
+import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
 import { getLocationPermissionInstructions } from '@/hooks/use-user-location';
 import { useI18n } from '@/i18n';
+import { isFootprintEnabled, recordVisitedCell } from '@/lib/footprints';
 import { formatDistanceM } from '@/lib/geo';
+import { queryClient } from '@/lib/query-client';
 import {
   fetchSpotQuizzes,
   invalidateAfterItemUse,
@@ -33,7 +36,8 @@ import {
   parseFallbackCoords,
 } from '@/lib/quiz-location';
 import { playSound } from '@/lib/sound';
-import type { Coordinates } from '@/types/map';
+import { formatLocalDateKey } from '@/lib/steps';
+import type { Coordinates, SpotApiItem } from '@/types/map';
 import type {
   QuizAnswerRecord,
   QuizBadgeInfo,
@@ -203,6 +207,32 @@ export default function QuizScreen() {
       const resolvedBadge = await badgePromise;
       if (signal?.aborted) return;
       setBadgeInfo(resolvedBadge);
+
+      if (apiResult.kind === 'ok' && apiResult.mode === 'challenge') {
+        void (async () => {
+          try {
+            const cachedSpots = queryClient.getQueryData<SpotApiItem[]>(MAP_QUERY_KEYS.spots);
+            const spot = cachedSpots?.find((item) => Number(item.spot_id) === Number(spotId));
+            if (
+              spot &&
+              spot.latitude !== null &&
+              spot.latitude !== undefined &&
+              spot.longitude !== null &&
+              spot.longitude !== undefined
+            ) {
+              const spotLat = Number(spot.latitude);
+              const spotLng = Number(spot.longitude);
+              if (Number.isFinite(spotLat) && Number.isFinite(spotLng)) {
+                if (await isFootprintEnabled()) {
+                  await recordVisitedCell(spotLat, spotLng, formatLocalDateKey(new Date()));
+                }
+              }
+            }
+          } catch {
+            // Never block, delay, or alter the quiz flow on footprint errors.
+          }
+        })();
+      }
 
       if (apiResult.kind === 'ok' && apiResult.quizzes.length > 0) {
         const canonicalName =
