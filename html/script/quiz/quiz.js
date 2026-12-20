@@ -276,7 +276,16 @@ async function loadQuizzesAndStart(coords, badgeInfoPromise) {
   setPeekBannerVisible(false);
 
   if (apiResult.kind === "ok") {
-    // APIは正常応答だが、対象スポットのクイズが0件
+    // APIは正常応答だが、対象スポットのクイズが0件。
+    // 本文だけでなく見出しも確定状態へ切り替える。見出しを初期値
+    // 「読み込み中...」のまま残すと、エラー確定後も読み込み中と
+    // 誤認して待ち続けるおそれがある（Issue #407）。
+    const titleEl407 = document.getElementById("spot-title");
+    if (titleEl407) {
+      titleEl407.textContent = paramSpotName
+        ? localizeQuizSpotName(paramSpotName)
+        : "クイズが登録されていません";
+    }
     document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
     document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     return;
