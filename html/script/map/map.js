@@ -1126,21 +1126,8 @@ function buildSpotPopupElement({
           renderPopupState();
           playKankoreSound("success");
 
-          // 他の開かれていないスポットポップアップの残り枚数表示も同期する
-          spotMarkerEntries.forEach((entry) => {
-            if (Number(entry.spot?.spot_id) !== Number(spotId)) {
-              const otherPopupEl = buildSpotPopupElement({
-                spotId: entry.spot.spot_id,
-                name: entry.spot.name,
-                lat: entry.spot.latitude,
-                lng: entry.spot.longitude,
-                allowedRadiusM: entry.allowedRadiusM,
-                presetDistanceM: entry.presetDistanceM,
-                userPos: currentUserPos
-              });
-              entry.marker.setPopupContent(otherPopupEl);
-            }
-          });
+          // 閉じているポップアップは開くときに最新状態で作り直すため、
+          // ここで全スポット分を再構築しない（マップ軽量化）。
         } catch (err) {
           console.error("範囲拡大チケット使用エラー:", err);
           playKankoreSound("error");
@@ -1309,6 +1296,8 @@ function focusKankouTargetSpot() {
 // 1-2. DB由来スポットデータの管理 & ピン描画
 // =====================================
 let allSpots = [];
+let spotsLoaded = false;
+let spotsLoadPromise = null;
 let activeAreaFilter = "all";
 // エリア絞り込みを切り替えた直後の loadPlaces でだけ、結果が画面内に入るよう地図を合わせる
 let pendingAreaFit = false;
@@ -1628,29 +1617,36 @@ async function loadAcquiredSpotIds() {
   }
 }
 
+function refreshSpotPopupEntry(entry, userPos = currentUserPos) {
+  if (!entry || !entry.marker || typeof entry.marker.setPopupContent !== "function") return;
+  const popupEl = typeof entry.createPopupContent === "function"
+    ? entry.createPopupContent(userPos)
+    : buildSpotPopupElement({
+        spotId: entry.spot.spot_id,
+        name: entry.spot.name,
+        lat: entry.spot.latitude,
+        lng: entry.spot.longitude,
+        allowedRadiusM: entry.allowedRadiusM,
+        presetDistanceM: entry.presetDistanceM,
+        userPos
+      });
+  entry.marker.setPopupContent(popupEl);
+}
+
 function refreshSpotPopups(userPos = null) {
-  spotMarkerEntries.forEach(({ spot, allowedRadiusM, presetDistanceM, marker }) => {
-    const popupEl = buildSpotPopupElement({
-      spotId: spot.spot_id,
-      name: spot.name,
-      lat: spot.latitude,
-      lng: spot.longitude,
-      allowedRadiusM,
-      presetDistanceM,
-      userPos
-    });
-    marker.setPopupContent(popupEl);
-  });
+  // 閉じているポップアップまで毎回作り直すと、スポット数に比例して
+  // DOM生成が増える。表示中の1件だけ更新し、他は開くときに作る。
+  if (!openPopupMarkerKey) return;
+  const openEntry = spotMarkerEntries.find((e) => e.key === openPopupMarkerKey);
+  if (!openEntry) return;
+  refreshSpotPopupEntry(openEntry, userPos);
   // 開いているポップアップは setPopupContent で内容だけが差し替わり
   // popupopen が発火しないため、高さ変化後に画面内補正をかけ直す（Issue #404）。
-  if (openPopupMarkerKey) {
-    const openEntry = spotMarkerEntries.find((e) => e.key === openPopupMarkerKey);
-    const openPopup =
-      openEntry && typeof openEntry.marker.getPopup === "function"
-        ? openEntry.marker.getPopup()
-        : null;
-    if (openPopup) schedulePopupViewportFit(openPopup);
-  }
+  const openPopup =
+    typeof openEntry.marker.getPopup === "function"
+      ? openEntry.marker.getPopup()
+      : null;
+  if (openPopup) schedulePopupViewportFit(openPopup);
 }
 
 // =====================================
@@ -1716,6 +1712,10 @@ map.on("popupopen", (e) => {
   cancelInitialView();
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
+  if (openPopupMarkerKey) {
+    const openedEntry = spotMarkerEntries.find((entry) => entry.key === openPopupMarkerKey);
+    refreshSpotPopupEntry(openedEntry, currentUserPos);
+  }
   // 画面端のピンを開くとポップアップが検索パネルに重なり、スポット名が
   // 読めなくなることがある（Issue #270）。Leaflet の autoPan はパネルの
   // 占有領域を知らないため、表示後に実測で重なりを検出してずらす。
@@ -1862,8 +1862,8 @@ let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
 
-const AVATAR_CANVAS_WIDTH = 864;
-const AVATAR_CANVAS_HEIGHT = 1152;
+const AVATAR_CANVAS_WIDTH = 192;
+const AVATAR_CANVAS_HEIGHT = 256;
 const AVATAR_ICON_WIDTH = 64.5;
 const AVATAR_ICON_HEIGHT = 86;
 const AVATAR_ICON_ANCHOR = [32, 81];
@@ -2399,6 +2399,58 @@ function applyInitialView() {
   return true;
 }
 
+const GPS_HEAVY_UI_MIN_INTERVAL_MS = 2000;
+const GPS_HEAVY_UI_MIN_MOVE_M = 3;
+let lastGpsHeavyUiAt = 0;
+let lastGpsHeavyUiPos = null;
+let gpsHeavyUiTimerId = null;
+
+function runGpsHeavyUiUpdate() {
+  lastGpsHeavyUiAt = Date.now();
+  lastGpsHeavyUiPos = currentUserPos ? { ...currentUserPos } : null;
+  refreshSpotPopups(currentUserPos);
+  updateRouteSearchButtons();
+  maybeRefreshRouteForMovedUser();
+  updateNearbySpotsList(spotMarkerEntries);
+  updateChallengeableSpotDock();
+}
+
+function scheduleGpsHeavyUiUpdate(force = false) {
+  const now = Date.now();
+  const movedMeters = lastGpsHeavyUiPos && currentUserPos
+    ? getDistanceMeters(
+        lastGpsHeavyUiPos.lat,
+        lastGpsHeavyUiPos.lng,
+        currentUserPos.lat,
+        currentUserPos.lng
+      )
+    : Infinity;
+
+  if (
+    force ||
+    !lastGpsHeavyUiPos ||
+    now - lastGpsHeavyUiAt >= GPS_HEAVY_UI_MIN_INTERVAL_MS ||
+    movedMeters >= GPS_HEAVY_UI_MIN_MOVE_M
+  ) {
+    if (gpsHeavyUiTimerId !== null) {
+      clearTimeout(gpsHeavyUiTimerId);
+      gpsHeavyUiTimerId = null;
+    }
+    runGpsHeavyUiUpdate();
+    return;
+  }
+
+  // 止まった直後でも圏内判定や距離表示が古いままにならないよう、
+  // 最後に必ず1回だけ追いつかせる。
+  if (gpsHeavyUiTimerId === null) {
+    const waitMs = Math.max(0, GPS_HEAVY_UI_MIN_INTERVAL_MS - (now - lastGpsHeavyUiAt));
+    gpsHeavyUiTimerId = setTimeout(() => {
+      gpsHeavyUiTimerId = null;
+      runGpsHeavyUiUpdate();
+    }, waitMs);
+  }
+}
+
 function updateUserLocation(lat, lng, centerMap = false) {
   ensureAvatarZoomListener();
   updateAvatarZoomScale();
@@ -2459,11 +2511,9 @@ function updateUserLocation(lat, lng, centerMap = false) {
     applyInitialView();
   }
   gpsRouteUnavailable = false;
-  refreshSpotPopups(currentUserPos);
-  updateRouteSearchButtons();
-  maybeRefreshRouteForMovedUser();
-  updateNearbySpotsList(spotMarkerEntries);
-  updateChallengeableSpotDock();
+  // 現在地マーカー自体は毎回動かし、ポップアップ・一覧・ドックなど
+  // 重いUI更新だけを間引く。
+  scheduleGpsHeavyUiUpdate(centerMap);
 }
 
 if ("geolocation" in navigator) {
@@ -2888,17 +2938,18 @@ function renderSpots(spots = [], highlightedKeys = null) {
       ? Number(spot.distance_m)
       : null;
 
-    const popupContent = buildSpotPopupElement({
+    const createPopupContent = (userPos = currentUserPos) => buildSpotPopupElement({
       spotId: spot.spot_id,
       name: spot.name,
       lat: spot.latitude,
       lng: spot.longitude,
       allowedRadiusM,
       presetDistanceM,
-      userPos: currentUserPos
+      userPos
     });
 
-    marker.bindPopup(popupContent, {
+    // ポップアップDOMは開くときに作る。全スポット分を先に作らない。
+    marker.bindPopup(() => createPopupContent(), {
       maxWidth: 400,
       closeButton: true,
       autoPan: true,
@@ -2911,7 +2962,7 @@ function renderSpots(spots = [], highlightedKeys = null) {
       requestAnimationFrame(() => forceMarkerDomSize(marker, true));
     }
 
-    const entry = { spot, allowedRadiusM, presetDistanceM, marker, key };
+    const entry = { spot, allowedRadiusM, presetDistanceM, marker, key, createPopupContent };
     spotMarkerEntries.push(entry);
     visibleEntries.push(entry);
   }
@@ -2958,19 +3009,31 @@ async function loadPlaces(isSearchSubmit = false) {
   let fetchedApiSpots = null;
 
   try {
-    try {
-      const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include", cache: "no-store" });
-      if (response.ok) {
-        const data = await response.json();
-        if (thisRequest !== requestNumber) return;
-        if (Array.isArray(data.spots)) {
-          fetchedApiSpots = data.spots;
-          allSpots = data.spots;
-        }
+    // スポット一覧はページ表示中に大きく変わらないため、初回だけ取得する。
+    // 検索・絞り込み・地図移動ではキャッシュを使って再描画だけ行う。
+    if (!spotsLoaded) {
+      if (!spotsLoadPromise) {
+        spotsLoadPromise = (async () => {
+          const response = await fetch(`${API_URL}?${params.toString()}`, { credentials: "include", cache: "no-store" });
+          if (!response.ok) return null;
+          const data = await response.json();
+          return Array.isArray(data.spots) ? data.spots : null;
+        })();
       }
-    } catch (error) {
-      if (thisRequest !== requestNumber) return;
-      console.error("API取得エラー:", error);
+      try {
+        const loadedSpots = await spotsLoadPromise;
+        if (thisRequest !== requestNumber) return;
+        if (Array.isArray(loadedSpots)) {
+          fetchedApiSpots = loadedSpots;
+          allSpots = loadedSpots;
+          spotsLoaded = true;
+        }
+      } catch (error) {
+        if (thisRequest !== requestNumber) return;
+        console.error("API取得エラー:", error);
+      } finally {
+        if (!spotsLoaded) spotsLoadPromise = null;
+      }
     }
 
     if (thisRequest !== requestNumber) return;
@@ -3222,7 +3285,9 @@ map.on("moveend", () => {
   clearTimeout(moveTimer);
   // A named search already covers all registered pins, independent of map bounds.
   if (keyword && keyword.value.trim()) return;
-  moveTimer = setTimeout(() => loadPlaces(false), 350);
+  // 地図を動かしただけではスポット再取得もピン再構築もしない。
+  // GPS未取得時に地図中心基準で並ぶ「近くのスポット」だけ更新する。
+  moveTimer = setTimeout(() => updateNearbySpotsList(spotMarkerEntries), 350);
 });
 
 async function loadPlayerHud() {
