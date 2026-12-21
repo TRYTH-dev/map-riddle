@@ -4,6 +4,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { processTrackPoints } from '@/lib/footprint-track';
 import { calculateDistanceMeters } from '@/lib/geo';
 import { formatLocalDateKey } from '@/lib/steps';
 
@@ -13,6 +14,7 @@ const DB_NAME = 'kankore_footprints.db';
 const META_RECORDING_ENABLED_KEY = 'recording_enabled';
 const RAW_POINTS_RETENTION_DAYS = 90;
 const RAW_POINTS_RETENTION_MS = RAW_POINTS_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+const MAX_RECORD_ACCURACY_M = 30;
 const MAX_ACCEPTED_ACCURACY_M = 50;
 const MAX_IMPLIED_SPEED_MPS = 55;
 const DEFAULT_GEOHASH_PRECISION = 7;
@@ -332,6 +334,12 @@ async function processLocationBatch(points: IncomingPoint[]): Promise<void> {
 
     await db.withTransactionAsync(async () => {
       for (const point of points) {
+        if (
+          point.accuracy === null ||
+          !Number.isFinite(point.accuracy) ||
+          point.accuracy > MAX_RECORD_ACCURACY_M
+        ) continue;
+
         const dateKey = formatLocalDateKey(new Date(point.ts));
         const dayBounds = getLocalDayBoundsMs(dateKey);
 
@@ -461,7 +469,7 @@ export async function startFootprintRecording(): Promise<void> {
   if (!alreadyStarted) {
     await Location.startLocationUpdatesAsync(FOOTPRINT_RECORDING_TASK, {
       accuracy: Location.Accuracy.Balanced,
-      distanceInterval: 50,
+      distanceInterval: 10,
       deferredUpdatesInterval: 60000,
       pausesUpdatesAutomatically: true,
       showsBackgroundLocationIndicator: true,
@@ -489,10 +497,6 @@ export async function stopFootprintRecording(): Promise<void> {
   }
 
   await setFootprintEnabled(false);
-  // Load lazily because matching uses the storage helpers in this module.
-  void import('@/lib/footprint-match')
-    .then(({ syncFootprintMatches }) => syncFootprintMatches())
-    .catch((err) => console.warn('[footprints] loading matcher:', err));
 }
 
 export async function getDailyDistance(dateKey: string): Promise<number> {
@@ -677,98 +681,16 @@ function splitSegments(points: FootprintPoint[]): FootprintPoint[][] {
   return segments;
 }
 
-// Shared by the footprint display, future OM-1b map and timelapse playback.
-// A null geometry means draw the raw points for this run.
+// Geometry is the polyline processed on-device. A null geometry means
+// the segment contains a single point and is drawn from that point.
 export async function getDisplayTraceForDate(dateKey: string): Promise<{ segments: DisplaySegment[] }> {
-  const segments: DisplaySegment[] = splitSegments(await getPointsForDate(dateKey))
-    .map((points) => ({ points, geometry: null }));
-  if (!segments.length) return { segments };
-  try {
-    const db = await getDb();
-    const bounds = getLocalDayBoundsMs(dateKey)!;
-    const rows = await db.getAllAsync<{ seg_start_id: number; seg_end_id: number; geometry: string }>(
-      `SELECT m.* FROM points p JOIN matched_traces m ON m.seg_start_id = p.id
-       WHERE p.ts >= ? AND p.ts < ?`, bounds.startMs, bounds.endMs
-    );
-    const traces = new Map(rows.map((row) => [row.seg_start_id, row]));
-    for (const segment of segments) {
-      const { points } = segment;
-      const trace = traces.get(points[0].id);
-      if (trace?.seg_end_id === points[points.length - 1].id) {
-        segment.geometry = JSON.parse(trace.geometry);
-      }
-    }
-  } catch (err) {
-    console.warn('[footprints] reading matched traces:', err);
-  }
+  const segments = splitSegments(await getPointsForDate(dateKey)).map((points) => ({
+    points,
+    geometry: points.length >= 2
+      ? processTrackPoints(points).map((p): [number, number] => [p.lng, p.lat])
+      : null,
+  }));
   return { segments };
-}
-
-export async function isFootprintDeleting(): Promise<boolean> {
-  const db = await getDb();
-  return !!(await db.getFirstAsync("SELECT 1 FROM meta WHERE key = 'footprint_deleting' AND value = '1'"));
-}
-
-export async function getPendingMatchSegments(): Promise<FootprintPoint[][]> {
-  const db = await getDb();
-  const points = await db.getAllAsync<FootprintPoint>('SELECT * FROM points ORDER BY ts, id');
-  const matched = await db.getAllAsync<{ seg_start_id: number; seg_end_id: number }>(
-    'SELECT seg_start_id, seg_end_id FROM matched_traces'
-  );
-  const capped = await db.getAllAsync<{ seg_start_id: number }>(
-    'SELECT seg_start_id FROM match_attempts WHERE attempts >= 3'
-  );
-  const ends = new Map(matched.map((row) => [row.seg_start_id, row.seg_end_id]));
-  const skipped = new Set(capped.map((row) => row.seg_start_id));
-  // A recording can grow after a sync. Only reuse a match with the same end.
-  return splitSegments(points).filter((run) =>
-    run.length >= 2 && !skipped.has(run[0].id) && ends.get(run[0].id) !== run[run.length - 1].id
-  ).slice(0, 10);
-}
-
-export async function matchPointsExist(segments: FootprintPoint[][]): Promise<boolean> {
-  const db = await getDb();
-  for (const points of segments) {
-    // IDs may arrive out of timestamp order. Check exact IDs in bounded batches.
-    for (let i = 0; i < points.length; i += 500) {
-      const ids = points.slice(i, i + 500).map((point) => point.id);
-      const row = await db.getFirstAsync<{ n: number }>(
-        `SELECT COUNT(*) AS n FROM points WHERE id IN (${ids.map(() => '?').join(',')})`, ids
-      );
-      if (row?.n !== ids.length) return false;
-    }
-  }
-  return true;
-}
-
-export async function saveMatchResults(
-  segments: FootprintPoint[][],
-  geometries: DisplaySegment['geometry'][]
-): Promise<void> {
-  await enqueueWrite(async () => {
-    const db = await getDb();
-    // A delete or prune may have completed while the request was in flight.
-    if (await isFootprintDeleting() || !(await matchPointsExist(segments))) return;
-    await db.withTransactionAsync(async () => {
-      for (const [index, points] of segments.entries()) {
-        const start = points[0].id;
-        const geometry = geometries[index];
-        if (geometry) {
-          await db.runAsync(
-            `INSERT OR REPLACE INTO matched_traces (seg_start_id, seg_end_id, geometry, created_at)
-             VALUES (?, ?, ?, ?)`, start, points[points.length - 1].id, JSON.stringify(geometry), Date.now()
-          );
-        } else {
-          await db.runAsync(
-            `INSERT INTO match_attempts (seg_start_id, attempts, last_attempt_at) VALUES (?, 1, ?)
-             ON CONFLICT(seg_start_id) DO UPDATE SET attempts = attempts + 1,
-               last_attempt_at = excluded.last_attempt_at`, start, Date.now()
-          );
-        }
-      }
-    });
-    if (geometries.some(Boolean)) emitFootprintUpdate();
-  });
 }
 
 export async function deleteAllFootprintData(): Promise<void> {
