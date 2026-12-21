@@ -364,6 +364,11 @@ function computePointsBounds(
 export default function FootprintsMapScreen() {
   const isDark = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
+  // On iOS the native-stack header is translucent and this screen's content
+  // extends underneath it, so the day switcher must start below the header
+  // (status-bar inset + 44pt navigation bar + 8pt margin). On Android the
+  // toolbar occupies layout space, so the base offset (12) stays correct.
+  const topOverlayTop = Platform.OS === 'ios' ? insets.top + 52 : 12;
   const { lang, t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
@@ -877,7 +882,7 @@ export default function FootprintsMapScreen() {
       </MapLibreMap>
 
       {/* Top day switcher control */}
-      <View style={styles.topOverlay} pointerEvents="box-none">
+      <View style={[styles.topOverlay, { top: topOverlayTop }]} pointerEvents="box-none">
         <View
           style={[
             styles.daySwitcher,
