@@ -276,7 +276,16 @@ async function loadQuizzesAndStart(coords, badgeInfoPromise) {
   setPeekBannerVisible(false);
 
   if (apiResult.kind === "ok") {
-    // APIは正常応答だが、対象スポットのクイズが0件
+    // APIは正常応答だが、対象スポットのクイズが0件。
+    // 本文だけでなく見出しも確定状態へ切り替える。見出しを初期値
+    // 「読み込み中...」のまま残すと、エラー確定後も読み込み中と
+    // 誤認して待ち続けるおそれがある（Issue #407）。
+    const titleEl407 = document.getElementById("spot-title");
+    if (titleEl407) {
+      titleEl407.textContent = paramSpotName
+        ? localizeQuizSpotName(paramSpotName)
+        : "クイズが登録されていません";
+    }
     document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
     document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     return;
@@ -324,6 +333,16 @@ async function initQuizPage() {
 
   await loadQuizzesAndStart(coords, badgeInfoPromise);
 }
+
+// クイズ出題中の中断導線 (Issue #406): 確認ダイアログで保存されない旨を明示する
+(function setupQuizInterrupt() {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const ok = window.confirm("クイズを中断してマップに戻りますか？\n途中解答は保存されません。");
+    if (ok) window.location.href = "map.html";
+  });
+})();
 
 if (!spotId) {
   const alertMsg = typeof KobeLanguage !== "undefined"
@@ -438,7 +457,13 @@ function renderHintArea() {
   hintArea.appendChild(emptyEl);
 }
 
+function setQuizInterruptVisible(visible) {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (btn) btn.style.display = visible ? "" : "none";
+}
+
 function showQuestion() {
+  setQuizInterruptVisible(true);
   const q = quizzes[currentIndex];
   isCurrentQuestionAnswered = false;
   document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
@@ -780,6 +805,7 @@ document.getElementById("next-btn").onclick = async () => {
   if (currentIndex < quizzes.length) {
     showQuestion();
   } else {
+    setQuizInterruptVisible(false);
     document.getElementById("quiz-body").style.display = "none";
     document.getElementById("question-progress").textContent = "完了";
     document.getElementById("result-body").style.display = "block";

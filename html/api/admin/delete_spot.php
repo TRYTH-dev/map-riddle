@@ -54,7 +54,7 @@ if ($spotId <= 0 || $spotId >= 2147483647) {
     spotAdminNotFound();
 }
 
-$stmtSpot = $pdo->prepare('SELECT id, name, badge_image_url FROM spots WHERE id = :id LIMIT 1');
+$stmtSpot = $pdo->prepare('SELECT id, name, badge_image_url, latitude, longitude FROM spots WHERE id = :id LIMIT 1');
 $stmtSpot->execute([':id' => $spotId]);
 $spotRow = $stmtSpot->fetch();
 if (!$spotRow) {
@@ -136,6 +136,20 @@ if ($badgeUrl !== '') {
             }
         }
     }
+}
+
+// ステージング環境でのみ、コミット後にスポット削除を監査ログに記録する
+if (debugIsStagingHost()) {
+    debugAudit($pdo, (int)$adminUser['id'], 'spot_delete', 'spot:' . $spotId, [
+        'name'          => $targetName,
+        'latitude'      => (float)$spotRow['latitude'],
+        'longitude'     => (float)$spotRow['longitude'],
+        'linked_counts' => [
+            'quizzes'     => $quizCount,
+            'user_badges' => $badgeUserCount,
+            'quiz_logs'   => $quizLogCount,
+        ],
+    ]);
 }
 
 error_log(sprintf(

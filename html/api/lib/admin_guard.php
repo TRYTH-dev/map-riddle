@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/debug_guard.php';
+
 /**
  * 管理用スポット設定を読み込む（リクエスト内1回のみ）。
  *
@@ -58,12 +60,10 @@ function spotAdminNotFoundPage(): void
 }
 
 /**
- * セッションと DB からログインユーザーを検証し、管理許可リストに含まれるユーザー行を返す。
- * 許可されていない場合は null を返す（exit しない）。
- *
+ * 管理権限を確認せず、セッションに対応するユーザー行を返す。
  * @return array{id: int, name: string, email: string}|null
  */
-function findSpotAdminUser(PDO $pdo): ?array
+function findSpotAdminSessionUser(PDO $pdo): ?array
 {
     if (session_status() === PHP_SESSION_NONE) {
         session_start();
@@ -118,6 +118,22 @@ function findSpotAdminUser(PDO $pdo): ?array
         return null;
     }
 
+    return [
+        'id' => (int)$userRow['id'],
+        'name' => (string)($userRow['name'] ?? ''),
+        'email' => (string)$userRow['email'],
+    ];
+}
+
+/** @return array{id: int, name: string, email: string}|null */
+function findSpotAdminUser(PDO $pdo): ?array
+{
+    $userRow = findSpotAdminSessionUser($pdo);
+    if ($userRow === null) {
+        return null;
+    }
+
+    $dbEmail = strtolower(trim($userRow['email']));
     $config = spotAdminConfig();
     $allowedEmails = [];
     foreach ($config['allowed_emails'] ?? [] as $allowed) {
@@ -129,19 +145,19 @@ function findSpotAdminUser(PDO $pdo): ?array
         }
     }
 
-    if (!in_array($dbEmail, $allowedEmails, true)) {
-        return null;
+    if (in_array($dbEmail, $allowedEmails, true)) {
+        return $userRow;
     }
 
-    return [
-        'id' => (int)$userRow['id'],
-        'name' => (string)($userRow['name'] ?? ''),
-        'email' => (string)$userRow['email'],
-    ];
+    if (debugIsStagingHost() && debugIsRegistered($pdo, (int)$userRow['id'])) {
+        return $userRow;
+    }
+
+    return null;
 }
 
 /**
- * セッションと DB からログインユーザーを検証し、管理許可リストに含まれるユーザー行を返す。
+ * セッションと DB からログインユーザーを検証し、管理権限のあるユーザー行を返す。
  *
  * @param bool $htmlNotFound true の場合は許可外時にデザイン済み 404 ページを返す（ブラウザ向けページ用）。
  *                           false（既定）の場合は従来どおり 404 JSON を返す（API 用）。

@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,9 +15,13 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { QuizResultView } from '@/components/quiz/QuizResultView';
 import { Colors, Spacing } from '@/constants/theme';
+import { useDebugState } from '@/hooks/use-debug';
+import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
 import { getLocationPermissionInstructions } from '@/hooks/use-user-location';
 import { useI18n } from '@/i18n';
+import { isFootprintEnabled, recordVisitedCell } from '@/lib/footprints';
 import { formatDistanceM } from '@/lib/geo';
+import { queryClient } from '@/lib/query-client';
 import {
   fetchSpotQuizzes,
   invalidateAfterItemUse,
@@ -31,7 +35,9 @@ import {
   acquireQuizStartCoords,
   parseFallbackCoords,
 } from '@/lib/quiz-location';
-import type { Coordinates } from '@/types/map';
+import { playSound } from '@/lib/sound';
+import { formatLocalDateKey } from '@/lib/steps';
+import type { Coordinates, SpotApiItem } from '@/types/map';
 import type {
   QuizAnswerRecord,
   QuizBadgeInfo,
@@ -81,6 +87,22 @@ export default function QuizScreen() {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const { lang, t } = useI18n();
+
+  // Staging debug mock location (query disabled in store builds => always null there).
+  const { data: debugState } = useDebugState();
+  const mockLat =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lat
+      : null;
+  const mockLng =
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+      ? debugState.mock_location.lng
+      : null;
+  const mockCoordsRef = useRef<Coordinates | null>(null);
+  mockCoordsRef.current =
+    mockLat !== null && mockLng !== null && Number.isFinite(mockLat) && Number.isFinite(mockLng)
+      ? { lat: mockLat, lng: mockLng }
+      : null;
 
   const params = useLocalSearchParams<{
     spot_id?: string;
@@ -135,6 +157,48 @@ export default function QuizScreen() {
     }
   }, []);
 
+  const [leaveConfirmed, setLeaveConfirmed] = useState(false);
+  const allowLeaveRef = useRef<boolean>(false);
+  const interruptAlertOpenRef = useRef(false);
+
+  const confirmInterrupt = useCallback(
+    (proceed: () => void) => {
+      if (interruptAlertOpenRef.current || allowLeaveRef.current) return;
+      interruptAlertOpenRef.current = true;
+      Alert.alert(t('quiz.interruptConfirmTitle'), t('quiz.interruptConfirmMessage'), [
+        {
+          text: t('common.cancel'),
+          style: 'cancel',
+          onPress: () => {
+            interruptAlertOpenRef.current = false;
+          },
+        },
+        {
+          text: t('quiz.interruptConfirmAction'),
+          onPress: () => {
+            interruptAlertOpenRef.current = false;
+            allowLeaveRef.current = true;
+            setLeaveConfirmed(true);
+            proceed();
+          },
+        },
+      ]);
+    },
+    [t]
+  );
+
+  const disablePrevention = usePreventRemove(
+    phase === 'playing' && !leaveConfirmed,
+    ({ repeat }) => confirmInterrupt(repeat)
+  );
+
+  const interruptQuiz = () => {
+    confirmInterrupt(() => {
+      disablePrevention();
+      navigateBackToMap();
+    });
+  };
+
   const loadQuizzesAndStart = useCallback(
     async (
       coords: Coordinates | null,
@@ -185,6 +249,32 @@ export default function QuizScreen() {
       const resolvedBadge = await badgePromise;
       if (signal?.aborted) return;
       setBadgeInfo(resolvedBadge);
+
+      if (apiResult.kind === 'ok' && apiResult.mode === 'challenge') {
+        void (async () => {
+          try {
+            const cachedSpots = queryClient.getQueryData<SpotApiItem[]>(MAP_QUERY_KEYS.spots);
+            const spot = cachedSpots?.find((item) => Number(item.spot_id) === Number(spotId));
+            if (
+              spot &&
+              spot.latitude !== null &&
+              spot.latitude !== undefined &&
+              spot.longitude !== null &&
+              spot.longitude !== undefined
+            ) {
+              const spotLat = Number(spot.latitude);
+              const spotLng = Number(spot.longitude);
+              if (Number.isFinite(spotLat) && Number.isFinite(spotLng)) {
+                if (await isFootprintEnabled()) {
+                  await recordVisitedCell(spotLat, spotLng, formatLocalDateKey(new Date()));
+                }
+              }
+            }
+          } catch {
+            // Never block, delay, or alter the quiz flow on footprint errors.
+          }
+        })();
+      }
 
       if (apiResult.kind === 'ok' && apiResult.quizzes.length > 0) {
         const canonicalName =
@@ -237,7 +327,7 @@ export default function QuizScreen() {
     // Match Web quiz.js `initQuizPage` (lines 296-317):
     // Acquire fresh GPS via expo-location (fallback to route lat/lng only if fresh fails).
     const fallbackCoords = parseFallbackCoords(fallbackLat, fallbackLng);
-    const locResult = await acquireQuizStartCoords(fallbackCoords);
+    const locResult = await acquireQuizStartCoords(fallbackCoords, mockCoordsRef.current);
     if (controller.signal.aborted) return;
 
     if (!locResult.coords) {
@@ -287,6 +377,7 @@ export default function QuizScreen() {
     try {
       const outcome = await usePeekTicket(spotId);
       if (!outcome.ok || !outcome.data || outcome.data.status !== 'success') {
+        playSound('error');
         Alert.alert(
           t('common.error'),
           outcome.data?.message || t('quiz.peekTicketFailed')
@@ -294,6 +385,7 @@ export default function QuizScreen() {
         return;
       }
 
+      playSound('success');
       void invalidateAfterItemUse();
 
       const controller = new AbortController();
@@ -306,6 +398,7 @@ export default function QuizScreen() {
         controller.signal
       );
     } catch {
+      playSound('error');
       Alert.alert(t('common.error'), t('quiz.peekTicketFailed'));
     } finally {
       setIsUsingPeek(false);
@@ -345,6 +438,7 @@ export default function QuizScreen() {
             )
           );
         }
+        playSound('error');
         Alert.alert(
           t('quiz.hintTitle'),
           data?.message || t('quiz.hintFailed')
@@ -358,6 +452,7 @@ export default function QuizScreen() {
         eliminatedChoice < 1 ||
         eliminatedChoice > 4
       ) {
+        playSound('error');
         Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
         return;
       }
@@ -380,8 +475,10 @@ export default function QuizScreen() {
         setHintTicketCount((prev) => (prev !== null ? Math.max(0, prev - 1) : prev));
       }
 
+      playSound('success');
       void invalidateAfterItemUse();
     } catch {
+      playSound('error');
       Alert.alert(t('quiz.hintTitle'), t('quiz.hintFailed'));
     } finally {
       setIsUsingHint(false);
@@ -403,6 +500,7 @@ export default function QuizScreen() {
       return;
     }
 
+    playSound('select');
     setSelectedChoice(choiceNum);
 
     // Record selection only; NO correctness feedback during answering (matches quiz.js:483-501).
@@ -448,6 +546,20 @@ export default function QuizScreen() {
           setIsRetryingSubmit(false);
           setPhase('result');
           scrollRef.current?.scrollTo({ y: 0, animated: true });
+
+          if (!outcome.ok) {
+            playSound('error');
+          } else {
+            const serverCleared = outcome.data?.is_cleared === true;
+            if (serverCleared) {
+              playSound('badge');
+            } else {
+              playSound('fail');
+            }
+            if (outcome.data?.level_up === true) {
+              playSound('levelUp', { delayMs: serverCleared ? 1950 : 600 });
+            }
+          }
         }
 
         if (outcome.ok && outcome.data?.status === 'success') {
@@ -481,6 +593,7 @@ export default function QuizScreen() {
       // Peek mode never submits to save_quiz_result.php (matches quiz.js:679-686).
       setPhase('result');
       scrollRef.current?.scrollTo({ y: 0, animated: true });
+      playSound('success');
       return;
     }
 
@@ -514,6 +627,7 @@ export default function QuizScreen() {
       ref={scrollRef}
       style={[styles.screen, { backgroundColor: pageBackground }]}
       contentContainerStyle={styles.scrollContent}
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
     >
       <View
@@ -534,6 +648,24 @@ export default function QuizScreen() {
             <Text style={[styles.progressText, { color: colors.textSecondary }]}>
               {progressText}
             </Text>
+          ) : null}
+          {phase === 'playing' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={interruptQuiz}
+              style={({ pressed }) => [
+                styles.interruptButton,
+                {
+                  borderColor: accentGreen,
+                  backgroundColor: isDark ? 'transparent' : pressed ? '#E6F4EE' : '#FFFFFF',
+                  opacity: isDark && pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.interruptLabel, { color: accentGreen }]} numberOfLines={1}>
+                {t('quiz.interruptButton')}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
 
@@ -1089,5 +1221,15 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  interruptButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderWidth: 2,
+    borderRadius: 6,
+  },
+  interruptLabel: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

@@ -20,8 +20,11 @@ import { useI18n } from '@/i18n';
 import {
   formatCoinAmount,
   GACHA_COST_COIN,
+  isGachaAvatarResult,
   type GachaPreResultPresenter,
+  type GachaVideoOutcome,
 } from '@/lib/items-gacha-api';
+import { playSound } from '@/lib/sound';
 import type { GachaDrawResult, ItemsListData } from '@/types/items-gacha';
 
 interface GachaFeedbackState {
@@ -126,6 +129,11 @@ export function GachaSection({
   const isDrawingOrPresenting = drawPhase === 'drawing' || drawPhase === 'presenting_video';
   const hasInsufficientCoins = coinBalance < GACHA_COST_COIN;
 
+  const showGachaFeedback = useCallback((message: string, isError: boolean) => {
+    playSound(isError ? 'error' : 'success');
+    setFeedback({ message, isError });
+  }, []);
+
   const handleDraw = useCallback(async () => {
     if (drawPhase !== 'idle' || coinBalance < GACHA_COST_COIN) {
       return;
@@ -141,10 +149,7 @@ export function GachaSection({
       }
 
       if (!outcome.ok || !outcome.result) {
-        setFeedback({
-          message: outcome.message || t('gacha.drawFailed'),
-          isError: true,
-        });
+        showGachaFeedback(outcome.message || t('gacha.drawFailed'), true);
         setDrawPhase('idle');
         return;
       }
@@ -154,28 +159,43 @@ export function GachaSection({
 
       // Server-delivered gacha video presentation (spec §5.6 & §11 decision 3):
       // Runs between server draw + cache refresh and opening `GachaResultModal`.
+      let videoOutcome: GachaVideoOutcome = { status: 'none', muted: false };
       setDrawPhase('presenting_video');
       try {
-        await effectivePresenter(result);
+        const presented = await effectivePresenter(result);
+        if (presented) {
+          videoOutcome = presented;
+        }
       } catch {
         // Video playback failure must never block showing the result modal (spec §5.6).
+        videoOutcome = { status: 'error', muted: false };
       }
 
       if (!isMountedRef.current) {
         return;
       }
       setDrawPhase('showing_result');
+
+      const isAvatarResult = isGachaAvatarResult(result);
+      const isNewAvatarResult = isAvatarResult && result.duplicate !== true;
+      const convertedCoin = Math.max(0, Number(result.converted_coin || 0));
+      if (convertedCoin > 0 || result.duplicate === true) {
+        playSound('coin');
+      } else if (
+        isNewAvatarResult ||
+        videoOutcome.status !== 'ended' ||
+        videoOutcome.muted
+      ) {
+        playSound('gacha');
+      }
     } catch {
       if (!isMountedRef.current) {
         return;
       }
-      setFeedback({
-        message: t('gacha.drawNetworkError'),
-        isError: true,
-      });
+      showGachaFeedback(t('gacha.drawNetworkError'), true);
       setDrawPhase('idle');
     }
-  }, [coinBalance, drawMutation, drawPhase, effectivePresenter, t]);
+  }, [coinBalance, drawMutation, drawPhase, effectivePresenter, showGachaFeedback, t]);
 
   const handleCloseResultModal = useCallback(() => {
     setDrawnResult(null);
@@ -272,7 +292,12 @@ export function GachaSection({
   const drawDisabled = isDrawingOrPresenting || hasInsufficientCoins;
   const drawButtonLabel = isDrawingOrPresenting
     ? t('gacha.drawingBtn')
-    : t('gacha.drawBtn', { cost: GACHA_COST_COIN });
+    : hasInsufficientCoins
+      ? t('gacha.drawBtnShortage', {
+          cost: GACHA_COST_COIN,
+          remaining: formatCoinAmount(GACHA_COST_COIN - coinBalance),
+        })
+      : t('gacha.drawBtn', { cost: GACHA_COST_COIN });
 
   return (
     <View

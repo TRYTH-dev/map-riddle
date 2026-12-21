@@ -76,6 +76,8 @@ import {
   SPOT_FOCUS_ZOOM,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
+import { useCustomMapStyle } from './useCustomMapStyle';
+import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
 import { createRangeCircleGeoJson } from '@/lib/geo';
@@ -114,6 +116,7 @@ export interface Map3DViewProps {
   userLocation: Coordinates | null;
   userCourseDeg?: number | null;
   isLocating: boolean;
+  footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
   onToggleFootBikeRoute?: () => void;
@@ -146,6 +149,7 @@ export function Map3DView({
   userLocation,
   userCourseDeg = null,
   isLocating,
+  footprintOverlay,
   onSelectSpot,
   onRequestLocate,
   onToggleFootBikeRoute,
@@ -154,6 +158,7 @@ export function Map3DView({
   onStyleReady,
   onStyleError,
 }: Map3DViewProps) {
+  const { customStyle, fallback } = useCustomMapStyle();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
@@ -168,6 +173,7 @@ export function Map3DView({
   const initialCenter = initialViewport.center;
 
   const currentZoomRef = useRef<number>(clampedInitialZoom);
+  const playbackRef = useRef<UserAvatarMarkerHandle>(null);
   const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
@@ -176,6 +182,7 @@ export function Map3DView({
 
   const syncAvatarZoomScale = useCallback((zoom: number) => {
     avatarMarkerRef.current?.setZoom(zoom);
+    playbackRef.current?.setZoom(zoom);
   }, []);
 
   // Ensure the avatar marker immediately reflects the current zoom when userLocation first resolves.
@@ -357,6 +364,22 @@ export function Map3DView({
     onConsumeFocusTarget?.(focusTarget.key);
   }, [focusTarget, onConsumeFocusTarget, syncAvatarZoomScale]);
 
+  const playback = footprintOverlay?.playback;
+  const stopFollowing = playback?.stopFollowing;
+  const { lng, lat } = playback?.following ? playback.coordinate : { lng: undefined, lat: undefined };
+  const segment = playback?.segment;
+  const previousSegment = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const jump = previousSegment.current !== segment;
+    previousSegment.current = segment;
+    if (lng === undefined || lat === undefined) return;
+    setIsFollowingUser(false);
+    cameraRef.current?.easeTo({
+      center: [lng, lat],
+      duration: jump ? 0 : 90,
+    });
+  }, [lng, lat, segment]);
+
   // Keep camera centered when follow mode is active and user moves.
   useEffect(() => {
     if (!isFollowingUser || !userLocation) return;
@@ -376,20 +399,26 @@ export function Map3DView({
   }, [onStyleReady]);
 
   const handleDidFailLoadingMap = useCallback(() => {
+    if (customStyle) {
+      hasStyleLoadedRef.current = false;
+      fallback();
+      return;
+    }
     if (hasStyleLoadedRef.current || hasReportedErrorRef.current) {
       return;
     }
     hasReportedErrorRef.current = true;
     onStyleError?.();
-  }, [onStyleError]);
+  }, [customStyle, fallback, onStyleError]);
 
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
       if (event.nativeEvent.userInteraction) {
+        stopFollowing?.();
         setIsFollowingUser(false);
       }
     },
-    []
+    [stopFollowing]
   );
 
   const handleRegionDidChange = useCallback(
@@ -437,12 +466,13 @@ export function Map3DView({
   );
 
   const handleMapPress = useCallback(() => {
-    if (selectedSpot) {
+    if (selectedSpot || footprintOverlay?.visitedItems.some((item) => item.isSelected)) {
       onSelectSpot(null);
     }
-  }, [selectedSpot, onSelectSpot]);
+  }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
+    stopFollowing?.();
     const coords = await onRequestLocate();
     if (!coords) {
       setIsFollowingUser(false);
@@ -459,9 +489,10 @@ export function Map3DView({
     } catch {
       // Ignore if native camera is not yet mounted.
     }
-  }, [onRequestLocate]);
+  }, [onRequestLocate, stopFollowing]);
 
   const handleZoomStep = useCallback(async (delta: number) => {
+    stopFollowing?.();
     let baseZoom = currentZoomRef.current;
     try {
       const nativeZoom = await mapRef.current?.getZoom();
@@ -477,7 +508,7 @@ export function Map3DView({
     } catch {
       // Ignore if native camera is not yet mounted.
     }
-  }, []);
+  }, [stopFollowing]);
 
   // Matches Web `window.__kuroMap3D.resetView` (map.js:4590): ease back to default bearing & pitch.
   const handleReset3DView = useCallback(() => {
@@ -498,7 +529,7 @@ export function Map3DView({
       <Map
         ref={mapRef}
         style={styles.map}
-        mapStyle={OPENFREEMAP_LIBERTY_STYLE_URL}
+        mapStyle={customStyle ?? OPENFREEMAP_LIBERTY_STYLE_URL}
         touchRotate
         touchPitch
         compass={false}
@@ -523,7 +554,7 @@ export function Map3DView({
           maxZoom={MAP_3D_MAX_ZOOM}
         />
 
-        {/* Custom 3D buildings layer matching Web map.js:3932-3970 (extrudes at zoom >= 14) */}
+        {/* [base] Custom 3D buildings layer matching Web map.js:3932-3970 (extrudes at zoom >= 14) */}
         <Layer
           id={MAP_3D_BUILDINGS_LAYER_ID}
           type="fill-extrusion"
@@ -540,7 +571,7 @@ export function Map3DView({
           }}
         />
 
-        {/* 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
+        {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>
           <Layer
             id="user-range-3d-fill"
@@ -561,7 +592,7 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Active route line (white 9px casing + blue 5px main stroke, matching map.js:4240-4258) */}
+        {/* [route] Active route line (white 9px casing + blue 5px main stroke, matching map.js:4240-4258) */}
         <GeoJSONSource id="route-line-3d-source" data={routeLineCollection}>
           <Layer
             id="route-line-3d-casing"
@@ -591,10 +622,10 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Pin & acquired badge image sprites */}
+        {/* [spots] Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
-        {/* Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413) */}
+        {/* [spots] Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413) */}
         <GeoJSONSource
           id="spots-3d-source"
           data={spotsGeoJson}
@@ -669,7 +700,7 @@ export function Map3DView({
           />
         </GeoJSONSource>
 
-        {/* Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
+        {/* [avatar] Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
           <UserAvatarMarker
             ref={avatarMarkerRef}
@@ -722,6 +753,15 @@ export function Map3DView({
               </Text>
             </View>
           </Marker>
+        ) : null}
+        {/* [footprints] */}
+        {footprintOverlay ? (
+          <FootprintOverlay
+            markerRef={playbackRef}
+            initialZoom={currentZoomRef.current}
+            variant="3d"
+            {...footprintOverlay}
+          />
         ) : null}
       </Map>
 

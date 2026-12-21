@@ -14,6 +14,7 @@ export interface AvatarPartCardProps {
   unlockConditionText?: string;
   disabled?: boolean;
   onPress?: () => void;
+  onLockedPress?: () => void;
 }
 
 /**
@@ -33,6 +34,7 @@ export const AvatarPartCard = memo(function AvatarPartCard({
   unlockConditionText,
   disabled = false,
   onPress,
+  onLockedPress,
 }: AvatarPartCardProps) {
   const isDark = useColorScheme() === 'dark';
   const { t } = useI18n();
@@ -43,15 +45,16 @@ export const AvatarPartCard = memo(function AvatarPartCard({
 
   if (!unlocked) {
     return (
-      <View
+      <Pressable
         accessible
-        accessibilityRole="text"
+        accessibilityRole="button"
         accessibilityState={{ disabled: true }}
         accessibilityLabel={
           unlockConditionText
             ? t('avatar.lockedWithCondA11y', { name, cond: unlockConditionText })
             : t('avatar.lockedA11y', { name })
         }
+        onPress={onLockedPress}
         style={[
           styles.cardBase,
           styles.lockedCard,
@@ -78,7 +81,7 @@ export const AvatarPartCard = memo(function AvatarPartCard({
             {unlockConditionText}
           </Text>
         ) : null}
-      </View>
+      </Pressable>
     );
   }
 

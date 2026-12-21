@@ -1,6 +1,6 @@
 (function () {
   // 1. 公開ページ（ログイン画面・規約など）では動かさない
-  const PUBLIC_PAGES = ["/", "/index.html", "/terms.html", "/privacy.html"];
+  const PUBLIC_PAGES = ["/", "/index.html", "/terms.html", "/privacy.html", "/delete-account.html"];
   const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
 
   if (PUBLIC_PAGES.some((page) => currentPath === page || currentPath.endsWith(page))) {
@@ -48,6 +48,25 @@
         // 未ログインの場合のみログイン画面へ強制移動
         window.location.replace("/index.html");
         return;
+      }
+
+      // ニックネーム未登録なら登録画面へ（登録画面自体では止める）
+      if (currentPath !== "/nickname.html") {
+        const nickRes = await fetch("/api/ranking_nickname.php", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
+        if (nickRes.ok) {
+          const nickData = await nickRes.json();
+          if (!nickData?.nickname) {
+            const next = encodeURIComponent(currentPath);
+            window.location.replace(`/nickname.html?next=${next}`);
+            return;
+          }
+        }
+        // ニックネーム確認に失敗した場合は画面を止めない（従来動作）
       }
 
       // ログイン済みなら画面を表示（再読み込みしてもそのまま留まる）

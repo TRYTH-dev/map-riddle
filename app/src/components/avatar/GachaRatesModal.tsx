@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -14,6 +14,7 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { useGachaRates } from '@/hooks/use-items-gacha';
 import { useI18n } from '@/i18n';
 import { formatCoinAmount } from '@/lib/items-gacha-api';
+import { playSound } from '@/lib/sound';
 
 export interface GachaRatesModalProps {
   visible: boolean;
@@ -30,7 +31,25 @@ export interface GachaRatesModalProps {
 export function GachaRatesModal({ visible, onClose }: GachaRatesModalProps) {
   const isDark = useColorScheme() === 'dark';
   const { t } = useI18n();
-  const { data, isLoading, isError, refetch } = useGachaRates(visible);
+  const { data, isLoading, isError, isFetching, errorUpdatedAt, refetch } = useGachaRates(visible);
+  const lastPlayedErrorAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!visible) {
+      lastPlayedErrorAtRef.current = 0;
+      return;
+    }
+    if (
+      isError &&
+      !data &&
+      !isFetching &&
+      errorUpdatedAt > 0 &&
+      lastPlayedErrorAtRef.current !== errorUpdatedAt
+    ) {
+      lastPlayedErrorAtRef.current = errorUpdatedAt;
+      playSound('error');
+    }
+  }, [data, errorUpdatedAt, isError, isFetching, visible]);
 
   const palette = useMemo(
     () => ({

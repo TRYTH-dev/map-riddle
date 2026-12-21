@@ -133,3 +133,57 @@ body {
 .unset-badge.hidden {
   display: none;
 }
+
+/* ---- スポット管理（レビューモード）: デバッグAPI成功時のみJSが生成するUI向け ---- */
+.spot-list-row.is-flag-fail,
+.spot-list-row.is-flag-warn {
+  padding-left: 0.75rem;
+  padding-right: 0.75rem;
+  border-radius: 0.75rem;
+}
+
+.spot-list-row.is-flag-fail {
+  background-color: #fef2f2;
+}
+
+.spot-list-row.is-flag-warn {
+  background-color: #fffbeb;
+}
+
+.verdict-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.0625rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.5;
+  border: 1px solid transparent;
+}
+
+.verdict-badge.is-fail {
+  background-color: #fee2e2;
+  border-color: #fca5a5;
+  color: #991b1b;
+}
+
+.verdict-badge.is-warn {
+  background-color: #fef3c7;
+  border-color: #fcd34d;
+  color: #92400e;
+}
+
+.review-map {
+  width: 100%;
+  height: 360px;
+  border-radius: 0.75rem;
+  border: 1px solid #e2e8f0;
+  overflow: hidden;
+  background-color: #f1f5f9;
+}
+
+@media (max-width: 639px) {
+  .review-map {
+    height: 320px;
+  }
+}

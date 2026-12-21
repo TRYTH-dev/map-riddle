@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
+import * as Updates from 'expo-updates';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -21,24 +22,49 @@ import {
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
-import { NationalSummaryCard } from '@/components/mypage/NationalSummaryCard';
-import { PrefectureProgressCard } from '@/components/mypage/PrefectureProgressCard';
+import { DebugModeSection } from '@/components/mypage/DebugModeSection';
+import { FootprintStepsCard } from '@/components/mypage/FootprintStepsCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
 import { MaxContentWidth } from '@/constants/theme';
 import { useAvatarState } from '@/hooks/use-avatar';
+import { DEBUG_QUERY_KEYS } from '@/hooks/use-debug';
 import {
-  MYPAGE_QUERY_KEYS,
+  useAchievements,
   useCurrentUser,
   useDeleteAccount,
-  useMypageProgressSummary,
   useProfileSummary,
   useSpotAdminCheck,
   useUpdateProfileName,
 } from '@/hooks/use-mypage';
+import { useFootprints } from '@/hooks/use-footprints';
+import { useSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
 import { signInWithGoogle } from '@/lib/auth';
+import { isStoreBuild } from '@/lib/build-channel';
 import { getPrivacyUrl, getSpotAdminUrl, getTermsUrl } from '@/lib/mypage-api';
 import { useAuthStore } from '@/stores/auth-store';
+
+function formatOtaDiagnostics(): string {
+  const channel =
+    typeof Updates.channel === 'string' && Updates.channel.length > 0
+      ? Updates.channel
+      : '—';
+  const runtimeVersion =
+    typeof Updates.runtimeVersion === 'string' && Updates.runtimeVersion.length > 0
+      ? Updates.runtimeVersion
+      : '—';
+
+  if (Updates.isEmbeddedLaunch) {
+    return `OTA: ${channel} / rt ${runtimeVersion} / embedded`;
+  }
+
+  const updateId =
+    typeof Updates.updateId === 'string' && Updates.updateId.length > 0
+      ? Updates.updateId.slice(0, 8)
+      : '—';
+
+  return `OTA: ${channel} / rt ${runtimeVersion} / upd ${updateId} / ota`;
+}
 
 /**
  * My Page screen reproducing Web `html/mypage.html`, `html/script/mypage/script.js`,
@@ -47,10 +73,7 @@ import { useAuthStore } from '@/stores/auth-store';
  *   (`POST /api/update_profile.php`), allowlist-gated Spot Admin link (`GET /api/admin/check.php`),
  *   Switch Account, Logout, and layered 2D avatar + Level/XP/Coins block
  *   (`GET /api/profile_summary.php` + slice-2a `GET /api/avatar/state.php`).
- * - National progress summary card (`GET /api/mypage_progress.php?mode=summary` — session cookie only).
- * - Cumulative-clear achievements card (8 tiers from `html/api/lib/progress.php`).
- * - Region-grouped prefecture progress card with lazy-loaded spot cards
- *   (`GET /api/mypage_progress.php?mode=detail&prefecture=...` — session cookie only).
+ * - Cumulative-clear achievements card (`GET /api/achievements.php` — session cookie only).
  * - Account deletion flow with mandatory 「削除」 confirmation (`POST /api/delete_account.php`).
  * - Terms of Service & Privacy Policy footer links.
  */
@@ -77,15 +100,18 @@ export default function MyPageScreen() {
     ? currentUserQuery.data.user
     : storeUser;
 
+  const canShowSpotAdmin = !isStoreBuild();
+
   const profileSummaryQuery = useProfileSummary(isLinked);
   const avatarStateQuery = useAvatarState(isLinked);
-  const adminCheckQuery = useSpotAdminCheck(isLinked);
-  const progressSummaryQuery = useMypageProgressSummary(isLinked);
+  const adminCheckQuery = useSpotAdminCheck(isLinked && canShowSpotAdmin);
+  const achievementsQuery = useAchievements(isLinked);
+  const steps = useSteps(isLinked);
+  const footprints = useFootprints(isLinked);
 
   const updateNameMutation = useUpdateProfileName();
   const deleteAccountMutation = useDeleteAccount();
 
-  const [openPrefectures, setOpenPrefectures] = useState<Set<string>>(() => new Set());
   const [isManualRefreshing, setIsManualRefreshing] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isSwitchingAccount, setIsSwitchingAccount] = useState(false);
@@ -95,8 +121,10 @@ export default function MyPageScreen() {
   const refetchCurrentUser = currentUserQuery.refetch;
   const refetchProfileSummary = profileSummaryQuery.refetch;
   const refetchAvatarState = avatarStateQuery.refetch;
-  const refetchProgressSummary = progressSummaryQuery.refetch;
+  const refetchAchievements = achievementsQuery.refetch;
   const refetchAdminCheck = adminCheckQuery.refetch;
+  const refreshSteps = steps.refresh;
+  const refreshFootprints = footprints.refresh;
 
   const refetchAll = useCallback(async () => {
     const tasks: Promise<unknown>[] = [refetchCurrentUser()];
@@ -104,20 +132,29 @@ export default function MyPageScreen() {
       tasks.push(
         refetchProfileSummary(),
         refetchAvatarState(),
-        refetchProgressSummary(),
-        refetchAdminCheck(),
-        queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.progressAll })
+        refetchAchievements(),
+        refreshSteps(),
+        refreshFootprints()
       );
+      if (canShowSpotAdmin) {
+        tasks.push(
+          refetchAdminCheck(),
+          queryClient.invalidateQueries({ queryKey: DEBUG_QUERY_KEYS.state })
+        );
+      }
     }
     await Promise.all(tasks);
   }, [
+    canShowSpotAdmin,
     isLinked,
     queryClient,
+    refetchAchievements,
     refetchAdminCheck,
     refetchAvatarState,
     refetchCurrentUser,
     refetchProfileSummary,
-    refetchProgressSummary,
+    refreshFootprints,
+    refreshSteps,
   ]);
 
   // Refetch on returning to the My Page tab so quiz clears (1c) and avatar edits (2a)
@@ -149,19 +186,6 @@ export default function MyPageScreen() {
       setIsManualRefreshing(false);
     }
   }, [refetchAll]);
-
-  const handleTogglePrefecture = useCallback((prefName: string) => {
-    if (!prefName) return;
-    setOpenPrefectures((prev) => {
-      const next = new Set(prev);
-      if (next.has(prefName)) {
-        next.delete(prefName);
-      } else {
-        next.add(prefName);
-      }
-      return next;
-    });
-  }, []);
 
   const handleSaveDisplayName = useCallback(
     async (rawName: string) => {
@@ -197,7 +221,6 @@ export default function MyPageScreen() {
     try {
       const result = await signInWithGoogle();
       if (result.ok) {
-        setOpenPrefectures(new Set());
         await refetchAll();
       } else if (result.reason !== 'cancelled') {
         Alert.alert(t('mypage.switchAccount'), result.message);
@@ -248,6 +271,14 @@ export default function MyPageScreen() {
     router.navigate('/(tabs)/avatar');
   }, []);
 
+  const handleOpenRanking = useCallback(() => {
+    router.push('/ranking');
+  }, []);
+
+  const handleOpenFootprintMap = useCallback(() => {
+    router.push('/footprints');
+  }, []);
+
   const palette = useMemo(
     () => ({
       pageBg: isDark ? '#0F172A' : '#F8F9FF',
@@ -265,10 +296,6 @@ export default function MyPageScreen() {
 
   const isInitialLoading =
     currentUserQuery.isLoading && !currentUserQuery.data && !storeUser;
-
-  const progressSummary = progressSummaryQuery.data ?? null;
-  const nationalSummary = progressSummary?.national ?? null;
-  const prefectures = progressSummary?.prefectures ?? [];
 
   return (
     <KeyboardAvoidingView
@@ -317,7 +344,7 @@ export default function MyPageScreen() {
                 }
                 onRetryProfileSummary={() => void refetchProfileSummary()}
                 avatarState={avatarStateQuery.data}
-                isSpotAdmin={isLinked && adminCheckQuery.data === true}
+                isSpotAdmin={canShowSpotAdmin && isLinked && adminCheckQuery.data === true}
                 isSwitchingAccount={isSwitchingAccount}
                 isLoggingOut={isLoggingOut}
                 isSavingName={updateNameMutation.isPending}
@@ -326,28 +353,38 @@ export default function MyPageScreen() {
                 onSwitchAccount={() => void handleSwitchAccount()}
                 onLogout={handleLogoutPress}
                 onOpenAvatarTab={handleOpenAvatarTab}
+                onOpenRanking={handleOpenRanking}
               />
 
               {isLinked ? (
                 <>
-                  <NationalSummaryCard
-                    national={nationalSummary}
-                    hasPrefectures={prefectures.length > 0}
-                    isLoading={progressSummaryQuery.isLoading}
-                    isError={progressSummaryQuery.isError}
-                    onRetry={() => void refetchProgressSummary()}
+                  <FootprintStepsCard
+                    status={steps.status}
+                    todaySteps={steps.todaySteps}
+                    weekSteps={steps.weekSteps}
+                    isRequestingPermission={steps.isRequestingPermission}
+                    onRequestPermission={() => void steps.requestPermission()}
+                    footprintSupported={footprints.isSupported}
+                    footprintEnabled={footprints.isEnabled}
+                    footprintBusy={footprints.isBusy}
+                    todayDistanceM={footprints.todayDistanceM}
+                    footprintPermissionNote={footprints.permissionNote}
+                    showDisclosureModal={footprints.showDisclosureModal}
+                    showAlwaysUpgradeModal={footprints.showAlwaysUpgradeModal}
+                    onToggleFootprint={(nextValue) => void footprints.onToggleRecording(nextValue)}
+                    onConfirmDisclosure={() => void footprints.onConfirmDisclosure()}
+                    onCancelDisclosure={footprints.onCancelDisclosure}
+                    onConfirmAlwaysUpgrade={() => void footprints.onConfirmAlwaysUpgrade()}
+                    onDismissAlwaysUpgrade={footprints.onDismissAlwaysUpgrade}
+                    onDeleteFootprintData={() => void footprints.onDeleteAllData()}
+                    onOpenFootprintMap={handleOpenFootprintMap}
                   />
 
-                  {nationalSummary ? (
-                    <AchievementsSectionCard
-                      clearedSpots={Number(nationalSummary.earned_spots || 0)}
-                    />
-                  ) : null}
-
-                  <PrefectureProgressCard
-                    prefectures={prefectures}
-                    openPrefectures={openPrefectures}
-                    onTogglePrefecture={handleTogglePrefecture}
+                  <AchievementsSectionCard
+                    achievements={achievementsQuery.data ?? null}
+                    isLoading={achievementsQuery.isLoading}
+                    isError={achievementsQuery.isError}
+                    onRetry={() => void refetchAchievements()}
                   />
 
                   <AccountDeletionSection
@@ -417,6 +454,12 @@ export default function MyPageScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              <DebugModeSection isLinked={isLinked} />
+
+              <Text style={[styles.otaDiagnostics, { color: palette.textSub }]}>
+                {formatOtaDiagnostics()}
+              </Text>
             </>
           )}
         </View>
@@ -503,6 +546,12 @@ const styles = StyleSheet.create({
     width: 4,
     height: 4,
     borderRadius: 2,
+  },
+  otaDiagnostics: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
+    marginTop: 4,
   },
   pressed: {
     opacity: 0.75,

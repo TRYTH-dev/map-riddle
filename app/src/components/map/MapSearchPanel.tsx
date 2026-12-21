@@ -2,6 +2,7 @@ import { SymbolView } from 'expo-symbols';
 import { memo, useMemo } from 'react';
 import {
   ActivityIndicator,
+  type LayoutChangeEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -34,6 +35,7 @@ export interface MapSearchPanelProps {
   onSelectAreaFilter: (area: string) => void;
   onToggleListOpen: () => void;
   onSelectNearbySpot: (spot: MapSpot) => void;
+  onLayout?: (event: LayoutChangeEvent) => void;
 }
 
 /**
@@ -61,6 +63,7 @@ export const MapSearchPanel = memo(function MapSearchPanel({
   onSelectAreaFilter,
   onToggleListOpen,
   onSelectNearbySpot,
+  onLayout,
 }: MapSearchPanelProps) {
   const isDark = useColorScheme() === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
@@ -106,6 +109,7 @@ export const MapSearchPanel = memo(function MapSearchPanel({
   return (
     <View
       pointerEvents="box-none"
+      onLayout={onLayout}
       style={styles.wrapper}
     >
       <View

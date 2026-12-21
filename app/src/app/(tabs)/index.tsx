@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  type LayoutChangeEvent,
   Pressable,
   StyleSheet,
   Text,
@@ -11,6 +12,8 @@ import {
   View,
 } from 'react-native';
 
+import { FootprintPanel } from '@/components/map/FootprintPanel';
+import { useFootprintOverlay } from '@/components/map/useFootprintOverlay';
 import { LocateErrorBanner } from '@/components/map/LocateErrorBanner';
 import { Map2DView } from '@/components/map/Map2DView';
 import { Map3DView } from '@/components/map/Map3DView';
@@ -20,6 +23,7 @@ import { RoutePanel } from '@/components/map/RoutePanel';
 import { SpotCard } from '@/components/map/SpotCard';
 import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
 import {
+  DEFAULT_CHECKIN_RADIUS_M,
   DEFAULT_MAP_CENTER,
   INITIAL_USER_ZOOM,
   MAP_3D_STYLE_LOAD_TIMEOUT_MS,
@@ -29,12 +33,16 @@ import { Colors } from '@/constants/theme';
 import { useMapRoute } from '@/hooks/use-map-route';
 import { useMapSearch } from '@/hooks/use-map-search';
 import { useMapSpots } from '@/hooks/use-map-spots';
-import { MYPAGE_QUERY_KEYS } from '@/hooks/use-mypage';
+import { MYPAGE_QUERY_KEYS, useProfileSummary } from '@/hooks/use-mypage';
+import { useDebugState } from '@/hooks/use-debug';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
 import { useI18n } from '@/i18n';
 import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
+import { calculateDistanceMeters } from '@/lib/geo';
 import { queryClient } from '@/lib/query-client';
+import { playSound } from '@/lib/sound';
+import { useAuthStore } from '@/stores/auth-store';
 import type { MapJumpTarget } from '@/types/facilities';
 import type {
   Coordinates,
@@ -45,12 +53,23 @@ import type {
   MapViewport,
 } from '@/types/map';
 
+const INITIAL_LOADING_TIMEOUT_MS = 20_000;
+const SPOT_CARD_BOTTOM_INSET = 12;
+const SPOT_CARD_VIEWPORT_MARGIN = 8;
+const SPOT_CARD_MIN_HEIGHT = 120;
+
 export default function MapScreen() {
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
   const navigation = useNavigation();
   const { t } = useI18n();
+
+  // Spec §6.1: persistent indicator while the staging debug mock location is in use.
+  const { data: debugState } = useDebugState();
+  const isMockLocationActive = Boolean(
+    debugState && debugState.registered && debugState.on && debugState.mock_location
+  );
 
   const {
     spots,
@@ -63,6 +82,29 @@ export default function MapScreen() {
     error,
     refetchAll,
   } = useMapSpots();
+
+  // Initial loading overlay (Web #pageLoading): hide once spots AND player HUD profile have
+  // settled (success or error), or after a 20s safety timeout. Never re-shown after hiding.
+  const authStatus = useAuthStore((state) => state.status);
+  const isSignedIn = authStatus === 'signedIn';
+  const profileQuery = useProfileSummary(isSignedIn);
+  const isSpotsSettled = !isLoading;
+  // Guests: profile query is disabled and the HUD is hidden, so treat as settled.
+  // 'unknown' auth means the session is still being restored, so keep waiting.
+  const isHudSettled = authStatus === 'signedOut' || (isSignedIn && !profileQuery.isLoading);
+  const [isInitialLoadingVisible, setIsInitialLoadingVisible] = useState<boolean>(true);
+
+  useEffect(() => {
+    if (isInitialLoadingVisible && isSpotsSettled && isHudSettled) {
+      setIsInitialLoadingVisible(false);
+    }
+  }, [isInitialLoadingVisible, isSpotsSettled, isHudSettled]);
+
+  useEffect(() => {
+    if (!isInitialLoadingVisible) return;
+    const timer = setTimeout(() => setIsInitialLoadingVisible(false), INITIAL_LOADING_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [isInitialLoadingVisible]);
 
   const { visible: showWelcomeGuide, dismiss: dismissWelcomeGuide } = useWelcomeGuide({
     userBadges,
@@ -93,6 +135,13 @@ export default function MapScreen() {
   }>();
 
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
+  const clearSpot = useCallback(() => setSelectedSpotId(null), []);
+  const footprints = useFootprintOverlay(spots, clearSpot);
+  const { footprintsVisible, toggle, dismiss } = footprints;
+  useEffect(() => {
+    if (selectedSpotId !== null) dismiss();
+  }, [selectedSpotId, dismiss]);
+
   const [focusTarget, setFocusTarget] = useState<MapCameraFocusTarget | null>(null);
   const [mapMode, setMapMode] = useState<MapRenderMode>('2d');
   const [is3DLoading, setIs3DLoading] = useState<boolean>(false);
@@ -101,8 +150,12 @@ export default function MapScreen() {
     lat: DEFAULT_MAP_CENTER[1],
     lng: DEFAULT_MAP_CENTER[0],
   }));
+  const [mapAreaHeight, setMapAreaHeight] = useState<number>(0);
+  const [searchPanelBottom, setSearchPanelBottom] = useState<number>(0);
 
   const hasFocusedOnceRef = useRef<boolean>(false);
+  const isScreenFocusedRef = useRef<boolean>(true);
+  const challengeableSpotIdsInRangeRef = useRef<Set<number>>(new Set());
   const lastHandledJumpKeyRef = useRef<string | null>(null);
   const isTogglingModeRef = useRef<boolean>(false);
   const map2DRef = useRef<MapViewHandle | null>(null);
@@ -306,14 +359,54 @@ export default function MapScreen() {
   // the app (matches Web map.js `pageshow` / `visibilitychange` listeners, lines 3160-3182).
   useFocusEffect(
     useCallback(() => {
+      isScreenFocusedRef.current = true;
       if (!hasFocusedOnceRef.current) {
         hasFocusedOnceRef.current = true;
-        return;
+      } else {
+        void refetchAll();
+        void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
       }
-      void refetchAll();
-      void queryClient.invalidateQueries({ queryKey: MYPAGE_QUERY_KEYS.profileSummary });
+      return () => {
+        isScreenFocusedRef.current = false;
+      };
     }, [refetchAll])
   );
+
+  // Play `inRange` only at the moment a spot newly enters the challengeable radius
+  // (matches Web map.js `updateChallengeableSpotDock` / `challengeableSpotIdsInRange`, PR #344).
+  useEffect(() => {
+    if (!userLocation || spots.length === 0) {
+      return;
+    }
+
+    const nextInRangeSpotIds = new Set<number>();
+    for (const spot of spots) {
+      const distance = calculateDistanceMeters(
+        userLocation.lat,
+        userLocation.lng,
+        spot.latitude,
+        spot.longitude
+      );
+      const allowedRadius = spot.allowedRadiusM || DEFAULT_CHECKIN_RADIUS_M;
+      if (distance <= allowedRadius) {
+        nextInRangeSpotIds.add(spot.spotId);
+      }
+    }
+
+    const prevInRangeSpotIds = challengeableSpotIdsInRangeRef.current;
+    let enteredChallengeableRange = false;
+    for (const spotId of nextInRangeSpotIds) {
+      if (!prevInRangeSpotIds.has(spotId)) {
+        enteredChallengeableRange = true;
+        break;
+      }
+    }
+
+    challengeableSpotIdsInRangeRef.current = nextInRangeSpotIds;
+    if (enteredChallengeableRange && isScreenFocusedRef.current) {
+      playSound('inRange');
+    }
+  }, [spots, userLocation]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -326,8 +419,9 @@ export default function MapScreen() {
   }, [refetchAll]);
 
   const handleSelectSpot = useCallback((spot: MapSpot | null) => {
+    dismiss();
     setSelectedSpotId(spot ? spot.spotId : null);
-  }, []);
+  }, [dismiss]);
 
   const handleSearchRouteFromSpotCard = useCallback(
     async (spot: MapSpot) => {
@@ -417,50 +511,76 @@ export default function MapScreen() {
 
     navigation.setOptions({
       headerRight: () => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('map.toggle3dA11y')}
-          accessibilityState={{
-            selected: is3DActive,
-            busy: is3DLoading,
-            disabled: is3DLoading,
-          }}
-          disabled={is3DLoading}
-          onPress={() => void handleToggleMapMode()}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.modeToggleButton,
-            isBlueActive
-              ? styles.modeToggleButtonActive
-              : {
-                  backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
-                  borderColor: isDark ? colors.border : '#CBD5E1',
-                },
-            is3DLoading && styles.modeToggleButtonLoading,
-            pressed && !is3DLoading && styles.pressed,
-          ]}
-        >
-          <Text
-            style={[
-              styles.modeToggleButtonText,
-              {
-                color: isBlueActive
-                  ? '#FFFFFF'
-                  : isDark
-                    ? colors.text
-                    : '#334155',
-              },
+        <View style={styles.headerButtons}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: footprintsVisible }}
+            onPress={toggle}
+            style={({ pressed }) => [
+              styles.modeToggleButton,
+              footprintsVisible
+                ? styles.modeToggleButtonActive
+                : {
+                    backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
+                    borderColor: isDark ? colors.border : '#CBD5E1',
+                  },
+              pressed && styles.pressed,
             ]}
           >
-            {buttonLabel}
-          </Text>
-        </Pressable>
+            <Text style={[
+              styles.modeToggleButtonText,
+              { color: footprintsVisible ? '#FFFFFF' : isDark ? colors.text : '#334155' },
+            ]}>
+              {t('footprints.toggle')}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('map.toggle3dA11y')}
+            accessibilityState={{
+              selected: is3DActive,
+              busy: is3DLoading,
+              disabled: is3DLoading,
+            }}
+            disabled={is3DLoading}
+            onPress={() => void handleToggleMapMode()}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.modeToggleButton,
+              isBlueActive
+                ? styles.modeToggleButtonActive
+                : {
+                    backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
+                    borderColor: isDark ? colors.border : '#CBD5E1',
+                  },
+              is3DLoading && styles.modeToggleButtonLoading,
+              pressed && !is3DLoading && styles.pressed,
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeToggleButtonText,
+                {
+                  color: isBlueActive
+                    ? '#FFFFFF'
+                    : isDark
+                      ? colors.text
+                      : '#334155',
+                },
+              ]}
+            >
+              {buttonLabel}
+            </Text>
+          </Pressable>
+        </View>
       ),
     });
   }, [
     colors.backgroundElement,
     colors.border,
     colors.text,
+    footprintsVisible,
+    toggle,
     handleToggleMapMode,
     is3DLoading,
     isDark,
@@ -502,15 +622,47 @@ export default function MapScreen() {
   const routeDestinationSpotId = activeRoute?.destination.spotId ?? null;
   const bottomControlsOffset = hasVisibleRoutePanel ? 124 : 0;
 
+  const handleMapAreaLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.floor(event.nativeEvent.layout.height);
+    setMapAreaHeight((prev) => (prev === nextHeight ? prev : nextHeight));
+  }, []);
+
+  const handleSearchPanelLayout = useCallback((event: LayoutChangeEvent) => {
+    const { y, height } = event.nativeEvent.layout;
+    const nextBottom = Math.ceil(y + height);
+    setSearchPanelBottom((prev) => (prev === nextBottom ? prev : nextBottom));
+  }, []);
+
+  // Keep SpotCard strictly within mapArea and below MapSearchPanel (8pt clearance)
+  // so its header (spot name) is never clipped or obscured even after async content growth
+  // (e.g. inline route banner after search) or search panel expansion (RN follow-up #383).
+  const spotCardMaxHeight = useMemo(() => {
+    if (mapAreaHeight <= 0) return undefined;
+    const maxInMapArea = Math.max(
+      0,
+      mapAreaHeight - SPOT_CARD_BOTTOM_INSET - SPOT_CARD_VIEWPORT_MARGIN
+    );
+    const topClearance = Math.max(
+      SPOT_CARD_VIEWPORT_MARGIN,
+      searchPanelBottom + SPOT_CARD_VIEWPORT_MARGIN
+    );
+    const availableBelowSearch = Math.max(
+      0,
+      mapAreaHeight - SPOT_CARD_BOTTOM_INSET - topClearance
+    );
+    return Math.min(maxInMapArea, Math.max(SPOT_CARD_MIN_HEIGHT, availableBelowSearch));
+  }, [mapAreaHeight, searchPanelBottom]);
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Player HUD bar at top of map (matches html/map.html #player-hud) */}
       <MapHud />
 
-      <View style={styles.mapArea}>
+      <View style={styles.mapArea} onLayout={handleMapAreaLayout}>
         {mapMode === '3d' ? (
           <Map3DView
             ref={map3DRef}
+            footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}
             selectedSpot={selectedSpot}
@@ -535,6 +687,7 @@ export default function MapScreen() {
         ) : (
           <Map2DView
             ref={map2DRef}
+            footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}
             hasLoadedSpots={hasLoadedSpots}
@@ -558,6 +711,10 @@ export default function MapScreen() {
           />
         )}
 
+        {footprintsVisible ? (
+          <FootprintPanel top={searchPanelBottom + 8} footprints={footprints} spotsLoading={isLoading} />
+        ) : null}
+
         {/* Map search panel overlay (matches html/map.html .search-panel) */}
         <MapSearchPanel
           keyword={searchKeyword}
@@ -575,23 +732,23 @@ export default function MapScreen() {
           onSelectAreaFilter={onSelectAreaFilter}
           onToggleListOpen={onToggleListOpen}
           onSelectNearbySpot={onSelectNearbySpot}
+          onLayout={handleSearchPanelLayout}
         />
 
-        {/* Initial spots loading indicator */}
-        {isLoading ? (
+        {/* Initial loading overlay (matches Web #pageLoading) */}
+        {isInitialLoadingVisible ? (
           <View
+            accessibilityRole="progressbar"
+            accessibilityLabel={t('common.loadingA11y')}
             style={[
-              styles.loadingPill,
+              styles.initialLoadingOverlay,
               {
-                backgroundColor: colors.background,
-                borderColor: colors.border,
+                backgroundColor: isDark ? 'rgba(15, 23, 42, 0.92)' : 'rgba(255, 255, 255, 0.92)',
               },
             ]}
           >
-            <ActivityIndicator size="small" color={colors.primary} />
-            <Text style={[styles.loadingText, { color: colors.text }]}>
-              {t('map.loadingSpots')}
-            </Text>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={[styles.loadingText, { color: colors.text }]}>{t('common.loading')}</Text>
           </View>
         ) : null}
 
@@ -623,6 +780,17 @@ export default function MapScreen() {
                 {t('common.retry')}
               </Text>
             </Pressable>
+          </View>
+        ) : null}
+
+        {/* Persistent debug mock-location banner (staging debug mode only; display-only) */}
+        {isMockLocationActive ? (
+          <View
+            pointerEvents="none"
+            accessibilityRole="alert"
+            style={styles.mockBanner}
+          >
+            <Text style={styles.mockBannerText}>{t('mypage.debugMockActiveBanner')}</Text>
           </View>
         ) : null}
 
@@ -659,16 +827,14 @@ export default function MapScreen() {
             spot={selectedSpot}
             userLocation={userLocation}
             permissionState={permissionState}
-            canAskAgain={canAskAgain}
             gpsStatusMessage={gpsStatusMessage}
             itemEffects={itemEffects}
             isGpsAvailableForRoute={isGpsAvailableForRoute}
             isRouteSearching={isSearchingRoute}
             activeRoute={activeRoute}
             routeStatusText={routeStatusText}
+            maxHeight={spotCardMaxHeight}
             onClose={() => setSelectedSpotId(null)}
-            onRetryLocation={requestCurrentLocation}
-            onOpenSettings={openDeviceSettings}
             onSearchRoute={handleSearchRouteFromSpotCard}
             onViewRoutePanel={() => setSelectedSpotId(null)}
             onClearRoute={clearRoute}
@@ -688,25 +854,16 @@ const styles = StyleSheet.create({
     flex: 1,
     position: 'relative',
   },
-  loadingPill: {
-    position: 'absolute',
-    bottom: 36,
-    left: 12,
-    flexDirection: 'row',
+  initialLoadingOverlay: {
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 9999,
-    borderWidth: 1,
-    shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    elevation: 4,
+    justifyContent: 'center',
+    gap: 12,
+    zIndex: 50,
+    elevation: 50,
   },
   loadingText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
   },
   errorBanner: {
@@ -738,6 +895,25 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.8,
   },
+  mockBanner: {
+    position: 'absolute',
+    bottom: 76,
+    left: 12,
+    right: 108,
+    alignSelf: 'flex-start',
+    borderRadius: 9999,
+    borderWidth: 1,
+    borderColor: '#F59E0B',
+    backgroundColor: 'rgba(254, 243, 199, 0.96)',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  mockBannerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  headerButtons: { flexDirection: 'row', alignItems: 'center' },
   modeToggleButton: {
     height: 30,
     minWidth: 48,

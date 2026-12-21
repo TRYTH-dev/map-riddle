@@ -779,7 +779,7 @@ function renderFilteredResultView(container) {
 
   if (matched.length === 0) {
     container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
+      <div class="stamp-empty-state bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
         <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
@@ -1159,4 +1159,11 @@ document.addEventListener("change", (event) => {
 });
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
-loadData();
+// 初期読み込み表示（#pageLoading）は、初期データ取得の成否にかかわらず
+// 最後に必ず隠す。万一取得が終わらない場合に備え20秒の保険も置く（Issue #405）。
+const hideBadgePageLoading = () => {
+  const el = document.getElementById("pageLoading");
+  if (el) el.style.display = "none";
+};
+setTimeout(hideBadgePageLoading, 20000);
+loadData().finally(hideBadgePageLoading);

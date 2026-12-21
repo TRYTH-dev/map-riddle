@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useColorScheme,
@@ -17,11 +18,9 @@ import {
   EXPANDED_CHECKIN_RADIUS_M,
 } from '@/constants/map';
 import { Colors, Spacing } from '@/constants/theme';
+import { useDebugState } from '@/hooks/use-debug';
 import { MAP_QUERY_KEYS } from '@/hooks/use-map-spots';
-import {
-  getLocationPermissionInstructions,
-  type LocationPermissionState,
-} from '@/hooks/use-user-location';
+import type { LocationPermissionState } from '@/hooks/use-user-location';
 import { useI18n } from '@/i18n';
 import {
   calculateDistanceMeters,
@@ -34,6 +33,7 @@ import {
 } from '@/lib/route-api';
 import { queryClient } from '@/lib/query-client';
 import { invalidateAfterItemUse, useRangeTicket } from '@/lib/quiz-api';
+import { playSound } from '@/lib/sound';
 import type {
   ActiveRouteState,
   Coordinates,
@@ -47,16 +47,14 @@ export interface SpotCardProps {
   spot: MapSpot;
   userLocation: Coordinates | null;
   permissionState: LocationPermissionState;
-  canAskAgain: boolean;
   gpsStatusMessage: string | null;
   itemEffects: MapItemEffects;
   isGpsAvailableForRoute: boolean;
   isRouteSearching: boolean;
   activeRoute: ActiveRouteState | null;
   routeStatusText: string;
+  maxHeight?: number;
   onClose: () => void;
-  onRetryLocation: () => Promise<Coordinates | null>;
-  onOpenSettings: () => Promise<void>;
   onSearchRoute: (spot: MapSpot) => Promise<void> | void;
   onViewRoutePanel: () => void;
   onClearRoute: () => void;
@@ -78,16 +76,14 @@ export function SpotCard({
   spot,
   userLocation,
   permissionState,
-  canAskAgain,
   gpsStatusMessage,
   itemEffects,
   isGpsAvailableForRoute,
   isRouteSearching,
   activeRoute,
   routeStatusText,
+  maxHeight,
   onClose,
-  onRetryLocation,
-  onOpenSettings,
   onSearchRoute,
   onViewRoutePanel,
   onClearRoute,
@@ -96,11 +92,21 @@ export function SpotCard({
   const colorScheme = useColorScheme();
   const isDark = colorScheme === 'dark';
   const colors = Colors[isDark ? 'dark' : 'light'];
-  const { lang, t, localizeTerm } = useI18n();
+  const { t, localizeTerm } = useI18n();
+  // Staging debug mode (query disabled in store builds => absent => false).
+  // The server bypasses the distance check while debug is ON, so skip the client radius gate too.
+  const { data: debugState } = useDebugState();
+  const isDebugOn = Boolean(debugState && debugState.registered && debugState.on);
 
   // Re-evaluate expiring ticket timers every 15s while the card is open.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [isUsingRangeTicket, setIsUsingRangeTicket] = useState<boolean>(false);
+  const bodyScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+
+  useEffect(() => {
+    bodyScrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [spot.spotId]);
+
   useEffect(() => {
     const interval = setInterval(() => {
       setNowMs(Date.now());
@@ -138,7 +144,7 @@ export function SpotCard({
     : spot.presetDistanceM;
 
   const isWithinRange = distanceM !== null && distanceM <= effectiveAllowedRadiusM;
-  const canChallenge = isWithinRange;
+  const canChallenge = isWithinRange || isDebugOn;
   const canPeek = !canChallenge && Boolean(activePeekEffect);
 
   let statusText: string;
@@ -220,6 +226,7 @@ export function SpotCard({
                 const outcome = await useRangeTicket(spot.spotId);
                 const data = outcome.data;
                 if (!outcome.ok || !data || data.status !== 'success') {
+                  playSound('error');
                   Alert.alert(
                     t('common.error'),
                     data?.message || t('spotCard.rangeTicketFailed')
@@ -272,8 +279,10 @@ export function SpotCard({
                   }
                 );
                 setNowMs(now);
+                playSound('success');
                 void invalidateAfterItemUse();
               } catch {
+                playSound('error');
                 Alert.alert(t('common.error'), t('spotCard.rangeTicketFailed'));
               } finally {
                 setIsUsingRangeTicket(false);
@@ -306,7 +315,7 @@ export function SpotCard({
       spot.latitude,
       spot.longitude
     );
-    if (latestDistance > effectiveAllowedRadiusM) {
+    if (!isDebugOn && latestDistance > effectiveAllowedRadiusM) {
       Alert.alert(
         t('spotCard.outOfRangeTitle'),
         t('spotCard.outOfRangeBody', {
@@ -346,6 +355,7 @@ export function SpotCard({
           backgroundColor: colors.background,
           borderColor: colors.border,
         },
+        maxHeight !== undefined && { maxHeight },
       ]}
     >
       {/* Header row: badge preview + title + acquired status + close */}
@@ -442,6 +452,15 @@ export function SpotCard({
         </Pressable>
       </View>
 
+      {/* Scrollable body so header (spot name) stays pinned within maxHeight */}
+      <ScrollView
+        ref={bodyScrollRef}
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyContent}
+        bounces={false}
+        showsVerticalScrollIndicator
+        keyboardShouldPersistTaps="handled"
+      >
       {/* Distance & challenge range status */}
       <View
         style={[
@@ -465,51 +484,10 @@ export function SpotCard({
         </Text>
       </View>
 
-      {/* Permission guide when location is denied (matches map.js:1035-1038) */}
       {distanceM === null && permissionState === 'denied' ? (
-        <View
-          style={[
-            styles.guideBox,
-            {
-              backgroundColor: colors.backgroundElement,
-              borderColor: colors.border,
-            },
-          ]}
-        >
-          <Text style={[styles.guideText, { color: colors.text }]}>
-            {t('location.instructionsPrefix', {
-              steps: getLocationPermissionInstructions(lang),
-            })}
-          </Text>
-          <View style={styles.guideActions}>
-            {!canAskAgain ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => void onOpenSettings()}
-                style={({ pressed }) => [
-                  styles.guideSecondaryBtn,
-                  { borderColor: colors.border, backgroundColor: colors.background },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={[styles.guideSecondaryBtnText, { color: colors.text }]}>
-                  {t('common.openSettings')}
-                </Text>
-              </Pressable>
-            ) : null}
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void onRetryLocation()}
-              style={({ pressed }) => [
-                styles.guideRetryBtn,
-                { backgroundColor: colors.background },
-                pressed && styles.pressed,
-              ]}
-            >
-              <Text style={styles.guideRetryBtnText}>{t('location.retryLocationBtn')}</Text>
-            </Pressable>
-          </View>
-        </View>
+        <Text style={[styles.guideNote, { color: colors.textSecondary }]}>
+          {t('location.guideInBannerNote')}
+        </Text>
       ) : null}
 
       {/* Range expansion ticket area matching map.js:1040-1134 */}
@@ -701,6 +679,7 @@ export function SpotCard({
               : t('spotCard.ctaLocked', { radius: effectiveAllowedRadiusM })}
         </Text>
       </Pressable>
+      </ScrollView>
     </Animated.View>
   );
 }
@@ -720,10 +699,19 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 14,
     elevation: 8,
+    zIndex: 25,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
+    gap: 10,
+    flexShrink: 0,
+  },
+  bodyScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
+  },
+  bodyContent: {
     gap: 10,
   },
   badgeThumbWrapper: {
@@ -736,7 +724,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 2,
   },
   badgeThumb: {
     width: '100%',
@@ -801,45 +788,9 @@ const styles = StyleSheet.create({
   radiusNote: {
     fontSize: 11,
   },
-  guideBox: {
-    borderWidth: 1,
-    borderRadius: 10,
-    padding: 10,
-    gap: 8,
-  },
-  guideText: {
+  guideNote: {
     fontSize: 12,
-    lineHeight: 17,
-  },
-  guideActions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  guideSecondaryBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideSecondaryBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  guideRetryBtn: {
-    flex: 1,
-    height: 34,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#2563EB',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  guideRetryBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
+    textAlign: 'left',
   },
   ticketStatusBox: {
     borderWidth: 1,

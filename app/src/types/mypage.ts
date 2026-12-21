@@ -52,99 +52,39 @@ export interface ProfileSummaryData {
   xpProgressPercent: number;
 }
 
-export interface MypageNationalSummary {
-  total_spots: number;
-  earned_spots: number;
-  spot_rate: number;
-  total_quizzes: number;
-  correct_quizzes: number;
-  quiz_rate: number;
+export interface AchievementTierItem {
+  threshold: number;
+  bonus_xp: number;
+  achieved: boolean;
+  achieved_at: string | null;
 }
 
-export interface MypagePrefectureSummary {
-  prefecture: string;
-  region: string;
-  region_index: number;
-  prefecture_code: number;
-  total_spots: number;
-  earned_spots: number;
-  total_quizzes: number;
-  correct_quizzes: number;
-  spot_rate: number;
-  quiz_rate: number;
-}
-
-export interface MypageProgressBlock {
-  xp_total: number;
-  level: number;
-  level_xp_base: number;
-  next_level_xp: number | null;
-  xp_to_next: number | null;
-  coin_balance: number;
-}
-
-export interface MypageProgressSummaryResponse {
-  status: 'ok';
-  mode: 'summary';
-  logged_in: boolean;
-  user_id: number | null;
-  national: MypageNationalSummary;
-  prefectures: MypagePrefectureSummary[];
-  progress: MypageProgressBlock | null;
-}
-
-export interface MypageSpotQuizStatus {
-  quiz_id: number;
-  question_order: number;
-  question_text: string;
-  answered: boolean;
-  is_correct: boolean;
-  attempt_count: number;
-  best_earned: number;
-  last_date: string | null;
-}
-
-export interface MypageSpotDetail {
-  spot_id: number;
-  spot_name: string;
-  city: string;
-  category: string;
-  has_badge: boolean;
-  quizzes: MypageSpotQuizStatus[];
-  total_count: number;
-  correct_count: number;
-  answered_count: number;
-  score: number;
-  passed: boolean;
-  achieved_count: number;
-  taken_count: number;
-  last_date: string | null;
-}
-
-export interface MypagePrefectureDetailResponse {
-  status: 'ok';
-  mode: 'detail';
-  logged_in: boolean;
-  user_id: number | null;
-  prefecture: string;
-  total_spots: number;
-  earned_spots: number;
-  total_quizzes: number;
-  correct_quizzes: number;
-  rate: number;
-  spots: MypageSpotDetail[];
-  progress: MypageProgressBlock | null;
-}
-
-export interface AchievementTierDefinition {
-  readonly threshold: number;
-  readonly bonusXp: number;
-}
-
-export interface AchievementTierState extends AchievementTierDefinition {
-  reached: boolean;
+export interface AchievementNextTier {
+  threshold: number;
+  bonus_xp: number;
   remaining: number;
-  isNextTarget: boolean;
+}
+
+export interface AchievementsSuccessResponse {
+  status: 'ok';
+  cleared_spots: number;
+  tiers: AchievementTierItem[];
+  next_tier: AchievementNextTier | null;
+}
+
+export interface AchievementsErrorResponse {
+  status: 'error';
+  message?: string;
+}
+
+export type AchievementsApiResponse =
+  | AchievementsSuccessResponse
+  | AchievementsErrorResponse;
+
+export interface AchievementsData {
+  clearedSpots: number;
+  tiers: AchievementTierItem[];
+  nextTier: AchievementNextTier | null;
 }
 
 export interface UpdateProfileSuccessResponse {

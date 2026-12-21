@@ -247,7 +247,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',
-    padding: 4,
     marginTop: 6,
     overflow: 'hidden',
   },

@@ -35,9 +35,23 @@
       <section class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-4 text-white shadow-md relative overflow-hidden">
         <div class="absolute -right-4 -bottom-4 w-28 h-28 rounded-full bg-white/10 blur-xl pointer-events-none"></div>
         <span class="text-xs font-semibold uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full inline-block mb-1">Landmark Collection</span>
-        <h2 class="text-lg font-bold">スコアランキング</h2>
-        <p class="text-xs text-white/80 mt-1">クイズの合計得点順。同点の場合はバッジ獲得数順です。</p>
+        <h2 class="text-lg font-bold">ランキング</h2>
+        <p class="text-xs text-white/80 mt-1">レベル・スタンプ・歩数で競うランキングです。期間タブで累計／週間／デイリーを切り替えられます。</p>
       </section>
+
+      <div class="flex gap-1 p-1 rounded-2xl bg-slate-100" role="tablist" aria-label="期間">
+        <button type="button" class="ranking-period-tab" data-period="total">累計</button>
+        <button type="button" class="ranking-period-tab" data-period="weekly">週間</button>
+        <button type="button" class="ranking-period-tab" data-period="daily">デイリー</button>
+      </div>
+
+      <div class="flex gap-2" role="tablist" aria-label="指標">
+        <button type="button" class="ranking-metric-tab" data-metric="level">レベル</button>
+        <button type="button" class="ranking-metric-tab" data-metric="stamps">スタンプ</button>
+        <button type="button" class="ranking-metric-tab" data-metric="steps">歩数</button>
+      </div>
+
+      <button type="button" id="nickname-register-entry" class="hidden w-full py-2.5 rounded-xl border border-[#13805B]/40 text-[#13805B] bg-white text-sm font-bold">ニックネームを登録して参加する</button>
 
       <p id="ranking-status" class="text-sm text-slate-500 text-center" aria-live="polite"></p>
 
@@ -45,6 +59,21 @@
     </div>
 
   </main>
-  <script src="script/ranking/index.js?v=1"></script>
+
+  <div id="nickname-modal" class="hidden fixed inset-0 z-50 items-center justify-center bg-black/50 px-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl">
+      <h2 class="text-base font-bold text-slate-900 mb-2">ニックネーム登録</h2>
+      <p class="text-sm text-slate-500 mb-4">ランキングに表示するニックネームを登録してください。</p>
+      <form id="nickname-form" class="space-y-3" novalidate>
+        <input id="nickname-input" type="text" maxlength="20" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="ニックネーム">
+        <p id="nickname-error" class="hidden text-sm text-red-600"></p>
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#13805B] text-white text-sm font-bold">登録する</button>
+        <button type="button" id="nickname-later-btn" class="w-full py-2.5 rounded-xl border border-slate-300 text-slate-600 text-sm font-bold">あとで登録する</button>
+        <p class="text-xs text-slate-400 text-center">登録しなくてもランキングは閲覧できます</p>
+      </form>
+    </div>
+  </div>
+  <script src="script/common/modal.js?v=1"></script>
+  <script src="script/ranking/ranking.js?v=3"></script>
 </body>
 </html>

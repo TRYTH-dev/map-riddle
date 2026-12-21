@@ -2,24 +2,29 @@
   "expo": {
     "name": "観コレ",
     "slug": "kankore",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mapriddle",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.mapriddle.ios",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.mapriddle.android",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#EFEDE1",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.ACTIVITY_RECOGNITION"
+      ]
     },
     "web": {
       "output": "server",
@@ -42,17 +47,41 @@
         }
       ],
       "expo-secure-store",
+      "expo-sqlite",
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "mode": "production"
+        }
+      ],
       [
         "expo-location",
         {
           "locationWhenInUsePermission": "周辺の観光スポットとの距離を測り、クイズに挑戦するために現在地を使用します。",
-          "isIosBackgroundLocationEnabled": false,
-          "isAndroidBackgroundLocationEnabled": false
+          "locationAlwaysAndWhenInUsePermission": "足跡の記録を ON にした場合に、アプリを使っていない間もあなたの移動をこの端末内に記録し、歩いた場所を地図で振り返れるようにします。",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       "@maplibre/maplibre-react-native",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false,
+          "enableBackgroundRecording": false
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "マイページに今日の歩数と今週の合計を表示するために使います。"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

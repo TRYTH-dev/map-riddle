@@ -1,15 +1,19 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useFootprintResume } from '@/hooks/use-footprints';
+import { useAndroidForegroundSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
 import { queryClient } from '@/lib/query-client';
+import { preloadSounds } from '@/lib/sound';
 import { useAuthStore } from '@/stores/auth-store';
 import { useLanguageStore } from '@/stores/language-store';
+import { useNicknameGateStore } from '@/stores/nickname-gate-store';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -23,6 +27,7 @@ export default function RootLayout() {
   const hydrateLanguage = useLanguageStore((state) => state.hydrate);
 
   useEffect(() => {
+    preloadSounds();
     void (async () => {
       await hydrateLanguage();
       await hydrate();
@@ -36,6 +41,23 @@ export default function RootLayout() {
   }, [status]);
 
   const isSignedIn = status === 'signedIn';
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const { userId: checkedUserId, result, check } = useNicknameGateStore();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    void check(isSignedIn ? userId : undefined);
+  }, [check, isSignedIn, userId]);
+
+  useEffect(() => {
+    if (isSignedIn && checkedUserId === userId && result === 'unregistered' && pathname !== '/nickname') {
+      router.replace('/nickname');
+    }
+  }, [checkedUserId, isSignedIn, pathname, result, router, userId]);
+
+  useAndroidForegroundSteps(isSignedIn);
+  useFootprintResume(isSignedIn);
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -49,12 +71,29 @@ export default function RootLayout() {
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
               <Stack.Screen
                 name="quiz"
                 options={{
                   headerShown: true,
                   title: t('nav.quiz'),
                   headerBackTitle: t('nav.map'),
+                }}
+              />
+              <Stack.Screen
+                name="ranking"
+                options={{
+                  headerShown: true,
+                  title: t('nav.ranking'),
+                  headerBackTitle: t('nav.mypage'),
+                }}
+              />
+              <Stack.Screen
+                name="footprints"
+                options={{
+                  headerShown: true,
+                  title: t('nav.footprints'),
+                  headerBackTitle: t('nav.mypage'),
                 }}
               />
             </Stack.Protected>
