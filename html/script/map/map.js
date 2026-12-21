@@ -1857,6 +1857,7 @@ const locateButton = document.getElementById("locate-button");
 let currentUserPos = null;
 let gpsStatusMessage = null;
 let gpsPermissionDenied = false;
+let locateErrorPermissionDismissed = false;
 let userMarker = null;
 let userRangeCircle = null;
 let firstGpsFix = true;
@@ -2406,6 +2407,7 @@ function updateUserLocation(lat, lng, centerMap = false) {
   hideLocateError();
   gpsStatusMessage = null;
   gpsPermissionDenied = false;
+  locateErrorPermissionDismissed = false;
 
   if (!userMarker) {
     userMarker = L.marker([lat, lng], {
@@ -2486,6 +2488,16 @@ if ("geolocation" in navigator) {
       gpsPermissionDenied = err.code === 1;
       gpsRouteUnavailable = true;
       updateRouteSearchButtons();
+      if (
+        err.code === 1 &&
+        !locateErrorPermissionDismissed &&
+        !(locateError && locateError.style.display === "block")
+      ) {
+        // ポップアップが案内する専用バナーを、起動時のwatchPosition経路でも
+        // 表示する（Issue #431）。繰り返し発火では表示中なら再表示せず、
+        // ユーザーが×で閉じた後は再表示しない。
+        showLocateError(err);
+      }
       if (!currentUserPos) {
         // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
         refreshSpotPopups(null);
@@ -2598,7 +2610,10 @@ function showLocateError(err) {
   closeButton.className = "locate-error-close";
   closeButton.setAttribute("aria-label", "案内を閉じる");
   closeButton.textContent = "×";
-  closeButton.addEventListener("click", hideLocateError);
+  closeButton.addEventListener("click", () => {
+    if (err.code === 1) locateErrorPermissionDismissed = true;
+    hideLocateError();
+  });
   locateError.appendChild(closeButton);
 
   const title = document.createElement("div");
