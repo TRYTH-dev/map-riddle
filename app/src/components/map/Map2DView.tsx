@@ -164,7 +164,7 @@ export function Map2DView({
   onConsumeFocusTarget,
   onViewportIdle,
 }: Map2DViewProps) {
-  const { customStyle, fallback } = useCustomMapStyle();
+  const { customStyle, fallback } = useCustomMapStyle(userLocation);
   const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
     ? MAIN_FOG_BELOW_LAYER_ID
     : undefined;
@@ -645,7 +645,7 @@ export function Map2DView({
         />
 
         {/* [brightness] */}
-        <MainMapBrightness />
+        <MainMapBrightness coords={userLocation} strength={customStyle ? 'reduced' : 'full'} />
 
         {/* [range] 50m Check-in Range Circle around User Location */}
         <GeoJSONSource id="user-range-source" data={userRangeCircleGeoJson}>

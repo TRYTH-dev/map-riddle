@@ -78,6 +78,8 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { timeBlendAt } from './brightnessModel';
+import { gradeColor } from './timePalette';
 import { MainMapBrightness } from './MainMapBrightness';
 import { MainMapFog, useFogViewport } from './MainMapFog';
 import type { FogCell } from './fogGeometry';
@@ -164,7 +166,14 @@ export function Map3DView({
   onStyleReady,
   onStyleError,
 }: Map3DViewProps) {
-  const { customStyle, fallback } = useCustomMapStyle();
+  const { customStyle, fallback } = useCustomMapStyle(userLocation);
+  const [timeBlend, setTimeBlend] = useState(() => timeBlendAt(new Date(), userLocation));
+  useEffect(() => {
+    const refresh = () => setTimeBlend(timeBlendAt(new Date(), userLocation));
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    return () => clearInterval(timer);
+  }, [userLocation]);
   const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
     ? MAIN_FOG_BELOW_LAYER_ID
     : undefined;
@@ -576,7 +585,7 @@ export function Map3DView({
           beforeId={OPENFREEMAP_FIRST_SYMBOL_LAYER_ID}
           filter={['all', ['has', 'render_height']]}
           paint={{
-            'fill-extrusion-color': MAP_3D_BUILDINGS_COLOR,
+            'fill-extrusion-color': gradeColor(MAP_3D_BUILDINGS_COLOR, timeBlend),
             'fill-extrusion-height': ['to-number', ['get', 'render_height'], 0],
             'fill-extrusion-base': ['to-number', ['get', 'render_min_height'], 0],
             'fill-extrusion-opacity': MAP_3D_BUILDINGS_OPACITY,
@@ -593,7 +602,7 @@ export function Map3DView({
         />
 
         {/* [brightness] */}
-        <MainMapBrightness suffix="-3d" />
+        <MainMapBrightness suffix="-3d" coords={userLocation} strength={customStyle ? 'reduced' : 'full'} />
 
         {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>
