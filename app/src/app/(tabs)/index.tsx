@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 
+import { FootprintPanel } from '@/components/map/FootprintPanel';
+import { useFootprintOverlay } from '@/components/map/useFootprintOverlay';
 import { LocateErrorBanner } from '@/components/map/LocateErrorBanner';
 import { Map2DView } from '@/components/map/Map2DView';
 import { Map3DView } from '@/components/map/Map3DView';
@@ -133,6 +135,13 @@ export default function MapScreen() {
   }>();
 
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
+  const clearSpot = useCallback(() => setSelectedSpotId(null), []);
+  const footprints = useFootprintOverlay(spots, clearSpot);
+  const { footprintsVisible, toggle, dismiss } = footprints;
+  useEffect(() => {
+    if (selectedSpotId !== null) dismiss();
+  }, [selectedSpotId, dismiss]);
+
   const [focusTarget, setFocusTarget] = useState<MapCameraFocusTarget | null>(null);
   const [mapMode, setMapMode] = useState<MapRenderMode>('2d');
   const [is3DLoading, setIs3DLoading] = useState<boolean>(false);
@@ -410,8 +419,9 @@ export default function MapScreen() {
   }, [refetchAll]);
 
   const handleSelectSpot = useCallback((spot: MapSpot | null) => {
+    dismiss();
     setSelectedSpotId(spot ? spot.spotId : null);
-  }, []);
+  }, [dismiss]);
 
   const handleSearchRouteFromSpotCard = useCallback(
     async (spot: MapSpot) => {
@@ -501,50 +511,76 @@ export default function MapScreen() {
 
     navigation.setOptions({
       headerRight: () => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('map.toggle3dA11y')}
-          accessibilityState={{
-            selected: is3DActive,
-            busy: is3DLoading,
-            disabled: is3DLoading,
-          }}
-          disabled={is3DLoading}
-          onPress={() => void handleToggleMapMode()}
-          hitSlop={6}
-          style={({ pressed }) => [
-            styles.modeToggleButton,
-            isBlueActive
-              ? styles.modeToggleButtonActive
-              : {
-                  backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
-                  borderColor: isDark ? colors.border : '#CBD5E1',
-                },
-            is3DLoading && styles.modeToggleButtonLoading,
-            pressed && !is3DLoading && styles.pressed,
-          ]}
-        >
-          <Text
-            style={[
-              styles.modeToggleButtonText,
-              {
-                color: isBlueActive
-                  ? '#FFFFFF'
-                  : isDark
-                    ? colors.text
-                    : '#334155',
-              },
+        <View style={styles.headerButtons}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ selected: footprintsVisible }}
+            onPress={toggle}
+            style={({ pressed }) => [
+              styles.modeToggleButton,
+              footprintsVisible
+                ? styles.modeToggleButtonActive
+                : {
+                    backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
+                    borderColor: isDark ? colors.border : '#CBD5E1',
+                  },
+              pressed && styles.pressed,
             ]}
           >
-            {buttonLabel}
-          </Text>
-        </Pressable>
+            <Text style={[
+              styles.modeToggleButtonText,
+              { color: footprintsVisible ? '#FFFFFF' : isDark ? colors.text : '#334155' },
+            ]}>
+              {t('footprints.toggle')}
+            </Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('map.toggle3dA11y')}
+            accessibilityState={{
+              selected: is3DActive,
+              busy: is3DLoading,
+              disabled: is3DLoading,
+            }}
+            disabled={is3DLoading}
+            onPress={() => void handleToggleMapMode()}
+            hitSlop={6}
+            style={({ pressed }) => [
+              styles.modeToggleButton,
+              isBlueActive
+                ? styles.modeToggleButtonActive
+                : {
+                    backgroundColor: isDark ? colors.backgroundElement : '#FFFFFF',
+                    borderColor: isDark ? colors.border : '#CBD5E1',
+                  },
+              is3DLoading && styles.modeToggleButtonLoading,
+              pressed && !is3DLoading && styles.pressed,
+            ]}
+          >
+            <Text
+              style={[
+                styles.modeToggleButtonText,
+                {
+                  color: isBlueActive
+                    ? '#FFFFFF'
+                    : isDark
+                      ? colors.text
+                      : '#334155',
+                },
+              ]}
+            >
+              {buttonLabel}
+            </Text>
+          </Pressable>
+        </View>
       ),
     });
   }, [
     colors.backgroundElement,
     colors.border,
     colors.text,
+    footprintsVisible,
+    toggle,
     handleToggleMapMode,
     is3DLoading,
     isDark,
@@ -626,6 +662,7 @@ export default function MapScreen() {
         {mapMode === '3d' ? (
           <Map3DView
             ref={map3DRef}
+            footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}
             selectedSpot={selectedSpot}
@@ -650,6 +687,7 @@ export default function MapScreen() {
         ) : (
           <Map2DView
             ref={map2DRef}
+            footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}
             hasLoadedSpots={hasLoadedSpots}
@@ -672,6 +710,10 @@ export default function MapScreen() {
             onViewportIdle={handleViewportIdle}
           />
         )}
+
+        {footprintsVisible ? (
+          <FootprintPanel top={searchPanelBottom + 8} footprints={footprints} spotsLoading={isLoading} />
+        ) : null}
 
         {/* Map search panel overlay (matches html/map.html .search-panel) */}
         <MapSearchPanel
@@ -871,6 +913,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#92400E',
   },
+  headerButtons: { flexDirection: 'row', alignItems: 'center' },
   modeToggleButton: {
     height: 30,
     minWidth: 48,
