@@ -77,6 +77,9 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { MainMapBrightness } from './MainMapBrightness';
+import { MainMapFog, useFogViewport } from './MainMapFog';
+import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -116,6 +119,7 @@ export interface Map3DViewProps {
   userLocation: Coordinates | null;
   userCourseDeg?: number | null;
   isLocating: boolean;
+  fogCells?: readonly FogCell[];
   footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
@@ -149,6 +153,7 @@ export function Map3DView({
   userLocation,
   userCourseDeg = null,
   isLocating,
+  fogCells,
   footprintOverlay,
   onSelectSpot,
   onRequestLocate,
@@ -164,6 +169,7 @@ export function Map3DView({
   const { t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
+  const { bounds: fogBounds, updateFogBounds, initializeFog } = useFogViewport(mapRef);
   const cameraRef = useRef<CameraRef>(null);
 
   const clampedInitialZoom = Math.max(
@@ -423,6 +429,7 @@ export function Map3DView({
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      updateFogBounds(event.nativeEvent.bounds);
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
         currentZoomRef.current = zoom;
@@ -442,7 +449,7 @@ export function Map3DView({
         onViewportIdle?.(viewportRef.current);
       }
     },
-    [onViewportIdle, syncAvatarZoomScale]
+    [onViewportIdle, syncAvatarZoomScale, updateFogBounds]
   );
 
   const handleSourcePress = useCallback(
@@ -537,6 +544,7 @@ export function Map3DView({
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}
         onPress={handleMapPress}
+        onDidFinishLoadingMap={initializeFog}
         onRegionWillChange={handleRegionWillChange}
         onRegionDidChange={handleRegionDidChange}
         onDidFinishLoadingStyle={handleDidFinishLoadingStyle}
@@ -570,6 +578,17 @@ export function Map3DView({
             'fill-extrusion-opacity': MAP_3D_BUILDINGS_OPACITY,
           }}
         />
+
+        {/* [fog] */}
+        <MainMapFog
+          cells={fogCells}
+          bounds={fogBounds}
+          fallbackCenter={initialCenter}
+          suffix="-3d"
+        />
+
+        {/* [brightness] */}
+        <MainMapBrightness suffix="-3d" />
 
         {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>

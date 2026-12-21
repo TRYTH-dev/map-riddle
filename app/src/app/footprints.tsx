@@ -72,8 +72,8 @@ const BRAND_GREEN = Colors.light.primary;
 const TRAJECTORY_FIT_MAX_ZOOM = 17;
 const SINGLE_POINT_ZOOM = 16;
 
-const FOG_FILL_COLOR = '#d7dce1';
-const FOG_FILL_OPACITY = 0.55;
+const FOG_FILL_COLOR = '#808080';
+const FOG_FILL_OPACITY = 0.5;
 const FOG_MAX_HOLES = 20000;
 const FOG_VIEWPORT_MARGIN_RATIO = 0.5;
 const FOG_VIEWPORT_DEBOUNCE_MS = 300;
