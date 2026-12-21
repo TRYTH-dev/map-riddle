@@ -627,6 +627,7 @@ export default function QuizScreen() {
       ref={scrollRef}
       style={[styles.screen, { backgroundColor: pageBackground }]}
       contentContainerStyle={styles.scrollContent}
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
     >
       <View
