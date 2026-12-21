@@ -4,6 +4,12 @@ import liberty from '../assets/map-styles/kankore-liberty.json';
 export const MAIN_FOG_FILL_COLOR = '#808080';
 export const MAIN_FOG_FILL_OPACITY = 0.5;
 
+export const BRIGHTNESS_DAY_COLOR = '#ffffff';
+export const BRIGHTNESS_EVENING_COLOR = '#ff9a3c';
+export const BRIGHTNESS_EVENING_OPACITY = 0.16;
+export const BRIGHTNESS_NIGHT_COLOR = '#0b1026';
+export const BRIGHTNESS_NIGHT_OPACITY = 0.26;
+
 /**
  * Map configuration and parity constants.
  *

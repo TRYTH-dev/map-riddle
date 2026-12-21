@@ -74,6 +74,7 @@ import {
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { MainMapBrightness } from './MainMapBrightness';
 import { MainMapFog, useFogViewport } from './MainMapFog';
 import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
@@ -637,6 +638,9 @@ export function Map2DView({
           bounds={fogBounds}
           fallbackCenter={initialCenter}
         />
+
+        {/* [brightness] */}
+        <MainMapBrightness />
 
         {/* [range] 50m Check-in Range Circle around User Location */}
         <GeoJSONSource id="user-range-source" data={userRangeCircleGeoJson}>
