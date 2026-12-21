@@ -12,6 +12,7 @@ import {
 
 import {
   useDebugAvatarList,
+  useDebugChangeNickname,
   useDebugClearMockLocation,
   useDebugGrantAllParts,
   useDebugGrantAllStamps,
@@ -46,7 +47,7 @@ export interface DebugPanelSectionProps {
   state: DebugStateRegisteredResponse;
 }
 
-type SectionKey = 'location' | 'stamps' | 'xpCoin' | 'items' | 'parts' | 'reset';
+type SectionKey = 'location' | 'stamps' | 'xpCoin' | 'items' | 'parts' | 'account' | 'reset';
 
 interface FeedbackState {
   kind: 'success' | 'error';
@@ -175,7 +176,9 @@ export const DebugPanelSection = memo(function DebugPanelSection({
   const resetAchievementsMut = useDebugResetAchievements();
   const resetPlayDataMut = useDebugResetPlayData();
 
+  const changeNicknameMut = useDebugChangeNickname();
   const isMutating =
+    changeNicknameMut.isPending ||
     setMockLocMut.isPending ||
     clearMockLocMut.isPending ||
     grantStampMut.isPending ||
@@ -198,6 +201,7 @@ export const DebugPanelSection = memo(function DebugPanelSection({
     xpCoin: false,
     items: false,
     parts: false,
+    account: false,
     reset: false,
   });
 
@@ -232,6 +236,9 @@ export const DebugPanelSection = memo(function DebugPanelSection({
   // Section 6: Avatar Parts
   const [partSearch, setPartSearch] = useState('');
   const [confirmPartBulk, setConfirmPartBulk] = useState<DebugGrantAction | null>(null);
+
+  const [nickname, setNickname] = useState('');
+  const nicknameDisabled = isMutating || !nickname.trim();
 
   // Section 7: Reset
   const [resetSpotSearch, setResetSpotSearch] = useState('');
@@ -291,6 +298,21 @@ export const DebugPanelSection = memo(function DebugPanelSection({
   if (!panelEnabled) {
     return null;
   }
+
+  const handleChangeNickname = async () => {
+    if (nicknameDisabled) return;
+    try {
+      const outcome = await changeNicknameMut.mutateAsync(nickname);
+      if (outcome.ok) {
+        setNickname('');
+        setFeedback('account', 'success', t('mypage.debugNicknameChanged'));
+      } else {
+        setFeedback('account', 'error', formatErrorOutcome(outcome, t('mypage.debugActionFailed')));
+      }
+    } catch {
+      setFeedback('account', 'error', t('mypage.debugActionFailed'));
+    }
+  };
 
   const toggleSection = (key: SectionKey) => {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -1735,6 +1757,56 @@ export const DebugPanelSection = memo(function DebugPanelSection({
                 ))}
               </View>
             )}
+          </View>
+        ) : null}
+      </View>
+
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: palette.cardBg, borderColor: palette.cardBorder },
+        ]}
+      >
+        {renderAccordionHeader('account', t('mypage.debugSectionAccount'))}
+        {openSections.account ? (
+          <View style={styles.sectionBody}>
+            <Text style={[styles.helperText, { color: palette.textMain }]}>
+              {t('mypage.debugNicknameLabel')}: {state.user.nickname ?? t('mypage.debugNicknameUnset')}
+            </Text>
+            <TextInput
+              value={nickname}
+              onChangeText={setNickname}
+              editable={!isMutating}
+              maxLength={20}
+              placeholder={t('mypage.debugNicknameLabel')}
+              placeholderTextColor={palette.placeholderText}
+              autoCapitalize="none"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: palette.inputBg,
+                  borderColor: palette.inputBorder,
+                  color: palette.textMain,
+                },
+              ]}
+            />
+            <View style={styles.rowWrap}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={nicknameDisabled}
+                onPress={() => void handleChangeNickname()}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  { backgroundColor: palette.primary },
+                  nicknameDisabled && styles.disabled,
+                  pressed && !nicknameDisabled && styles.pressed,
+                ]}
+              >
+                <Text style={styles.primaryBtnText}>{t('mypage.debugNicknameChange')}</Text>
+              </Pressable>
+            </View>
+            {renderFeedback('account')}
           </View>
         ) : null}
       </View>

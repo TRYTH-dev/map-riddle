@@ -754,6 +754,11 @@ export const ko: TranslationDict = {
   'mypage.debugPartGrantSuccess': '파츠를 지급했습니다 (변경: {{affected}}건)',
   'mypage.debugPartRevokeSuccess': '파츠를 회수했습니다 (변경: {{affected}}건)',
 
+  'mypage.debugSectionAccount': '계정',
+  'mypage.debugNicknameLabel': '닉네임',
+  'mypage.debugNicknameChange': '변경',
+  'mypage.debugNicknameUnset': '미설정',
+  'mypage.debugNicknameChanged': '닉네임을 변경했습니다',
   'mypage.debugSecReset': '초기화',
   'mypage.debugResetSpotPickerLabel':
     '대상 스팟 선택 (스팟별 퀴즈 기록・최초 클리어 초기화용)',

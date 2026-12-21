@@ -749,6 +749,11 @@ export const zhCN: TranslationDict = {
   'mypage.debugPartGrantSuccess': '已发放配件（变更: {{affected}} 条）',
   'mypage.debugPartRevokeSuccess': '已收回配件（变更: {{affected}} 条）',
 
+  'mypage.debugSectionAccount': '账户',
+  'mypage.debugNicknameLabel': '昵称',
+  'mypage.debugNicknameChange': '更改',
+  'mypage.debugNicknameUnset': '未设置',
+  'mypage.debugNicknameChanged': '昵称已更改',
   'mypage.debugSecReset': '重置操作',
   'mypage.debugResetSpotPickerLabel':
     '选择目标地点（用于指定地点的答题记录重置或首次通关重置）',

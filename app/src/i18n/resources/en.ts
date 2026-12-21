@@ -758,6 +758,11 @@ export const en: TranslationDict = {
   'mypage.debugPartGrantSuccess': 'Parts granted ({{affected}} affected)',
   'mypage.debugPartRevokeSuccess': 'Parts revoked ({{affected}} affected)',
 
+  'mypage.debugSectionAccount': 'Account',
+  'mypage.debugNicknameLabel': 'Nickname',
+  'mypage.debugNicknameChange': 'Change',
+  'mypage.debugNicknameUnset': 'Not set',
+  'mypage.debugNicknameChanged': 'Nickname changed',
   'mypage.debugSecReset': 'Reset',
   'mypage.debugResetSpotPickerLabel':
     'Target spot (for per-spot quiz history or first-clear reset)',

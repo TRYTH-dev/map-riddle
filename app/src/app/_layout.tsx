@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
+import { DebugInfoOverlay } from '@/components/debug/DebugInfoOverlay';
 import { Colors } from '@/constants/theme';
 import { useFootprintResume } from '@/hooks/use-footprints';
 import { useAndroidForegroundSteps } from '@/hooks/use-steps';
@@ -111,6 +112,7 @@ export default function RootLayout() {
             </Stack.Protected>
           </Stack>
         )}
+        <DebugInfoOverlay />
       </ThemeProvider>
     </QueryClientProvider>
   );
