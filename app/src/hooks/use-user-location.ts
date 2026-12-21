@@ -200,6 +200,10 @@ export function useUserLocation(): UseUserLocationResult {
           clearInitialTimer();
           setPermissionState('denied');
           setGpsStatusMessage(tStatic('location.deniedStatus'));
+          setLocateErrorBanner({
+            message: tStatic('location.deniedShort'),
+            isPermissionDenied: true,
+          });
           setInitialGeoResolved(true);
           return;
         }

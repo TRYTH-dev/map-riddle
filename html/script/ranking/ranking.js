@@ -188,15 +188,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (laterBtn) laterBtn.addEventListener('click', hideNicknameModal);
   const entryBtn = document.getElementById('nickname-register-entry');
   if (entryBtn) entryBtn.addEventListener('click', () => { nicknameModalDismissed = false; showNicknameModal(); });
+  // Esc / 背景タップでの閉じる操作は共通モーダル基盤へ統一 (Issue #406)
   const modal = document.getElementById('nickname-modal');
-  if (modal) {
+  if (modal && window.KankoreModal) {
+    window.KankoreModal.registerModal(modal, { onClose: hideNicknameModal });
+  } else if (modal) {
     modal.addEventListener('click', (event) => {
       if (event.target === modal) hideNicknameModal();
     });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') hideNicknameModal();
+    });
   }
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') hideNicknameModal();
-  });
   loadRanking();
 });
 

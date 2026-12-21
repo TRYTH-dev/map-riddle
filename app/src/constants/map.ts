@@ -117,7 +117,10 @@ export const DEFAULT_PIN_ICON_SIZE = 1;
 export const SELECTED_PIN_ICON_SIZE = 2;
 
 /**
- * Badge images in html/assets/badges/spot_<id>.png are 512x512 full-bleed circles.
+ * Badge images in html/assets/badges/spot_<id>.png are 512x512 transparent
+ * full-bleed circles: the artwork fills the whole canvas and the area outside
+ * the circle is alpha-transparent (converted by tools/make_badge_circular.py;
+ * a few legacy badges are still opaque squares pending regeneration).
  * Remote URL images in MapLibre RN load at scale 1, so icon-size = targetDp / 512.
  */
 export const BADGE_SOURCE_PX = 512;

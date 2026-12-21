@@ -831,7 +831,6 @@ export default function MapScreen() {
             spot={selectedSpot}
             userLocation={userLocation}
             permissionState={permissionState}
-            canAskAgain={canAskAgain}
             gpsStatusMessage={gpsStatusMessage}
             itemEffects={itemEffects}
             isGpsAvailableForRoute={isGpsAvailableForRoute}
@@ -840,8 +839,6 @@ export default function MapScreen() {
             routeStatusText={routeStatusText}
             maxHeight={spotCardMaxHeight}
             onClose={() => setSelectedSpotId(null)}
-            onRetryLocation={requestCurrentLocation}
-            onOpenSettings={openDeviceSettings}
             onSearchRoute={handleSearchRouteFromSpotCard}
             onViewRoutePanel={() => setSelectedSpotId(null)}
             onClearRoute={clearRoute}

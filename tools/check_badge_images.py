@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""観コレ バッジ画像の寸法・ファイル容量チェックスクリプト（U2）
+"""観コレ バッジ画像の寸法・ファイル容量・透過チェックスクリプト（U2）
 
 基準:
   - 最大寸法: 幅 512px 以下 かつ 高さ 512px 以下
   - 最大容量: 200KB（204,800 bytes）以下
+  - 透過（PNG のみ）: アルファチャンネルを持ち、四隅が透過していること
+    （バッジは透過円形が正本。作り方は tools/make_badge_circular.py を参照）
   - 対象ディレクトリ（既定）: html/assets/badges/
 
 使い方:
@@ -131,6 +133,68 @@ def parse_webp_dimensions(data: bytes) -> tuple[int, int]:
     raise ValueError(f"未対応の WebP チャンク形式です: {chunk_type!r}")
 
 
+def parse_png_alpha_info(data: bytes) -> tuple[bool, int]:
+    """PNG の (アルファ有無, カラータイプ) を返す。
+
+    カラータイプ 6 (RGBA) / 4 (グレースケール+α) はアルファ持ち。
+    カラータイプ 3 (パレット) は tRNS チャンクがある場合のみアルファ持ち。
+    """
+    if len(data) < 26 or data[:8] != PNG_SIGNATURE:
+        raise ValueError("PNG シグネチャが不正です")
+    color_type = data[25]
+    if color_type in (6, 4):
+        return True, color_type
+    if color_type == 3:
+        idx = 8
+        while idx + 8 <= len(data):
+            length = struct.unpack(">I", data[idx:idx + 4])[0]
+            chunk_type = data[idx + 4:idx + 8]
+            if chunk_type == b"tRNS":
+                return True, color_type
+            if chunk_type == b"IEND":
+                break
+            idx += 12 + length
+        return False, color_type
+    return False, color_type
+
+
+def check_png_corner_transparency(path: Path) -> str | None:
+    """Pillow が使える場合に四隅ピクセルの透過を実測する。
+
+    戻り値: 問題があれば理由文字列、問題なければ None、
+    Pillow が無い環境では "skipped" を返す（ヘッダ判定のみで代替）。
+    """
+    try:
+        from PIL import Image
+    except ImportError:
+        return "skipped"
+    with Image.open(path) as im:
+        rgba = im.convert("RGBA")
+        w, h = rgba.size
+        corners = [rgba.getpixel((0, 0))[3], rgba.getpixel((w - 1, 0))[3],
+                   rgba.getpixel((0, h - 1))[3], rgba.getpixel((w - 1, h - 1))[3]]
+    if max(corners) > 8:
+        return f"四隅が透過していない (alpha={corners})"
+    return None
+
+
+def check_png_transparency(path: Path) -> list[str]:
+    """PNG の透過基準（アルファ有無・四隅透過）に対する違反理由を返す。"""
+    reasons: list[str] = []
+    data = path.read_bytes()
+    try:
+        has_alpha, _ = parse_png_alpha_info(data)
+    except ValueError as exc:
+        return [f"透過チェックエラー: {exc}"]
+    if not has_alpha:
+        reasons.append("アルファチャンネルがない（透過円形でない）")
+        return reasons
+    corner_result = check_png_corner_transparency(path)
+    if corner_result not in (None, "skipped"):
+        reasons.append(corner_result)
+    return reasons
+
+
 def read_image_dimensions(path: Path) -> tuple[str, int, int]:
     """ヘッダを直接読み取り (format_name, width, height) を返す。"""
     data = path.read_bytes()
@@ -230,6 +294,8 @@ def main(argv: list[str] | None = None) -> int:
                 reasons.append(f"幅超過({width}px > {args.max_width}px)")
             if height > args.max_height:
                 reasons.append(f"高さ超過({height}px > {args.max_height}px)")
+            if fmt_label == "PNG":
+                reasons.extend(check_png_transparency(path))
         except Exception as exc:
             reasons.append(f"ヘッダ解析エラー: {exc}")
 

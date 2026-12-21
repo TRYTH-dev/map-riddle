@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { type ComponentRef, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -156,6 +156,48 @@ export default function QuizScreen() {
       router.replace('/(tabs)');
     }
   }, []);
+
+  const [leaveConfirmed, setLeaveConfirmed] = useState(false);
+  const allowLeaveRef = useRef<boolean>(false);
+  const interruptAlertOpenRef = useRef(false);
+
+  const confirmInterrupt = useCallback(
+    (proceed: () => void) => {
+      if (interruptAlertOpenRef.current || allowLeaveRef.current) return;
+      interruptAlertOpenRef.current = true;
+      Alert.alert(t('quiz.interruptConfirmTitle'), t('quiz.interruptConfirmMessage'), [
+        {
+          text: t('common.cancel'),
+          style: 'cancel',
+          onPress: () => {
+            interruptAlertOpenRef.current = false;
+          },
+        },
+        {
+          text: t('quiz.interruptConfirmAction'),
+          onPress: () => {
+            interruptAlertOpenRef.current = false;
+            allowLeaveRef.current = true;
+            setLeaveConfirmed(true);
+            proceed();
+          },
+        },
+      ]);
+    },
+    [t]
+  );
+
+  const disablePrevention = usePreventRemove(
+    phase === 'playing' && !leaveConfirmed,
+    ({ repeat }) => confirmInterrupt(repeat)
+  );
+
+  const interruptQuiz = () => {
+    confirmInterrupt(() => {
+      disablePrevention();
+      navigateBackToMap();
+    });
+  };
 
   const loadQuizzesAndStart = useCallback(
     async (
@@ -585,6 +627,7 @@ export default function QuizScreen() {
       ref={scrollRef}
       style={[styles.screen, { backgroundColor: pageBackground }]}
       contentContainerStyle={styles.scrollContent}
+      contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
     >
       <View
@@ -605,6 +648,24 @@ export default function QuizScreen() {
             <Text style={[styles.progressText, { color: colors.textSecondary }]}>
               {progressText}
             </Text>
+          ) : null}
+          {phase === 'playing' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={interruptQuiz}
+              style={({ pressed }) => [
+                styles.interruptButton,
+                {
+                  borderColor: accentGreen,
+                  backgroundColor: isDark ? 'transparent' : pressed ? '#E6F4EE' : '#FFFFFF',
+                  opacity: isDark && pressed ? 0.7 : 1,
+                },
+              ]}
+            >
+              <Text style={[styles.interruptLabel, { color: accentGreen }]} numberOfLines={1}>
+                {t('quiz.interruptButton')}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
 
@@ -1160,5 +1221,15 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
+  },
+  interruptButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderWidth: 2,
+    borderRadius: 6,
+  },
+  interruptLabel: {
+    fontSize: 14,
+    fontWeight: '700',
   },
 });

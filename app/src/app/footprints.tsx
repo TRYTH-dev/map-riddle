@@ -2,6 +2,8 @@ import {
   Camera,
   type CameraRef,
   GeoJSONSource,
+  type ImageEntry,
+  Images,
   Layer,
   type LngLatBounds,
   Map as MapLibreMap,
@@ -28,6 +30,13 @@ import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
+  BADGE_FALLBACK_ICON_ID,
+  BADGE_PIN_BORDER_COLOR,
+  BADGE_PIN_CIRCLE_RADIUS,
+  BADGE_PIN_ICON_SCALE,
+  BADGE_PIN_SELECTED_BORDER_COLOR,
+  BADGE_PIN_SELECTED_CIRCLE_RADIUS,
+  BADGE_PIN_SELECTED_ICON_SCALE,
   BASE_RASTER_MAP_STYLE,
   CAMERA_ANIMATION_DURATION_MS,
   DEFAULT_MAP_CENTER,
@@ -48,7 +57,8 @@ import {
   encodeGeohash,
   type FootprintPoint,
   type GeohashBounds,
-  getPointsForDate,
+  type DisplaySegment,
+  getDisplayTraceForDate,
   getVisitedCells,
   hasAnyFootprintPoints,
   subscribeFootprintUpdates,
@@ -57,6 +67,7 @@ import {
 import { formatLocalDateKey, getLocalStartOfDay } from '@/lib/steps';
 import type { Coordinates, MapSpot } from '@/types/map';
 
+const BADGE_FALLBACK_ASSET = require('@/assets/images/badge-fallback.png');
 const BRAND_GREEN = Colors.light.primary;
 const TRAJECTORY_FIT_MAX_ZOOM = 17;
 const SINGLE_POINT_ZOOM = 16;
@@ -364,6 +375,11 @@ function computePointsBounds(
 export default function FootprintsMapScreen() {
   const isDark = useColorScheme() === 'dark';
   const insets = useSafeAreaInsets();
+  // On iOS the native-stack header is translucent and this screen's content
+  // extends underneath it, so the day switcher must start below the header
+  // (status-bar inset + 44pt navigation bar + 8pt margin). On Android the
+  // toolbar occupies layout space, so the base offset (12) stays correct.
+  const topOverlayTop = Platform.OS === 'ios' ? insets.top + 52 : 12;
   const { lang, t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
@@ -374,7 +390,8 @@ export default function FootprintsMapScreen() {
   const viewportDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => getLocalStartOfDay(new Date()));
-  const [points, setPoints] = useState<FootprintPoint[]>([]);
+  const [segments, setSegments] = useState<DisplaySegment[]>([]);
+  const points = useMemo(() => segments.flatMap((segment) => segment.points), [segments]);
   const [visitedCells, setVisitedCells] = useState<VisitedCell[]>([]);
   const [hasAnyPoints, setHasAnyPoints] = useState<boolean>(false);
   const [isLoadingDay, setIsLoadingDay] = useState<boolean>(true);
@@ -384,6 +401,34 @@ export default function FootprintsMapScreen() {
   const [viewportBounds, setViewportBounds] = useState<LngLatBounds | null>(null);
 
   const { spots } = useMapSpots();
+  const [missingBadgeKeys, setMissingBadgeKeys] = useState<Record<string, true>>({});
+  const mapImages = useMemo<Record<string, ImageEntry>>(() => {
+    const entries: Record<string, ImageEntry> = {
+      [BADGE_FALLBACK_ICON_ID]: BADGE_FALLBACK_ASSET,
+    };
+
+    for (const spot of spots) {
+      if (!spot.isAcquired) continue;
+      const iconId = `badge_${spot.spotId}`;
+      entries[iconId] = missingBadgeKeys[iconId] ? BADGE_FALLBACK_ASSET : spot.badgeImageUrl;
+    }
+
+    return entries;
+  }, [spots, missingBadgeKeys]);
+
+  const handleImageMissing = useCallback(
+    (event: NativeSyntheticEvent<{ image: string }>) => {
+      const missingKey = event.nativeEvent.image;
+      if (!missingKey || !missingKey.startsWith('badge_')) {
+        return;
+      }
+      setMissingBadgeKeys((prev) => {
+        if (prev[missingKey]) return prev;
+        return { ...prev, [missingKey]: true };
+      });
+    },
+    []
+  );
 
   const todayKey = formatLocalDateKey(getLocalStartOfDay(new Date()));
   const selectedDateKey = formatLocalDateKey(selectedDate);
@@ -453,12 +498,12 @@ export default function FootprintsMapScreen() {
     setIsLoadingDay(true);
     try {
       const [dayPoints, cells, anyPoints] = await Promise.all([
-        getPointsForDate(dateKey),
+        getDisplayTraceForDate(dateKey),
         getVisitedCells(),
         hasAnyFootprintPoints(),
       ]);
       if (loadSeqRef.current !== seq) return;
-      setPoints(dayPoints);
+      setSegments(dayPoints.segments);
       setVisitedCells(cells);
       setHasAnyPoints(anyPoints);
     } finally {
@@ -617,42 +662,36 @@ export default function FootprintsMapScreen() {
   }, [isLoadingDay, isMapReady, points, selectedDateKey, userLocation]);
 
   const trajectoryLineGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (points.length < 2) {
-      return { type: 'FeatureCollection', features: [] };
-    }
     return {
       type: 'FeatureCollection',
-      features: [
-        {
+      features: segments
+        .filter((segment) => segment.points.length >= 2)
+        .map(({ points, geometry }): GeoJSON.Feature<GeoJSON.LineString> => ({
           type: 'Feature',
           properties: {},
           geometry: {
             type: 'LineString',
-            coordinates: points.map((pt) => [pt.lng, pt.lat]),
+            coordinates: geometry ?? points.map((pt) => [pt.lng, pt.lat]),
           },
-        },
-      ],
+        })),
     };
-  }, [points]);
+  }, [segments]);
 
   const singlePointGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (points.length !== 1) {
-      return { type: 'FeatureCollection', features: [] };
-    }
     return {
       type: 'FeatureCollection',
-      features: [
-        {
+      features: segments
+        .filter((segment) => segment.points.length === 1)
+        .map(({ points }): GeoJSON.Feature<GeoJSON.Point> => ({
           type: 'Feature',
           properties: {},
           geometry: {
             type: 'Point',
             coordinates: [points[0].lng, points[0].lat],
           },
-        },
-      ],
+        })),
     };
-  }, [points]);
+  }, [segments]);
 
   const visitedSpotsGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
     return {
@@ -666,6 +705,7 @@ export default function FootprintsMapScreen() {
         },
         properties: {
           spot_id: spot.spotId,
+          badge_icon_id: `badge_${spot.spotId}`,
           is_selected: selectedSpotId === spot.spotId,
         },
       })),
@@ -834,7 +874,7 @@ export default function FootprintsMapScreen() {
           />
         </GeoJSONSource>
 
-        {/* Visited-spot pins (distinct brand-green check circle markers) */}
+        <Images images={mapImages} onImageMissing={handleImageMissing} />
         <GeoJSONSource
           id="footprint-visited-spots-source"
           data={visitedSpotsGeoJson}
@@ -853,31 +893,34 @@ export default function FootprintsMapScreen() {
             id="footprint-visited-spot-circle"
             type="circle"
             paint={{
-              'circle-radius': ['case', ['get', 'is_selected'], 15, 13],
-              'circle-color': BRAND_GREEN,
-              'circle-stroke-width': 2.5,
-              'circle-stroke-color': '#FFFFFF',
+              'circle-radius': [
+                'case', ['get', 'is_selected'], BADGE_PIN_SELECTED_CIRCLE_RADIUS, BADGE_PIN_CIRCLE_RADIUS,
+              ],
+              'circle-color': '#FFFFFF',
+              'circle-stroke-width': 3,
+              'circle-stroke-color': [
+                'case', ['get', 'is_selected'], BADGE_PIN_SELECTED_BORDER_COLOR, BADGE_PIN_BORDER_COLOR,
+              ],
             }}
           />
           <Layer
-            id="footprint-visited-spot-check"
+            id="footprint-visited-spot-badge"
             type="symbol"
             layout={{
-              'text-field': '✓',
-              'text-font': ['Noto Sans Bold'],
-              'text-size': 13,
-              'text-allow-overlap': true,
-              'text-ignore-placement': true,
-            }}
-            paint={{
-              'text-color': '#FFFFFF',
+              'icon-image': ['get', 'badge_icon_id'],
+              'icon-anchor': 'center',
+              'icon-size': [
+                'case', ['get', 'is_selected'], BADGE_PIN_SELECTED_ICON_SCALE, BADGE_PIN_ICON_SCALE,
+              ],
+              'icon-allow-overlap': true,
+              'icon-ignore-placement': true,
             }}
           />
         </GeoJSONSource>
       </MapLibreMap>
 
       {/* Top day switcher control */}
-      <View style={styles.topOverlay} pointerEvents="box-none">
+      <View style={[styles.topOverlay, { top: topOverlayTop }]} pointerEvents="box-none">
         <View
           style={[
             styles.daySwitcher,

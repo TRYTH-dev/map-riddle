@@ -9,12 +9,14 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.mapriddle.ios",
+      "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.mapriddle.android",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#EFEDE1",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
@@ -47,6 +49,12 @@
       "expo-secure-store",
       "expo-sqlite",
       "expo-web-browser",
+      [
+        "expo-notifications",
+        {
+          "mode": "production"
+        }
+      ],
       [
         "expo-location",
         {

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/quiz/quiz.css?v=7">
+  <link rel="stylesheet" href="css/quiz/quiz.css?v=8">
 <link rel="stylesheet" href="script/i18n/language.css">
 <link rel="stylesheet" href="script/debug/debug.css?v=2">
 <script src="script/i18n/catalog.js"></script>
@@ -23,6 +23,7 @@
     <div class="spot-header">
       <h2 id="spot-title" class="spot-title">読み込み中...</h2>
       <span id="question-progress" style="font-size: 0.9rem; color: #666; font-weight: bold;"></span>
+      <button id="quiz-interrupt-btn" type="button" class="quiz-interrupt-btn" style="display: none;">マップに戻る（中断）</button>
     </div>
 
     <div id="peek-banner" class="peek-banner" style="display: none;">おためし中：このモードでは解答は保存されず、XPやバッジは獲得できません</div>
@@ -50,7 +51,7 @@
   </div>
 <script src="script/debug/debug.js?v=1"></script>
 <script src="script/common/sound.js?v=2"></script>
-<script src="script/quiz/quiz.js?v=19"></script>
+<script src="script/quiz/quiz.js?v=20"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

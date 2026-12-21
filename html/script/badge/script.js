@@ -1159,4 +1159,11 @@ document.addEventListener("change", (event) => {
 });
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
-loadData();
+// 初期読み込み表示（#pageLoading）は、初期データ取得の成否にかかわらず
+// 最後に必ず隠す。万一取得が終わらない場合に備え20秒の保険も置く（Issue #405）。
+const hideBadgePageLoading = () => {
+  const el = document.getElementById("pageLoading");
+  if (el) el.style.display = "none";
+};
+setTimeout(hideBadgePageLoading, 20000);
+loadData().finally(hideBadgePageLoading);
