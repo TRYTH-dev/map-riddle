@@ -74,6 +74,7 @@ import {
   ROUTE_LINE_MAIN_WIDTH,
   SELECTED_PIN_ICON_SIZE,
   SPOT_FOCUS_ZOOM,
+  MAIN_FOG_BELOW_LAYER_ID,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
@@ -164,6 +165,9 @@ export function Map3DView({
   onStyleError,
 }: Map3DViewProps) {
   const { customStyle, fallback } = useCustomMapStyle();
+  const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
+    ? MAIN_FOG_BELOW_LAYER_ID
+    : undefined;
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
@@ -581,6 +585,7 @@ export function Map3DView({
 
         {/* [fog] */}
         <MainMapFog
+          belowLayerId={fogBelowLayerId}
           cells={fogCells}
           bounds={fogBounds}
           fallbackCenter={initialCenter}

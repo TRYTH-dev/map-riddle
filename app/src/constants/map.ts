@@ -2,7 +2,12 @@ import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 import liberty from '../assets/map-styles/kankore-liberty.json';
 
 export const MAIN_FOG_FILL_COLOR = '#808080';
-export const MAIN_FOG_FILL_OPACITY = 0.5;
+export const MAIN_FOG_FILL_OPACITY = 0.35;
+export const MAIN_FOG_FEATHER_MID_OPACITY = 0.2;
+export const MAIN_FOG_FEATHER_NEAR_OPACITY = 0.08;
+// First transportation layer in bundled kankore-liberty. Insert fog below it via beforeId
+// so roads, buildings and labels stay readable. Only use when the active style contains it.
+export const MAIN_FOG_BELOW_LAYER_ID = 'tunnel_motorway_link_casing';
 
 export const BRIGHTNESS_DAY_COLOR = '#ffffff';
 export const BRIGHTNESS_EVENING_COLOR = '#ff9a3c';

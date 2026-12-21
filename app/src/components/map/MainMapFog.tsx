@@ -1,6 +1,11 @@
 import { GeoJSONSource, Layer, type LngLatBounds, type MapRef } from '@maplibre/maplibre-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { MAIN_FOG_FILL_COLOR, MAIN_FOG_FILL_OPACITY } from '@/constants/map';
+import {
+  MAIN_FOG_FEATHER_MID_OPACITY,
+  MAIN_FOG_FEATHER_NEAR_OPACITY,
+  MAIN_FOG_FILL_COLOR,
+  MAIN_FOG_FILL_OPACITY,
+} from '@/constants/map';
 import {
   buildFogGeoJson,
   FOG_VIEWPORT_DEBOUNCE_MS,
@@ -39,11 +44,13 @@ export function MainMapFog({
   cells = EMPTY_CELLS,
   bounds,
   fallbackCenter,
+  belowLayerId,
   suffix = '',
 }: {
   cells?: readonly FogCell[];
   bounds: LngLatBounds | null;
   fallbackCenter: readonly [number, number];
+  belowLayerId?: string;
   suffix?: '' | '-3d';
 }) {
   const [lng, lat] = fallbackCenter;
@@ -57,9 +64,31 @@ export function MainMapFog({
       <Layer
         id={`main-fog-fill${suffix}`}
         type="fill"
+        beforeId={belowLayerId}
+        filter={['==', ['get', 'zone'], 'far']}
         paint={{
           'fill-color': MAIN_FOG_FILL_COLOR,
           'fill-opacity': MAIN_FOG_FILL_OPACITY,
+        }}
+      />
+      <Layer
+        id={`main-fog-fill-mid${suffix}`}
+        type="fill"
+        beforeId={belowLayerId}
+        filter={['==', ['get', 'zone'], 'mid']}
+        paint={{
+          'fill-color': MAIN_FOG_FILL_COLOR,
+          'fill-opacity': MAIN_FOG_FEATHER_MID_OPACITY,
+        }}
+      />
+      <Layer
+        id={`main-fog-fill-near${suffix}`}
+        type="fill"
+        beforeId={belowLayerId}
+        filter={['==', ['get', 'zone'], 'near']}
+        paint={{
+          'fill-color': MAIN_FOG_FILL_COLOR,
+          'fill-opacity': MAIN_FOG_FEATHER_NEAR_OPACITY,
         }}
       />
     </GeoJSONSource>

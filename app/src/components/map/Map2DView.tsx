@@ -71,6 +71,7 @@ import {
   USER_RANGE_CIRCLE_FILL_OPACITY,
   USER_RANGE_CIRCLE_STROKE_COLOR,
   USER_RANGE_CIRCLE_STROKE_OPACITY,
+  MAIN_FOG_BELOW_LAYER_ID,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
@@ -164,6 +165,9 @@ export function Map2DView({
   onViewportIdle,
 }: Map2DViewProps) {
   const { customStyle, fallback } = useCustomMapStyle();
+  const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
+    ? MAIN_FOG_BELOW_LAYER_ID
+    : undefined;
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
@@ -634,6 +638,7 @@ export function Map2DView({
 
         {/* [fog] */}
         <MainMapFog
+          belowLayerId={fogBelowLayerId}
           cells={fogCells}
           bounds={fogBounds}
           fallbackCenter={initialCenter}
