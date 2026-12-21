@@ -758,6 +758,86 @@ function showSaveFailure(saveResult) {
 }
 
 // 保存に成功したときの結果表示（正解数・合否・バッジ等）。初回保存と再試行で共用する。
+function renderQuizRewards(data, correctCount) {
+  if (data?.status !== "success") return;
+  const { level, xp_total: total, xp_gained: gained, rewards = {} } = data;
+  if (![level, total, gained].every(Number.isInteger) || level < 1) return;
+
+  const t = localizeQuizSpotName;
+  const summary = document.getElementById("quiz-rewards");
+  const line = (parent, text) => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    parent.append(row);
+  };
+  summary.replaceChildren();
+  line(summary, `+${gained} XP`);
+  // ブースト・獲得済み・実績などで通常の合計と異なる場合は内訳を省略。
+  const clearXp = data.is_cleared ? 50 : 0;
+  if (gained > 0 && gained === clearXp + correctCount * 30) {
+    const parts = [];
+    if (clearXp) parts.push(`${t("クリア")} +50`);
+    if (correctCount) parts.push(`${t("正解")} +30×${correctCount}`);
+    line(summary, parts.join("／"));
+  }
+
+  const base = 50 * level * (level - 1);
+  const next = base + 100 * level;
+  const bar = document.createElement("progress");
+  bar.max = next - base;
+  const caption = document.createElement("div");
+  caption.id = "quiz-xp-caption";
+  bar.setAttribute("aria-labelledby", caption.id);
+  summary.append(bar, caption);
+  function showProgress(maxed) {
+    bar.value = maxed ? bar.max : total - base;
+    const label = maxed ? t("最大レベル到達")
+      : t("次のレベルまであと {xp} XP").replace("{xp}", next - total);
+    caption.textContent = `Lv${level}／${label}`;
+  }
+  showProgress(total >= next);
+  // 上限はスポット数で変動するため、既存のプロフィール応答で確認する。
+  fetch("api/profile_summary.php", { cache: "no-store" })
+    .then(response => response.json())
+    .then(profile => {
+      if (profile.level === level && profile.next_level_xp === null) showProgress(true);
+    })
+    .catch(() => {}); // 取得できない場合は曲線からの計算を維持
+
+  const loot = document.createElement("div");
+  // coins は別枠で表示する一番乗り分を含む。
+  const coins = rewards.coins - (rewards.first_clear_bonus_coins ?? 0);
+  if (coins > 0) line(loot, `+${coins} ${t("コイン")}`);
+  for (const item of rewards.items ?? []) {
+    line(loot, `${t(item.name)} ×${item.quantity}`);
+  }
+  summary.append(loot);
+  summary.hidden = false;
+
+  if (data.level_up !== true) return;
+  const dialog = document.getElementById("level-up");
+  document.getElementById("level-up-title").textContent =
+    t("レベルアップ！ Lv{level} になりました").replace("{level}", level);
+  const details = document.getElementById("level-up-details");
+  details.replaceChildren();
+  const outfits = new Set([...(data.newly_unlocked ?? []), ...(rewards.avatars ?? [])]);
+  if (outfits.size) {
+    line(details, t("新しい衣装が解放されました"));
+    // save_quiz_result は衣装コードのみ返す。db/init.sql のレベル・バッジ報酬に対応。
+    const names = {
+      lv3_explorer: "探検家の服", lv5_sailor: "港町の服", lv8_shrine: "神社の装い",
+      lv12_castle: "城下町の装い", lv16_master: "旅の達人の装い",
+      badge10: "バッジコレクター", badge30: "バッジ30の証", badge80: "バッジ80の証",
+    };
+    for (const code of outfits) line(details, t(names[code] ?? code));
+  }
+  details.append(loot.cloneNode(true));
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  if (!dialog.open) dialog.showModal();
+}
+
 function renderSuccessfulSaveResult(saveResult) {
   const badgeMsgEl = document.getElementById("badge-result-msg");
   const spotTitle = canonicalSpotName;
@@ -795,6 +875,7 @@ function renderSuccessfulSaveResult(saveResult) {
   } else {
     playKankoreSound("fail");
   }
+  if (saveResult.ok) renderQuizRewards(saveResult.data, correctCount);
   if (saveResult.data?.level_up === true) {
     playKankoreSound("levelUp", { delayMs: serverCleared ? 1950 : 600 });
   }

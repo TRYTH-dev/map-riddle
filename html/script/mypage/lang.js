@@ -1,6 +1,13 @@
 (function () {
   const translations = {
     ja: {
+      progress_coins_label: "観コレコイン",
+      progress_max: "最大レベル到達",
+      progress_next: "次のレベルまであと {xp} XP",
+      progress_avatar: "現在のアバター",
+      progress_dress: "アバターを着せ替える",
+      progress_nav: "アバター",
+      progress_rank: "ランキングを表示する",
       // 共通・ナビゲーション
       app_title: "観コレ",
       nav_map: "マップ",
@@ -67,6 +74,13 @@
       ranking_view: "ランキングを見る"
     },
     en: {
+      progress_coins_label: "Kankore Coins",
+      progress_max: "Max level reached",
+      progress_next: "{xp} XP to the next level",
+      progress_avatar: "Current avatar",
+      progress_dress: "Change outfit",
+      progress_nav: "Avatar",
+      progress_rank: "View rankings",
       // Common & Navigation
       app_title: "Landmark Collection",
       nav_map: "Map",
@@ -133,6 +147,13 @@
       ranking_view: "View Ranking"
     },
     zh: {
+      progress_coins_label: "观光收藏币",
+      progress_max: "已达到最高等级",
+      progress_next: "距下一级还差 {xp} XP",
+      progress_avatar: "当前头像",
+      progress_dress: "更换装扮",
+      progress_nav: "虚拟形象",
+      progress_rank: "查看排行榜",
       // 通用与导航
       app_title: "観コレ",
       nav_map: "地图",
@@ -199,6 +220,22 @@
       privacy_policy: "隐私政策",
       ranking_view: "查看排行榜"
     }
+  };
+
+  translations.ko = {
+    ...translations.ja,
+      progress_coins_label: "간코레 코인",
+      progress_max: "최고 레벨 달성",
+      progress_next: "다음 레벨까지 {xp} XP 남음",
+      progress_avatar: "현재 아바타",
+      progress_dress: "아바타 옷 갈아입기",
+      progress_nav: "아바타",
+      progress_rank: "순위 보기",
+  };
+
+  window.progressText = function (key, lang) {
+    const dict = translations[lang === "zh-CN" ? "zh" : lang];
+    return dict?.[key] ?? window.t(key);
   };
 
   window.getCurrentLang = function () {
