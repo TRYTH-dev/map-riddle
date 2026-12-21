@@ -18,6 +18,7 @@ import {
   debugGrantPart,
   debugGrantStamp,
   debugGrantXpDelta,
+  debugChangeNickname,
   debugResetAchievements,
   debugResetFirstClear,
   debugResetPlayData,
@@ -40,6 +41,7 @@ import {
   type DebugGrantStampAllResult,
   type DebugGrantStampResult,
   type DebugGrantXpResult,
+  type DebugChangeNicknameResult,
   type DebugResetAchievementsResult,
   type DebugResetFirstClearResult,
   type DebugResetPlayDataResult,
@@ -341,6 +343,23 @@ export function useDebugGrantAllParts() {
     onSuccess: async (outcome) => {
       if (outcome.ok) {
         await invalidateKeys(queryClient, PART_INVALIDATION_KEYS);
+      }
+    },
+  });
+}
+
+export function useDebugChangeNickname() {
+  const queryClient = useQueryClient();
+
+  return useMutation<DebugActionOutcome<DebugChangeNicknameResult>, Error, string>({
+    mutationFn: debugChangeNickname,
+    onSuccess: async (outcome) => {
+      if (outcome.ok) {
+        await invalidateKeys(queryClient, [
+          DEBUG_QUERY_KEYS.state,
+          MYPAGE_QUERY_KEYS.profileAll,
+          RANKING_QUERY_KEYS.all,
+        ]);
       }
     },
   });

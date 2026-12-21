@@ -7,10 +7,12 @@ export const DEBUG_TOGGLE_API_PATH = '/api/debug/toggle.php';
 export const DEBUG_LOCATION_API_PATH = '/api/debug/location.php';
 export const DEBUG_GRANT_API_PATH = '/api/debug/grant.php';
 export const DEBUG_RESET_API_PATH = '/api/debug/reset.php';
+export const DEBUG_NICKNAME_API_PATH = '/api/debug/nickname.php';
 
 export const DEBUG_PLAY_DATA_RESET_CONFIRM = 'RESET';
 
 export interface DebugUserInfo {
+  providers: string[];
   id: number;
   email: string;
   nickname: string | null;
@@ -200,6 +202,9 @@ export async function fetchDebugState(signal?: AbortSignal): Promise<DebugStateR
     throw new Error('Invalid debug state response.');
   }
 
+  if (response.registered && !Array.isArray(response.user.providers)) {
+    response.user.providers = [];
+  }
   return response;
 }
 
@@ -267,6 +272,19 @@ export async function debugToggle(on: boolean): Promise<DebugToggleResponse> {
     status: 'ok',
     on: Boolean(response.on),
   };
+}
+
+export interface DebugChangeNicknameResult {
+  nickname: string;
+}
+
+/** Changes the signed-in user's nickname. */
+export function debugChangeNickname(nickname: string) {
+  return postDebugAction<DebugChangeNicknameResult, DebugChangeNicknameResult>(
+    DEBUG_NICKNAME_API_PATH,
+    { nickname },
+    (data) => ({ nickname: data.nickname })
+  );
 }
 
 async function postDebugAction<TResponseData, TResult>(

@@ -761,6 +761,11 @@ export const ja = {
   'mypage.debugPartGrantSuccess': 'パーツを付与しました（変更: {{affected}}件）',
   'mypage.debugPartRevokeSuccess': 'パーツを剥奪しました（変更: {{affected}}件）',
 
+  'mypage.debugSectionAccount': 'アカウント',
+  'mypage.debugNicknameLabel': 'ニックネーム',
+  'mypage.debugNicknameChange': '変更',
+  'mypage.debugNicknameUnset': '未設定',
+  'mypage.debugNicknameChanged': 'ニックネームを変更しました',
   'mypage.debugSecReset': 'リセット系',
   'mypage.debugResetSpotPickerLabel':
     '対象スポット選択（クイズ履歴の個別リセット・初回クリアリセット用）',
