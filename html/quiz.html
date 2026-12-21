@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/quiz/quiz.css?v=8">
+  <link rel="stylesheet" href="css/quiz/quiz.css?v=9">
 <link rel="stylesheet" href="script/i18n/language.css">
 <link rel="stylesheet" href="script/debug/debug.css?v=2">
 <script src="script/i18n/catalog.js"></script>
@@ -44,6 +44,7 @@
       <h3>クイズ終了！</h3>
       <p id="first-clear-bonus" role="status" hidden></p>
       <p id="score-text" style="font-size: 1.6rem; font-weight: bold; color: #e65100;"></p>
+      <section id="quiz-rewards" hidden></section>
       <div id="quiz-results-review" class="quiz-results-review"></div>
       <div id="badge-result-msg"></div>
       <a href="map.html" class="action-btn">マップに戻る</a>
@@ -51,7 +52,7 @@
   </div>
 <script src="script/debug/debug.js?v=1"></script>
 <script src="script/common/sound.js?v=2"></script>
-<script src="script/quiz/quiz.js?v=20"></script>
+<script src="script/quiz/quiz.js?v=21"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {
@@ -65,5 +66,12 @@
     });
   }
 </script>
+  <dialog id="level-up" aria-labelledby="level-up-title">
+    <div>
+      <h2 id="level-up-title"></h2>
+      <div id="level-up-details"></div>
+      <form method="dialog"><button autofocus>閉じる</button></form>
+    </div>
+  </dialog>
 </body>
 </html>

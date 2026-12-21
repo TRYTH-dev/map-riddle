@@ -39,6 +39,48 @@
   },
   "updates": [
     {
+      "version": "2.1",
+      "date": {
+        "ja": "2026年12月24日",
+        "en": "Dec 24, 2026",
+        "zh-CN": "2026年12月24日",
+        "ko": "2026년 12월 24일"
+      },
+      "isNew": true,
+      "summary": {
+        "ja": "全国のスポットが229件に増えました。アップデート後に一度だけ再ログインが必要です。",
+        "en": "Explore 229 spots across Japan. You’ll need to sign in again once after updating.",
+        "zh-CN": "日本全国的景点增至229处。更新后需要重新登录一次。",
+        "ko": "일본 전국의 명소가 229곳으로 늘었습니다. 업데이트 후 한 번만 다시 로그인해 주세요."
+      },
+      "highlights": [
+        {
+          "ja": "マイページを整理し、旅の足跡と歩数を記録できるようにしました。",
+          "en": "Track your routes and steps on the redesigned My Page.",
+          "zh-CN": "个人主页焕然一新，可记录旅行足迹和步数。",
+          "ko": "새롭게 정리한 마이페이지에서 여행 경로와 걸음 수를 기록할 수 있습니다."
+        },
+        {
+          "ja": "Appleでサインインできるようになりました。",
+          "en": "Sign in with Apple is now available.",
+          "zh-CN": "现已支持通过 Apple 登录。",
+          "ko": "Apple로 로그인할 수 있습니다."
+        },
+        {
+          "ja": "観コレパレットで自分だけのオリジナルマップを作れます。",
+          "en": "Create your own map with Kankore Palette.",
+          "zh-CN": "用观光收藏调色板制作专属地图。",
+          "ko": "간코레 팔레트로 나만의 지도를 만들 수 있습니다."
+        },
+        {
+          "ja": "クイズ結果で獲得XPや報酬を確認でき、レベルアップ時には新しい衣装も紹介します。",
+          "en": "See XP and rewards after each quiz and discover new outfits as you level up.",
+          "zh-CN": "在答题结果中查看获得的经验值和奖励，升级时还能看到新解锁的服装。",
+          "ko": "퀴즈 결과에서 획득한 XP와 보상을 확인하고 레벨이 오르면 새로 열린 의상도 만나 보세요."
+        }
+      ]
+    },
+    {
       "version": "2.0",
       "date": {
         "ja": "2026年12月17日",
@@ -46,7 +88,7 @@
         "zh-CN": "2026年12月17日",
         "ko": "2026년 12월 17일"
       },
-      "isNew": true,
+      "isNew": false,
       "summary": {
         "ja": "全国のスポットが157件に増えました。全国版への改修に加え、レベルやコインが貯まるやり込み要素、3Dマップ、アバターの着せ替えなどが加わりました。",
         "en": "Spots across Japan have grown to 157. Along with the nationwide update, we added progression features with XP, levels and coins, a 3D map, and avatar customization.",

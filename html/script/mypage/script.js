@@ -523,10 +523,23 @@ async function loadProfileAvatarPreview(currentUser = null) {
   }
 }
 
+let progressLanguage;
+let renderProgressXp;
+
+function applyProgressLanguage(lang = getMypageLang()) {
+  progressLanguage = lang;
+  const t = key => window.progressText(key, lang);
+  document.querySelectorAll('[data-i18n^="progress_"]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.getElementById("gameAvatarPreview")?.setAttribute("aria-label", t("progress_avatar"));
+  renderProgressXp?.(t);
+}
+
 async function loadProfileProgress(currentUser = null) {
   const blockEl = document.getElementById("profileProgressBlock");
   const levelEl = document.getElementById("progressLevel");
-  const coinsEl = document.getElementById("progressCoins");
+  const coinsEl = document.getElementById("progressBalance");
   const barWrapEl = document.getElementById("progressXpBarWrap");
   const barEl = document.getElementById("progressXpBar");
   const xpTextEl = document.getElementById("progressXpText");
@@ -570,14 +583,16 @@ async function loadProfileProgress(currentUser = null) {
       renderLayerStackFromList(gameAvatarEl, [AVATAR_BASE_FRONT_IMAGE]);
     }
     if (levelEl) levelEl.textContent = `Lv ${level}`;
-    if (coinsEl) coinsEl.textContent = `観コレコイン：${coins.toLocaleString("ja-JP")}`;
+    if (coinsEl) coinsEl.textContent = coins.toLocaleString("ja-JP");
     if (barEl) barEl.style.width = `${percent.toFixed(1)}%`;
     if (barWrapEl) barWrapEl.setAttribute("aria-valuenow", String(Math.round(percent)));
-    if (xpTextEl) {
-      xpTextEl.textContent = nextLevelXp === null
-        ? `${xpTotal.toLocaleString("ja-JP")} XP（最大レベル到達）`
-        : `${xpTotal.toLocaleString("ja-JP")} XP（次のレベルまであと ${(xpToNext ?? 0).toLocaleString("ja-JP")} XP）`;
-    }
+    renderProgressXp = t => {
+      const label = nextLevelXp === null
+        ? t("progress_max")
+        : t("progress_next").replace("{xp}", (xpToNext ?? 0).toLocaleString("ja-JP"));
+      if (xpTextEl) xpTextEl.textContent = `${xpTotal.toLocaleString("ja-JP")} XP (${label})`;
+    };
+    applyProgressLanguage(progressLanguage);
 
     blockEl.style.display = "flex";
   } catch (err) {
@@ -599,6 +614,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     initProfileNameEditor(user);
     initDeleteAccountUI();
     initSpotAdminLink();
+    applyProgressLanguage();
     loadProfileProgress(user);
     loadProfileAvatarPreview(user);
   } finally {
@@ -608,13 +624,15 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.addEventListener("change", (event) => {
     if (event.target && event.target.matches("[data-language]")) {
       setTimeout(() => {
+        applyProgressLanguage(event.target.value);
         applyProfileEditLanguage();
         applyDeleteAccountLanguage();
       }, 0);
     }
   });
 
-  window.addEventListener("languageChanged", () => {
+  window.addEventListener("languageChanged", event => {
+    applyProgressLanguage(event.detail?.lang);
     applyProfileEditLanguage();
     applyDeleteAccountLanguage();
   });
