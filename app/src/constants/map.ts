@@ -14,6 +14,8 @@ export const BRIGHTNESS_EVENING_COLOR = '#ff9a3c';
 export const BRIGHTNESS_EVENING_OPACITY = 0.16;
 export const BRIGHTNESS_NIGHT_COLOR = '#0b1026';
 export const BRIGHTNESS_NIGHT_OPACITY = 0.26;
+export const BRIGHTNESS_EVENING_OPACITY_REDUCED = 0.08;
+export const BRIGHTNESS_NIGHT_OPACITY_REDUCED = 0.14;
 
 /**
  * Map configuration and parity constants.
