@@ -580,6 +580,8 @@ export const ja = {
   'footprints.duration180': '3分',
   'footprints.duration600': '10分',
   'footprints.toggle': '足跡',
+  'footprints.expandPanel': '足あとパネルを展開',
+  'footprints.collapsePanel': '足あとパネルを折りたたむ',
   'footprints.today': '今日',
   'footprints.week': '今週',
   'footprints.month': '今月',

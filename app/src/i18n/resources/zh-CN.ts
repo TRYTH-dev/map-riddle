@@ -568,6 +568,8 @@ export const zhCN: TranslationDict = {
   'footprints.duration180': '3分钟',
   'footprints.duration600': '10分钟',
   'footprints.toggle': '足迹',
+  'footprints.expandPanel': '展开足迹面板',
+  'footprints.collapsePanel': '收起足迹面板',
   'footprints.today': '今天',
   'footprints.week': '本周',
   'footprints.month': '本月',

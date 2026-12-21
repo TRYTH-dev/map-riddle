@@ -20,6 +20,7 @@ import {
 
 export function useFootprintOverlay(spots: readonly MapSpot[], clearSpot: () => void) {
   const [footprintsVisible, setVisible] = useState(false);
+  const [panelExpanded, setPanelExpanded] = useState(false);
   const [period, setPeriod] = useState<FootprintPeriod>({ kind: 'preset', preset: 'all' });
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [refresh, setRefresh] = useState(0);
@@ -95,6 +96,7 @@ export function useFootprintOverlay(spots: readonly MapSpot[], clearSpot: () => 
 
   const playback = useFootprintPlayback(overlay, period);
   return {
+    panelExpanded, setPanelExpanded,
     playback,
     footprintsVisible, toggle, dismiss, period, setPeriod,
     overlay: overlay && playback.marker ? { ...overlay, playback: playback.marker } : overlay,

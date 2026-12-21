@@ -111,7 +111,12 @@ export function buildVisitedSpotsGeoJson(
       type: 'Feature',
       id: spot.spotId,
       geometry: { type: 'Point', coordinates: [spot.longitude, spot.latitude] },
-      properties: { spot_id: spot.spotId, name: spot.name, is_selected: !!isSelected },
+      properties: {
+        spot_id: spot.spotId,
+        name: spot.name,
+        badge_icon_id: `badge_${spot.spotId}`,
+        is_selected: !!isSelected,
+      },
     })),
   };
 }
