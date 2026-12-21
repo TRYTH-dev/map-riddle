@@ -576,6 +576,8 @@ export const en: TranslationDict = {
   'footprints.duration180': '3 min',
   'footprints.duration600': '10 min',
   'footprints.toggle': 'Footprints',
+  'footprints.expandPanel': 'Expand footprint panel',
+  'footprints.collapsePanel': 'Collapse footprint panel',
   'footprints.today': 'Today',
   'footprints.week': 'This week',
   'footprints.month': 'This month',

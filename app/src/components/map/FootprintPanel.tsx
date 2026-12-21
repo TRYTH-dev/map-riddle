@@ -19,6 +19,7 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
   const { lang, t } = useI18n();
   const colors = Colors[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const { period, setPeriod, loading, overlay, selected, dismiss } = footprints;
+  const { panelExpanded, setPanelExpanded } = footprints;
   const p = footprints.playback;
   const playing = p.status === 'playing';
   const width = useRef(1);
@@ -33,12 +34,30 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
   const today = formatLocalDateKey(now);
   const floor = getLocalStartOfDay(now);
   floor.setFullYear(now.getFullYear() - 1);
-  const earliest = formatLocalDateKey(floor);
+  const firstPointTs = overlay?.points[0]?.ts;
+  const oldestTs = useMemo(() => {
+    let oldest = firstPointTs ?? Infinity;
+    for (const { visitDate } of overlay?.visitedItems ?? []) {
+      if (visitDate && visitDate.getTime() < oldest) oldest = visitDate.getTime();
+    }
+    return oldest;
+  }, [firstPointTs, overlay?.visitedItems]);
+  const earliest = formatLocalDateKey(Number.isFinite(oldestTs) ? new Date(oldestTs) : floor);
   const range = resolvePeriodRange(period, now);
-  const startKey = range.startTsMs < floor.getTime() ? earliest : formatLocalDateKey(new Date(range.startTsMs));
+  const rangeStart = formatLocalDateKey(new Date(range.startTsMs));
+  const startKey = rangeStart < earliest ? earliest : rangeStart;
   const endKey = formatLocalDateKey(new Date(range.endTsMs));
   const text = { color: colors.text };
   const surface = { backgroundColor: colors.backgroundElement, borderColor: colors.border };
+
+  const playChip = (
+    <Pressable accessibilityRole="button" style={[styles.chip, styles.active]}
+      onPress={playing ? p.pause : p.play}>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.caption, styles.white]}>
+        {t(playing ? 'footprints.pause' : 'footprints.play')}
+      </Text>
+    </Pressable>
+  );
 
   function choose(next: FootprintPeriod) {
     dismiss();
@@ -93,24 +112,29 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
                 onPress={() => choose({ kind: 'preset', preset })}
                 style={[styles.chip, active && styles.active]}
               >
-                <Text style={[styles.caption, active ? styles.white : text]}>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.caption, active ? styles.white : text]}>
                   {t(`footprints.${preset}`)}
                 </Text>
               </Pressable>
             );
           })}
+          {!panelExpanded && p.available && date && playChip}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: panelExpanded }}
+            accessibilityLabel={t(panelExpanded ? 'footprints.collapsePanel' : 'footprints.expandPanel')}
+            onPress={() => setPanelExpanded(!panelExpanded)}
+            style={styles.step}
+          >
+            <Text style={[text, styles.arrow]}>{panelExpanded ? '▴' : '▾'}</Text>
+          </Pressable>
         </View>
-        {dateRow(true)}
-        {dateRow(false)}
-        {p.available && date && (
+        {panelExpanded && dateRow(true)}
+        {panelExpanded && dateRow(false)}
+        {panelExpanded && p.available && date && (
           <View>
             <View style={styles.row}>
-              <Pressable accessibilityRole="button" style={[styles.chip, styles.active]}
-                onPress={playing ? p.pause : p.play}>
-                <Text style={[styles.caption, styles.white]}>
-                  {t(playing ? 'footprints.pause' : 'footprints.play')}
-                </Text>
-              </Pressable>
+              {playChip}
               {p.marker && (
                 <Text style={[styles.date, text]}>
                   {formatLocalDateKey(date).replace(/-/g, '/')}
@@ -149,11 +173,11 @@ export function FootprintPanel({ top, footprints, spotsLoading }: Props) {
             )}
           </View>
         )}
-        {loading || spotsLoading ? (
+        {panelExpanded && (loading || spotsLoading ? (
           <ActivityIndicator size="small" color={colors.primary} />
         ) : !overlay?.points.length && !overlay?.visitedItems.length ? (
           <Text style={[text, styles.caption]}>{t('footprints.emptyPeriod')}</Text>
-        ) : null}
+        ) : null)}
       </View>
       {selected ? (
         <View style={[styles.panel, surface, styles.row]}>

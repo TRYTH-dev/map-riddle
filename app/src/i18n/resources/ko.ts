@@ -573,6 +573,8 @@ export const ko: TranslationDict = {
   'footprints.duration180': '3분',
   'footprints.duration600': '10분',
   'footprints.toggle': '발자취',
+  'footprints.expandPanel': '발자국 패널 펼치기',
+  'footprints.collapsePanel': '발자국 패널 접기',
   'footprints.today': '오늘',
   'footprints.week': '이번 주',
   'footprints.month': '이번 달',
