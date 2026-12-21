@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { memo, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -115,6 +116,7 @@ function formatErrorOutcome(
 export const DebugPanelSection = memo(function DebugPanelSection({
   state,
 }: DebugPanelSectionProps) {
+  const router = useRouter();
   const isDark = useColorScheme() === 'dark';
   const { t, lang, localeTag } = useI18n();
   const storeBuild = isStoreBuild();
@@ -709,6 +711,13 @@ export const DebugPanelSection = memo(function DebugPanelSection({
       <Text style={[styles.panelHeaderTitle, { color: palette.textSub }]}>
         {t('mypage.debugPanelTitle')}
       </Text>
+
+      <Pressable
+        style={[styles.card, { backgroundColor: palette.cardBg, borderColor: palette.cardBorder }]}
+        onPress={() => router.push('/debug-spots')}
+      >
+        <Text style={{ color: palette.textSub, padding: 12 }}>{t('mypage.debugSpotsLink')} &gt;</Text>
+      </Pressable>
 
       {/* 1. Location Mock */}
       <View

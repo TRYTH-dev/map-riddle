@@ -89,6 +89,14 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="debug-spots"
+                options={{
+                  headerShown: true,
+                  title: t('nav.debugSpots'),
+                  headerBackTitle: t('nav.mypage'),
+                }}
+              />
+              <Stack.Screen
                 name="footprints"
                 options={{
                   headerShown: true,
