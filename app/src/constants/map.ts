@@ -1,6 +1,9 @@
 import type { StyleSpecification } from '@maplibre/maplibre-react-native';
 import liberty from '../assets/map-styles/kankore-liberty.json';
 
+export const MAIN_FOG_FILL_COLOR = '#808080';
+export const MAIN_FOG_FILL_OPACITY = 0.5;
+
 /**
  * Map configuration and parity constants.
  *
