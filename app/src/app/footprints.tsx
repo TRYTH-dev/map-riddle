@@ -48,7 +48,8 @@ import {
   encodeGeohash,
   type FootprintPoint,
   type GeohashBounds,
-  getPointsForDate,
+  type DisplaySegment,
+  getDisplayTraceForDate,
   getVisitedCells,
   hasAnyFootprintPoints,
   subscribeFootprintUpdates,
@@ -374,7 +375,8 @@ export default function FootprintsMapScreen() {
   const viewportDebounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [selectedDate, setSelectedDate] = useState<Date>(() => getLocalStartOfDay(new Date()));
-  const [points, setPoints] = useState<FootprintPoint[]>([]);
+  const [segments, setSegments] = useState<DisplaySegment[]>([]);
+  const points = useMemo(() => segments.flatMap((segment) => segment.points), [segments]);
   const [visitedCells, setVisitedCells] = useState<VisitedCell[]>([]);
   const [hasAnyPoints, setHasAnyPoints] = useState<boolean>(false);
   const [isLoadingDay, setIsLoadingDay] = useState<boolean>(true);
@@ -453,12 +455,12 @@ export default function FootprintsMapScreen() {
     setIsLoadingDay(true);
     try {
       const [dayPoints, cells, anyPoints] = await Promise.all([
-        getPointsForDate(dateKey),
+        getDisplayTraceForDate(dateKey),
         getVisitedCells(),
         hasAnyFootprintPoints(),
       ]);
       if (loadSeqRef.current !== seq) return;
-      setPoints(dayPoints);
+      setSegments(dayPoints.segments);
       setVisitedCells(cells);
       setHasAnyPoints(anyPoints);
     } finally {
@@ -617,42 +619,36 @@ export default function FootprintsMapScreen() {
   }, [isLoadingDay, isMapReady, points, selectedDateKey, userLocation]);
 
   const trajectoryLineGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (points.length < 2) {
-      return { type: 'FeatureCollection', features: [] };
-    }
     return {
       type: 'FeatureCollection',
-      features: [
-        {
+      features: segments
+        .filter((segment) => segment.points.length >= 2)
+        .map(({ points, geometry }): GeoJSON.Feature<GeoJSON.LineString> => ({
           type: 'Feature',
           properties: {},
           geometry: {
             type: 'LineString',
-            coordinates: points.map((pt) => [pt.lng, pt.lat]),
+            coordinates: geometry ?? points.map((pt) => [pt.lng, pt.lat]),
           },
-        },
-      ],
+        })),
     };
-  }, [points]);
+  }, [segments]);
 
   const singlePointGeoJson = useMemo<GeoJSON.FeatureCollection>(() => {
-    if (points.length !== 1) {
-      return { type: 'FeatureCollection', features: [] };
-    }
     return {
       type: 'FeatureCollection',
-      features: [
-        {
+      features: segments
+        .filter((segment) => segment.points.length === 1)
+        .map(({ points }): GeoJSON.Feature<GeoJSON.Point> => ({
           type: 'Feature',
           properties: {},
           geometry: {
             type: 'Point',
             coordinates: [points[0].lng, points[0].lat],
           },
-        },
-      ],
+        })),
     };
-  }, [points]);
+  }, [segments]);
 
   const visitedSpotsGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
     return {

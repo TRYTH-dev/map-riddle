@@ -192,6 +192,17 @@ async function getDb(): Promise<SQLite.SQLiteDatabase> {
           accuracy REAL
         );
         CREATE INDEX IF NOT EXISTS idx_points_ts ON points (ts);
+        CREATE TABLE IF NOT EXISTS matched_traces (
+          seg_start_id INTEGER PRIMARY KEY,
+          seg_end_id INTEGER NOT NULL,
+          geometry TEXT NOT NULL,
+          created_at INTEGER NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS match_attempts (
+          seg_start_id INTEGER PRIMARY KEY,
+          attempts INTEGER NOT NULL,
+          last_attempt_at INTEGER NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS daily_aggregates (
           date TEXT PRIMARY KEY,
           distance_m REAL NOT NULL DEFAULT 0
@@ -376,7 +387,7 @@ async function processLocationBatch(points: IncomingPoint[]): Promise<void> {
       }
 
       // Prune raw points older than 90 days once per batch.
-      await db.runAsync(`DELETE FROM points WHERE ts < ?`, cutoffMs);
+      await prunePoints(db, cutoffMs);
     });
   });
 
@@ -478,6 +489,10 @@ export async function stopFootprintRecording(): Promise<void> {
   }
 
   await setFootprintEnabled(false);
+  // Load lazily because matching uses the storage helpers in this module.
+  void import('@/lib/footprint-match')
+    .then(({ syncFootprintMatches }) => syncFootprintMatches())
+    .catch((err) => console.warn('[footprints] loading matcher:', err));
 }
 
 export async function getDailyDistance(dateKey: string): Promise<number> {
@@ -623,18 +638,153 @@ export async function recordVisitedCell(
   emitFootprintUpdate();
 }
 
-export async function deleteAllFootprintData(): Promise<void> {
-  if (Platform.OS === 'web') return;
+export type DisplaySegment = {
+  points: FootprintPoint[];
+  geometry: [number, number][] | null;
+};
+
+function splitSegments(points: FootprintPoint[]): FootprintPoint[][] {
+  const segments: FootprintPoint[][] = [];
+  let previousDay = '';
+  for (const [index, point] of points.entries()) {
+    const day = formatLocalDateKey(new Date(point.ts));
+    if (!index || day !== previousDay || point.ts - points[index - 1].ts > 300_000) {
+      segments.push([]);
+    }
+    segments[segments.length - 1].push(point);
+    previousDay = day;
+  }
+  return segments;
+}
+
+// Shared by the footprint display, future OM-1b map and timelapse playback.
+// A null geometry means draw the raw points for this run.
+export async function getDisplayTraceForDate(dateKey: string): Promise<{ segments: DisplaySegment[] }> {
+  const segments: DisplaySegment[] = splitSegments(await getPointsForDate(dateKey))
+    .map((points) => ({ points, geometry: null }));
+  if (!segments.length) return { segments };
+  try {
+    const db = await getDb();
+    const bounds = getLocalDayBoundsMs(dateKey)!;
+    const rows = await db.getAllAsync<{ seg_start_id: number; seg_end_id: number; geometry: string }>(
+      `SELECT m.* FROM points p JOIN matched_traces m ON m.seg_start_id = p.id
+       WHERE p.ts >= ? AND p.ts < ?`, bounds.startMs, bounds.endMs
+    );
+    const traces = new Map(rows.map((row) => [row.seg_start_id, row]));
+    for (const segment of segments) {
+      const { points } = segment;
+      const trace = traces.get(points[0].id);
+      if (trace?.seg_end_id === points[points.length - 1].id) {
+        segment.geometry = JSON.parse(trace.geometry);
+      }
+    }
+  } catch (err) {
+    console.warn('[footprints] reading matched traces:', err);
+  }
+  return { segments };
+}
+
+export async function isFootprintDeleting(): Promise<boolean> {
+  const db = await getDb();
+  return !!(await db.getFirstAsync("SELECT 1 FROM meta WHERE key = 'footprint_deleting' AND value = '1'"));
+}
+
+export async function getPendingMatchSegments(): Promise<FootprintPoint[][]> {
+  const db = await getDb();
+  const points = await db.getAllAsync<FootprintPoint>('SELECT * FROM points ORDER BY ts, id');
+  const matched = await db.getAllAsync<{ seg_start_id: number; seg_end_id: number }>(
+    'SELECT seg_start_id, seg_end_id FROM matched_traces'
+  );
+  const capped = await db.getAllAsync<{ seg_start_id: number }>(
+    'SELECT seg_start_id FROM match_attempts WHERE attempts >= 3'
+  );
+  const ends = new Map(matched.map((row) => [row.seg_start_id, row.seg_end_id]));
+  const skipped = new Set(capped.map((row) => row.seg_start_id));
+  // A recording can grow after a sync. Only reuse a match with the same end.
+  return splitSegments(points).filter((run) =>
+    run.length >= 2 && !skipped.has(run[0].id) && ends.get(run[0].id) !== run[run.length - 1].id
+  ).slice(0, 10);
+}
+
+export async function matchPointsExist(segments: FootprintPoint[][]): Promise<boolean> {
+  const db = await getDb();
+  for (const points of segments) {
+    // IDs may arrive out of timestamp order. Check exact IDs in bounded batches.
+    for (let i = 0; i < points.length; i += 500) {
+      const ids = points.slice(i, i + 500).map((point) => point.id);
+      const row = await db.getFirstAsync<{ n: number }>(
+        `SELECT COUNT(*) AS n FROM points WHERE id IN (${ids.map(() => '?').join(',')})`, ids
+      );
+      if (row?.n !== ids.length) return false;
+    }
+  }
+  return true;
+}
+
+export async function saveMatchResults(
+  segments: FootprintPoint[][],
+  geometries: DisplaySegment['geometry'][]
+): Promise<void> {
   await enqueueWrite(async () => {
     const db = await getDb();
+    // A delete or prune may have completed while the request was in flight.
+    if (await isFootprintDeleting() || !(await matchPointsExist(segments))) return;
     await db.withTransactionAsync(async () => {
-      await db.runAsync(`DELETE FROM points`);
-      await db.runAsync(`DELETE FROM daily_aggregates`);
-      await db.runAsync(`DELETE FROM visited_cells`);
-      await db.runAsync(`DELETE FROM meta WHERE key = 'upload_sync_state'`);
+      for (const [index, points] of segments.entries()) {
+        const start = points[0].id;
+        const geometry = geometries[index];
+        if (geometry) {
+          await db.runAsync(
+            `INSERT OR REPLACE INTO matched_traces (seg_start_id, seg_end_id, geometry, created_at)
+             VALUES (?, ?, ?, ?)`, start, points[points.length - 1].id, JSON.stringify(geometry), Date.now()
+          );
+        } else {
+          await db.runAsync(
+            `INSERT INTO match_attempts (seg_start_id, attempts, last_attempt_at) VALUES (?, 1, ?)
+             ON CONFLICT(seg_start_id) DO UPDATE SET attempts = attempts + 1,
+               last_attempt_at = excluded.last_attempt_at`, start, Date.now()
+          );
+        }
+      }
     });
+    if (geometries.some(Boolean)) emitFootprintUpdate();
   });
+}
+
+export async function deleteAllFootprintData(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const db = await getDb();
+  await enqueueWrite(() =>
+    db.runAsync("INSERT OR REPLACE INTO meta (key, value) VALUES ('footprint_deleting', '1')")
+  );
+  try {
+    await stopFootprintRecording();
+    await enqueueWrite(() =>
+      db.withTransactionAsync(async () => {
+        await db.runAsync('DELETE FROM points');
+        await db.runAsync('DELETE FROM matched_traces');
+        await db.runAsync('DELETE FROM match_attempts');
+        await db.runAsync('DELETE FROM daily_aggregates');
+        await db.runAsync('DELETE FROM visited_cells');
+        await db.runAsync("DELETE FROM meta WHERE key = 'upload_sync_state'");
+      })
+    );
+  } finally {
+    await enqueueWrite(() => db.runAsync("DELETE FROM meta WHERE key = 'footprint_deleting'"));
+  }
   emitFootprintUpdate();
+}
+
+async function prunePoints(db: SQLite.SQLiteDatabase, cutoffMs: number): Promise<void> {
+  const { changes } = await db.runAsync('DELETE FROM points WHERE ts < ?', cutoffMs);
+  if (!changes) return;
+  // Retention follows raw timestamps, even if a trace was matched recently.
+  // Removing a segment's first point also invalidates a partially expired trace.
+  await db.runAsync(`DELETE FROM matched_traces
+    WHERE NOT EXISTS (SELECT 1 FROM points WHERE id = seg_start_id)
+       OR NOT EXISTS (SELECT 1 FROM points WHERE id = seg_end_id)`);
+  await db.runAsync(`DELETE FROM match_attempts
+    WHERE NOT EXISTS (SELECT 1 FROM points WHERE id = seg_start_id)`);
 }
 
 export async function pruneOldFootprintPoints(nowMs = Date.now()): Promise<void> {
@@ -642,7 +792,7 @@ export async function pruneOldFootprintPoints(nowMs = Date.now()): Promise<void>
   const cutoffMs = nowMs - RAW_POINTS_RETENTION_MS;
   await enqueueWrite(async () => {
     const db = await getDb();
-    await db.runAsync(`DELETE FROM points WHERE ts < ?`, cutoffMs);
+    await db.withTransactionAsync(() => prunePoints(db, cutoffMs));
   });
 }
 
