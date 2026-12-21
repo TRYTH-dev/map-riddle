@@ -7,6 +7,8 @@ services:
       - "127.0.0.1:50080:80"
     volumes:
       - ./html:/var/www/html
+      - ./docker/php/conf.d/map-riddle-session.ini:/usr/local/etc/php/conf.d/zz-map-riddle-session.ini:ro
+      - php_sessions_prod:/var/lib/php/sessions
       - ./deploy/prod-stubs/notfound.html:/var/www/html/dashboard.html:ro
       - ./deploy/prod-stubs/notfound.json:/var/www/html/dashboard-data.json:ro
       - ./deploy/prod-stubs/notfound.html:/var/www/html/share.html:ro
@@ -59,3 +61,4 @@ services:
 
 volumes:
   db_prod_data:
+  php_sessions_prod:

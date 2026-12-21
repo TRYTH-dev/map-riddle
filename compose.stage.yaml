@@ -8,6 +8,8 @@ services:
     volumes:
       - ./html:/var/www/html
       - ./secrets:/var/www/secrets:ro
+      - ./docker/php/conf.d/map-riddle-session.ini:/usr/local/etc/php/conf.d/zz-map-riddle-session.ini:ro
+      - php_sessions_stage:/var/lib/php/sessions
     environment:
       DB_HOST: db
       DB_NAME: ${MYSQL_DATABASE:-tryth_db}
@@ -48,3 +50,4 @@ services:
 
 volumes:
   db_stage_data:
+  php_sessions_stage:
