@@ -472,7 +472,7 @@ export async function startFootprintRecording(): Promise<void> {
       distanceInterval: 10,
       deferredUpdatesInterval: 60000,
       pausesUpdatesAutomatically: true,
-      showsBackgroundLocationIndicator: true,
+      showsBackgroundLocationIndicator: false,
       foregroundService: {
         notificationTitle: '観コレ',
         notificationBody: '足跡を記録しています',
