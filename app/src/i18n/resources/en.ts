@@ -823,6 +823,7 @@ export const en: TranslationDict = {
   'ranking.periodDaily': 'Daily',
   'ranking.metricLevel': 'Level',
   'ranking.metricStamps': 'Stamps',
+  'ranking.metricLevelNote': 'Level is not aggregated for Weekly and Daily, so only Stamps and Steps are shown.',
   'ranking.metricSteps': 'Steps',
   'ranking.nicknameGateTitle': 'Register Nickname',
   'ranking.nicknameGateDescription':
