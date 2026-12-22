@@ -21,6 +21,7 @@ services:
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/location.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/grant.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/reset.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/nickname.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spots.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_update.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_create.php:ro

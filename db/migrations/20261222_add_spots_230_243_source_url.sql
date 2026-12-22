@@ -1,0 +1,31 @@
+-- 2026-12-22 日次バッチ（スポット230〜243）のクイズ出典URL設定
+-- 前提: 20261216_add_quiz_source_url.sql 適用済み。スポット/クイズ本体は seed_spots_quiz.sql の 230〜243 INSERT を先に適用すること。
+SET NAMES utf8mb4;
+UPDATE quizzes SET source_url = 'https://www.chusonji.or.jp/know/konjikido.html' WHERE spot_id = 230 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.chusonji.or.jp/know/konjikido.html' WHERE spot_id = 230 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.iwate-ryusendo.jp/about/' WHERE spot_id = 231 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.iwate-ryusendo.jp/about/' WHERE spot_id = 231 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%A5%A5%E5%85%A5%E7%80%AC%E6%B8%93%E6%B5%81' WHERE spot_id = 232 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%A5%A5%E5%85%A5%E7%80%AC%E6%B8%93%E6%B5%81' WHERE spot_id = 232 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hirosakipark.jp/ishigaki.html' WHERE spot_id = 233 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hirosakipark.jp/history.html' WHERE spot_id = 233 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E8%A7%92%E9%A4%A8' WHERE spot_id = 234 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.city.semboku.akita.jp/sightseeing/spot/07_buke.html' WHERE spot_id = 234 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.tsurugajo.com/tsurugajo/' WHERE spot_id = 235 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.tsurugajo.com/tsurugajo/history/' WHERE spot_id = 235 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%86%85%E5%AE%BF' WHERE spot_id = 236 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%A4%A7%E5%86%85%E5%AE%BF' WHERE spot_id = 236 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E6%97%AD%E5%B7%9D%E5%B8%82%E6%97%AD%E5%B1%B1%E5%8B%95%E7%89%A9%E5%9C%92' WHERE spot_id = 237 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E6%97%AD%E5%B7%9D%E5%B8%82%E6%97%AD%E5%B1%B1%E5%8B%95%E7%89%A9%E5%9C%92' WHERE spot_id = 237 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%A8%BD%E9%81%8B%E6%B2%B3' WHERE spot_id = 238 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%B0%8F%E6%A8%BD%E9%81%8B%E6%B2%B3' WHERE spot_id = 238 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%87%BD%E9%A4%A8%E5%B1%B1' WHERE spot_id = 239 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hakobura.jp/spots/441' WHERE spot_id = 239 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.goryokaku-tower.co.jp/history/' WHERE spot_id = 240 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%9C%9F%E6%96%B9%E6%AD%B3%E4%B8%89' WHERE spot_id = 240 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E6%9C%AD%E5%B9%8C%E5%B8%82%E6%99%82%E8%A8%88%E5%8F%B0' WHERE spot_id = 241 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E6%9C%AD%E5%B9%8C%E5%B8%82%E6%99%82%E8%A8%88%E5%8F%B0' WHERE spot_id = 241 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.farm-tomita.co.jp/history/' WHERE spot_id = 242 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.farm-tomita.co.jp/farm/area_03.asp' WHERE spot_id = 242 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.goko.go.jp/ground_pathway.html' WHERE spot_id = 243 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.goko.go.jp/ground_pathway.html' WHERE spot_id = 243 AND question_order = 2;

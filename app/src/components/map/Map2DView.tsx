@@ -71,9 +71,13 @@ import {
   USER_RANGE_CIRCLE_FILL_OPACITY,
   USER_RANGE_CIRCLE_STROKE_COLOR,
   USER_RANGE_CIRCLE_STROKE_OPACITY,
+  MAIN_FOG_BELOW_LAYER_ID,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { MainMapBrightness } from './MainMapBrightness';
+import { MainMapFog, useFogViewport } from './MainMapFog';
+import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -117,6 +121,7 @@ export interface Map2DViewProps {
   userCourseDeg?: number | null;
   initialGeoResolved: boolean;
   isLocating: boolean;
+  fogCells?: readonly FogCell[];
   footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
@@ -151,6 +156,7 @@ export function Map2DView({
   userCourseDeg = null,
   initialGeoResolved,
   isLocating,
+  fogCells,
   footprintOverlay,
   onSelectSpot,
   onRequestLocate,
@@ -158,12 +164,16 @@ export function Map2DView({
   onConsumeFocusTarget,
   onViewportIdle,
 }: Map2DViewProps) {
-  const { customStyle, fallback } = useCustomMapStyle();
+  const { customStyle, fallback } = useCustomMapStyle(userLocation);
+  const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
+    ? MAIN_FOG_BELOW_LAYER_ID
+    : undefined;
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
+  const { bounds: fogBounds, updateFogBounds, initializeFog } = useFogViewport(mapRef);
   const cameraRef = useRef<CameraRef>(null);
   const spotsSourceRef = useRef<GeoJSONSourceRef>(null);
 
@@ -456,6 +466,7 @@ export function Map2DView({
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      updateFogBounds(event.nativeEvent.bounds);
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
         currentZoomRef.current = zoom;
@@ -475,7 +486,7 @@ export function Map2DView({
         onViewportIdle?.(viewportRef.current);
       }
     },
-    [onViewportIdle, syncAvatarZoomScale]
+    [onViewportIdle, syncAvatarZoomScale, updateFogBounds]
   );
 
   // Handle tap on clusters and individual spot pins.
@@ -597,6 +608,7 @@ export function Map2DView({
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}
         onPress={handleMapPress}
+        onDidFinishLoadingMap={initializeFog}
         onRegionWillChange={handleRegionWillChange}
         onRegionDidChange={handleRegionDidChange}
       >
@@ -623,6 +635,17 @@ export function Map2DView({
             <Layer id="osm-raster-layer" type="raster" />
           </RasterSource>
         )}
+
+        {/* [fog] */}
+        <MainMapFog
+          belowLayerId={fogBelowLayerId}
+          cells={fogCells}
+          bounds={fogBounds}
+          fallbackCenter={initialCenter}
+        />
+
+        {/* [brightness] */}
+        <MainMapBrightness coords={userLocation} strength={customStyle ? 'reduced' : 'full'} />
 
         {/* [range] 50m Check-in Range Circle around User Location */}
         <GeoJSONSource id="user-range-source" data={userRangeCircleGeoJson}>

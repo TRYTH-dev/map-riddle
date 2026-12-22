@@ -61,6 +61,10 @@ $stmtUser = $pdo->prepare('SELECT email, nickname, name FROM users WHERE id = :u
 $stmtUser->execute([':user_id' => $userId]);
 $userRow = $stmtUser->fetch() ?: [];
 
+$stmtProviders = $pdo->prepare('SELECT provider FROM auth_identities WHERE user_id = :user_id ORDER BY provider');
+$stmtProviders->execute([':user_id' => $userId]);
+$providers = $stmtProviders->fetchAll(PDO::FETCH_COLUMN);
+
 $mock = $_SESSION['debug_mock_location'] ?? null;
 
 echo json_encode([
@@ -72,6 +76,7 @@ echo json_encode([
         'email'    => (string)($userRow['email'] ?? ''),
         'nickname' => $userRow['nickname'] ?? null,
         'name'     => $userRow['name'] ?? null,
+        'providers' => $providers,
     ],
     'progress'   => [
         'xp_total'     => $progress['xp_total'],

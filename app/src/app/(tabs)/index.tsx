@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 
 import { FootprintPanel } from '@/components/map/FootprintPanel';
+import { useMainMapFog } from '@/components/map/useMainMapFog';
 import { useFootprintOverlay } from '@/components/map/useFootprintOverlay';
 import { LocateErrorBanner } from '@/components/map/LocateErrorBanner';
 import { Map2DView } from '@/components/map/Map2DView';
@@ -136,6 +137,7 @@ export default function MapScreen() {
 
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
   const clearSpot = useCallback(() => setSelectedSpotId(null), []);
+  const fogCells = useMainMapFog();
   const footprints = useFootprintOverlay(spots, clearSpot);
   const { footprintsVisible, toggle, dismiss } = footprints;
   useEffect(() => {
@@ -662,6 +664,7 @@ export default function MapScreen() {
         {mapMode === '3d' ? (
           <Map3DView
             ref={map3DRef}
+            fogCells={fogCells}
             footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}
@@ -687,6 +690,7 @@ export default function MapScreen() {
         ) : (
           <Map2DView
             ref={map2DRef}
+            fogCells={fogCells}
             footprintOverlay={footprints.overlay}
             spots={areaFilteredSpots}
             spotsById={spotsById}

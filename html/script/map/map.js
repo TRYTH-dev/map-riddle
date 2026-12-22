@@ -387,6 +387,10 @@ async function loadMapItemState() {
   }
 }
 
+function ticketText(label, value) {
+  return localizeSpotName(label).replace("{n}", value);
+}
+
 function localizeSpotName(name) {
   if (!name) return "";
   return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
@@ -1014,8 +1018,8 @@ function buildSpotPopupElement({
       if (activeRangeEffect) {
         const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
         distBadge.textContent = gpsStatusMessage
-          ? `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得できませんでした。${gpsStatusMessage}`
-          : `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／現在地を取得中…`;
+          ? `${localizeSpotName("チケット効果中")}（${ticketText("{n}m圏内", effectiveAllowedRadiusM)}・${ticketText("残り約{n}分", mins)}）／${localizeSpotName("現在地を取得できませんでした。")}${gpsStatusMessage}`
+          : `${localizeSpotName("チケット効果中")}（${ticketText("{n}m圏内", effectiveAllowedRadiusM)}・${ticketText("残り約{n}分", mins)}）／${localizeSpotName("現在地を取得中…")}`;
       } else {
         distBadge.textContent = gpsStatusMessage
           ? `現在地を取得できませんでした。${gpsStatusMessage}`
@@ -1026,7 +1030,7 @@ function buildSpotPopupElement({
       distBadge.style.fontWeight = "bold";
       if (activeRangeEffect) {
         const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
-        distBadge.textContent = `チケット効果中（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）／圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
+        distBadge.textContent = `${localizeSpotName("チケット効果中")}（${ticketText("{n}m圏内", effectiveAllowedRadiusM)}・${ticketText("残り約{n}分", mins)}）／${ticketText("圏内OK！（現在地から {n}）", formatDistanceM(distanceM))}`;
       } else {
         distBadge.textContent = `圏内OK！（現在地から ${formatDistanceM(distanceM)}）`;
       }
@@ -1034,7 +1038,7 @@ function buildSpotPopupElement({
       distBadge.style.color = "#b91c1c";
       if (activeRangeEffect) {
         const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
-        distBadge.textContent = `チケット効果中：あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（${effectiveAllowedRadiusM}m圏内・残り約${mins}分）`;
+        distBadge.textContent = `${localizeSpotName("チケット効果中")}：${ticketText("あと {n} 近づこう", formatDistanceM(distanceM - effectiveAllowedRadiusM))}（${ticketText("{n}m圏内", effectiveAllowedRadiusM)}・${ticketText("残り約{n}分", mins)}）`;
       } else {
         distBadge.textContent = `あと ${formatDistanceM(distanceM - effectiveAllowedRadiusM)} 近づこう（現在 ${formatDistanceM(distanceM)}）`;
       }
@@ -1062,7 +1066,7 @@ function buildSpotPopupElement({
       const mins = formatItemRemainingMinutes(activeRangeEffect.remaining_sec);
       const statusEl = document.createElement("div");
       statusEl.className = "spot-ticket-status";
-      statusEl.textContent = `範囲拡大チケット効果中（残り約${mins}分）`;
+      statusEl.textContent = `${localizeSpotName("範囲拡大チケット効果中")}（${ticketText("残り約{n}分", mins)}）`;
       ticketArea.appendChild(statusEl);
       ticketArea.style.display = "flex";
     } else if (
@@ -1075,10 +1079,10 @@ function buildSpotPopupElement({
       const useRangeBtn = document.createElement("button");
       useRangeBtn.type = "button";
       useRangeBtn.className = "spot-ticket-btn";
-      useRangeBtn.textContent = `範囲拡大チケットを使う（残り${rangeTicketQty}枚）`;
+      useRangeBtn.textContent = `${localizeSpotName("範囲拡大チケットを使う")}（${ticketText("残り{n}枚", rangeTicketQty)}）`;
       useRangeBtn.addEventListener("click", async () => {
         const ok = confirm(
-          "範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？"
+          localizeSpotName("範囲拡大チケットを1枚使います。30分間、このスポットの判定範囲が200mに広がります。使用した時点で消費され、アプリを閉じても時間は進みます。よろしいですか？")
         );
         if (!ok) return;
 
@@ -1096,13 +1100,13 @@ function buildSpotPopupElement({
           const data = await res.json().catch(() => null);
           if (!res.ok || !data || data.status !== "success") {
             playKankoreSound("error");
-            alert(data?.message || "範囲拡大チケットの使用に失敗しました");
+            alert(localizeSpotName(data?.message || "範囲拡大チケットの使用に失敗しました"));
             useRangeBtn.disabled = false;
             return;
           }
 
           if (data.consumed === false) {
-            alert(data.message || "管理者アカウントではチケットは消費されません");
+            alert(localizeSpotName(data.message || "管理者アカウントではチケットは消費されません"));
             useRangeBtn.disabled = false;
             return;
           }
@@ -1131,7 +1135,7 @@ function buildSpotPopupElement({
         } catch (err) {
           console.error("範囲拡大チケット使用エラー:", err);
           playKankoreSound("error");
-          alert("範囲拡大チケットの使用に失敗しました");
+          alert(localizeSpotName("範囲拡大チケットの使用に失敗しました"));
           useRangeBtn.disabled = false;
         }
       });

@@ -74,9 +74,15 @@ import {
   ROUTE_LINE_MAIN_WIDTH,
   SELECTED_PIN_ICON_SIZE,
   SPOT_FOCUS_ZOOM,
+  MAIN_FOG_BELOW_LAYER_ID,
   ZOOM_CONTROL_STEP,
 } from '@/constants/map';
 import { useCustomMapStyle } from './useCustomMapStyle';
+import { timeBlendAt } from './brightnessModel';
+import { gradeColor } from './timePalette';
+import { MainMapBrightness } from './MainMapBrightness';
+import { MainMapFog, useFogViewport } from './MainMapFog';
+import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -116,6 +122,7 @@ export interface Map3DViewProps {
   userLocation: Coordinates | null;
   userCourseDeg?: number | null;
   isLocating: boolean;
+  fogCells?: readonly FogCell[];
   footprintOverlay?: FootprintOverlayData | null;
   onSelectSpot: (spot: MapSpot | null) => void;
   onRequestLocate: () => Promise<Coordinates | null>;
@@ -149,6 +156,7 @@ export function Map3DView({
   userLocation,
   userCourseDeg = null,
   isLocating,
+  fogCells,
   footprintOverlay,
   onSelectSpot,
   onRequestLocate,
@@ -158,12 +166,23 @@ export function Map3DView({
   onStyleReady,
   onStyleError,
 }: Map3DViewProps) {
-  const { customStyle, fallback } = useCustomMapStyle();
+  const { customStyle, fallback } = useCustomMapStyle(userLocation);
+  const [timeBlend, setTimeBlend] = useState(() => timeBlendAt(new Date(), userLocation));
+  useEffect(() => {
+    const refresh = () => setTimeBlend(timeBlendAt(new Date(), userLocation));
+    refresh();
+    const timer = setInterval(refresh, 60_000);
+    return () => clearInterval(timer);
+  }, [userLocation]);
+  const fogBelowLayerId = customStyle?.layers.some((layer) => layer.id === MAIN_FOG_BELOW_LAYER_ID)
+    ? MAIN_FOG_BELOW_LAYER_ID
+    : undefined;
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();
 
   const mapRef = useRef<MapRef>(null);
+  const { bounds: fogBounds, updateFogBounds, initializeFog } = useFogViewport(mapRef);
   const cameraRef = useRef<CameraRef>(null);
 
   const clampedInitialZoom = Math.max(
@@ -423,6 +442,7 @@ export function Map3DView({
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      updateFogBounds(event.nativeEvent.bounds);
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
         currentZoomRef.current = zoom;
@@ -442,7 +462,7 @@ export function Map3DView({
         onViewportIdle?.(viewportRef.current);
       }
     },
-    [onViewportIdle, syncAvatarZoomScale]
+    [onViewportIdle, syncAvatarZoomScale, updateFogBounds]
   );
 
   const handleSourcePress = useCallback(
@@ -537,6 +557,7 @@ export function Map3DView({
         attributionPosition={{ bottom: 8, left: 8 }}
         logo={false}
         onPress={handleMapPress}
+        onDidFinishLoadingMap={initializeFog}
         onRegionWillChange={handleRegionWillChange}
         onRegionDidChange={handleRegionDidChange}
         onDidFinishLoadingStyle={handleDidFinishLoadingStyle}
@@ -564,12 +585,24 @@ export function Map3DView({
           beforeId={OPENFREEMAP_FIRST_SYMBOL_LAYER_ID}
           filter={['all', ['has', 'render_height']]}
           paint={{
-            'fill-extrusion-color': MAP_3D_BUILDINGS_COLOR,
+            'fill-extrusion-color': gradeColor(MAP_3D_BUILDINGS_COLOR, timeBlend),
             'fill-extrusion-height': ['to-number', ['get', 'render_height'], 0],
             'fill-extrusion-base': ['to-number', ['get', 'render_min_height'], 0],
             'fill-extrusion-opacity': MAP_3D_BUILDINGS_OPACITY,
           }}
         />
+
+        {/* [fog] */}
+        <MainMapFog
+          belowLayerId={fogBelowLayerId}
+          cells={fogCells}
+          bounds={fogBounds}
+          fallbackCenter={initialCenter}
+          suffix="-3d"
+        />
+
+        {/* [brightness] */}
+        <MainMapBrightness suffix="-3d" coords={userLocation} strength={customStyle ? 'reduced' : 'full'} />
 
         {/* [range] 50m Check-in Range Circle around User Location (matches map.js:4156-4197) */}
         <GeoJSONSource id="user-range-3d-source" data={userRangeCircleGeoJson}>
