@@ -81,6 +81,7 @@ import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
+import { normalizeHeadingDeg } from '@/lib/avatar-marker';
 import { computeSpotsBounds, createRangeCircleGeoJson } from '@/lib/geo';
 import type {
   Coordinates,
@@ -186,12 +187,21 @@ export function Map2DView({
   const initialViewCancelledRef = useRef<boolean>(Boolean(restoredViewport));
   const lastAppliedFocusKeyRef = useRef<string | null>(null);
   const currentZoomRef = useRef<number>(initialZoom);
+  const currentBearingRef = useRef<number>(0);
   const playbackRef = useRef<UserAvatarMarkerHandle>(null);
   const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
     zoom: initialZoom,
   });
+
+  const syncAvatarCameraBearing = useCallback((bearing: number) => {
+    if (!Number.isFinite(bearing)) return;
+    const normalized = normalizeHeadingDeg(bearing);
+    currentBearingRef.current = normalized;
+    avatarMarkerRef.current?.setCameraBearing(normalized);
+    playbackRef.current?.setCameraBearing(normalized);
+  }, []);
 
   const syncAvatarZoomScale = useCallback((zoom: number) => {
     avatarMarkerRef.current?.setZoom(zoom);
@@ -203,6 +213,7 @@ export function Map2DView({
   useEffect(() => {
     if (hasUserLocation) {
       avatarMarkerRef.current?.setZoom(currentZoomRef.current);
+      avatarMarkerRef.current?.setCameraBearing(currentBearingRef.current);
     }
   }, [hasUserLocation]);
 
@@ -455,17 +466,19 @@ export function Map2DView({
 
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      syncAvatarCameraBearing(event.nativeEvent.bearing);
       if (event.nativeEvent.userInteraction) {
         stopFollowing?.();
         cancelInitialView();
         setIsFollowingUser(false);
       }
     },
-    [cancelInitialView, stopFollowing]
+    [cancelInitialView, stopFollowing, syncAvatarCameraBearing]
   );
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      syncAvatarCameraBearing(event.nativeEvent.bearing);
       updateFogBounds(event.nativeEvent.bounds);
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
@@ -486,7 +499,7 @@ export function Map2DView({
         onViewportIdle?.(viewportRef.current);
       }
     },
-    [onViewportIdle, syncAvatarZoomScale, updateFogBounds]
+    [onViewportIdle, syncAvatarCameraBearing, syncAvatarZoomScale, updateFogBounds]
   );
 
   // Handle tap on clusters and individual spot pins.
@@ -839,6 +852,7 @@ export function Map2DView({
             userLocation={userLocation}
             movementCourseDeg={userCourseDeg}
             initialZoom={initialZoom}
+            initialCameraBearingDeg={currentBearingRef.current}
             mode="2d"
           />
         ) : null}
@@ -890,6 +904,7 @@ export function Map2DView({
           <FootprintOverlay
             markerRef={playbackRef}
             initialZoom={currentZoomRef.current}
+            initialCameraBearingDeg={currentBearingRef.current}
             variant="2d"
             {...footprintOverlay}
           />
