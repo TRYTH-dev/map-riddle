@@ -129,6 +129,7 @@ export function MainMapFog({
         paint={{
           'fill-color': MAIN_FOG_FILL_COLOR,
           'fill-opacity': MAIN_FOG_FILL_OPACITY,
+          'fill-antialias': false,
         }}
       />
       <Layer
@@ -139,6 +140,7 @@ export function MainMapFog({
         paint={{
           'fill-color': MAIN_FOG_FILL_COLOR,
           'fill-opacity': MAIN_FOG_FEATHER_MID_OPACITY,
+          'fill-antialias': false,
         }}
       />
       <Layer
@@ -149,6 +151,7 @@ export function MainMapFog({
         paint={{
           'fill-color': MAIN_FOG_FILL_COLOR,
           'fill-opacity': MAIN_FOG_FEATHER_NEAR_OPACITY,
+          'fill-antialias': false,
         }}
       />
     </GeoJSONSource>
