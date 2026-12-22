@@ -1,4 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
+import * as Notifications from 'expo-notifications';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -6,12 +7,14 @@ import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { AdBanner } from '@/components/ads/AdBanner';
+import { AnnouncementPopup } from '@/components/announcement-popup';
 import { DebugInfoOverlay } from '@/components/debug/DebugInfoOverlay';
 import { Colors } from '@/constants/theme';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
 import { useFootprintResume } from '@/hooks/use-footprints';
 import { useAndroidForegroundSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
+import { registerCurrentDeviceToken, setupNotificationHandler } from '@/lib/notifications';
 import { queryClient } from '@/lib/query-client';
 import { preloadSounds } from '@/lib/sound';
 import { useAuthStore } from '@/stores/auth-store';
@@ -50,6 +53,26 @@ export default function RootLayout() {
   const router = useRouter();
 
   useEffect(() => {
+    setupNotificationHandler();
+  }, []);
+
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data ?? {};
+      if (data.announcement_id) {
+        router.push('/announcements');
+      } else if (data.survey_id) {
+        router.push({ pathname: '/survey', params: { id: String(data.survey_id) } });
+      }
+    });
+    return () => subscription.remove();
+  }, [router]);
+
+  useEffect(() => {
+    if (isSignedIn) void registerCurrentDeviceToken();
+  }, [isSignedIn]);
+
+  useEffect(() => {
     void check(isSignedIn ? userId : undefined);
   }, [check, isSignedIn, userId]);
 
@@ -77,6 +100,14 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
                   <Stack.Screen name="(tabs)" />
+                  <Stack.Screen
+                    name="announcements"
+                    options={{ headerShown: true, title: t('notifications.title') }}
+                  />
+                  <Stack.Screen
+                    name="survey"
+                    options={{ headerShown: true, title: t('notifications.surveyTitle') }}
+                  />
                   <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
                   <Stack.Screen
                     name="quiz"
@@ -120,6 +151,7 @@ export default function RootLayout() {
           </View>
           <AdBanner />
         </View>
+        <AnnouncementPopup key={userId} />
         <DebugInfoOverlay />
       </ThemeProvider>
     </QueryClientProvider>

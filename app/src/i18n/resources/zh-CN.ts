@@ -9,6 +9,21 @@ import type { TranslationDict } from '@/i18n/resources/ja';
 export const zhCN: TranslationDict = {
   // Common
   'common.appName': '観コレ',
+  'notifications.title': '公告',
+  'notifications.settings': '推送通知',
+  'notifications.settingsDesc': '接收公告和活动通知',
+  'notifications.empty': '暂无公告',
+  'notifications.popupClose': '关闭',
+  'notifications.permissionDenied': '未获得通知权限。请在系统设置中允许通知。',
+  'notifications.surveyTitle': '问卷调查',
+  'notifications.surveySubmit': '提交答卷',
+  'notifications.surveyThanks': '感谢您的参与！',
+  'notifications.surveyReward': '您获得了 {{count}} 枚金币',
+  'notifications.surveyRequired': '请回答所有必答题',
+  'notifications.surveyAlreadyResponded': '您已提交过这份问卷',
+  'notifications.surveyLoadFailed': '无法加载问卷',
+  'notifications.loadFailed': '无法加载公告',
+
   'common.appSubtitle': '観光地コレクション',
   'common.brandEn': '地标收藏',
   'common.loading': '加载中…',

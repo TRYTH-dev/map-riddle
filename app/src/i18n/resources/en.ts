@@ -8,6 +8,21 @@ import type { TranslationDict } from '@/i18n/resources/ja';
 export const en: TranslationDict = {
   // Common
   'common.appName': 'Landmark Collection',
+  'notifications.title': 'Announcements',
+  'notifications.settings': 'Push notifications',
+  'notifications.settingsDesc': 'Get updates about announcements and promotions.',
+  'notifications.empty': 'No announcements yet.',
+  'notifications.popupClose': 'Close',
+  'notifications.permissionDenied': 'Notifications are turned off. Allow notifications in your device settings.',
+  'notifications.surveyTitle': 'Survey',
+  'notifications.surveySubmit': 'Submit answers',
+  'notifications.surveyThanks': 'Thank you for your feedback!',
+  'notifications.surveyReward': 'Coins earned: {{count}}',
+  'notifications.surveyRequired': 'Please answer all required questions.',
+  'notifications.surveyAlreadyResponded': 'You’ve already completed this survey.',
+  'notifications.surveyLoadFailed': 'Couldn’t load the survey.',
+  'notifications.loadFailed': 'Couldn’t load announcements.',
+
   'common.appSubtitle': 'Landmark Collection',
   'common.brandEn': 'Landmark Collection',
   'common.loading': 'Loading…',

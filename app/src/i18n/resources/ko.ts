@@ -8,6 +8,21 @@ import type { TranslationDict } from '@/i18n/resources/ja';
 export const ko: TranslationDict = {
   // Common
   'common.appName': '観コレ',
+  'notifications.title': '공지사항',
+  'notifications.settings': '푸시 알림',
+  'notifications.settingsDesc': '공지사항과 이벤트 소식을 받아보세요.',
+  'notifications.empty': '공지사항이 없습니다.',
+  'notifications.popupClose': '닫기',
+  'notifications.permissionDenied': '알림이 허용되지 않았습니다. 기기 설정에서 알림을 허용해 주세요.',
+  'notifications.surveyTitle': '설문조사',
+  'notifications.surveySubmit': '응답 제출',
+  'notifications.surveyThanks': '설문에 참여해 주셔서 감사합니다.',
+  'notifications.surveyReward': '코인 {{count}}개를 받았습니다.',
+  'notifications.surveyRequired': '필수 질문에 모두 답해 주세요.',
+  'notifications.surveyAlreadyResponded': '이미 참여한 설문조사입니다.',
+  'notifications.surveyLoadFailed': '설문조사를 불러오지 못했습니다.',
+  'notifications.loadFailed': '공지사항을 불러오지 못했습니다.',
+
   'common.appSubtitle': '観光地コレクション',
   'common.brandEn': '랜드마크 컬렉션',
   'common.loading': '불러오는 중…',
