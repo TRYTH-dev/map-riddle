@@ -30,6 +30,7 @@ function paintRankingTabs() {
     const enabled = RANKING_METRICS[rankingPeriod].includes(metric);
     const active = metric === rankingMetric;
     btn.disabled = !enabled;
+    btn.title = enabled ? '' : '週間・デイリーではレベルは集計していません';
     btn.className =
       'ranking-metric-tab flex-1 py-2 text-[13px] font-bold rounded-full border ' +
       (!enabled
@@ -38,6 +39,10 @@ function paintRankingTabs() {
           ? 'border-[#13805B] text-white bg-[#13805B]'
           : 'border-[#13805B]/40 text-[#13805B] bg-white');
   });
+  const noteEl = document.getElementById('ranking-metric-note');
+  if (noteEl) {
+    noteEl.classList.toggle('hidden', rankingPeriod === 'total');
+  }
 }
 
 
