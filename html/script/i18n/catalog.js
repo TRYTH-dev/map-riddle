@@ -346,6 +346,31 @@ window.KobeMessages = {
   "결과 보기",
   "View results"
  ],
+ "本日{ref}箇所クリアボーナス": [
+  "今日通关{ref}处奖励",
+  "오늘 {ref}곳 클리어 보너스",
+  "Bonus for clearing {ref} spots today"
+ ],
+ "{ref}日連続クリアボーナス": [
+  "连续{ref}天通关奖励",
+  "{ref}일 연속 클리어 보너스",
+  "{ref}-day streak bonus"
+ ],
+ "{ref}制覇ボーナス": [
+  "{ref}全通关奖励",
+  "{ref} 정복 보너스",
+  "{ref} conquest bonus"
+ ],
+ "ノーヒントクリアボーナス": [
+  "无提示通关奖励",
+  "힌트 없이 클리어 보너스",
+  "No-hint clear bonus"
+ ],
+ "一発クリアボーナス": [
+  "一次通关奖励",
+  "한 번에 클리어 보너스",
+  "First-try clear bonus"
+ ],
  "一番乗りボーナス": [
   "首通奖励",
   "첫 클리어 보너스",

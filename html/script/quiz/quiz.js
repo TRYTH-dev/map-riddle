@@ -812,6 +812,31 @@ function renderQuizRewards(data, correctCount) {
     line(loot, `${t(item.name)} ×${item.quantity}`);
   }
   summary.append(loot);
+  if (Array.isArray(rewards.bonuses)) {
+    const labels = new Map([
+      ["daily_spots", "本日{ref}箇所クリアボーナス"],
+      ["streak", "{ref}日連続クリアボーナス"],
+      ["pref_conquest", "{ref}制覇ボーナス"],
+      ["category_conquest", "{ref}制覇ボーナス"],
+      ["no_hint_clear", "ノーヒントクリアボーナス"],
+      ["first_try_clear", "一発クリアボーナス"],
+    ]);
+    for (const bonus of rewards.bonuses) {
+      const label = labels.get(bonus?.code);
+      if (!label) continue;
+      const ref = bonus.ref;
+      if (label.includes("{ref}") && !Number.isFinite(ref) && !(typeof ref === "string" && ref.trim())) continue;
+      const parts = [];
+      if (bonus.coins > 0) parts.push(`+${bonus.coins} ${t("コイン")}`);
+      if (bonus.xp > 0) parts.push(`+${bonus.xp} XP`);
+      for (const item of Array.isArray(bonus.items) ? bonus.items : []) {
+        if (typeof item?.name === "string" && item.name.trim() && item.quantity > 0) {
+          parts.push(`${t(item.name)} ×${item.quantity}`);
+        }
+      }
+      if (parts.length) line(summary, t(label).replace("{ref}", () => ref) + " " + parts.join("／"));
+    }
+  }
   summary.hidden = false;
 
   if (data.level_up !== true) return;
