@@ -49,6 +49,12 @@ function hex(color: RGB) {
   return color.map((v) => v.toString(16).padStart(2, '0')).join('');
 }
 
+export function trackLineColorForBlend({ warmth, darkness }: TimeBlend): string {
+  const dusk = mix(rgb('15803D'), rgb('94D849'), warmth);
+  const [r, g, b] = mix(dusk, rgb('63FFBB'), darkness);
+  return '#' + hex([Math.round(r), Math.round(g), Math.round(b)]).toUpperCase();
+}
+
 function parseColor(input: string): { day: RGB; alpha?: string } | null {
   const value = input.trim().toLowerCase();
   if (/^#(?:[\da-f]{3}|[\da-f]{6})$/.test(value)) {

@@ -1,3 +1,4 @@
+import { useTrackLineColor } from '@/components/map/FootprintOverlay';
 import {
   Camera,
   type CameraRef,
@@ -438,6 +439,7 @@ export default function FootprintsMapScreen() {
   const [isLoadingDay, setIsLoadingDay] = useState<boolean>(true);
   const [isMapReady, setIsMapReady] = useState<boolean>(false);
   const [userLocation, setUserLocation] = useState<Coordinates | null>(null);
+  const trackColor = useTrackLineColor(userLocation);
   const [selectedSpotId, setSelectedSpotId] = useState<number | null>(null);
   const [viewportBounds, setViewportBounds] = useState<LngLatBounds | null>(null);
 
@@ -913,7 +915,7 @@ export default function FootprintsMapScreen() {
               'line-join': 'round',
             }}
             paint={{
-              'line-color': BRAND_GREEN,
+              'line-color': trackColor,
               'line-width': 4,
               'line-opacity': 0.92,
             }}
@@ -927,7 +929,7 @@ export default function FootprintsMapScreen() {
             type="circle"
             paint={{
               'circle-radius': 7,
-              'circle-color': BRAND_GREEN,
+              'circle-color': trackColor,
               'circle-stroke-width': 2.5,
               'circle-stroke-color': '#FFFFFF',
             }}

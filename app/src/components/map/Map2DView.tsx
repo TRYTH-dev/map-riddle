@@ -888,6 +888,7 @@ export function Map2DView({
         {/* [footprints] */}
         {footprintOverlay ? (
           <FootprintOverlay
+            coords={userLocation}
             markerRef={playbackRef}
             initialZoom={currentZoomRef.current}
             variant="2d"
