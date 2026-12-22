@@ -7,11 +7,18 @@ import {
   MAIN_FOG_FILL_OPACITY,
 } from '@/constants/map';
 import {
-  buildFogGeoJson,
+  getPointsForBounds,
+  subscribeFootprintUpdates,
+} from '@/lib/footprints';
+import { processTrackPoints } from '@/lib/footprint-track';
+import { calculateDistanceMeters } from '@/lib/geo';
+import { buildCorridorFogGeoJson, CORRIDOR_RADIUS_M } from './corridorGeometry';
+import {
   FOG_VIEWPORT_DEBOUNCE_MS,
   isValidLngLatBounds,
   type FogCell,
 } from './fogGeometry';
+import { segments } from './footprintOverlayModel';
 
 export function useFogViewport(mapRef: RefObject<MapRef | null>) {
   const [bounds, setBounds] = useState<LngLatBounds | null>(null);
@@ -38,6 +45,58 @@ export function useFogViewport(mapRef: RefObject<MapRef | null>) {
   return { bounds, initializeFog, updateFogBounds };
 }
 
+function useCorridorSegments(bounds: LngLatBounds | null) {
+  const [tracks, setTracks] = useState<readonly (readonly [number, number][])[]>([]);
+  const latestBounds = useRef(bounds);
+  const generation = useRef(0);
+
+  const reload = useCallback(async () => {
+    const request = ++generation.current;
+    if (!latestBounds.current) return;
+    const [west, south, east, north] = latestBounds.current;
+    const centerLatRad = ((south + north) * Math.PI) / 360;
+    const padLat = (CORRIDOR_RADIUS_M + 150) / 110540;
+    const padLng = (CORRIDOR_RADIUS_M + 150) / (111320 * Math.max(0.1, Math.cos(centerLatRad)));
+    try {
+      const points = await getPointsForBounds(west - padLng, south - padLat, east + padLng, north + padLat);
+      if (request !== generation.current) return;
+
+      const next: [number, number][][] = [];
+      for (const { start, end } of segments(points)) {
+        const track = processTrackPoints(points.slice(start, end));
+        const line: [number, number][] = [];
+        for (let i = 0; i < track.length; i++) {
+          const { lng, lat } = track[i];
+          const last = line[line.length - 1];
+          if (last && i < track.length - 1 && calculateDistanceMeters(last[1], last[0], lat, lng) < 10) {
+            continue;
+          }
+          line.push([lng, lat]);
+        }
+        if (line.length) next.push(line);
+      }
+      setTracks(next);
+    } catch {
+      // Keep the last successful snapshot until the next reload.
+    }
+  }, []);
+
+  useEffect(() => {
+    latestBounds.current = bounds;
+    void reload();
+  }, [bounds, reload]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeFootprintUpdates(reload);
+    return () => {
+      generation.current++;
+      unsubscribe();
+    };
+  }, [reload]);
+
+  return tracks;
+}
+
 const EMPTY_CELLS: readonly FogCell[] = [];
 
 export function MainMapFog({
@@ -54,9 +113,10 @@ export function MainMapFog({
   suffix?: '' | '-3d';
 }) {
   const [lng, lat] = fallbackCenter;
+  const corridorSegments = useCorridorSegments(bounds);
   const data = useMemo(
-    () => buildFogGeoJson(cells, bounds, [lng, lat]),
-    [cells, bounds, lng, lat]
+    () => buildCorridorFogGeoJson(corridorSegments, cells, bounds, [lng, lat]),
+    [corridorSegments, cells, bounds, lng, lat]
   );
 
   return (

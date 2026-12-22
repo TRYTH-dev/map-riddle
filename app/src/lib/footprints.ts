@@ -650,6 +650,31 @@ export async function getPointsForRange(
   }
 }
 
+export async function getPointsForBounds(
+  west: number,
+  south: number,
+  east: number,
+  north: number
+): Promise<FootprintPoint[]> {
+  if (Platform.OS === 'web') return [];
+  try {
+    const db = await getDb();
+    const lngCondition = west <= east ? 'lng BETWEEN ? AND ?' : '(lng >= ? OR lng <= ?)';
+    return await db.getAllAsync<FootprintPoint>(
+      `SELECT id, ts, lat, lng, accuracy
+       FROM points
+       WHERE lat BETWEEN ? AND ? AND ${lngCondition}
+       ORDER BY ts ASC, id ASC`,
+      south,
+      north,
+      west,
+      east
+    );
+  } catch {
+    return [];
+  }
+}
+
 export async function recordVisitedCell(
   lat: number,
   lng: number,
