@@ -3,6 +3,7 @@ import {
   Camera,
   type CameraRef,
   GeoJSONSource,
+  type GeoJSONSourceRef,
   type ImageEntry,
   Images,
   Layer,
@@ -40,6 +41,9 @@ import {
   BADGE_PIN_SELECTED_ICON_SCALE,
   BASE_RASTER_MAP_STYLE,
   CAMERA_ANIMATION_DURATION_MS,
+  CLUSTER_DISABLE_AT_ZOOM,
+  CLUSTER_MAX_ZOOM,
+  CLUSTER_RADIUS,
   DEFAULT_MAP_CENTER,
   INITIAL_USER_ZOOM,
   OSM_ATTRIBUTION,
@@ -426,6 +430,7 @@ export default function FootprintsMapScreen() {
 
   const mapRef = useRef<MapRef>(null);
   const cameraRef = useRef<CameraRef>(null);
+  const visitedSpotsSourceRef = useRef<GeoJSONSourceRef>(null);
   const loadSeqRef = useRef(0);
   const initialFallbackAppliedRef = useRef(false);
   const lastFittedKeyRef = useRef<string | null>(null);
@@ -774,7 +779,48 @@ export default function FootprintsMapScreen() {
       const features = event.nativeEvent.features;
       if (!features || features.length === 0) return;
 
-      const props = (features[0].properties ?? {}) as Record<string, unknown>;
+      const topFeature = features[0];
+      const props = (topFeature.properties ?? {}) as Record<string, unknown>;
+
+      // Cluster tapped: zoom to expand the cluster (mirrors Map2DView handleSourcePress).
+      const isCluster = Boolean(props.cluster) || typeof props.cluster_id === 'number';
+      if (isCluster) {
+        const clusterId = Number(props.cluster_id);
+        const coordinates =
+          topFeature.geometry.type === 'Point'
+            ? (topFeature.geometry.coordinates as [number, number])
+            : event.nativeEvent.lngLat;
+        void (async () => {
+          let currentZoom = INITIAL_USER_ZOOM;
+          try {
+            const zoom = await mapRef.current?.getZoom();
+            if (typeof zoom === 'number' && Number.isFinite(zoom)) {
+              currentZoom = zoom;
+            }
+          } catch {
+            // Use the initial zoom as the base.
+          }
+          let targetZoom = Math.min(currentZoom + 2, CLUSTER_DISABLE_AT_ZOOM);
+          if (Number.isFinite(clusterId) && visitedSpotsSourceRef.current) {
+            try {
+              const expansionZoom =
+                await visitedSpotsSourceRef.current.getClusterExpansionZoom(clusterId);
+              if (Number.isFinite(expansionZoom)) {
+                targetZoom = Math.min(Math.max(expansionZoom, currentZoom + 1), OSM_MAX_ZOOM);
+              }
+            } catch {
+              // Fall back to stepping zoom toward CLUSTER_DISABLE_AT_ZOOM.
+            }
+          }
+          cameraRef.current?.easeTo({
+            center: coordinates,
+            zoom: targetZoom,
+            duration: CAMERA_ANIMATION_DURATION_MS,
+          });
+        })();
+        return;
+      }
+
       const spotId = Number(props.spot_id);
       if (Number.isFinite(spotId) && visitedSpotsById.has(spotId)) {
         setSelectedSpotId(spotId);
@@ -941,14 +987,74 @@ export default function FootprintsMapScreen() {
 
         <Images images={mapImages} onImageMissing={handleImageMissing} />
         <GeoJSONSource
+          ref={visitedSpotsSourceRef}
           id="footprint-visited-spots-source"
           data={visitedSpotsGeoJson}
+          cluster
+          clusterRadius={CLUSTER_RADIUS}
+          clusterMaxZoom={CLUSTER_MAX_ZOOM}
+          maxzoom={OSM_MAX_ZOOM}
           onPress={handleVisitedSpotPress}
         >
+          {/* Cluster outer translucent halo (same palette as main map spot clusters) */}
+          <Layer
+            id="footprint-visited-cluster-halo"
+            type="circle"
+            filter={['has', 'point_count']}
+            paint={{
+              'circle-radius': ['step', ['get', 'point_count'], 22, 10, 26, 100, 30],
+              'circle-color': [
+                'step', ['get', 'point_count'],
+                'rgba(110, 204, 57, 0.35)',
+                10,
+                'rgba(240, 194, 12, 0.35)',
+                100,
+                'rgba(241, 128, 23, 0.35)',
+              ],
+            }}
+          />
+
+          {/* Cluster inner solid circle */}
+          <Layer
+            id="footprint-visited-cluster-circle"
+            type="circle"
+            filter={['has', 'point_count']}
+            paint={{
+              'circle-radius': ['step', ['get', 'point_count'], 16, 10, 19, 100, 22],
+              'circle-color': [
+                'step', ['get', 'point_count'],
+                '#6ECC39',
+                10,
+                '#F0C20C',
+                100,
+                '#F18017',
+              ],
+              'circle-stroke-width': 2,
+              'circle-stroke-color': '#FFFFFF',
+            }}
+          />
+
+          {/* Cluster count label */}
+          <Layer
+            id="footprint-visited-cluster-count"
+            type="symbol"
+            filter={['has', 'point_count']}
+            layout={{
+              'text-field': ['get', 'point_count_abbreviated'],
+              'text-font': ['Noto Sans Bold'],
+              'text-size': 13,
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            }}
+            paint={{
+              'text-color': '#0F172A',
+            }}
+          />
+
           <Layer
             id="footprint-visited-spot-selected-halo"
             type="circle"
-            filter={['==', ['get', 'is_selected'], true]}
+            filter={['all', ['!', ['has', 'point_count']], ['==', ['get', 'is_selected'], true]]}
             paint={{
               'circle-radius': 20,
               'circle-color': 'rgba(21, 128, 61, 0.25)',
@@ -957,6 +1063,7 @@ export default function FootprintsMapScreen() {
           <Layer
             id="footprint-visited-spot-circle"
             type="circle"
+            filter={['!', ['has', 'point_count']]}
             paint={{
               'circle-radius': [
                 'case', ['get', 'is_selected'], BADGE_PIN_SELECTED_CIRCLE_RADIUS, BADGE_PIN_CIRCLE_RADIUS,
@@ -971,6 +1078,7 @@ export default function FootprintsMapScreen() {
           <Layer
             id="footprint-visited-spot-badge"
             type="symbol"
+            filter={['!', ['has', 'point_count']]}
             layout={{
               'icon-image': ['get', 'badge_icon_id'],
               'icon-anchor': 'center',
