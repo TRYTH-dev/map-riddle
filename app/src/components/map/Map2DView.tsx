@@ -902,6 +902,7 @@ export function Map2DView({
         {/* [footprints] */}
         {footprintOverlay ? (
           <FootprintOverlay
+            coords={userLocation}
             markerRef={playbackRef}
             initialZoom={currentZoomRef.current}
             initialCameraBearingDeg={currentBearingRef.current}

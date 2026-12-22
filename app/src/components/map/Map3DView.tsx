@@ -804,6 +804,7 @@ export function Map3DView({
         {/* [footprints] */}
         {footprintOverlay ? (
           <FootprintOverlay
+            coords={userLocation}
             markerRef={playbackRef}
             initialZoom={currentZoomRef.current}
             initialCameraBearingDeg={currentBearingRef.current}
