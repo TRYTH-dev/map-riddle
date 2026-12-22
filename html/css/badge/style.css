@@ -74,7 +74,18 @@
        「条件を解除」ボタンが半分隠れることがあるため（Issue #382）、カード
        自身の margin-bottom でナビの高さ分の余白を必ず確保する */
     .stamp-empty-state {
-      margin-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+      margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+      scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* PC幅では下部ナビがフローティングドック（bottom: 20px／height: 64px で
+       画面下端から84pxまでを占有）になるため、空状態カードの下余白は
+       ドック上端＋余裕分を実測基準で確保する（Issue #452） */
+    @media (min-width: 768px) {
+      .stamp-empty-state {
+        margin-bottom: 124px;
+        scroll-margin-bottom: 124px;
+      }
     }
 
     .stamp-shine {
