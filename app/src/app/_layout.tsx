@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
 
+import { AdBanner } from '@/components/ads/AdBanner';
 import { DebugInfoOverlay } from '@/components/debug/DebugInfoOverlay';
 import { Colors } from '@/constants/theme';
 import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
@@ -66,54 +67,59 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-        {status === 'unknown' ? (
-          <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
-            <ActivityIndicator size="large" color={colors.primary} />
+        <View style={styles.fill}>
+          <View style={styles.fill}>
+            {status === 'unknown' ? (
+              <View style={[styles.loadingContainer, { backgroundColor: colors.background }]}>
+                <ActivityIndicator size="large" color={colors.primary} />
+              </View>
+            ) : (
+              <Stack screenOptions={{ headerShown: false }}>
+                <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
+                  <Stack.Screen
+                    name="quiz"
+                    options={{
+                      headerShown: true,
+                      title: t('nav.quiz'),
+                      headerBackTitle: t('nav.map'),
+                    }}
+                  />
+                  <Stack.Screen
+                    name="ranking"
+                    options={{
+                      headerShown: true,
+                      title: t('nav.ranking'),
+                      headerBackTitle: t('nav.mypage'),
+                    }}
+                  />
+                  <Stack.Screen
+                    name="debug-spots"
+                    options={{
+                      headerShown: true,
+                      title: t('nav.debugSpots'),
+                      headerBackTitle: t('nav.mypage'),
+                    }}
+                  />
+                  <Stack.Screen
+                    name="footprints"
+                    options={{
+                      headerShown: true,
+                      title: t('nav.footprints'),
+                      headerBackTitle: t('nav.mypage'),
+                    }}
+                  />
+                </Stack.Protected>
+                <Stack.Protected guard={!isSignedIn} redirectTo={{ name: '(tabs)' }}>
+                  <Stack.Screen name="login" />
+                  <Stack.Screen name="auth" />
+                </Stack.Protected>
+              </Stack>
+            )}
           </View>
-        ) : (
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
-              <Stack.Screen
-                name="quiz"
-                options={{
-                  headerShown: true,
-                  title: t('nav.quiz'),
-                  headerBackTitle: t('nav.map'),
-                }}
-              />
-              <Stack.Screen
-                name="ranking"
-                options={{
-                  headerShown: true,
-                  title: t('nav.ranking'),
-                  headerBackTitle: t('nav.mypage'),
-                }}
-              />
-              <Stack.Screen
-                name="debug-spots"
-                options={{
-                  headerShown: true,
-                  title: t('nav.debugSpots'),
-                  headerBackTitle: t('nav.mypage'),
-                }}
-              />
-              <Stack.Screen
-                name="footprints"
-                options={{
-                  headerShown: true,
-                  title: t('nav.footprints'),
-                  headerBackTitle: t('nav.mypage'),
-                }}
-              />
-            </Stack.Protected>
-            <Stack.Protected guard={!isSignedIn} redirectTo={{ name: '(tabs)' }}>
-              <Stack.Screen name="login" />
-              <Stack.Screen name="auth" />
-            </Stack.Protected>
-          </Stack>
-        )}
+          <AdBanner />
+        </View>
         <DebugInfoOverlay />
       </ThemeProvider>
     </QueryClientProvider>
@@ -121,6 +127,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',
