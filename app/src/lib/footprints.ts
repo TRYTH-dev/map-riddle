@@ -3,6 +3,7 @@ import * as SQLite from 'expo-sqlite';
 import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
+import { recordBreadcrumb } from '@/lib/breadcrumbs';
 import { Colors } from '@/constants/theme';
 import { processTrackPoints } from '@/lib/footprint-track';
 import { calculateDistanceMeters } from '@/lib/geo';
@@ -464,6 +465,7 @@ export async function isFootprintRecordingActive(): Promise<boolean> {
 
 export async function startFootprintRecording(): Promise<void> {
   if (Platform.OS === 'web') return;
+  recordBreadcrumb('footprint.start');
 
   const alreadyStarted = await isFootprintRecordingActive();
   if (!alreadyStarted) {
@@ -486,6 +488,7 @@ export async function startFootprintRecording(): Promise<void> {
 
 export async function stopFootprintRecording(): Promise<void> {
   if (Platform.OS === 'web') return;
+  recordBreadcrumb('footprint.stop');
 
   try {
     const started = await isFootprintRecordingActive();
@@ -744,6 +747,7 @@ export async function pruneOldFootprintPoints(nowMs = Date.now()): Promise<void>
  */
 export async function resumeFootprintRecordingIfEnabled(): Promise<void> {
   if (Platform.OS === 'web') return;
+  recordBreadcrumb('footprint.resume');
   try {
     await pruneOldFootprintPoints();
     const enabled = await isFootprintEnabled();

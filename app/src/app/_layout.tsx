@@ -7,6 +7,7 @@ import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-nativ
 
 import { DebugInfoOverlay } from '@/components/debug/DebugInfoOverlay';
 import { Colors } from '@/constants/theme';
+import { useBreadcrumbs } from '@/hooks/use-breadcrumbs';
 import { useFootprintResume } from '@/hooks/use-footprints';
 import { useAndroidForegroundSteps } from '@/hooks/use-steps';
 import { useI18n } from '@/i18n';
@@ -58,6 +59,7 @@ export default function RootLayout() {
   }, [checkedUserId, isSignedIn, pathname, result, router, userId]);
 
   useAndroidForegroundSteps(isSignedIn);
+  useBreadcrumbs();
   useFootprintResume(isSignedIn);
 
   return (

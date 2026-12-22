@@ -83,6 +83,7 @@ import { gradeColor } from './timePalette';
 import { MainMapBrightness } from './MainMapBrightness';
 import { MainMapFog, useFogViewport } from './MainMapFog';
 import type { FogCell } from './fogGeometry';
+import { recordBreadcrumb } from '@/lib/breadcrumbs';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -353,6 +354,7 @@ export function Map3DView({
           ? { top: rawPadding, right: rawPadding, bottom: rawPadding, left: rawPadding }
           : rawPadding ?? FIT_BOUNDS_PADDING;
       try {
+        recordBreadcrumb('map3d.camera.focus');
         cameraRef.current?.fitBounds(focusTarget.bounds, {
           padding,
           duration: CAMERA_ANIMATION_DURATION_MS,
@@ -505,6 +507,7 @@ export function Map3DView({
   }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
+    recordBreadcrumb('map3d.camera.locate');
     stopFollowing?.();
     const coords = await onRequestLocate();
     if (!coords) {
@@ -525,6 +528,7 @@ export function Map3DView({
   }, [onRequestLocate, stopFollowing]);
 
   const handleZoomStep = useCallback(async (delta: number) => {
+    recordBreadcrumb('map3d.camera.zoom');
     stopFollowing?.();
     let baseZoom = currentZoomRef.current;
     try {
@@ -546,6 +550,7 @@ export function Map3DView({
   // Matches Web `window.__kuroMap3D.resetView` (map.js:4590): ease back to default bearing & pitch.
   const handleReset3DView = useCallback(() => {
     try {
+      recordBreadcrumb('map3d.camera.setstop');
       void cameraRef.current?.setStop({
         bearing: MAP_3D_DEFAULT_BEARING,
         pitch: MAP_3D_DEFAULT_PITCH,

@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
+import { recordBreadcrumb } from '@/lib/breadcrumbs';
 import { QuizResultView } from '@/components/quiz/QuizResultView';
 import { Colors, Spacing } from '@/constants/theme';
 import { useDebugState } from '@/hooks/use-debug';
@@ -303,6 +304,7 @@ export default function QuizScreen() {
   );
 
   const initQuizSession = useCallback(async () => {
+    recordBreadcrumb('quiz.start');
     abortControllerRef.current?.abort();
     const controller = new AbortController();
     abortControllerRef.current = controller;
