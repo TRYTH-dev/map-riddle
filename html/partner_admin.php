@@ -63,6 +63,19 @@ button[data-delete] { @apply bg-rose-700; }
 </form>
 </section>
 <section>
+<h2>ポータルアクセス</h2>
+<div id="portalList" class="space-y-5 text-sm"></div>
+<dialog id="issued" class="rounded-2xl p-5 w-full max-w-xl backdrop:bg-slate-900/50">
+<form method="dialog" class="space-y-4">
+<h3 class="font-bold"></h3>
+<p class="text-rose-700">表示は今回限りです。閉じる前にコピーして安全に保管してください。</p>
+<input readonly autocomplete="off" aria-label="発行内容">
+<button type="button">コピー</button>
+<button>閉じる</button>
+</form>
+</dialog>
+</section>
+<section>
 <h2>アンケート管理</h2>
 <div class="overflow-auto" id="surveysList"></div>
 <form id="surveys" class="grid gap-4 sm:grid-cols-2 text-sm border-t pt-4">
@@ -158,6 +171,7 @@ function setup(key) {
     let rows = [];
 
     async function refresh() {
+        if (partners) refreshPortal().catch(e => { errorBox.textContent = e.message; });
         rows = (await api(path + 'list'))[key];
         const columns = partners ? ['名称', '状態', 'メンバーID', 'スポットID'] : ['タイトル', '状態', '質問数', '回答数'];
         list.innerHTML = '<table class="w-full text-sm"><thead><tr>' +
@@ -227,6 +241,93 @@ function setup(key) {
     };
     refresh().catch(e => { errorBox.textContent = e.message; });
 }
+const portalList = document.getElementById('portalList');
+const portalPath = 'admin/partners/portal';
+const issued = document.getElementById('issued');
+const secret = issued.querySelector('input');
+const copyButton = issued.querySelector('button');
+issued.onclose = () => {
+    secret.value = '';
+    copyButton.textContent = 'コピー';
+};
+copyButton.onclick = async () => {
+    secret.select();
+    try {
+        await navigator.clipboard.writeText(secret.value);
+        copyButton.textContent = 'コピーしました';
+    } catch {
+        copyButton.textContent = '選択内容を手動でコピーしてください';
+    }
+};
+
+async function refreshPortal() {
+    const {partners} = await api(portalPath);
+    portalList.innerHTML = partners.map(p => `
+        <div class="border-t pt-4 space-y-3" data-partner="${Number(p.id)}">
+        <h3 class="font-bold">${esc(p.name)}（ID ${Number(p.id)}）</h3>
+        <p>アクセスURL　${p.has_token ? '発行済み ' + esc(p.access_token_issued_at) : '未発行'}
+        <button data-action="issue_token" data-issued="${p.has_token}">${p.has_token ? '再発行' : '発行'}</button></p>
+        <div class="overflow-auto"><table class="w-full">
+        <thead><tr><th>ログインID</th><th>状態</th><th>最終ログイン</th><th>操作</th></tr></thead>
+        <tbody>${p.credentials.map(c => `
+            <tr data-id="${Number(c.id)}"><td>${esc(c.login_id)}</td>
+            <td>${c.is_active ? '有効' : '無効'}</td><td>${esc(c.last_login_at || '—')}</td>
+            <td><button data-action="reset_password">パスワード再発行</button>
+            <button data-action="set_credential_active" data-active="${c.is_active ? 0 : 1}">
+            ${c.is_active ? '無効にする' : '有効にする'}</button></td></tr>`).join('')}</tbody>
+        </table></div>
+        <form class="flex items-end gap-2">
+        <label>ログインID<input name="login_id" required maxlength="191" autocomplete="off"></label>
+        <button>発行</button></form></div>`).join('') || 'パートナーが登録されていません。';
+}
+
+async function updatePortal(button, body, label) {
+    errorBox.textContent = '';
+    button.disabled = true;
+    try {
+        const result = await api(portalPath, body);
+        if (result.url || result.password) {
+            issued.querySelector('h3').textContent = label;
+            secret.value = result.url ? new URL(result.url, location.origin).href : result.password;
+            issued.showModal();
+        }
+        await refreshPortal();
+    } catch (e) {
+        errorBox.textContent = e.message;
+    } finally {
+        button.disabled = false;
+    }
+}
+
+portalList.onsubmit = event => {
+    event.preventDefault();
+    const form = event.target;
+    const login_id = form.elements.login_id.value.trim();
+    updatePortal(form.querySelector('button'), {
+        action: 'issue_credential', partner_id: Number(form.closest('[data-partner]').dataset.partner), login_id
+    }, login_id + ' のパスワード');
+};
+portalList.onclick = event => {
+    const button = event.target.closest('[data-action]');
+    if (!button) return;
+    const action = button.dataset.action;
+    if (action === 'issue_token') {
+        if (button.dataset.issued === 'true' && !confirm('現在のURLは使用できなくなります。再発行しますか？')) return;
+        const partner = button.closest('[data-partner]');
+        updatePortal(button, {action, partner_id: Number(partner.dataset.partner)},
+            partner.querySelector('h3').textContent + ' のアクセスURL');
+        return;
+    }
+    const row = button.closest('tr');
+    const body = {action, credential_id: Number(row.dataset.id)};
+    if (action === 'reset_password') {
+        if (!confirm('現在のパスワードは使用できなくなります。再発行しますか？')) return;
+    } else {
+        body.is_active = Number(button.dataset.active);
+    }
+    updatePortal(button, body, row.cells[0].textContent + ' のパスワード');
+};
+
 setup('partners');
 setup('surveys');
 </script>

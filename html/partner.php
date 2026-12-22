@@ -1,17 +1,32 @@
 <?php
 declare(strict_types=1);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
+header('Cache-Control: no-store');
+header('Referrer-Policy: no-referrer');
 require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
+require_once __DIR__ . '/api/lib/partner_portal.php';
 
+session_start();
 $pdo = getDbConnection();
-$user = findSpotAdminSessionUser($pdo);
-
+$token = is_string($_GET['t'] ?? null) ? $_GET['t'] : null;
+$partner = partnerPortalFindByToken($pdo, $token);
+if (!$partner) {
+    spotAdminNotFoundPage();
+}
+$portal = partnerPortalSessionPartner($pdo);
+if ($portal && (int)$portal['id'] !== (int)$partner['id']) {
+    unset($_SESSION['partner_portal']);
+    $portal = null;
+}
+$authorized = $portal !== null;
+if (!$authorized && ($user = findSpotAdminSessionUser($pdo))) {
+    $stmt = $pdo->prepare('SELECT 1 FROM partner_members WHERE partner_id = ? AND user_id = ?');
+    $stmt->execute([$partner['id'], $user['id']]);
+    $authorized = (bool)$stmt->fetchColumn();
+}
+$escapedToken = htmlspecialchars($token, ENT_QUOTES, 'UTF-8');
 header('Content-Type: text/html; charset=utf-8');
-header('Cache-Control: no-store');
 ?>
 <!doctype html>
 <html lang="ja">
@@ -34,13 +49,23 @@ button[data-delete] { @apply bg-rose-700; }
 <body class="bg-slate-50 text-slate-800">
 <main class="max-w-5xl mx-auto p-4 sm:p-8 space-y-6">
 <h1 class="text-2xl font-bold">パートナーレポート</h1>
-<?php if ($user === null): ?>
-<section>
-<p>ご利用にはログインしてください。</p>
-<a class="inline-block" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">Googleでログイン</a>
+<?php if (!$authorized): ?>
+<section class="max-w-md mx-auto">
+<p>パートナー企業様専用のページです。発行されたIDとパスワードでログインしてください。</p>
+<?php if (($_GET['err'] ?? '') === '1'): ?>
+<p role="alert" class="text-rose-700">ログインできませんでした。入力内容をご確認のうえ、再度お試しください。</p>
+<?php endif; ?>
+<form method="post" action="api/partner/login.php?t=<?= $escapedToken ?>" class="grid gap-4">
+<label>ログインID<input name="login_id" autocomplete="username" maxlength="191" required></label>
+<label>パスワード<input name="password" type="password" autocomplete="current-password" required></label>
+<button>ログイン</button>
+</form>
 </section>
 </main></body></html>
 <?php exit; endif; ?>
+<?php if ($portal): ?>
+<a class="inline-block" href="api/partner/logout.php?t=<?= $escapedToken ?>">ログアウト</a>
+<?php endif; ?>
 <p role="alert" id="error" class="sticky top-0 bg-rose-50 text-rose-800 empty:hidden p-3"></p>
 <div class="space-y-6" id="report">読み込み中…</div>
 </main>
@@ -52,7 +77,7 @@ function esc(value) {
     return span.innerHTML;
 }
 async function api(path, body) {
-    const response = await fetch('api/' + path + '.php', body ? {
+    const response = await fetch('api/' + path + '.php?partner_id=<?= (int)$partner['id'] ?>', body ? {
         method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
     } : {});
     const data = await response.json();

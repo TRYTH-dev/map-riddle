@@ -28,11 +28,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 try {
     require_once __DIR__ . '/../config/db.php';
     require_once __DIR__ . '/../lib/bootstrap.php';
+    require_once __DIR__ . '/../lib/partner_portal.php';
     startApiSession();
     $userId = (int)($_SESSION['user']['id'] ?? $_SESSION['user_id'] ?? $_SESSION['id'] ?? 0);
-    if ($userId <= 0) {
-        tieupError(401, 'login required');
-    }
     $pdo = getDbConnection();
 
     $query = static function (string $sql, array $params = []) use ($pdo): PDOStatement {
@@ -43,9 +41,20 @@ try {
 
 
     $pdo->beginTransaction();
-    $partner = $query('SELECT p.id, p.name FROM partners p
-        JOIN partner_members m ON m.partner_id = p.id
-        WHERE m.user_id = ? AND p.is_active = 1 LIMIT 1', [$userId])->fetch(PDO::FETCH_ASSOC);
+    $partner = partnerPortalSessionPartner($pdo);
+    $requestedId = isset($_GET['partner_id']) ? (int)$_GET['partner_id'] : null;
+    if ($partner && $requestedId !== null && (int)$partner['id'] !== $requestedId) {
+        tieupError(403, 'access denied');
+    }
+    if (!$partner) {
+        if ($userId <= 0) {
+            tieupError(401, 'login required');
+        }
+        $partner = $query('SELECT p.id, p.name FROM partners p
+            JOIN partner_members m ON m.partner_id = p.id
+            WHERE m.user_id = ? AND p.is_active = 1 AND (? IS NULL OR p.id = ?) LIMIT 1',
+            [$userId, $requestedId, $requestedId])->fetch(PDO::FETCH_ASSOC);
+    }
     if (!$partner) {
         $pdo->commit();
         echo json_encode(['status' => 'ok', 'partner' => null], JSON_UNESCAPED_UNICODE);
