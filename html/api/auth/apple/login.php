@@ -12,6 +12,8 @@ session_set_cookie_params([
     'samesite' => 'None',
 ]);
 session_start();
+require_once dirname(__DIR__, 2) . '/lib/auth_return.php';
+authReturnCapture();
 
 function showAppleUnavailable(): void
 {

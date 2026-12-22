@@ -2,6 +2,8 @@
 declare(strict_types=1);
 
 session_start();
+require_once dirname(__DIR__, 2) . '/lib/auth_return.php';
+authReturnCapture();
 
 $config = require dirname(__DIR__, 2) . '/config/google.php';
 

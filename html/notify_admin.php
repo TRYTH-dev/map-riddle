@@ -8,6 +8,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
 
+require_once __DIR__ . '/api/lib/admin_nav.php';
+
 $pdo = getDbConnection();
 $adminUser = findSpotAdminUser($pdo);
 if ($adminUser === null && !debugIsStagingHost()) {
@@ -43,12 +45,13 @@ header('Cache-Control: no-store');
   </style>
 </head>
 <body class="bg-slate-50 text-slate-800">
+<?php if ($adminUser !== null) { renderAdminNav('notify', $adminUser); } ?>
 <?php if ($adminUser === null): ?>
   <main class="mx-auto mt-20 max-w-md space-y-5 rounded-xl bg-white p-8 shadow-sm">
     <h1 class="text-xl font-bold">お知らせ・プッシュ管理</h1>
     <p>管理者アカウントでログインしてください。</p>
-    <a class="login block text-center" href="api/auth/google/login.php">Googleでログイン</a>
-    <p class="text-sm text-slate-600">ログイン後はもう一度このページを開いてください。</p>
+    <a class="login block text-center" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">Googleでログイン</a>
+    <p class="text-sm text-slate-600">ログイン後は自動的にこのページに戻ります。</p>
   </main>
 </body>
 </html>
