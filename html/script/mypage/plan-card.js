@@ -14,9 +14,9 @@
   var WALK_LIMIT_M = 1500;  // これを超えたら電車・バス扱い
   var FILL_RADIUS_M = 5000; // 自動で埋める未訪問スポットの範囲（徒歩）
   var TRANSPORTS = {
-    walk: { label: '徒歩',   mPerMin: 80,  extraMin: 0, fillRadiusM: 5000 },  // 4.8km/h
-    bike: { label: '自転車', mPerMin: 250, extraMin: 2, fillRadiusM: 10000 }, // 15km/h＋駐輪
-    car:  { label: '車',     mPerMin: 500, extraMin: 5, fillRadiusM: 20000 }  // 30km/h＋駐車
+    walk: { labelKey: 'plan_transport_walk',   mPerMin: 80,  extraMin: 0, fillRadiusM: 5000 },  // 4.8km/h
+    bike: { labelKey: 'plan_transport_bike', mPerMin: 250, extraMin: 2, fillRadiusM: 10000 }, // 15km/h＋駐輪
+    car:  { labelKey: 'plan_transport_car',     mPerMin: 500, extraMin: 5, fillRadiusM: 20000 }  // 30km/h＋駐車
   };
   var transportMode = 'walk';
   var PREVIEW_COUNT = 3;
@@ -26,10 +26,14 @@
     unvisited: [],
     wantIds: new Set(),   // 行きたい場所
     expanded: false,
-    userPos: null
+    userPos: null,
+    posState: 'idle',
+    spotStatus: 'plan_loading'
   };
 
   function $(id) { return document.getElementById(id); }
+
+  const t = key => window.progressText(key, window.getCurrentLang());
 
   function escapeHtml(s) {
     return String(s == null ? '' : s)
@@ -65,17 +69,17 @@
     if (!from) return { min: 0, label: '' };
     var m = haversineMeters(from.lat, from.lng, spot.latitude, spot.longitude);
     if (transportMode === 'walk' && m > WALK_LIMIT_M) {
-      return { min: Math.ceil(m / TRANSIT_M_PER_MIN) + 10, label: '電車・バス' };
+      return { min: Math.ceil(m / TRANSIT_M_PER_MIN) + 10, label: t('plan_transit') };
     }
-    var t = TRANSPORTS[transportMode] || TRANSPORTS.walk;
+    var mode = TRANSPORTS[transportMode] || TRANSPORTS.walk;
     return {
-      min: Math.max(1, Math.ceil(m / t.mPerMin) + t.extraMin),
-      label: t.label
+      min: Math.max(1, Math.ceil(m / mode.mPerMin) + mode.extraMin),
+      label: t(mode.labelKey)
     };
   }
 
   function badgeLabel(spot) {
-    return spot.is_acquired ? 'バッジ獲得済み' : '未獲得バッジ対象';
+    return spot.is_acquired ? t('plan_badge_acquired') : t('plan_badge_target');
   }
 
   function spotRow(spot, labelText, added) {
@@ -84,7 +88,7 @@
       + '<input type="checkbox" class="plan-want-check" data-spot-id="' + spot.id + '"'
       + (added ? ' checked' : '') + '>'
       + '<div><div class="plan-spot-name">' + escapeHtml(spot.name)
-      + (spot.is_acquired ? '' : ' <span class="plan-spot-badge">未訪問</span>')
+      + (spot.is_acquired ? '' : ' <span class="plan-spot-badge">' + t('plan_unvisited_chip') + '</span>')
       + '</div><div class="plan-spot-meta">' + escapeHtml(meta) + '</div></div>'
       + '<span class="plan-want-label">' + labelText + '</span></label>';
   }
@@ -102,20 +106,14 @@
           var added = state.wantIds.has(s.id);
           return spotRow(s, '', added);
         }).join('')
-      : '<p class="plan-card-status">見つかりませんでした。</p>';
+      : '<p class="plan-card-status">' + t('plan_not_found') + '</p>';
   }
 
   function renderUnvisited() {
     var list = $('planUnvisitedList');
-    var total = state.spots.length;
     var rest = state.unvisited.length;
-    $('planUnvisitedCount').textContent = 'あと ' + rest + ' / ' + total;
-    $('planProgressBar').style.width = total > 0
-      ? Math.round((total - rest) / total * 100) + '%'
-      : '0%';
-
-    if (rest === 0) {
-      list.innerHTML = '<p class="plan-card-status">すべてのスポットを回りました。</p>';
+    if (state.spotStatus || rest === 0) {
+      list.innerHTML = '<p class="plan-card-status">' + t(state.spotStatus || 'plan_all_visited') + '</p>';
       $('planMoreBtn').style.display = 'none';
       return;
     }
@@ -127,9 +125,7 @@
     }).join('');
 
     $('planMoreBtn').style.display = rest > PREVIEW_COUNT ? '' : 'none';
-    $('planMoreBtn').textContent = state.expanded
-      ? '閉じる'
-      : '未訪問スポットをすべて見る（あと' + rest + '件）';
+    $('planMoreBtn').textContent = t(state.expanded ? 'btn_close' : 'plan_more');
   }
 
   function toggleWant(id) {
@@ -146,10 +142,10 @@
 
     var meals = [];
     if ($('planLunchOn').checked) {
-      meals.push({ name: '昼食', start: parseTime($('planLunchTime').value, 12 * 60) });
+      meals.push({ name: t('plan_lunch'), start: parseTime($('planLunchTime').value, 12 * 60) });
     }
     if ($('planDinnerOn').checked) {
-      meals.push({ name: '夕食', start: parseTime($('planDinnerTime').value, 18 * 60) });
+      meals.push({ name: t('plan_dinner'), start: parseTime($('planDinnerTime').value, 18 * 60) });
     }
     meals = meals
       .filter(function (m) { return m.start >= start && m.start + MEAL_MIN <= end; })
@@ -168,6 +164,7 @@
       while (meals.length > 0 && now + nextCost > meals[0].start) {
         var meal = meals.shift();
         var mealStart = Math.max(now, meal.start);
+        if (mealStart + MEAL_MIN > end) continue;
         rows.push({ type: 'meal', name: meal.name, from: mealStart, to: mealStart + MEAL_MIN });
         now = mealStart + MEAL_MIN;
       }
@@ -235,38 +232,42 @@
   function renderPlan() {
     var box = $('planResult');
     if (state.spots.length === 0) {
-      box.innerHTML = '<p class="plan-card-status">スポットを読み込み中です。少し待ってからもう一度押してください。</p>';
+      box.innerHTML = '<p class="plan-card-status">' + t('plan_result_loading') + '</p>';
       box.style.display = '';
       return;
     }
     var result = buildItinerary();
     var spotCount = result.rows.filter(function (r) { return r.type === 'spot'; }).length;
     if (spotCount === 0) {
-      box.innerHTML = '<p class="plan-card-status">この時間では回れるスポットがありませんでした。終了時刻を遅くしてみてください。</p>';
+      box.innerHTML = '<p class="plan-card-status">' + t('plan_result_none') + '</p>';
       box.style.display = '';
       return;
     }
 
     var html = '<div class="plan-result-meta">'
-      + formatTime(result.start) + '〜' + formatTime(result.finish)
-      + ' ・ ' + spotCount + 'スポット ・ 新規バッジ見込み ' + result.newBadges + '個'
-      + ' ・ 移動手段：' + (TRANSPORTS[transportMode] || TRANSPORTS.walk).label
-      + '（移動・滞在は目安、営業時間は各自確認）</div>';
+      + t('plan_result_meta')
+        .replace('{start}', formatTime(result.start))
+        .replace('{end}', formatTime(result.finish))
+        .replace('{count}', spotCount)
+        .replace('{badges}', result.newBadges)
+        .replace('{transport}', t(TRANSPORTS[transportMode].labelKey))
+      + '</div>';
 
     html += '<div class="plan-timeline-row plan-timeline-start">'
       + '<span class="plan-timeline-time">' + formatTime(result.start) + '</span>'
-      + '<span>出発</span></div>';
+      + '<span>' + t('plan_start') + '</span></div>';
 
     result.rows.forEach(function (row) {
       if (row.type === 'meal') {
         html += '<div class="plan-timeline-row plan-timeline-meal">'
           + '<span class="plan-timeline-time">' + formatTime(row.from) + '〜' + formatTime(row.to) + '</span>'
-          + '<span>' + escapeHtml(row.name) + '（自由にどうぞ）</span></div>';
+          + '<span>' + escapeHtml(row.name) + '' + t('plan_meal_free') + '</span></div>';
         return;
       }
       var meta = [row.spot.category, badgeLabel(row.spot)].filter(Boolean).join(' ・ ');
       var travel = row.travelMin > 0
-        ? '<div class="plan-result-meta">移動 約' + row.travelMin + '分（' + row.travelLabel + 'の目安）</div>'
+        ? '<div class="plan-result-meta">' + t('plan_travel_meta')
+          .replace('{min}', row.travelMin).replace('{label}', row.travelLabel) + '</div>'
         : '';
       html += travel
         + '<div class="plan-timeline-row">'
@@ -277,14 +278,14 @@
 
     html += '<div class="plan-timeline-row plan-timeline-start">'
       + '<span class="plan-timeline-time">' + formatTime(result.finish) + '</span>'
-      + '<span>終了</span></div>';
+      + '<span>' + t('plan_end') + '</span></div>';
 
     if (result.missedWants.length > 0) {
-      html += '<p class="plan-card-status">時間内に入らなかった行きたい場所：'
-        + result.missedWants.map(function (s) { return escapeHtml(s.name); }).join('、')
-        + '。終了時刻を遅くするか、行きたい場所を減らしてみてください。</p>';
+      var names = result.missedWants.map(function (s) { return s.name; }).join(', ');
+      html += '<p class="plan-card-status">'
+        + escapeHtml(t('plan_missed').replace('{names}', () => names)) + '</p>';
     }
-    html += '<a class="plan-map-link" href="map.html">地図で見る</a>';
+    html += '<a class="plan-map-link" href="map.html">' + t('plan_view_map') + '</a>';
     box.innerHTML = html;
     box.style.display = '';
   }
@@ -295,12 +296,14 @@
       url += '?user_lat=' + encodeURIComponent(state.userPos.lat)
         + '&user_lng=' + encodeURIComponent(state.userPos.lng);
     }
-    fetch(url, { credentials: 'same-origin' })
+    var position = state.userPos;
+    return fetch(url, { credentials: 'same-origin' })
       .then(function (res) {
         if (!res.ok) throw new Error('spots api ' + res.status);
         return res.json();
       })
       .then(function (data) {
+        if (position !== state.userPos) return;
         state.spots = Array.isArray(data.spots) ? data.spots : [];
         // api/spots.php はスポットIDを spot_id で返すので id に揃える
         state.spots.forEach(function (s) { s.id = s.spot_id; });
@@ -311,18 +314,45 @@
             var db = b.distance_m == null ? Infinity : b.distance_m;
             return da - db;
           });
-            renderUnvisited();
+        state.spotStatus = null;
+        renderUnvisited();
+        renderSearchResults();
       })
       .catch(function () {
-        $('planUnvisitedList').innerHTML =
-          '<p class="plan-card-status">スポットを読み込めませんでした。</p>';
+        if (position !== state.userPos || state.spots.length) return;
+        state.spotStatus = 'plan_load_failed';
+        renderUnvisited();
       });
+  }
+
+  function makePlan() {
+    if (state.posState === 'pending') return;
+    if (state.posState !== 'idle') return renderPlan();
+    state.posState = 'pending';
+
+    function withoutPosition() {
+      state.posState = 'failed';
+      renderPlan();
+    }
+
+    try {
+      if (!navigator.geolocation) return withoutPosition();
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        state.userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        loadSpots().then(function () {
+          state.posState = 'done';
+          renderPlan();
+        });
+      }, withoutPosition, { timeout: 3000, maximumAge: 60000 });
+    } catch (error) {
+      withoutPosition();
+    }
   }
 
   function init() {
     if (!$('planCard')) return;
 
-    $('planMakeBtn').addEventListener('click', renderPlan);
+    $('planMakeBtn').addEventListener('click', makePlan);
     var transportChips = $('planTransportChips');
     if (transportChips) {
       transportChips.addEventListener('click', function (e) {
@@ -349,28 +379,12 @@
       });
     });
 
-    // GPSが取れれば現在地から、取れなければ距離なしで組み立てる。
-    // 許可ダイアログ待ち等でコールバックが返らない場合に備え、
-    // 3.5秒経ったら先に読み込む（読み込み中表示で止めない）。
-    var spotsLoaded = false;
-    function loadSpotsOnce() {
-      if (spotsLoaded) return;
-      spotsLoaded = true;
-      loadSpots();
-    }
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          state.userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          loadSpotsOnce();
-        },
-        function () { loadSpotsOnce(); },
-        { timeout: 3000, maximumAge: 60000 }
-      );
-      setTimeout(loadSpotsOnce, 3500);
-    } else {
-      loadSpotsOnce();
-    }
+    window.addEventListener('languageChanged', function () {
+      renderUnvisited();
+      renderSearchResults();
+      if ($('planResult').style.display !== 'none') renderPlan();
+    });
+    loadSpots();
   }
 
   if (document.readyState === 'loading') {

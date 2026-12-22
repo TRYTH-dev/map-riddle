@@ -123,23 +123,6 @@
   font-size: 14px;
   font-weight: 800;
 }
-.plan-unvisited-count {
-  font-size: 12px;
-  color: #667085;
-}
-.plan-progress {
-  height: 6px;
-  border-radius: 999px;
-  background: #eef2f1;
-  overflow: hidden;
-  margin-bottom: 12px;
-}
-.plan-progress-bar {
-  height: 100%;
-  width: 0;
-  background: #0a8a6a;
-  border-radius: 999px;
-}
 .plan-spot-row {
   display: flex;
   justify-content: space-between;
@@ -281,4 +264,9 @@ label.plan-spot-row { cursor: pointer; }
   border-color: #0a8a6a !important;
   color: #fff !important;
   font-weight: 700;
+}
+
+.profile-progress-block .plan-card {
+  flex: 0 0 100%;
+  width: 100%;
 }
