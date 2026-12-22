@@ -592,8 +592,6 @@ export const ja = {
   'mypage.bonus.allStages': '本日の全ステージ達成！',
   'mypage.bonus.streak': '{{n}}日連続クリア',
   'mypage.bonus.nextMilestone': '次の目標は{{n}}日',
-  'mypage.bonus.conquests': '制覇一覧',
-  'mypage.bonus.none': 'まだありません',
   'mypage.achievementsTitle': '累計クリア実績',
   'mypage.stepsTitle': '足跡・歩数',
   'mypage.stepsTodayLabel': '今日の歩数',

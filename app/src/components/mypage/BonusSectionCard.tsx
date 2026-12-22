@@ -34,17 +34,6 @@ export const BonusSectionCard = memo(function BonusSectionCard({ bonus }: BonusS
       </View>
       <Text style={text}>{today}</Text>
       <Text style={text}>{streak}</Text>
-      <Text style={[styles.title, text]}>{t('mypage.bonus.conquests')}</Text>
-      {bonus.conquests?.length ? (
-        bonus.conquests.map(({ type, name, achieved_at }) => (
-          <Text key={`${type}-${name}`} style={text}>
-            {name}
-            {typeof achieved_at === 'string' ? ` (${achieved_at.slice(0, 10)})` : ''}
-          </Text>
-        ))
-      ) : (
-        <Text style={text}>{t('mypage.bonus.none')}</Text>
-      )}
     </View>
   );
 });
