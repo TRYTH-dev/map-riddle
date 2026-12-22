@@ -254,6 +254,14 @@ export async function apiFetch<T>(path: string, options: ApiRequestOptions = {})
   }
 
   if (result.data === null) {
+    recordApiError({
+      at: Date.now(),
+      method: options.method ?? 'GET',
+      path,
+      status: result.status,
+      kind: 'parse',
+      message: 'Empty JSON response.',
+    });
     throw new ApiError('Empty JSON response.', {
       kind: 'parse',
       status: result.status,
