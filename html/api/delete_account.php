@@ -71,6 +71,19 @@ try {
         $stmt->execute([':id' => $userId]);
     }
 
+    // 通知関連のテーブルも、存在する場合のみ削除する。
+    $hasTable = $pdo->prepare(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?"
+    );
+    foreach (['push_tokens', 'announcement_reads'] as $table) {
+        $hasTable->execute([$table]);
+        if ((int)$hasTable->fetchColumn() > 0) {
+            $stmt = $pdo->prepare("DELETE FROM {$table} WHERE user_id = :id");
+            $stmt->execute([':id' => $userId]);
+        }
+    }
+
     // 残りの関連データは users への外部キー ON DELETE CASCADE で一緒に削除される:
     // user_badges / quiz_logs / user_progress / xp_events / user_avatar /
     // user_unlocked_avatars / user_items / user_item_logs / user_item_effects /
