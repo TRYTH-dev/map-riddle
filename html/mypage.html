@@ -8,6 +8,7 @@
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="css/mypage/style.css?v=17">
+  <link rel="stylesheet" href="css/mypage/plan-card.css?v=10">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -109,15 +110,62 @@
         <div class="profile-progress-details">
           <div class="profile-progress-top">
             <span class="progress-level-badge" id="progressLevel">Lv 1</span>
-            <span class="progress-coins-pill" id="progressCoins">観コレコイン：0</span>
+            <span class="progress-coins-pill" id="progressCoins"><span data-i18n="progress_coins_label">観コレコイン</span> <span id="progressBalance">0</span></span>
           </div>
           <div class="progress-xp-bar-wrap" id="progressXpBarWrap" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
             <div class="progress-xp-bar" id="progressXpBar" style="width: 0%;"></div>
           </div>
           <div class="progress-xp-text" id="progressXpText">0 XP</div>
         </div>
-        <a href="avatar.html" class="avatar-page-link">アバターを着せ替える</a>
-        <a href="ranking.html" class="ranking-page-link">ランキングを表示する</a>
+        <a href="avatar.html" class="avatar-page-link" data-i18n="progress_dress">アバターを着せ替える</a>
+        <a href="ranking.html" class="ranking-page-link" data-i18n="progress_rank">ランキングを表示する</a>
+      </div>
+    </section>
+
+    <!-- 観光プラン（時刻・食事・行きたい場所・バッジ） -->
+    <section class="card plan-card" id="planCard">
+      <div class="plan-card-head">
+        <h2 class="plan-card-title">今日の観光プラン</h2>
+      </div>
+      <p class="plan-card-desc">出発・終了時刻と行きたい場所を選ぶと、昼食・夕食をはさんだ時刻つき行程を組み立てます。未獲得バッジのスポットを優先して埋めます。</p>
+
+      <div class="plan-input-grid">
+        <label class="plan-field">出発
+          <input type="time" id="planStartTime" value="09:00">
+        </label>
+        <label class="plan-field">終了
+          <input type="time" id="planEndTime" value="19:00">
+        </label>
+        <label class="plan-field">昼食
+          <span class="plan-meal-input"><input type="checkbox" id="planLunchOn" checked><input type="time" id="planLunchTime" value="12:00"></span>
+        </label>
+        <label class="plan-field">夕食
+          <span class="plan-meal-input"><input type="checkbox" id="planDinnerOn" checked><input type="time" id="planDinnerTime" value="18:00"></span>
+        </label>
+      </div>
+
+      <div class="plan-card-label">移動手段</div>
+      <div class="plan-time-chips" id="planTransportChips">
+        <button type="button" class="plan-chip is-active" data-transport="walk">徒歩</button>
+        <button type="button" class="plan-chip" data-transport="bike">自転車</button>
+        <button type="button" class="plan-chip" data-transport="car">車</button>
+      </div>
+
+      <div class="plan-card-label">行きたい場所（検索して追加）</div>
+      <input type="search" id="planSearch" class="plan-search" placeholder="スポット名・カテゴリで検索">
+      <div id="planSearchResults"></div>
+
+      <button type="button" class="plan-make-btn" id="planMakeBtn">プランを作る</button>
+      <div class="plan-result" id="planResult" style="display: none;"></div>
+
+      <div class="plan-unvisited">
+        <div class="plan-unvisited-head">
+          <h3 class="plan-unvisited-title">まだ回っていないスポット</h3>
+          <span class="plan-unvisited-count" id="planUnvisitedCount"></span>
+        </div>
+        <div class="plan-progress"><div class="plan-progress-bar" id="planProgressBar"></div></div>
+        <div id="planUnvisitedList"><p class="plan-card-status">読み込み中...</p></div>
+        <button type="button" class="plan-more-btn" id="planMoreBtn" style="display: none;">未訪問スポットをすべて見る</button>
       </div>
     </section>
 
@@ -172,7 +220,7 @@
 
     <a href="avatar.html" class="nav-item">
       <span class="nav-icon"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true" style="display: inline-block; vertical-align: -0.1em;"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-3.9 0-8 2-8 5v1h16v-1c0-3-4.1-5-8-5z"/></svg></span>
-      <span>アバター</span>
+      <span data-i18n="progress_nav">アバター</span>
     </a>
 
     <a href="mypage.html" class="nav-item active">
@@ -185,6 +233,7 @@
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/mypage/script.js?v=21"></script>
   <script src="script/mypage/lang.js?v=7"></script>
+  <script src="script/mypage/plan-card.js?v=10"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
