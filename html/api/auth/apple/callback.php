@@ -11,6 +11,7 @@ session_set_cookie_params([
     'samesite' => 'None',
 ]);
 session_start();
+require_once dirname(__DIR__, 2) . '/lib/auth_return.php';
 
 function showLoginError(string $message): void {
     header('Content-Type: text/html; charset=utf-8');
@@ -180,6 +181,8 @@ try {
 
     $pdo->commit();
 
+    $returnTo = is_array($oauthAttempt) ? null : authReturnConsume();
+
     // 古いアカウントのセッション変数を完全にクリアしてから再生成
     $_SESSION = [];
     session_regenerate_id(true);
@@ -228,7 +231,7 @@ try {
     }
 
     // 初回登録時は案内バナー付き、既存ユーザーは通常マップへリダイレクト
-    header('Location: ' . ($isNewUser ? '/map.html?welcome=1' : '/map.html'));
+    header('Location: ' . ($returnTo ?? ($isNewUser ? '/map.html?welcome=1' : '/map.html')));
 
     exit;
 

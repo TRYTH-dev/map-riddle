@@ -8,6 +8,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
 
+require_once __DIR__ . '/api/lib/admin_nav.php';
+
 $pdo = getDbConnection();
 $adminUser = findSpotAdminUser($pdo);
 if ($adminUser === null) {
@@ -35,8 +37,8 @@ if ($adminUser === null) {
     <h1 class="text-xl font-bold">スポット管理（管理用）</h1>
     <?php if ($sessionUser === null): ?>
       <p>この画面を利用するにはログインが必要です。</p>
-      <a class="block rounded-lg bg-slate-900 p-3 text-center font-semibold text-white hover:bg-slate-700" href="api/auth/google/login.php">Googleでログイン</a>
-      <p class="text-sm text-slate-600">ログイン後は地図画面に戻ります。もう一度このページを開いてください。</p>
+      <a class="block rounded-lg bg-slate-900 p-3 text-center font-semibold text-white hover:bg-slate-700" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">Googleでログイン</a>
+      <p class="text-sm text-slate-600">ログイン後は自動的にこのページに戻ります。</p>
     <?php else: ?>
       <p class="break-all text-sm text-slate-600">ログイン中のアカウント<br><?= htmlspecialchars($sessionUser['email'], ENT_QUOTES, 'UTF-8') ?></p>
       <p>初回のみ、チーム共通のパスワードが必要です。React Native アプリのデバッグモードと同じパスワードを入力してください。</p>
@@ -46,7 +48,7 @@ if ($adminUser === null) {
         <p id="error" role="alert" class="text-sm text-red-700"></p>
         <button type="submit" class="w-full rounded-lg bg-slate-900 p-3 font-semibold text-white hover:bg-slate-700 disabled:opacity-50">入室する</button>
       </form>
-      <a class="inline-block text-sm text-slate-600 underline" href="api/auth/google/login.php">別のアカウントでログイン</a>
+      <a class="inline-block text-sm text-slate-600 underline" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">別のアカウントでログイン</a>
       <script>
         const form = document.getElementById('entry');
         const input = document.getElementById('password');
@@ -127,6 +129,7 @@ try {
   <link rel="stylesheet" href="css/admin/spot_admin.css?v=4">
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+<?php renderAdminNav('spot', $adminUser); ?>
 
   <header class="w-full bg-white border-b border-slate-200 px-3 py-2.5 flex items-center justify-between sticky top-0 z-30">
     <div class="flex items-center gap-2 min-w-0">

@@ -37,7 +37,7 @@ button[data-delete] { @apply bg-rose-700; }
 <?php if ($user === null): ?>
 <section>
 <p>ご利用にはログインしてください。</p>
-<a class="inline-block" href="api/auth/google/login.php">Googleでログイン</a>
+<a class="inline-block" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">Googleでログイン</a>
 </section>
 </main></body></html>
 <?php exit; endif; ?>

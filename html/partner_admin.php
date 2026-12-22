@@ -7,6 +7,8 @@ if (session_status() === PHP_SESSION_NONE) {
 require_once __DIR__ . '/api/config/db.php';
 require_once __DIR__ . '/api/lib/admin_guard.php';
 
+require_once __DIR__ . '/api/lib/admin_nav.php';
+
 $pdo = getDbConnection();
 $user = findSpotAdminUser($pdo);
 if ($user === null && !debugIsStagingHost()) {
@@ -34,12 +36,13 @@ button[data-delete] { @apply bg-rose-700; }
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800">
+<?php if ($user !== null) { renderAdminNav('partner', $user); } ?>
 <main class="max-w-5xl mx-auto p-4 sm:p-8 space-y-6">
 <h1 class="text-2xl font-bold">パートナー・アンケート管理</h1>
 <?php if ($user === null): ?>
 <section>
 <p>管理者アカウントでログインしてください。</p>
-<a class="inline-block" href="api/auth/google/login.php">Googleでログイン</a>
+<a class="inline-block" href="api/auth/google/login.php?return_to=<?= rawurlencode($_SERVER['REQUEST_URI']) ?>">Googleでログイン</a>
 </section>
 </main></body></html>
 <?php exit; endif; ?>
