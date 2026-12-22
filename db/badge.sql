@@ -248,4 +248,17 @@ INSERT INTO badge (id, spot_name, file_name,image_path) VALUES
   (240, '五稜郭跡（五稜郭タワー）', 'spot_240.png', 'assets/badges/spot_240.png'),
   (241, '札幌市時計台', 'spot_241.png', 'assets/badges/spot_241.png'),
   (242, 'ファーム富田', 'spot_242.png', 'assets/badges/spot_242.png'),
-  (243, '知床五湖', 'spot_243.png', 'assets/badges/spot_243.png');
+  (243, '知床五湖', 'spot_243.png', 'assets/badges/spot_243.png'),
+  (244, '大浜公園・大浜海水浴場', 'spot_244.png', 'assets/badges/spot_244.png'),
+  (245, 'ドラゴンクエスト記念碑', 'spot_245.png', 'assets/badges/spot_245.png'),
+  (246, '洲本アルチザンスクエア（S-BRICK）', 'spot_246.png', 'assets/badges/spot_246.png'),
+  (247, '洲本市立淡路文化史料館', 'spot_247.png', 'assets/badges/spot_247.png'),
+  (248, '旧益習館庭園', 'spot_248.png', 'assets/badges/spot_248.png'),
+  (249, '淡路島弁財天 厳島神社', 'spot_249.png', 'assets/badges/spot_249.png'),
+  (250, '洲本八幡神社', 'spot_250.png', 'assets/badges/spot_250.png'),
+  (251, '淡路島モンキーセンター', 'spot_251.png', 'assets/badges/spot_251.png'),
+  (252, 'ウェルネスパーク五色（高田屋嘉兵衛公園）', 'spot_252.png', 'assets/badges/spot_252.png'),
+  (253, '五色温泉ゆ～ゆ～ファイブ', 'spot_253.png', 'assets/badges/spot_253.png'),
+  (254, '高田屋顕彰館・歴史文化資料館', 'spot_254.png', 'assets/badges/spot_254.png'),
+  (255, '成ヶ島', 'spot_255.png', 'assets/badges/spot_255.png'),
+  (256, '淡路ごちそう館 御食国', 'spot_256.png', 'assets/badges/spot_256.png');
