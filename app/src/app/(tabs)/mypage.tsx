@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import * as Updates from 'expo-updates';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -476,10 +477,15 @@ export default function MyPageScreen() {
                   onPress={() => router.push('/announcements')}
                   style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}
                 >
-                  <Text style={[styles.footerLink, { color: palette.footerLink }]}>
-                    {t('notifications.title')}
-                  </Text>
-                  {unreadCount > 0 && <Text style={styles.unreadBadge}>{unreadCount}</Text>}
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ color: palette.textMain }}>{t('notifications.title')}</Text>
+                    {unreadCount > 0 && <Text style={styles.unreadBadge}>{unreadCount}</Text>}
+                  </View>
+                  <SymbolView
+                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                    tintColor={palette.textSub}
+                    size={14}
+                  />
                 </Pressable>
                 <View style={[styles.notificationRow, { borderTopWidth: 1, borderColor: palette.cardBorder }]}>
                   <View style={{ flex: 1 }}>
