@@ -48,11 +48,11 @@ export interface FootprintOverlayData {
 }
 
 export function FootprintOverlay({
-  variant, initialZoom, markerRef, playback, coords = null,
+  variant, initialZoom, initialCameraBearingDeg, markerRef, playback, coords = null,
   points,
   visitedItems,
   onVisitedSpotPress,
-}: FootprintOverlayData & { coords?: Coordinates | null; variant: '2d' | '3d'; initialZoom: number; markerRef: Ref<UserAvatarMarkerHandle> }) {
+}: FootprintOverlayData & { coords?: Coordinates | null; variant: '2d' | '3d'; initialZoom: number; initialCameraBearingDeg?: number; markerRef: Ref<UserAvatarMarkerHandle> }) {
   const trackColor = useTrackLineColor(coords);
   const suffix = variant === '3d' ? '-3d' : '';
   const trajectoryLineGeoJson = useMemo(() => buildTrajectoryGeoJson(points), [points]);
@@ -145,6 +145,7 @@ export function FootprintOverlay({
           userLocation={playback.coordinate}
           movementCourseDeg={playback.bearing}
           initialZoom={initialZoom}
+          initialCameraBearingDeg={initialCameraBearingDeg}
           mode={variant}
         />
       )}

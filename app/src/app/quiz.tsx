@@ -187,17 +187,10 @@ export default function QuizScreen() {
     [t]
   );
 
-  const disablePrevention = usePreventRemove(
+  usePreventRemove(
     phase === 'playing' && !leaveConfirmed,
     ({ repeat }) => confirmInterrupt(repeat)
   );
-
-  const interruptQuiz = () => {
-    confirmInterrupt(() => {
-      disablePrevention();
-      navigateBackToMap();
-    });
-  };
 
   const loadQuizzesAndStart = useCallback(
     async (
@@ -648,24 +641,6 @@ export default function QuizScreen() {
             <Text style={[styles.progressText, { color: colors.textSecondary }]}>
               {progressText}
             </Text>
-          ) : null}
-          {phase === 'playing' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={interruptQuiz}
-              style={({ pressed }) => [
-                styles.interruptButton,
-                {
-                  borderColor: accentGreen,
-                  backgroundColor: isDark ? 'transparent' : pressed ? '#E6F4EE' : '#FFFFFF',
-                  opacity: isDark && pressed ? 0.7 : 1,
-                },
-              ]}
-            >
-              <Text style={[styles.interruptLabel, { color: accentGreen }]} numberOfLines={1}>
-                {t('quiz.interruptButton')}
-              </Text>
-            </Pressable>
           ) : null}
         </View>
 
@@ -1221,15 +1196,5 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.85,
-  },
-  interruptButton: {
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderWidth: 2,
-    borderRadius: 6,
-  },
-  interruptLabel: {
-    fontSize: 14,
-    fontWeight: '700',
   },
 });
