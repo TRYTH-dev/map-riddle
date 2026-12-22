@@ -2569,3 +2569,96 @@ ON DUPLICATE KEY UPDATE
   unlock_type  = VALUES(unlock_type),
   unlock_value = VALUES(unlock_value),
   sort_order   = VALUES(sort_order);
+
+CREATE TABLE IF NOT EXISTS partners (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(191) NOT NULL,
+  contact_email VARCHAR(191) NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  access_token_hash CHAR(64) NULL DEFAULT NULL,
+  access_token_issued_at DATETIME NULL DEFAULT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS partner_members (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  partner_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_partner_members (partner_id, user_id),
+  KEY idx_partner_members_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS partner_spots (
+  partner_id BIGINT NOT NULL,
+  spot_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (partner_id, spot_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS surveys (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  partner_id BIGINT NULL,
+  title VARCHAR(191) NOT NULL,
+  description TEXT NULL,
+  reward_coins INT NOT NULL DEFAULT 20,
+  status VARCHAR(16) NOT NULL DEFAULT 'draft' COMMENT 'draft|published|closed',
+  starts_at DATETIME NULL,
+  ends_at DATETIME NULL,
+  created_by BIGINT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  KEY idx_surveys_partner (partner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS survey_questions (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  survey_id BIGINT NOT NULL,
+  sort_order INT NOT NULL DEFAULT 0,
+  type VARCHAR(16) NOT NULL COMMENT 'single|multi|text|rating',
+  title VARCHAR(191) NOT NULL,
+  options_json TEXT NULL,
+  is_required TINYINT(1) NOT NULL DEFAULT 1,
+  KEY idx_survey_questions_survey (survey_id, sort_order)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS survey_responses (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  survey_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_survey_responses (survey_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS survey_answers (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  response_id BIGINT NOT NULL,
+  question_id BIGINT NOT NULL,
+  value_text TEXT NULL,
+  KEY idx_survey_answers_response (response_id),
+  KEY idx_survey_answers_question (question_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS partner_credentials (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  partner_id BIGINT NOT NULL,
+  login_id VARCHAR(191) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  is_active TINYINT(1) NOT NULL DEFAULT 1,
+  last_login_at DATETIME NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_partner_credentials_login (login_id),
+  KEY idx_partner_credentials_partner (partner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS partner_login_attempts (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  login_id VARCHAR(191) NOT NULL,
+  ip_address VARCHAR(45) NOT NULL,
+  success TINYINT(1) NOT NULL DEFAULT 0,
+  attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  KEY idx_pla_login_time (login_id, attempted_at),
+  KEY idx_pla_ip_time (ip_address, attempted_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -51,6 +51,7 @@ try {
     if (!$query('SELECT id FROM partners WHERE id = ? FOR UPDATE', [$id])->fetchColumn()) {
         tieupError(404, 'not found');
     }
+    $query('DELETE FROM partner_credentials WHERE partner_id = ?', [$id]);
     $query('DELETE FROM partner_members WHERE partner_id = ?', [$id]);
     $query('DELETE FROM partner_spots WHERE partner_id = ?', [$id]);
     $query('DELETE FROM partners WHERE id = ?', [$id]);
