@@ -823,6 +823,7 @@ export const zhCN: TranslationDict = {
   'ranking.periodDaily': '每日',
   'ranking.metricLevel': '等级',
   'ranking.metricStamps': '印章',
+  'ranking.metricLevelNote': '每周・每日不统计等级，因此仅显示印章和步数。',
   'ranking.metricSteps': '步数',
   'ranking.nicknameGateTitle': '注册昵称',
   'ranking.nicknameGateDescription':

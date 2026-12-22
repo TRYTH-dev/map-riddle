@@ -835,6 +835,7 @@ export const ja = {
   'ranking.periodDaily': 'デイリー',
   'ranking.metricLevel': 'レベル',
   'ranking.metricStamps': 'スタンプ',
+  'ranking.metricLevelNote': '週間・デイリーではレベルは集計対象外のため、スタンプと歩数のみ表示しています。',
   'ranking.metricSteps': '歩数',
   'ranking.nicknameGateTitle': 'ニックネーム登録',
   'ranking.nicknameGateDescription':

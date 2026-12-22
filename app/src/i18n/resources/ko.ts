@@ -828,6 +828,7 @@ export const ko: TranslationDict = {
   'ranking.periodDaily': '일간',
   'ranking.metricLevel': '레벨',
   'ranking.metricStamps': '스탬프',
+  'ranking.metricLevelNote': '주간・일간에서는 레벨이 집계 대상이 아니므로 스탬프와 걸음 수만 표시합니다.',
   'ranking.metricSteps': '걸음 수',
   'ranking.nicknameGateTitle': '닉네임 등록',
   'ranking.nicknameGateDescription':
