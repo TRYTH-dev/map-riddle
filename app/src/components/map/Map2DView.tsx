@@ -78,6 +78,7 @@ import { useCustomMapStyle } from './useCustomMapStyle';
 import { MainMapBrightness } from './MainMapBrightness';
 import { MainMapFog, useFogViewport } from './MainMapFog';
 import type { FogCell } from './fogGeometry';
+import { recordBreadcrumb } from '@/lib/breadcrumbs';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
@@ -360,6 +361,7 @@ export function Map2DView({
         typeof rawPadding === 'number'
           ? { top: rawPadding, right: rawPadding, bottom: rawPadding, left: rawPadding }
           : rawPadding ?? FIT_BOUNDS_PADDING;
+      recordBreadcrumb('map2d.camera.focus');
       cameraRef.current?.fitBounds(focusTarget.bounds, {
         padding,
         duration: CAMERA_ANIMATION_DURATION_MS,
@@ -572,6 +574,7 @@ export function Map2DView({
   }, [selectedSpot, onSelectSpot, footprintOverlay]);
 
   const handleLocatePress = useCallback(async () => {
+    recordBreadcrumb('map2d.camera.locate');
     cancelInitialView();
     stopFollowing?.();
     const coords = await onRequestLocate();
@@ -590,6 +593,7 @@ export function Map2DView({
 
   const handleZoomStep = useCallback(
     async (delta: number) => {
+      recordBreadcrumb('map2d.camera.zoom');
       stopFollowing?.();
       cancelInitialView();
       let baseZoom = currentZoomRef.current;

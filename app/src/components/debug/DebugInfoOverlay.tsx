@@ -6,6 +6,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDebugState } from '@/hooks/use-debug';
+import { getBreadcrumbs, subscribeBreadcrumbs } from '@/lib/breadcrumbs';
 import { useMapSpots } from '@/hooks/use-map-spots';
 import { getRecentApiErrors, subscribeApiErrorLog } from '@/lib/api-error-log';
 import { isStoreBuild } from '@/lib/build-channel';
@@ -58,6 +59,20 @@ function useRealGps() {
   }, []);
 
   return { fix, denied };
+}
+
+function RecentBreadcrumbs() {
+  const crumbs = useSyncExternalStore(subscribeBreadcrumbs, getBreadcrumbs, getBreadcrumbs);
+  if (crumbs.length === 0) return <Text style={styles.line}>LOG: -</Text>;
+  return (
+    <>
+      {crumbs.slice(-6).map((c, i) => (
+        <Text key={`${c.at}-${i}`} style={styles.line}>
+          {`LOG: ${new Date(c.at).toTimeString().slice(0, 8)} ${c.name}`}
+        </Text>
+      ))}
+    </>
+  );
 }
 
 function LatestError() {
@@ -123,6 +138,7 @@ function OverlayContent({ state }: { state: DebugStateRegisteredResponse }) {
       </Text>
       <Text style={styles.line}>APP: {app || '-'}</Text>
       <LatestError />
+      <RecentBreadcrumbs />
     </View>
   );
 }
