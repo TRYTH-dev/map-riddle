@@ -883,6 +883,7 @@ export default function FootprintsMapScreen() {
             paint={{
               'fill-color': FOG_FILL_COLOR,
               'fill-opacity': FOG_FILL_OPACITY,
+              'fill-antialias': false,
             }}
           />
           <Layer
@@ -892,6 +893,7 @@ export default function FootprintsMapScreen() {
             paint={{
               'fill-color': FOG_FILL_COLOR,
               'fill-opacity': FOG_FEATHER_MID_OPACITY,
+              'fill-antialias': false,
             }}
           />
           <Layer
@@ -901,6 +903,7 @@ export default function FootprintsMapScreen() {
             paint={{
               'fill-color': FOG_FILL_COLOR,
               'fill-opacity': FOG_FEATHER_NEAR_OPACITY,
+              'fill-antialias': false,
             }}
           />
         </GeoJSONSource>
