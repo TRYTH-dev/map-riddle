@@ -299,8 +299,12 @@ export const BASE_RASTER_MAP_STYLE: StyleSpecification = {
 };
 
 export type BaseStyleMode = 'raster-osm' | 'vector-custom';
+// OM-3 (2026-12-22): Custom vector is the default for staging and production publishes in 2D and 3D.
+// To roll back all clients to OSM raster, publish with EXPO_PUBLIC_BASE_STYLE_MODE=raster-osm.
+// No app release or DB change is needed.
+// Style load failures still fall back to raster in 2D and plain liberty in 3D.
 export const BASE_STYLE_MODE: BaseStyleMode =
-  process.env.EXPO_PUBLIC_BASE_STYLE_MODE === 'vector-custom' ? 'vector-custom' : 'raster-osm';
+  process.env.EXPO_PUBLIC_BASE_STYLE_MODE === 'raster-osm' ? 'raster-osm' : 'vector-custom';
 export const BUNDLED_CUSTOM_STYLE = liberty as unknown as StyleSpecification;
 export const VECTOR_ATTRIBUTION = '© OpenMapTiles © OpenStreetMap contributors';
 
