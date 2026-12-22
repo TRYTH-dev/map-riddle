@@ -24,6 +24,7 @@ import {
 import { LanguageSelector } from '@/components/i18n/LanguageSelector';
 import { AccountDeletionSection } from '@/components/mypage/AccountDeletionSection';
 import { AchievementsSectionCard } from '@/components/mypage/AchievementsSectionCard';
+import { BonusSectionCard } from '@/components/mypage/BonusSectionCard';
 import { DebugModeSection } from '@/components/mypage/DebugModeSection';
 import { FootprintStepsCard } from '@/components/mypage/FootprintStepsCard';
 import { ProfileHeaderCard } from '@/components/mypage/ProfileHeaderCard';
@@ -433,6 +434,8 @@ export default function MyPageScreen() {
                     isError={achievementsQuery.isError}
                     onRetry={() => void refetchAchievements()}
                   />
+
+                  <BonusSectionCard bonus={profileSummaryQuery.data?.bonus ?? null} />
 
                   <AccountDeletionSection
                     visible={isLinked}
