@@ -1,0 +1,284 @@
+/* 今日のプラン＋未訪問スポット（マイページ追加カード） */
+.plan-card {
+  margin-top: 16px;
+  padding: 16px;
+  text-align: left;
+}
+.plan-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.plan-card-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.plan-card-new {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0a8a6a;
+  border: 1px solid #0a8a6a;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.plan-card-desc {
+  margin: 6px 0 12px;
+  font-size: 13px;
+  color: #667085;
+}
+.plan-card-label {
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.plan-time-chips {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.plan-chip {
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: inherit;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.plan-chip.is-active {
+  background: #0a8a6a;
+  border-color: #0a8a6a;
+  color: #fff;
+}
+.plan-make-btn {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  padding: 13px;
+  background: #0a8a6a;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+.plan-result {
+  margin-top: 12px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+.plan-result-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 7px 0;
+}
+.plan-result-row + .plan-result-row {
+  border-top: 1px dashed #eaecf0;
+}
+.plan-result-num {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: #0a8a6a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.plan-result-meta,
+.plan-spot-meta {
+  color: #667085;
+  font-size: 12px;
+}
+.plan-map-link {
+  display: inline-block;
+  margin-top: 8px;
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: #0a8a6a;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.plan-unvisited {
+  border-top: 1px solid #eaecf0;
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.plan-unvisited-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+.plan-unvisited-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.plan-unvisited-count {
+  font-size: 12px;
+  color: #667085;
+}
+.plan-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #eef2f1;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.plan-progress-bar {
+  height: 100%;
+  width: 0;
+  background: #0a8a6a;
+  border-radius: 999px;
+}
+.plan-spot-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #eaecf0;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+.plan-spot-name {
+  font-weight: 700;
+  font-size: 14px;
+}
+.plan-spot-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: #0a8a6a;
+  border: 1px solid #0a8a6a;
+  border-radius: 999px;
+  padding: 1px 7px;
+  white-space: nowrap;
+}
+.plan-add-btn {
+  flex: none;
+  border: 1px solid #0a8a6a;
+  background: #fff;
+  color: #0a8a6a;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.plan-add-btn.is-added {
+  background: #0a8a6a;
+  color: #fff;
+}
+.plan-more-btn {
+  width: 100%;
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: inherit;
+  border-radius: 10px;
+  padding: 10px;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+}
+.plan-card-status {
+  font-size: 13px;
+  color: #667085;
+  padding: 8px 0;
+}
+
+/* 観光プラン（時刻・食事・行きたい場所・タイムライン） */
+.plan-input-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.plan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.plan-field input[type="time"] {
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 14px;
+  background: #fff;
+  color: inherit;
+}
+.plan-meal-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.plan-meal-input input[type="time"] { flex: 1; }
+.plan-search {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d0d5dd;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 14px;
+  background: #fff;
+  color: inherit;
+  margin-bottom: 8px;
+}
+.plan-want-list { margin-bottom: 14px; }
+.plan-timeline-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 7px 0;
+}
+.plan-timeline-row + .plan-timeline-row {
+  border-top: 1px dashed #eaecf0;
+}
+.plan-timeline-time {
+  flex: none;
+  width: 92px;
+  font-weight: 700;
+  font-size: 12px;
+  padding-top: 2px;
+}
+.plan-timeline-meal {
+  background: #fff8e6;
+  border-radius: 8px;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+.plan-timeline-start { color: #667085; font-weight: 700; }
+.plan-want-check {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  accent-color: #0a8a6a;
+  cursor: pointer;
+}
+.plan-want-label {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0a8a6a;
+  white-space: nowrap;
+}
+label.plan-spot-row { cursor: pointer; }
+
+/* 移動手段チップ：選択中が白文字×白背景にならないよう明示 */
+.plan-card .plan-chip { color: #333; background: #fff; }
+.plan-card .plan-chip.is-active {
+  background: #0a8a6a !important;
+  border-color: #0a8a6a !important;
+  color: #fff !important;
+  font-weight: 700;
+}
