@@ -525,6 +525,49 @@ async function loadProfileAvatarPreview(currentUser = null) {
 
 let progressLanguage;
 let renderProgressXp;
+let progressBonus;
+
+function renderProgressBonus(t) {
+  const block = document.getElementById("progressBonus");
+  if (!block) return;
+  block.replaceChildren();
+  block.hidden = true;
+  const bonus = progressBonus;
+  if (!bonus) return;
+
+  const line = text => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    block.append(row);
+  };
+  if (Number.isInteger(bonus.today_clears)) {
+    let today = t("progress_today").replace("{n}", bonus.today_clears);
+    if (bonus.next_daily_stage === null) {
+      today += " · " + t("progress_all");
+    } else if (Number.isInteger(bonus.next_daily_stage) && Number.isInteger(bonus.to_next_daily_stage)) {
+      today += " · " + t("progress_stage").replace("{n}", bonus.next_daily_stage)
+        .replace("{left}", bonus.to_next_daily_stage);
+    }
+    line(today);
+  }
+  if (Number.isInteger(bonus.streak_days)) {
+    let streak = t("progress_streak").replace("{n}", bonus.streak_days);
+    if (Number.isInteger(bonus.next_streak_milestone)) {
+      streak += " · " + t("progress_milestone").replace("{n}", bonus.next_streak_milestone);
+    }
+    line(streak);
+  }
+  if (Array.isArray(bonus.conquests)) {
+    line(t("progress_conquests"));
+    if (!bonus.conquests.length) line(t("progress_none"));
+    for (const entry of bonus.conquests) {
+      if (typeof entry?.name !== "string" || !entry.name.trim()) continue;
+      const date = typeof entry.achieved_at === "string" ? entry.achieved_at.slice(0, 10) : "";
+      line(date ? `${entry.name} (${date})` : entry.name);
+    }
+  }
+  block.hidden = !block.childElementCount;
+}
 
 function applyProgressLanguage(lang = getMypageLang()) {
   progressLanguage = lang;
@@ -534,6 +577,7 @@ function applyProgressLanguage(lang = getMypageLang()) {
   });
   document.getElementById("gameAvatarPreview")?.setAttribute("aria-label", t("progress_avatar"));
   renderProgressXp?.(t);
+  renderProgressBonus(t);
 }
 
 async function loadProfileProgress(currentUser = null) {
@@ -595,6 +639,13 @@ async function loadProfileProgress(currentUser = null) {
     applyProgressLanguage(progressLanguage);
 
     blockEl.style.display = "flex";
+    fetch("api/mypage_progress.php", { credentials: "include", cache: "no-store" })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        progressBonus = result?.bonus;
+        renderProgressBonus(key => window.progressText(key, progressLanguage));
+      })
+      .catch(err => console.warn("ボーナス取得スキップ:", err));
   } catch (err) {
     console.warn("プロフィール進捗サマリー取得スキップ:", err);
     blockEl.style.display = "none";
