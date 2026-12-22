@@ -3,17 +3,25 @@ import { Platform, StyleSheet, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Colors } from '@/constants/theme';
-import { BANNER_AD_UNIT_ID } from '@/lib/ads';
+import { BANNER_AD_UNIT_ID, loadGoogleMobileAds } from '@/lib/ads';
+
+type GoogleMobileAds = NonNullable<ReturnType<typeof loadGoogleMobileAds>>;
 
 let initialization: Promise<unknown> | undefined;
 const requestOptions = { requestNonPersonalizedAdsOnly: true };
 
 export function AdBanner() {
-  return Platform.OS === 'web' ? null : <NativeAdBanner />;
+  if (Platform.OS === 'web') return null;
+  // On binaries without the AdMob native module (e.g. Build 7 receiving
+  // this JS via OTA), loadGoogleMobileAds() returns null and the banner
+  // renders nothing instead of touching the SDK and crashing at startup.
+  const ads = loadGoogleMobileAds();
+  if (!ads) return null;
+  return <NativeAdBanner ads={ads} />;
 }
 
-function NativeAdBanner() {
-  const { default: mobileAds, BannerAd, BannerAdSize } = require('react-native-google-mobile-ads');
+function NativeAdBanner({ ads }: { ads: GoogleMobileAds }) {
+  const { default: mobileAds, BannerAd, BannerAdSize } = ads;
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { bottom } = useSafeAreaInsets();
