@@ -86,6 +86,7 @@ import type { FogCell } from './fogGeometry';
 import { FootprintOverlay, type FootprintOverlayData } from '@/components/map/FootprintOverlay';
 import { Colors } from '@/constants/theme';
 import { useI18n } from '@/i18n';
+import { normalizeHeadingDeg } from '@/lib/avatar-marker';
 import { createRangeCircleGeoJson } from '@/lib/geo';
 import type {
   Coordinates,
@@ -192,12 +193,21 @@ export function Map3DView({
   const initialCenter = initialViewport.center;
 
   const currentZoomRef = useRef<number>(clampedInitialZoom);
+  const currentBearingRef = useRef<number>(MAP_3D_DEFAULT_BEARING);
   const playbackRef = useRef<UserAvatarMarkerHandle>(null);
   const avatarMarkerRef = useRef<UserAvatarMarkerHandle>(null);
   const viewportRef = useRef<MapViewport>({
     center: initialCenter,
     zoom: clampedInitialZoom,
   });
+
+  const syncAvatarCameraBearing = useCallback((bearing: number) => {
+    if (!Number.isFinite(bearing)) return;
+    const normalized = normalizeHeadingDeg(bearing);
+    currentBearingRef.current = normalized;
+    avatarMarkerRef.current?.setCameraBearing(normalized);
+    playbackRef.current?.setCameraBearing(normalized);
+  }, []);
 
   const syncAvatarZoomScale = useCallback((zoom: number) => {
     avatarMarkerRef.current?.setZoom(zoom);
@@ -209,6 +219,7 @@ export function Map3DView({
   useEffect(() => {
     if (hasUserLocation) {
       avatarMarkerRef.current?.setZoom(currentZoomRef.current);
+      avatarMarkerRef.current?.setCameraBearing(currentBearingRef.current);
     }
   }, [hasUserLocation]);
   const hasStyleLoadedRef = useRef<boolean>(false);
@@ -432,16 +443,18 @@ export function Map3DView({
 
   const handleRegionWillChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      syncAvatarCameraBearing(event.nativeEvent.bearing);
       if (event.nativeEvent.userInteraction) {
         stopFollowing?.();
         setIsFollowingUser(false);
       }
     },
-    [stopFollowing]
+    [stopFollowing, syncAvatarCameraBearing]
   );
 
   const handleRegionDidChange = useCallback(
     (event: NativeSyntheticEvent<ViewStateChangeEvent>) => {
+      syncAvatarCameraBearing(event.nativeEvent.bearing);
       updateFogBounds(event.nativeEvent.bounds);
       const { center, zoom } = event.nativeEvent;
       if (Number.isFinite(zoom)) {
@@ -462,7 +475,7 @@ export function Map3DView({
         onViewportIdle?.(viewportRef.current);
       }
     },
-    [onViewportIdle, syncAvatarZoomScale, updateFogBounds]
+    [onViewportIdle, syncAvatarCameraBearing, syncAvatarZoomScale, updateFogBounds]
   );
 
   const handleSourcePress = useCallback(
@@ -741,6 +754,7 @@ export function Map3DView({
             userLocation={userLocation}
             movementCourseDeg={userCourseDeg}
             initialZoom={clampedInitialZoom}
+            initialCameraBearingDeg={currentBearingRef.current}
             mode="3d"
           />
         ) : null}
@@ -792,6 +806,7 @@ export function Map3DView({
           <FootprintOverlay
             markerRef={playbackRef}
             initialZoom={currentZoomRef.current}
+            initialCameraBearingDeg={currentBearingRef.current}
             variant="3d"
             {...footprintOverlay}
           />
