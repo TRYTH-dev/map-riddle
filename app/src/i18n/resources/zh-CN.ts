@@ -580,8 +580,6 @@ export const zhCN: TranslationDict = {
   'mypage.bonus.allStages': '今日所有阶段均已达成！',
   'mypage.bonus.streak': '连续通关{{n}}天',
   'mypage.bonus.nextMilestone': '下一目标为{{n}}天',
-  'mypage.bonus.conquests': '制霸列表',
-  'mypage.bonus.none': '暂无',
   'mypage.achievementsTitle': '累计通关成就',
   'mypage.stepsTitle': '足迹与步数',
   'mypage.stepsTodayLabel': '今日步数',

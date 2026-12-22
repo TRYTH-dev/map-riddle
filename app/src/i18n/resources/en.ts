@@ -588,8 +588,6 @@ export const en: TranslationDict = {
   'mypage.bonus.allStages': 'All stages cleared today!',
   'mypage.bonus.streak': '{{n}}-day streak',
   'mypage.bonus.nextMilestone': 'Next goal: {{n}} days',
-  'mypage.bonus.conquests': 'Conquests',
-  'mypage.bonus.none': 'None yet',
   'mypage.achievementsTitle': 'Cumulative Clear Achievements',
   'mypage.stepsTitle': 'Footprint & Steps',
   'mypage.stepsTodayLabel': "Today's Steps",

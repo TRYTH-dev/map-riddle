@@ -585,8 +585,6 @@ export const ko: TranslationDict = {
   'mypage.bonus.allStages': '오늘의 모든 단계 달성!',
   'mypage.bonus.streak': '{{n}}일 연속 클리어',
   'mypage.bonus.nextMilestone': '다음 목표는 {{n}}일',
-  'mypage.bonus.conquests': '정복 목록',
-  'mypage.bonus.none': '아직 없습니다',
   'mypage.achievementsTitle': '누적 클리어 업적',
   'mypage.stepsTitle': '발자취 · 걸음 수',
   'mypage.stepsTodayLabel': '오늘 걸음 수',
