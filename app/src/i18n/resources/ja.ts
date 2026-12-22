@@ -11,6 +11,21 @@
 export const ja = {
   // Common
   'common.appName': '観コレ',
+  'notifications.title': 'お知らせ',
+  'notifications.settings': 'プッシュ通知',
+  'notifications.settingsDesc': 'お知らせやキャンペーンの通知を受け取ります',
+  'notifications.empty': 'お知らせはありません',
+  'notifications.popupClose': '閉じる',
+  'notifications.permissionDenied': '通知が許可されませんでした。設定アプリから許可してください。',
+  'notifications.surveyTitle': 'アンケート',
+  'notifications.surveySubmit': '回答する',
+  'notifications.surveyThanks': '回答ありがとうございました',
+  'notifications.surveyReward': '{{count}}コインを受け取りました',
+  'notifications.surveyRequired': '必須の質問に回答してください',
+  'notifications.surveyAlreadyResponded': 'このアンケートには回答済みです',
+  'notifications.surveyLoadFailed': 'アンケートを読み込めませんでした',
+  'notifications.loadFailed': 'お知らせを読み込めませんでした',
+
   'common.appSubtitle': '観光地コレクション',
   'common.brandEn': 'Landmark Collection',
   'common.loading': '読み込み中...',
