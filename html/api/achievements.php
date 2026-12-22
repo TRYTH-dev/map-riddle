@@ -15,6 +15,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') {
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/progress.php';
+require_once __DIR__ . '/lib/bonus.php';
 
 try {
     $pdo = getDbConnection();
@@ -79,8 +80,16 @@ try {
         }
     }
 
+    try {
+        $conquests = bonusConquestStatus($pdo, $userId);
+    } catch (Throwable $e) {
+        error_log('achievements conquests error: ' . $e->getMessage());
+        $conquests = [];
+    }
+
     echo json_encode([
         'status'        => 'ok',
+        'conquests'     => $conquests,
         'cleared_spots' => $clearedSpots,
         'tiers'         => $tiers,
         'next_tier'     => $nextTier,

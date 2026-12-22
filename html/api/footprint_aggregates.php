@@ -77,6 +77,8 @@ try {
     }
 
     require_once __DIR__ . '/config/db.php';
+    require_once __DIR__ . '/lib/progress.php';
+    require_once __DIR__ . '/lib/bonus.php';
     $pdo = getDbConnection();
     $pdo->beginTransaction();
 
@@ -96,11 +98,19 @@ try {
     foreach ($cells as $visit) {
         $saveCell->execute([$userId, $visit->cell, $visit->first_date, $visit->last_date]);
     }
+
+    $bonuses = [];
+    foreach ($daily as $day) {
+        foreach (bonusEvaluateDailyDistance($pdo, $userId, (string)$day->date, (float)$day->distance_m) as $bonus) {
+            $bonuses[] = $bonus;
+        }
+    }
     $pdo->commit();
 
     echo json_encode([
         'status' => 'ok',
         'daily_saved' => count($daily),
+        'bonuses' => $bonuses,
         'cells_saved' => count($cells),
     ], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {

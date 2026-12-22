@@ -6,6 +6,7 @@ header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/progress.php';
+require_once __DIR__ . '/lib/bonus.php';
 
 try {
     $pdo = getDbConnection();
@@ -95,8 +96,16 @@ try {
         ];
     }
 
+    $bonus = null;
+    try {
+        $bonus = bonusDisplaySummary($pdo, $userId);
+    } catch (Throwable $e) {
+        error_log('profile_summary bonus error: ' . $e->getMessage());
+    }
+
     echo json_encode([
         'status'        => 'success',
+        'bonus'         => $bonus,
         'logged_in'     => true,
         'xp_total'      => $summary['xp_total'],
         'level'         => $summary['level'],

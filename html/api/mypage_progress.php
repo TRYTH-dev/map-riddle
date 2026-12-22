@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/spot_master.php';
 require_once __DIR__ . '/lib/progress.php';
+require_once __DIR__ . '/lib/bonus.php';
 
 /**
  * 地方（9区分）と47都道府県（JISコード順）の並び順マップを返す
@@ -755,8 +756,18 @@ try {
         ];
     }
 
+    $bonus = null;
+    if ($userId !== null) {
+        try {
+            $bonus = bonusDisplaySummary($pdo, $userId);
+        } catch (Throwable $e) {
+            error_log('mypage_progress bonus error: ' . $e->getMessage());
+        }
+    }
+
     echo json_encode([
         'status'    => 'ok',
+        'bonus'     => $bonus,
         'logged_in' => (bool)$userId,
         'user_id'   => $userId,
         'areas'     => $areas,

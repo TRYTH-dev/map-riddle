@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const FIRST_CLEAR_BONUS_COINS = 10;
+const FIRST_CLEAR_BONUS_COINS = 50;
 
 session_start();
 header('Content-Type: application/json; charset=utf-8');
@@ -23,6 +23,7 @@ $answers = $data['answers'];
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/lib/geo.php';
 require_once __DIR__ . '/lib/progress.php';
+require_once __DIR__ . '/lib/bonus.php';
 
 try {
     $pdo = getDbConnection();
@@ -171,6 +172,21 @@ try {
     $correctQuizIds = [];
     $results = [];
 
+    // 今回の回答を記録する前に、スポット内の回答履歴とヒント使用履歴を確認する。
+    $firstAttempt = false;
+    $noHint = false;
+    if ($userId !== null) {
+        $stmtAttempts = $pdo->prepare('SELECT COUNT(*) FROM quiz_logs l
+            JOIN quizzes q ON q.id = l.quiz_id WHERE l.user_id = ? AND q.spot_id = ?');
+        $stmtAttempts->execute([$userId, $spotId]);
+        $firstAttempt = (int)$stmtAttempts->fetchColumn() === 0;
+
+        $stmtHints = $pdo->prepare('SELECT COUNT(*) FROM quiz_hint_uses h
+            JOIN quizzes q ON q.id = h.quiz_id WHERE h.user_id = ? AND q.spot_id = ?');
+        $stmtHints->execute([$userId, $spotId]);
+        $noHint = (int)$stmtHints->fetchColumn() === 0;
+    }
+
     foreach ($answers as $ans) {
         $quizId = isset($ans['quiz_id']) && (int)$ans['quiz_id'] > 0 ? (int)$ans['quiz_id'] : null;
         $questionOrder = (int)($ans['question_order'] ?? 0);
@@ -278,6 +294,7 @@ try {
     $rewardCoins = 0;
     $firstClearBonus = 0;
     $rewardItemsMap = [];
+    $bonuses = [];
     $newlyUnlocked = [];
 
     foreach (array_keys($correctQuizIds) as $correctQuizId) {
@@ -306,13 +323,28 @@ try {
             progressGrantCoins($pdo, $userId, 10, 'spot_clear', $spotId);
             $rewardCoins += 10;
 
-            // 同時クリアでも主キーを取得した1件だけに付与。退会後も再配布しない。
-            $claim = $pdo->prepare('INSERT IGNORE INTO spot_first_clears (spot_id) VALUES (?)');
-            $claim->execute([$spotId]);
-            if ($claim->rowCount() === 1) {
-                $firstClearBonus = FIRST_CLEAR_BONUS_COINS;
-                progressGrantCoins($pdo, $userId, $firstClearBonus, 'spot_first_clear', $spotId);
-                $rewardCoins += $firstClearBonus;
+            if ($sessionEmail !== 'tryth.dev@gmail.com' && !$debugBypass) {
+                // 同時クリアでも主キーを取得した1件だけに付与。退会後も再配布しない。
+                $claim = $pdo->prepare('INSERT IGNORE INTO spot_first_clears (spot_id) VALUES (?)');
+                $claim->execute([$spotId]);
+                if ($claim->rowCount() === 1) {
+                    $firstClearBonus = FIRST_CLEAR_BONUS_COINS;
+                    progressGrantCoins($pdo, $userId, $firstClearBonus, 'spot_first_clear', $spotId);
+                    $rewardCoins += $firstClearBonus;
+                }
+            }
+
+            $bonuses = bonusEvaluateOnClear($pdo, $userId, $spotId, [
+                'firstAttempt' => $firstAttempt,
+                'noHint' => $noHint,
+            ]);
+            foreach ($bonuses as $bonus) {
+                $xpGained += $bonus['xp'];
+                $rewardCoins += $bonus['coins'];
+                foreach ($bonus['items'] as $item) {
+                    $code = $item['code'];
+                    $rewardItemsMap[$code] = ($rewardItemsMap[$code] ?? 0) + $item['quantity'];
+                }
             }
         }
     }
@@ -358,6 +390,25 @@ try {
         ];
     }
 
+    // 表示用には重複防止キーから箇所数・日数だけを取り出す。
+    $rewardBonuses = [];
+    foreach ($bonuses as $bonus) {
+        if (in_array($bonus['code'], ['daily_spots', 'streak'], true)) {
+            $bonus['ref'] = (int)explode(':', $bonus['ref'], 2)[1];
+        } elseif (in_array($bonus['code'], ['no_hint_clear', 'first_try_clear'], true)) {
+            $bonus['ref'] = '';
+        }
+        foreach ($bonus['items'] as $index => $item) {
+            $code = $item['code'];
+            $bonus['items'][$index] = [
+                'code' => $code,
+                'name' => $itemNameMap[$code] ?? $code,
+                'quantity' => $item['quantity'],
+            ];
+        }
+        $rewardBonuses[] = $bonus;
+    }
+
     $pdo->commit();
 
     echo json_encode([
@@ -375,6 +426,7 @@ try {
             'coins'   => $rewardCoins,
             'first_clear_bonus_coins' => $firstClearBonus,
             'items'   => $rewardItems,
+            'bonuses' => $rewardBonuses,
             'avatars' => $newlyUnlocked,
         ],
         'newly_unlocked' => $newlyUnlocked,
