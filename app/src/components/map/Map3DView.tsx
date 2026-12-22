@@ -2,6 +2,7 @@ import {
   Camera,
   type CameraRef,
   GeoJSONSource,
+  type GeoJSONSourceRef,
   type ImageEntry,
   Images,
   Layer,
@@ -44,6 +45,7 @@ import {
   BADGE_PIN_SELECTED_CIRCLE_RADIUS,
   BADGE_PIN_SELECTED_ICON_SCALE,
   CAMERA_ANIMATION_DURATION_MS,
+  CLUSTER_DISABLE_AT_ZOOM,
   DEFAULT_CHECKIN_RADIUS_M,
   DEFAULT_PIN_ICON_ID,
   DEFAULT_PIN_ICON_SIZE,
@@ -186,6 +188,7 @@ export function Map3DView({
   const mapRef = useRef<MapRef>(null);
   const { bounds: fogBounds, updateFogBounds, initializeFog } = useFogViewport(mapRef);
   const cameraRef = useRef<CameraRef>(null);
+  const footprintVisitedSourceRef = useRef<GeoJSONSourceRef>(null);
 
   const clampedInitialZoom = Math.max(
     MAP_3D_MIN_ZOOM,
@@ -500,6 +503,43 @@ export function Map3DView({
     [onSelectSpot, spotsById]
   );
 
+  // Handle tap on footprint visited-spot clusters: mirrors the cluster expansion of
+  // Map2DView's handleSourcePress, using the footprint overlay's own source.
+  const handleFootprintClusterPress = useCallback(
+    (clusterId: number, coordinates: [number, number]) => {
+      setIsFollowingUser(false);
+      onSelectSpot(null);
+
+      void (async () => {
+        let targetZoom = Math.min(currentZoomRef.current + 2, CLUSTER_DISABLE_AT_ZOOM);
+        if (Number.isFinite(clusterId) && footprintVisitedSourceRef.current) {
+          try {
+            const expansionZoom =
+              await footprintVisitedSourceRef.current.getClusterExpansionZoom(clusterId);
+            if (Number.isFinite(expansionZoom)) {
+              targetZoom = Math.min(
+                Math.max(expansionZoom, currentZoomRef.current + 1),
+                MAP_3D_MAX_ZOOM
+              );
+            }
+          } catch {
+            // Fall back to stepping zoom toward CLUSTER_DISABLE_AT_ZOOM.
+          }
+        }
+        try {
+          cameraRef.current?.easeTo({
+            center: coordinates,
+            zoom: targetZoom,
+            duration: CAMERA_ANIMATION_DURATION_MS,
+          });
+        } catch {
+          // Ignore if native camera is not yet mounted.
+        }
+      })();
+    },
+    [onSelectSpot]
+  );
+
   const handleMapPress = useCallback(() => {
     if (selectedSpot || footprintOverlay?.visitedItems.some((item) => item.isSelected)) {
       onSelectSpot(null);
@@ -676,7 +716,10 @@ export function Map3DView({
         {/* [spots] Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
-        {/* [spots] Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413) */}
+        {/* [spots] Unclustered GPU-rendered 3D spot pins (matching Web `sync3DPins`, map.js:4308-4413).
+            Hidden while footprint mode is on so visited spots are not drawn twice
+            (main layer + footprint overlay); restored when footprint mode turns off. */}
+        {!footprintOverlay && (
         <GeoJSONSource
           id="spots-3d-source"
           data={spotsGeoJson}
@@ -750,6 +793,7 @@ export function Map3DView({
             }}
           />
         </GeoJSONSource>
+        )}
 
         {/* [avatar] Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
@@ -814,6 +858,8 @@ export function Map3DView({
             initialZoom={currentZoomRef.current}
             initialCameraBearingDeg={currentBearingRef.current}
             variant="3d"
+            visitedSourceRef={footprintVisitedSourceRef}
+            onClusterPress={handleFootprintClusterPress}
             {...footprintOverlay}
           />
         ) : null}

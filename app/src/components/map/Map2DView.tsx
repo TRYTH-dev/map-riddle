@@ -178,6 +178,7 @@ export function Map2DView({
   const { bounds: fogBounds, updateFogBounds, initializeFog } = useFogViewport(mapRef);
   const cameraRef = useRef<CameraRef>(null);
   const spotsSourceRef = useRef<GeoJSONSourceRef>(null);
+  const footprintVisitedSourceRef = useRef<GeoJSONSourceRef>(null);
 
   const initialCenter = restoredViewport?.center ?? DEFAULT_MAP_CENTER;
   const initialZoom = restoredViewport
@@ -567,6 +568,40 @@ export function Map2DView({
     [cancelInitialView, onSelectSpot, spotsById]
   );
 
+  // Handle tap on footprint visited-spot clusters: mirrors the cluster branch of
+  // handleSourcePress, but expands clusters of the footprint overlay's own source.
+  const handleFootprintClusterPress = useCallback(
+    (clusterId: number, coordinates: [number, number]) => {
+      cancelInitialView();
+      setIsFollowingUser(false);
+      onSelectSpot(null);
+
+      void (async () => {
+        let targetZoom = Math.min(currentZoomRef.current + 2, CLUSTER_DISABLE_AT_ZOOM);
+        if (Number.isFinite(clusterId) && footprintVisitedSourceRef.current) {
+          try {
+            const expansionZoom =
+              await footprintVisitedSourceRef.current.getClusterExpansionZoom(clusterId);
+            if (Number.isFinite(expansionZoom)) {
+              targetZoom = Math.min(
+                Math.max(expansionZoom, currentZoomRef.current + 1),
+                OSM_MAX_ZOOM
+              );
+            }
+          } catch {
+            // Fall back to stepping zoom toward CLUSTER_DISABLE_AT_ZOOM.
+          }
+        }
+        cameraRef.current?.easeTo({
+          center: coordinates,
+          zoom: targetZoom,
+          duration: CAMERA_ANIMATION_DURATION_MS,
+        });
+      })();
+    },
+    [cancelInitialView, onSelectSpot]
+  );
+
   const handleMapPress = useCallback(() => {
     if (selectedSpot || footprintOverlay?.visitedItems.some((item) => item.isSelected)) {
       onSelectSpot(null);
@@ -718,7 +753,10 @@ export function Map2DView({
         {/* [spots] Pin & acquired badge image sprites */}
         <Images images={mapImages} onImageMissing={handleImageMissing} />
 
-        {/* [spots] Spots & Clustering (radius 60, disabled at zoom >= 16) */}
+        {/* [spots] Spots & Clustering (radius 60, disabled at zoom >= 16).
+            Hidden while footprint mode is on so visited spots are not drawn twice
+            (main layer + footprint overlay); restored when footprint mode turns off. */}
+        {!footprintOverlay && (
         <GeoJSONSource
           ref={spotsSourceRef}
           id="spots-source"
@@ -847,6 +885,7 @@ export function Map2DView({
             }}
           />
         </GeoJSONSource>
+        )}
 
         {/* [avatar] Grounded composite current-location avatar marker (blue-dot fallback when unavailable) */}
         {userLocation ? (
@@ -911,6 +950,8 @@ export function Map2DView({
             initialZoom={currentZoomRef.current}
             initialCameraBearingDeg={currentBearingRef.current}
             variant="2d"
+            visitedSourceRef={footprintVisitedSourceRef}
+            onClusterPress={handleFootprintClusterPress}
             {...footprintOverlay}
           />
         ) : null}
