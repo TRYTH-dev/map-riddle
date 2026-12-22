@@ -102,11 +102,11 @@ export default function RootLayout() {
                   <Stack.Screen name="(tabs)" />
                   <Stack.Screen
                     name="announcements"
-                    options={{ headerShown: true, title: t('notifications.title') }}
+                    options={{ headerShown: true, title: t('notifications.title'), headerBackTitle: t('nav.mypage') }}
                   />
                   <Stack.Screen
                     name="survey"
-                    options={{ headerShown: true, title: t('notifications.surveyTitle') }}
+                    options={{ headerShown: true, title: t('notifications.surveyTitle'), headerBackTitle: t('notifications.title') }}
                   />
                   <Stack.Screen name="nickname" options={{ headerShown: false, gestureEnabled: false }} />
                   <Stack.Screen
