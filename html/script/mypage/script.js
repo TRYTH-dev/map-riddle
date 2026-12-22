@@ -557,15 +557,6 @@ function renderProgressBonus(t) {
     }
     line(streak);
   }
-  if (Array.isArray(bonus.conquests)) {
-    line(t("progress_conquests"));
-    if (!bonus.conquests.length) line(t("progress_none"));
-    for (const entry of bonus.conquests) {
-      if (typeof entry?.name !== "string" || !entry.name.trim()) continue;
-      const date = typeof entry.achieved_at === "string" ? entry.achieved_at.slice(0, 10) : "";
-      line(date ? `${entry.name} (${date})` : entry.name);
-    }
-  }
   block.hidden = !block.childElementCount;
 }
 
