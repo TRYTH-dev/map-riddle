@@ -284,10 +284,52 @@ export function QuizResultView({
     ? submitData.newly_unlocked
     : [];
   const outfits = [...new Set([...newlyUnlocked, ...(submitData?.rewards?.avatars ?? [])])];
-  const itemLabels = rewardItems.map((item) => {
+  const formatItem = (item: (typeof rewardItems)[number]) => {
     const key = itemKeys.get(item.code);
     return `${key ? t(key) : item.name} ×${item.quantity}`;
-  });
+  };
+  const itemLabels = rewardItems.map(formatItem);
+  const bonuses = Array.isArray(submitData?.rewards?.bonuses) ? submitData.rewards.bonuses : [];
+  const bonusLines: string[] = [];
+  for (const bonus of bonuses) {
+    if (!bonus) continue;
+    const { code, ref, coins, xp, items } = bonus;
+    let label: string;
+    switch (code) {
+      case 'daily_spots':
+      case 'streak':
+        if (!Number.isFinite(ref)) continue;
+        label = code === 'daily_spots'
+          ? t('quiz.bonusDaily', { count: ref })
+          : t('quiz.bonusStreak', { days: ref });
+        break;
+      case 'pref_conquest':
+      case 'category_conquest':
+        if (typeof ref !== 'string' || !ref.trim()) continue;
+        label = t('quiz.bonusConquest', { name: ref });
+        break;
+      case 'no_hint_clear':
+        label = t('quiz.bonusNoHint');
+        break;
+      case 'first_try_clear':
+        label = t('quiz.bonusFirstTry');
+        break;
+      default:
+        continue;
+    }
+
+    const parts: string[] = [];
+    if (Number.isFinite(coins) && coins > 0) parts.push(t('quiz.rewardCoins', { coins }));
+    if (Number.isFinite(xp) && xp > 0) parts.push(`+${xp} XP`);
+    if (Array.isArray(items)) {
+      for (const item of items) {
+        if (typeof item?.name !== 'string' || !item.name.trim()) continue;
+        if (Number.isFinite(item.quantity) && item.quantity > 0) parts.push(formatItem(item));
+      }
+    }
+    if (parts.length) bonusLines.push(`${label} ${parts.join('／')}`);
+  }
+
   const clearXp = submitData?.is_cleared ? 50 : 0;
   const breakdown = xpGained !== null && xpGained > 0 && xpGained === clearXp + correctCount * 30
     ? [
@@ -303,7 +345,7 @@ export function QuizResultView({
 
   const showRewardCard =
     submitData?.status === 'success' &&
-    (xpGained !== null || firstClearBonus > 0 || rewardCoins > 0 || levelUp || rewardItems.length > 0 || newlyUnlocked.length > 0);
+    (xpGained !== null || firstClearBonus > 0 || rewardCoins > 0 || levelUp || rewardItems.length > 0 || newlyUnlocked.length > 0 || bonusLines.length > 0);
 
   return (
     <View style={styles.container}>
@@ -377,6 +419,12 @@ export function QuizResultView({
               {t('quiz.firstClearBonus', { coins: firstClearBonus })}
             </Text>
           ) : null}
+
+          {bonusLines.map((line, index) => (
+            <Text key={index} style={[styles.rewardNote, { color: colors.textSecondary }]}>
+              {line}
+            </Text>
+          ))}
 
           {xpGained === 0 && correctCount > 0 ? (
             <Text style={[styles.rewardNote, { color: colors.textSecondary }]}>
