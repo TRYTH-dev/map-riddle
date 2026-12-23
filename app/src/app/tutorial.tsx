@@ -24,6 +24,7 @@ export default function TutorialScreen() {
   const carousel = useRef<ComponentRef<typeof ScrollView>>(null);
   const finishing = useRef(false);
   const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
+  const [textHeight, setTextHeight] = useState(190);
   const [index, setIndex] = useState(0);
   const last = index === pages.length - 1;
 
@@ -64,29 +65,43 @@ export default function TutorialScreen() {
               const current = Math.round(nativeEvent.contentOffset.x / width);
               setIndex(Math.max(0, Math.min(pages.length - 1, current)));
             }}>
-            {pages.map((page, position) => (
-              <View
-                key={page.number}
-                style={[styles.page, { width, height }]}
-                accessibilityElementsHidden={position !== index}
-                importantForAccessibility={position === index ? 'auto' : 'no-hide-descendants'}>
-                <View style={styles.imageArea}>
-                  {page.number === 7 ? (
-                    <Image source={page.image} resizeMode="contain" style={styles.icon} />
-                  ) : (
-                    <Image source={page.image} style={[styles.photo, { aspectRatio: page.aspectRatio }]} />
-                  )}
+            {pages.map((page, position) => {
+              let image;
+              if (page.number === 7) {
+                image = <Image source={page.image} resizeMode="contain" style={styles.icon} />;
+              } else {
+                const aspect = page.aspectRatio;
+                const availW = width - 48;
+                const availH = height - 48 - 16 - textHeight;
+                const boxH = Math.max(0, Math.min(availH, availW / aspect));
+                const boxW = boxH * aspect;
+                image = (
+                  <View style={{ width: boxW, height: boxH, borderRadius: 24, overflow: 'hidden', alignSelf: 'center' }}>
+                    <Image source={page.image} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                  </View>
+                );
+              }
+
+              return (
+                <View
+                  key={page.number}
+                  style={[styles.page, { width, height }]}
+                  accessibilityElementsHidden={position !== index}
+                  importantForAccessibility={position === index ? 'auto' : 'no-hide-descendants'}>
+                  <View style={styles.imageArea}>{image}</View>
+                  <View
+                    style={styles.textBlock}
+                    onLayout={(event) => setTextHeight((prev) => Math.max(prev, event.nativeEvent.layout.height))}>
+                    <Text accessibilityRole="header" style={[styles.title, { color: dark ? '#F1F5F9' : '#0B1C30' }]}>
+                      {t(`tutorial.p${page.number}Title`)}
+                    </Text>
+                    <Text style={[styles.body, { color: dark ? '#94A3B8' : '#475569' }]}>
+                      {t(`tutorial.p${page.number}Body`)}
+                    </Text>
+                  </View>
                 </View>
-                <View style={styles.textBlock}>
-                  <Text accessibilityRole="header" style={[styles.title, { color: dark ? '#F1F5F9' : '#0B1C30' }]}>
-                    {t(`tutorial.p${page.number}Title`)}
-                  </Text>
-                  <Text style={[styles.body, { color: dark ? '#94A3B8' : '#475569' }]}>
-                    {t(`tutorial.p${page.number}Body`)}
-                  </Text>
-                </View>
-              </View>
-            ))}
+              );
+            })}
           </ScrollView>
         )}
       </View>
@@ -108,10 +123,9 @@ export default function TutorialScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   top: { height: 48, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: 24 },
-  page: { padding: 24, gap: 16 },
+  page: { padding: 24, gap: 16, overflow: 'hidden' },
   imageArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   textBlock: { flexShrink: 0, alignItems: 'center', gap: 16 },
-  photo: { width: '100%', maxHeight: '100%', resizeMode: 'cover', borderRadius: 24 },
   icon: { width: 112, height: 112, borderRadius: 24 },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
   body: { fontSize: 16, lineHeight: 25, textAlign: 'center', maxWidth: 480 },
