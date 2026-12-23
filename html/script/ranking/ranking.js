@@ -93,12 +93,12 @@ async function loadRanking() {
         (row.is_me ? 'bg-emerald-50 font-bold' : 'bg-white');
 
       const rankEl = document.createElement('span');
-      rankEl.className = 'w-12 shrink-0 text-center text-base font-extrabold text-slate-700';
-      rankEl.textContent =
+      rankEl.className = 'w-14 shrink-0 text-center text-base font-extrabold text-slate-700';
+      const medal =
         row.rank === 1 ? '🥇' :
         row.rank === 2 ? '🥈' :
-        row.rank === 3 ? '🥉' :
-        `${row.rank}位`;
+        row.rank === 3 ? '🥉' : '';
+      rankEl.textContent = medal ? `${medal} ${row.rank}位` : `${row.rank}位`;
 
       const nameEl = document.createElement('span');
       nameEl.className = 'flex-1 min-w-0 truncate text-sm text-slate-800';

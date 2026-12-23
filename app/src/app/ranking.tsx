@@ -48,7 +48,7 @@ const METRIC_LABEL_KEYS: Readonly<Record<RankingMetric, TranslationKey>> = {
  *   resets the metric to the first allowed one when switching periods.
  * - Shows a note explaining why Weekly and Daily rankings exclude Level.
  * - Fetches `GET /api/ranking.php?period=...&metric=...&limit=50` via `useRanking`.
- * - Renders rank (🥇/🥈/🥉 or `{{rank}}位`), nickname (+ `（あなた）` when `isMe`), and
+ * - Renders numeric rank with a medal for ranks 1–3, nickname (+ `（あなた）` when `isMe`), and
  *   metric-formatted value (`Lv {value}`, `{value}個`, `{value}歩`).
  * - Prompts the first-time nickname registration modal when `my_nickname` is `null`.
  */
@@ -186,10 +186,11 @@ export default function RankingScreen() {
 
   const formatRankLabel = useCallback(
     (rank: number): string => {
-      if (rank === 1) return '🥇';
-      if (rank === 2) return '🥈';
-      if (rank === 3) return '🥉';
-      return t('ranking.rankNumber', { rank });
+      const label = t('ranking.rankNumber', { rank });
+      if (rank === 1) return `🥇 ${label}`;
+      if (rank === 2) return `🥈 ${label}`;
+      if (rank === 3) return `🥉 ${label}`;
+      return label;
     },
     [t]
   );
@@ -797,7 +798,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 16,
   },
   rankCell: {
-    width: 48,
+    width: 56,
     textAlign: 'center',
     fontSize: 14,
     fontWeight: '800',
