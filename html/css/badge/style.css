@@ -119,19 +119,30 @@
       z-index: 500;
     }
 
-    /* PC全画面時は下部ナビを画面下中央のフローティングドックに */
+    /* PC全画面時は下部ナビを画面下中央のフローティングドックに（マイページ側の広い方に合わせる） */
     @media (min-width: 768px) {
       .bottom-nav {
         position: absolute;
         bottom: 20px;
         left: 50%;
+        right: auto;
         transform: translateX(-50%);
-        width: 360px;
+        width: fit-content;
+        min-width: 360px;
+        max-width: calc(100vw - 32px);
         height: 64px;
-        padding-bottom: 0;
+        padding: 0 32px;
+        gap: 36px;
+        justify-content: center;
         border: 1px solid #cbd5e1;
         border-radius: 9999px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      }
+      .bottom-nav .nav-item {
+        flex: 0 1 auto;
+        height: auto;
+        min-width: 88px;
+        padding: 6px 10px;
       }
     }
 
@@ -150,11 +161,11 @@
     }
 
     .nav-item:hover {
-      color: #059669;
+      color: #000000;
     }
 
     .nav-item.active {
-      color: #059669;
+      color: #000000;
       font-weight: 700;
     }
 
