@@ -316,6 +316,21 @@
       cursor: wait;
     }
 
+    #locate-button.is-location-on {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #1d4ed8;
+    }
+
+    #locate-button.is-location-on:hover {
+      background: #1d4ed8;
+    }
+
+    #locate-button.is-location-off {
+      background: #ffffff;
+      color: #64748b;
+    }
+
     /* 下部オーバーレイの右予約（コントロールスタックと重ならないようにする） */
     #challengeable-spot-dock { right: calc(var(--ui-inset-x) + var(--ctrl-stack-width)); }
     #welcome-guide-banner { right: calc(var(--ui-inset-x) + var(--ctrl-stack-width)); }

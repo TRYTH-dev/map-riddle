@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="css/map/style.css?v=7">
+  <link rel="stylesheet" href="css/map/style.css?v=8">
   <link rel="stylesheet" href="script/debug/debug.css?v=3">
   <link rel="stylesheet" href="script/i18n/language.css">
   <script src="script/i18n/catalog.js?v=120"></script>
@@ -182,8 +182,8 @@
 
       <!-- 右下コントロールスタック（配置ルール：ボタンはこの1列にのみ置く） -->
       <div id="map-control-stack" aria-label="マップ操作">
-        <button id="locate-button" type="button" title="現在地を取得して移動" aria-label="現在地を取得して移動" data-i18n-title="map_locate_btn_title" data-i18n-aria="map_locate_btn_title">
-          ⌖ <span class="locate-button-label">現在地</span>
+        <button id="locate-button" class="is-location-off" type="button" title="位置情報をONにして現在地へ移動" aria-label="位置情報をONにして現在地へ移動" aria-pressed="false">
+          ⌖ <span class="locate-button-label">現在地 OFF</span>
         </button>
         <button id="zoom-in-btn" class="ctrl-btn" type="button" title="拡大" aria-label="拡大">+</button>
         <button id="zoom-out-btn" class="ctrl-btn" type="button" title="縮小" aria-label="縮小">−</button>
@@ -264,7 +264,7 @@
 
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/common/sound.js?v=2"></script>
-  <script src="script/map/map.js?v=130"></script>
+  <script src="script/map/map.js?v=131"></script>
 
 
   <footer style="display:none">

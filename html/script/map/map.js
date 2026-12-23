@@ -431,7 +431,12 @@ let routeLayerGroup = null;
 let routePanelEl = null;
 let routeAbortController = null;
 let routeSearchInProgress = false;
-let gpsRouteUnavailable = false; // 直近の現在地取得が失敗しているか
+let gpsRouteUnavailable = true; // 直近の現在地取得が失敗しているか
+// 現在地ボタンでONにしたときだけ位置情報を使う。初期状態はOFF。
+let locationEnabled = false;
+let locationWatchId = null;
+let centerMapOnNextLocationFix = false;
+let pendingRouteDestination = null;
 const routeSearchButtons = new Set();
 
 // GPSがONで、現在地が使える状態かどうか
@@ -439,6 +444,7 @@ const routeSearchButtons = new Set();
 //   「現在地を取得できていて、直近の取得エラーがない」ことをONとみなす）
 function isGpsOnForRoute() {
   return Boolean(
+    locationEnabled &&
     currentUserPos &&
     Number.isFinite(currentUserPos.lat) &&
     Number.isFinite(currentUserPos.lng) &&
@@ -2456,6 +2462,11 @@ function scheduleGpsHeavyUiUpdate(force = false) {
 }
 
 function updateUserLocation(lat, lng, centerMap = false) {
+  if (!locationEnabled) return;
+  if (centerMapOnNextLocationFix) {
+    centerMap = true;
+    centerMapOnNextLocationFix = false;
+  }
   ensureAvatarZoomListener();
   updateAvatarZoomScale();
   const prevUserPos = currentUserPos;
@@ -2515,58 +2526,148 @@ function updateUserLocation(lat, lng, centerMap = false) {
     applyInitialView();
   }
   gpsRouteUnavailable = false;
+  updateLocateButtonState();
+  if (pendingRouteDestination) {
+    const destination = pendingRouteDestination;
+    pendingRouteDestination = null;
+    searchRouteToSpot(destination, "foot", { fitBounds: true, silent: true });
+  }
   // 現在地マーカー自体は毎回動かし、ポップアップ・一覧・ドックなど
   // 重いUI更新だけを間引く。
   scheduleGpsHeavyUiUpdate(centerMap);
 }
 
-if ("geolocation" in navigator) {
-  initialGeoTimerId = setTimeout(() => {
-    initialGeoTimerId = null;
-    initialGeoResolved = true;
-    applyInitialView();
-  }, INITIAL_GEO_WAIT_MS);
-
-  navigator.geolocation.watchPosition(
-    (pos) => {
-      updateUserLocation(pos.coords.latitude, pos.coords.longitude, false);
-    },
-    (err) => {
-      console.warn("GPSエラー:", err);
-      const gpsMessages = {
-        1: "位置情報の利用が許可されていません。ブラウザの設定で位置情報を許可してください。",
-        2: "現在地を特定できませんでした。電波の届く場所で再度お試しください。",
-        3: "現在地の取得がタイムアウトしました。しばらくして再度お試しください。"
-      };
-      gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
-      gpsPermissionDenied = err.code === 1;
-      gpsRouteUnavailable = true;
-      updateRouteSearchButtons();
-      if (
-        err.code === 1 &&
-        !locateErrorPermissionDismissed &&
-        !(locateError && locateError.style.display === "block")
-      ) {
-        // ポップアップが案内する専用バナーを、起動時のwatchPosition経路でも
-        // 表示する（Issue #431）。繰り返し発火では表示中なら再表示せず、
-        // ユーザーが×で閉じた後は再表示しない。
-        showLocateError(err);
-      }
-      if (!currentUserPos) {
-        // 開いているポップアップ内の表示を「取得中…」から失敗案内へ切り替える
-        refreshSpotPopups(null);
-        initialGeoResolved = true;
-        clearInitialGeoTimer();
-        applyInitialView();
-      }
-    },
-    {
-      enableHighAccuracy: true,
-      maximumAge: 3000,
-      timeout: 10000
-    }
-  );
+function updateLocateButtonState() {
+  if (!locateButton) return;
+  const label = locateButton.querySelector(".locate-button-label");
+  if (label) {
+    label.textContent = locationEnabled ? "現在地 ON" : "現在地 OFF";
+  }
+  locateButton.classList.toggle("is-location-on", locationEnabled);
+  locateButton.classList.toggle("is-location-off", !locationEnabled);
+  locateButton.setAttribute("aria-pressed", String(locationEnabled));
+  const title = locationEnabled
+    ? "位置情報をOFFにする"
+    : "位置情報をONにして現在地へ移動";
+  locateButton.title = title;
+  locateButton.setAttribute("aria-label", title);
 }
+
+function handleLocationError(err) {
+  if (!locationEnabled) return;
+  console.warn("GPSエラー:", err);
+  const gpsMessages = {
+    1: "位置情報の利用が許可されていません。ブラウザの設定で位置情報を許可してください。",
+    2: "現在地を特定できませんでした。電波の届く場所で再度お試しください。",
+    3: "現在地の取得がタイムアウトしました。しばらくして再度お試しください。"
+  };
+  gpsStatusMessage = gpsMessages[err.code] || "現在地の取得に失敗しました。位置情報の設定を確認してください。";
+  gpsPermissionDenied = err.code === 1;
+  gpsRouteUnavailable = true;
+  updateRouteSearchButtons();
+  if (
+    err.code === 1 &&
+    !locateErrorPermissionDismissed &&
+    !(locateError && locateError.style.display === "block")
+  ) {
+    showLocateError(err);
+  }
+  if (!currentUserPos) {
+    refreshSpotPopups(null);
+    initialGeoResolved = true;
+    clearInitialGeoTimer();
+    applyInitialView();
+  }
+}
+
+function startLocationTracking(centerMap = true) {
+  if (!("geolocation" in navigator)) {
+    locationEnabled = false;
+    updateLocateButtonState();
+    if (status) status.textContent = "お使いのブラウザは位置情報に対応していません。";
+    showLocateError({ code: 0 });
+    if (locateError) {
+      const title = locateError.querySelector(".locate-error-title");
+      if (title) title.textContent = "お使いのブラウザは位置情報に対応していません。";
+    }
+    return false;
+  }
+
+  locationEnabled = true;
+  centerMapOnNextLocationFix = centerMap;
+  gpsStatusMessage = null;
+  gpsPermissionDenied = false;
+  gpsRouteUnavailable = !currentUserPos;
+  hideLocateError();
+  updateLocateButtonState();
+  updateRouteSearchButtons();
+  if (status) status.textContent = "現在地を取得しています…";
+
+  if (locationWatchId === null) {
+    locationWatchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        updateUserLocation(pos.coords.latitude, pos.coords.longitude, false);
+      },
+      handleLocationError,
+      {
+        enableHighAccuracy: true,
+        maximumAge: 3000,
+        timeout: 10000
+      }
+    );
+  }
+
+  // watchPositionの初回取得を待たず、押した直後にも現在地を取りに行く。
+  requestCurrentLocation(centerMap);
+  return true;
+}
+
+function stopLocationTracking() {
+  locationEnabled = false;
+  centerMapOnNextLocationFix = false;
+  if (locationWatchId !== null && "geolocation" in navigator) {
+    navigator.geolocation.clearWatch(locationWatchId);
+  }
+  locationWatchId = null;
+  currentUserPos = null;
+  gpsStatusMessage = "位置情報がOFFです。現在地ボタンでONにできます。";
+  gpsPermissionDenied = false;
+  gpsRouteUnavailable = true;
+  firstGpsFix = true;
+  lastGpsHeavyUiPos = null;
+  if (gpsHeavyUiTimerId !== null) {
+    clearTimeout(gpsHeavyUiTimerId);
+    gpsHeavyUiTimerId = null;
+  }
+  if (userMarker) {
+    map.removeLayer(userMarker);
+    userMarker = null;
+  }
+  if (userRangeCircle) {
+    if (map.hasLayer(userRangeCircle)) map.removeLayer(userRangeCircle);
+    userRangeCircle = null;
+  }
+  clearRoute();
+  hideLocateError();
+  updateLocateButtonState();
+  updateRouteSearchButtons();
+  refreshSpotPopups(null);
+  updateNearbySpotsList(spotMarkerEntries);
+  updateChallengeableSpotDock();
+  if (typeof sync3DUserLocation === "function") {
+    sync3DUserLocation();
+  }
+  if (status) {
+    status.textContent = pendingRouteDestination
+      ? "位置情報をOFFにしました。現在地ボタンを押すと、検索した施設までのルートを表示します。"
+      : "位置情報をOFFにしました。";
+  }
+}
+
+// 初期状態は位置情報OFF。現在地ボタンを押したときだけ取得を開始する。
+initialGeoResolved = true;
+gpsStatusMessage = "位置情報がOFFです。現在地ボタンでONにできます。";
+updateLocateButtonState();
 
 // 位置情報が許可されていない場合の案内（Issue #200）
 // 許可手順はブラウザ・端末ごとに異なるため、利用中のブラウザに合った手順を返す
@@ -2687,6 +2788,10 @@ function showLocateError(err) {
 }
 
 function requestCurrentLocation(centerMap = true) {
+  if (!locationEnabled) {
+    startLocationTracking(centerMap);
+    return;
+  }
   if (!("geolocation" in navigator)) {
     if (status) status.textContent = "お使いのブラウザは位置情報に対応していません。";
     showLocateError({ code: 0 });
@@ -2698,16 +2803,14 @@ function requestCurrentLocation(centerMap = true) {
   }
 
   hideLocateError();
-  if (locateButton) locateButton.disabled = true;
   if (status) status.textContent = "現在地を取得しています…";
 
   navigator.geolocation.getCurrentPosition(
     (pos) => {
-      if (locateButton) locateButton.disabled = false;
       updateUserLocation(pos.coords.latitude, pos.coords.longitude, centerMap);
     },
     (err) => {
-      if (locateButton) locateButton.disabled = false;
+      if (!locationEnabled) return;
       gpsPermissionDenied = err.code === 1;
       gpsRouteUnavailable = true;
       updateRouteSearchButtons();
@@ -2725,9 +2828,13 @@ function requestCurrentLocation(centerMap = true) {
 
 if (locateButton) {
   locateButton.addEventListener("click", () => {
+    if (locationEnabled) {
+      stopLocationTracking();
+      return;
+    }
     tryEnableDeviceHeading();
     cancelInitialView();
-    requestCurrentLocation(true);
+    startLocationTracking(true);
   });
 }
 
@@ -3102,6 +3209,7 @@ if (allMatchedMarkers.length === 0) {
 
   // 前回の検索で引いたルートも消す
   clearRoute();
+  pendingRouteDestination = null;
 
   // カテゴリ絞り込みが有効な場合の0件は、キーワード自体が未登録なのではなく
   // 「そのカテゴリ内には一致がない」だけの可能性がある（Issue #269）。
@@ -3175,22 +3283,31 @@ if (allMatchedMarkers.length === 0) {
 
         // Googleマップのように、検索でヒットした施設へのルートを自動で引き、
         // ルート上に徒歩・自転車の時間を表示する（GPSがONの場合のみ）
+        const targetEntry = matchedEntries[0];
+        const routeDestination = {
+          name: targetEntry.spot.name,
+          lat: Number(targetEntry.spot.latitude),
+          lng: Number(targetEntry.spot.longitude)
+        };
         if (isGpsOnForRoute()) {
-          const targetEntry = matchedEntries[0];
+          pendingRouteDestination = null;
           searchRouteToSpot(
-            {
-              name: targetEntry.spot.name,
-              lat: Number(targetEntry.spot.latitude),
-              lng: Number(targetEntry.spot.longitude)
-            },
+            routeDestination,
             "foot",
             { fitBounds: true, silent: true }
           );
+        } else {
+          // 位置情報OFFで検索した場合は目的地だけ覚えておき、
+          // 現在地ボタンでONにした直後にルートを表示する。
+          pendingRouteDestination = routeDestination;
+          if (status) {
+            status.textContent = `「${rawKeyword}」に${allMatchedMarkers.length}件ヒットしました。現在地ボタンを押して位置情報をONにするとルートを表示します。`;
+          }
         }
       }
 
       if (thisRequest === requestNumber) {
-        if (status) {
+        if (status && !pendingRouteDestination) {
           status.textContent =
             allMatchedMarkers.length > 0
               ? `「${rawKeyword}」に${allMatchedMarkers.length}件ヒットしました（登録ピン対象）`
@@ -3763,6 +3880,7 @@ if (keyword) {
 
       // 検索で引いたルートと時間ラベルも消す
       clearRoute();
+      pendingRouteDestination = null;
 
       // ② 開いているポップアップを閉じる
       //    closePopup() の副作用（popupclose イベントで追跡キーが消えること）だけに頼らず、
@@ -4331,7 +4449,19 @@ function sync3DUserMarkerVisual() {
 // 現在地を3Dマップに反映
 function sync3DUserLocation() {
 
-  if (!map3D || !map3D.loaded() || !currentUserPos) return;
+  if (!map3D || !map3D.loaded()) return;
+
+  if (!locationEnabled || !currentUserPos) {
+    if (map3DUserMarker) {
+      map3DUserMarker.remove();
+      map3DUserMarker = null;
+    }
+    const source = map3D.getSource("user-range-50m");
+    if (source) {
+      source.setData({ type: "FeatureCollection", features: [] });
+    }
+    return;
+  }
 
   const lat = currentUserPos.lat;
   const lng = currentUserPos.lng;
