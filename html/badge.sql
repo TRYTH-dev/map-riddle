@@ -261,4 +261,13 @@ INSERT INTO badge (id, spot_name, file_name, image_path) VALUES
   (253, '五色温泉ゆ～ゆ～ファイブ', 'spot_253.png', 'assets/badges/spot_253.png'),
   (254, '高田屋顕彰館・歴史文化資料館', 'spot_254.png', 'assets/badges/spot_254.png'),
   (255, '成ヶ島', 'spot_255.png', 'assets/badges/spot_255.png'),
-  (256, '淡路ごちそう館 御食国', 'spot_256.png', 'assets/badges/spot_256.png');
+  (256, '淡路ごちそう館 御食国', 'spot_256.png', 'assets/badges/spot_256.png'),
+  (257, '洲本温泉 潮騒の湯 足湯', 'spot_257.png', 'assets/badges/spot_257.png'),
+  (258, '長林寺', 'spot_258.png', 'assets/badges/spot_258.png'),
+  (259, 'サントピアマリーナ', 'spot_259.png', 'assets/badges/spot_259.png'),
+  (260, '曲田山公園', 'spot_260.png', 'assets/badges/spot_260.png'),
+  (261, '道の駅あわじ', 'spot_261.png', 'assets/badges/spot_261.png'),
+  (262, '江埼灯台', 'spot_262.png', 'assets/badges/spot_262.png'),
+  (263, '美湯 松帆の郷', 'spot_263.png', 'assets/badges/spot_263.png'),
+  (264, '淡路夢舞台', 'spot_264.png', 'assets/badges/spot_264.png'),
+  (265, '淡路夢舞台公苑温室 あわじグリーン館', 'spot_265.png', 'assets/badges/spot_265.png');
