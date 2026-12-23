@@ -16,6 +16,15 @@ export const USER_BADGES_API_PATH = '/api/get_user_badges.php';
 export const ITEMS_LIST_API_PATH = '/api/items/list.php';
 
 /**
+ * The server can replace badge files without changing their URLs, as it did on
+ * 2026-12-20 when all badge PNGs were replaced with transparent circular versions.
+ * Device image caches such as Android MapLibre/Fresco key images by URL and never
+ * revalidate them. Bump this version whenever badge files are replaced in place
+ * to force devices to fetch the new files.
+ */
+export const BADGE_ASSET_VERSION = 2;
+
+/**
  * Resolves a spot's badge image to an absolute URL following the exact server/Web rule:
  * 1. Non-empty DB `badge_image_url` (returned as `badge_image_path` by api/spots.php)
  * 2. Fallback default path: `assets/badges/spot_<02d>.png`
@@ -31,13 +40,16 @@ export function resolveBadgeImageUrl(spotId: number, badgeImagePath?: string | n
       ? trimmed
       : `assets/badges/spot_${String(spotId).padStart(2, '0')}.png`;
 
+  const withVersion = (url: string): string =>
+    `${url}${url.includes('?') ? '&' : '?'}v=${BADGE_ASSET_VERSION}`;
+
   if (/^https?:\/\//i.test(relativeOrAbsolute)) {
-    return relativeOrAbsolute;
+    return withVersion(relativeOrAbsolute);
   }
 
   const baseUrl = getApiBaseUrl();
   const normalizedPath = relativeOrAbsolute.replace(/^\/+/, '');
-  return `${baseUrl}/${normalizedPath}`;
+  return withVersion(`${baseUrl}/${normalizedPath}`);
 }
 
 /**
