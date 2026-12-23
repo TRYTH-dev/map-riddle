@@ -431,9 +431,9 @@ let routeLayerGroup = null;
 let routePanelEl = null;
 let routeAbortController = null;
 let routeSearchInProgress = false;
-let gpsRouteUnavailable = true; // 直近の現在地取得が失敗しているか
-// 現在地ボタンでONにしたときだけ位置情報を使う。初期状態はOFF。
-let locationEnabled = false;
+let gpsRouteUnavailable = false; // 直近の現在地取得が失敗しているか
+// 初期状態は今まで通りON。現在地ボタンでOFF/ONを切り替える。
+let locationEnabled = true;
 let locationWatchId = null;
 let centerMapOnNextLocationFix = false;
 let pendingRouteDestination = null;
@@ -2556,6 +2556,16 @@ function updateLocateButtonState() {
 function handleLocationError(err) {
   if (!locationEnabled) return;
   console.warn("GPSエラー:", err);
+  if (err.code === 1) {
+    // 許可されていない間はON表示にせず、次にボタンを押したとき再試行できるようにする。
+    locationEnabled = false;
+    centerMapOnNextLocationFix = false;
+    if (locationWatchId !== null && "geolocation" in navigator) {
+      navigator.geolocation.clearWatch(locationWatchId);
+    }
+    locationWatchId = null;
+    updateLocateButtonState();
+  }
   const gpsMessages = {
     1: "位置情報の利用が許可されていません。ブラウザの設定で位置情報を許可してください。",
     2: "現在地を特定できませんでした。電波の届く場所で再度お試しください。",
@@ -2580,7 +2590,7 @@ function handleLocationError(err) {
   }
 }
 
-function startLocationTracking(centerMap = true) {
+function startLocationTracking(centerMap = true, announce = true) {
   if (!("geolocation" in navigator)) {
     locationEnabled = false;
     updateLocateButtonState();
@@ -2601,7 +2611,7 @@ function startLocationTracking(centerMap = true) {
   hideLocateError();
   updateLocateButtonState();
   updateRouteSearchButtons();
-  if (status) status.textContent = "現在地を取得しています…";
+  if (announce && status) status.textContent = "現在地を取得しています…";
 
   if (locationWatchId === null) {
     locationWatchId = navigator.geolocation.watchPosition(
@@ -2664,10 +2674,21 @@ function stopLocationTracking() {
   }
 }
 
-// 初期状態は位置情報OFF。現在地ボタンを押したときだけ取得を開始する。
-initialGeoResolved = true;
-gpsStatusMessage = "位置情報がOFFです。現在地ボタンでONにできます。";
-updateLocateButtonState();
+// 初期状態は今まで通り位置情報ONで自動取得する。
+// 現在地ボタンを押すとOFF、もう一度押すとONに戻る。
+initialGeoResolved = !("geolocation" in navigator);
+if ("geolocation" in navigator) {
+  initialGeoTimerId = setTimeout(() => {
+    initialGeoTimerId = null;
+    initialGeoResolved = true;
+    applyInitialView();
+  }, INITIAL_GEO_WAIT_MS);
+  startLocationTracking(false, false);
+} else {
+  locationEnabled = false;
+  gpsStatusMessage = "お使いのブラウザは位置情報に対応していません。";
+  updateLocateButtonState();
+}
 
 // 位置情報が許可されていない場合の案内（Issue #200）
 // 許可手順はブラウザ・端末ごとに異なるため、利用中のブラウザに合った手順を返す
@@ -2811,6 +2832,15 @@ function requestCurrentLocation(centerMap = true) {
     },
     (err) => {
       if (!locationEnabled) return;
+      if (err.code === 1) {
+        locationEnabled = false;
+        centerMapOnNextLocationFix = false;
+        if (locationWatchId !== null && "geolocation" in navigator) {
+          navigator.geolocation.clearWatch(locationWatchId);
+        }
+        locationWatchId = null;
+        updateLocateButtonState();
+      }
       gpsPermissionDenied = err.code === 1;
       gpsRouteUnavailable = true;
       updateRouteSearchButtons();
