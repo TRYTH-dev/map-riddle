@@ -1714,6 +1714,14 @@ let suppressNextPopupRestore = false;
 let searchNoResultMessage = null;
 map.on("popupopen", (e) => {
   cancelInitialView();
+  // 閉じるボタンの読み上げ名を日本語にする（Issue #497）。Leaflet 既定は英語の
+  // 「Close popup」で、支援技術の利用者にだけ英語で案内されてしまう。
+  const popupElForA11y = e.popup && typeof e.popup.getElement === "function" ? e.popup.getElement() : null;
+  const closeButtonEl = popupElForA11y ? popupElForA11y.querySelector(".leaflet-popup-close-button") : null;
+  if (closeButtonEl) {
+    closeButtonEl.setAttribute("aria-label", "ポップアップを閉じる");
+    closeButtonEl.title = "ポップアップを閉じる";
+  }
   const src = e.popup && e.popup._source;
   openPopupMarkerKey = src && src._pinMeta ? src._pinMeta.key : null;
   if (openPopupMarkerKey) {
@@ -1810,6 +1818,16 @@ function ensurePopupClearOfSearchPanel(popup) {
 }
 map.on("popupclose", () => {
   openPopupMarkerKey = null;
+});
+
+// Escでもポップアップを閉じられるようにする（Issue #497）。他のモーダルのEsc挙動
+// （Issue #406）と揃える。入力欄にフォーカスがあるときは対象外にする。
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!document.querySelector(".leaflet-popup")) return;
+  const target = event.target;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  map.closePopup();
 });
 
 function openSpotMarkerPopup(marker, onShown = null) {
@@ -2956,6 +2974,7 @@ function renderSpots(spots = [], highlightedKeys = null) {
     marker.bindPopup(() => createPopupContent(), {
       maxWidth: 400,
       closeButton: true,
+      closeOnEscapeKey: true,
       autoPan: true,
       autoPanPadding: L.point(20, 20)
     });
