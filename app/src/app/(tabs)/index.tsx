@@ -22,7 +22,6 @@ import { MapHud } from '@/components/map/MapHud';
 import { MapSearchPanel } from '@/components/map/MapSearchPanel';
 import { RoutePanel } from '@/components/map/RoutePanel';
 import { SpotCard } from '@/components/map/SpotCard';
-import { WelcomeGuideBanner } from '@/components/map/WelcomeGuideBanner';
 import {
   DEFAULT_CHECKIN_RADIUS_M,
   DEFAULT_MAP_CENTER,
@@ -37,7 +36,6 @@ import { useMapSpots } from '@/hooks/use-map-spots';
 import { MYPAGE_QUERY_KEYS, useProfileSummary } from '@/hooks/use-mypage';
 import { useDebugState } from '@/hooks/use-debug';
 import { useUserLocation } from '@/hooks/use-user-location';
-import { useWelcomeGuide } from '@/hooks/use-welcome-guide';
 import { useI18n } from '@/i18n';
 import { findMatchingSpotForMapJump } from '@/lib/facilities-api';
 import { calculateDistanceMeters } from '@/lib/geo';
@@ -75,8 +73,6 @@ export default function MapScreen() {
   const {
     spots,
     spotsById,
-    userBadges,
-    hasLoadedBadges,
     itemEffects,
     isLoading,
     hasLoadedSpots,
@@ -106,11 +102,6 @@ export default function MapScreen() {
     const timer = setTimeout(() => setIsInitialLoadingVisible(false), INITIAL_LOADING_TIMEOUT_MS);
     return () => clearTimeout(timer);
   }, [isInitialLoadingVisible]);
-
-  const { visible: showWelcomeGuide, dismiss: dismissWelcomeGuide } = useWelcomeGuide({
-    userBadges,
-    hasLoadedBadges,
-  });
 
   const {
     userLocation,
@@ -807,11 +798,6 @@ export default function MapScreen() {
             onRetry={requestCurrentLocation}
             onOpenSettings={openDeviceSettings}
           />
-        ) : null}
-
-        {/* First-login welcome guidance banner (hidden while SpotCard or RoutePanel is open) */}
-        {showWelcomeGuide && !selectedSpot && !hasVisibleRoutePanel ? (
-          <WelcomeGuideBanner onDismiss={dismissWelcomeGuide} />
         ) : null}
 
         {/* Floating bottom route panel matching Web #route-panel (shown whenever SpotCard is closed) */}

@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 
 /**
  * Local storage key for Android pedometer daily totals and last observed counter.
- * Uses the same persistence mechanism as `welcome-guide.ts` and `language-store.ts`
+ * Uses the same persistence mechanism as `tutorial.ts` and `language-store.ts`
  * (`expo-secure-store` on native, `window.localStorage` on web).
  */
 export const ANDROID_STEPS_STORAGE_KEY = 'kankore_steps_android_v1';
