@@ -43,24 +43,32 @@ export default function AnnouncementsScreen() {
     }
   }
 
-  if (failed) {
-    return (
-      <View style={styles.center}>
-        <Text style={{ color: colors.error }}>{t('notifications.loadFailed')}</Text>
-        <Pressable accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
-          <Text style={{ color: colors.primary, padding: 14 }}>{t('common.retry')}</Text>
-        </Pressable>
-      </View>
-    );
-  }
-  if (!items) return <ActivityIndicator style={styles.center} size="large" color={colors.primary} />;
-
+  // Keep the FlatList mounted as the screen's root scroll view (same pattern
+  // as ranking.tsx / quiz.tsx): with a native-stack header, only a root
+  // ScrollView/FlatList gets the automatic top content inset. Returning a
+  // spinner/error view first makes the list mount too late, so it never
+  // receives the inset and content scrolls up behind the floating header.
+  // Loading / error / empty states therefore render via ListEmptyComponent.
   return (
     <FlatList
-      data={items}
+      data={items ?? []}
       keyExtractor={(item) => String(item.id)}
-      contentContainerStyle={items.length ? styles.list : styles.center}
-      ListEmptyComponent={<Text style={{ color: colors.textSecondary }}>{t('notifications.empty')}</Text>}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={items?.length ? styles.list : styles.center}
+      ListEmptyComponent={
+        failed ? (
+          <View>
+            <Text style={{ color: colors.error }}>{t('notifications.loadFailed')}</Text>
+            <Pressable accessibilityRole="button" onPress={() => setAttempt((n) => n + 1)}>
+              <Text style={{ color: colors.primary, padding: 14 }}>{t('common.retry')}</Text>
+            </Pressable>
+          </View>
+        ) : !items ? (
+          <ActivityIndicator size="large" color={colors.primary} />
+        ) : (
+          <Text style={{ color: colors.textSecondary }}>{t('notifications.empty')}</Text>
+        )
+      }
       renderItem={({ item }) => (
         <Pressable
           accessibilityRole="button"

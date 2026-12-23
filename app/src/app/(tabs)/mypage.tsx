@@ -404,6 +404,36 @@ export default function MyPageScreen() {
                 onOpenRanking={handleOpenRanking}
               />
 
+              <View style={[styles.notificationCard, { backgroundColor: palette.cardBg, borderColor: palette.cardBorder }]}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => router.push('/announcements')}
+                  style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ color: palette.textMain }}>{t('notifications.title')}</Text>
+                    {unreadCount > 0 && <Text style={styles.unreadBadge}>{unreadCount}</Text>}
+                  </View>
+                  <SymbolView
+                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                    tintColor={palette.textSub}
+                    size={14}
+                  />
+                </Pressable>
+                <View style={[styles.notificationRow, { borderTopWidth: 1, borderColor: palette.cardBorder }]}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: palette.textMain }}>{t('notifications.settings')}</Text>
+                    <Text style={{ color: palette.textSub, fontSize: 12 }}>{t('notifications.settingsDesc')}</Text>
+                  </View>
+                  <Switch
+                    accessibilityLabel={t('notifications.settings')}
+                    value={pushEnabled === true}
+                    disabled={pushEnabled === null}
+                    onValueChange={togglePush}
+                  />
+                </View>
+              </View>
+
               {isLinked ? (
                 <>
                   <FootprintStepsCard
@@ -473,36 +503,6 @@ export default function MyPageScreen() {
                   </Pressable>
                 </View>
               )}
-
-              <View style={[styles.notificationCard, { backgroundColor: palette.cardBg, borderColor: palette.cardBorder }]}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => router.push('/announcements')}
-                  style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text style={{ color: palette.textMain }}>{t('notifications.title')}</Text>
-                    {unreadCount > 0 && <Text style={styles.unreadBadge}>{unreadCount}</Text>}
-                  </View>
-                  <SymbolView
-                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
-                    tintColor={palette.textSub}
-                    size={14}
-                  />
-                </Pressable>
-                <View style={[styles.notificationRow, { borderTopWidth: 1, borderColor: palette.cardBorder }]}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: palette.textMain }}>{t('notifications.settings')}</Text>
-                    <Text style={{ color: palette.textSub, fontSize: 12 }}>{t('notifications.settingsDesc')}</Text>
-                  </View>
-                  <Switch
-                    accessibilityLabel={t('notifications.settings')}
-                    value={pushEnabled === true}
-                    disabled={pushEnabled === null}
-                    onValueChange={togglePush}
-                  />
-                </View>
-              </View>
 
               {/* Legal footer links (matching Web html/mypage.html lines 162-166) */}
               <View style={styles.footer}>
