@@ -1,0 +1,122 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { type ComponentRef, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useI18n } from '@/i18n';
+import { saveTutorialSeen } from '@/lib/tutorial';
+
+const pages = [
+  { number: 1, image: require('../../assets/images/tutorial-web.png') },
+  { number: 2, image: require('../../assets/images/tutorial/tutorial-p2-spots.jpg') },
+  { number: 3, image: require('../../assets/images/tutorial/tutorial-p3-quiz.jpg') },
+  { number: 4, image: require('../../assets/images/tutorial/tutorial-p4-stamps.jpg') },
+  { number: 5, image: require('../../assets/images/tutorial/tutorial-p5-avatar.jpg') },
+  { number: 6, image: require('../../assets/images/tutorial/tutorial-p6-footprints.jpg') },
+  { number: 7, image: require('../../assets/images/icon.png') },
+] as const;
+
+export default function TutorialScreen() {
+  const { t } = useI18n();
+  const { replay } = useLocalSearchParams<{ replay?: string }>();
+  const router = useRouter();
+  const dark = useColorScheme() === 'dark';
+  const carousel = useRef<ComponentRef<typeof ScrollView>>(null);
+  const finishing = useRef(false);
+  const [width, setWidth] = useState(0);
+  const [index, setIndex] = useState(0);
+  const last = index === pages.length - 1;
+
+  async function finish() {
+    if (finishing.current) return;
+    finishing.current = true;
+    if (replay !== '1') await saveTutorialSeen();
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)');
+  }
+
+  function next() {
+    carousel.current?.scrollTo({ x: (index + 1) * width });
+  }
+
+  return (
+    <SafeAreaView style={[styles.root, { backgroundColor: dark ? '#1E293B' : '#FFFFFF' }]}>
+      <View style={styles.top}>
+        {!last && (
+          <Pressable accessibilityRole="button" onPress={finish} hitSlop={10}>
+            <Text style={[styles.label, { color: dark ? '#6EE7B7' : '#13805B' }]}>
+              {t('tutorial.skip')}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+        {width > 0 && (
+          <ScrollView
+            key={width}
+            ref={carousel}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            onLayout={() => carousel.current?.scrollTo({ x: index * width, animated: false })}
+            scrollEventThrottle={16}
+            onScroll={({ nativeEvent }) => {
+              const current = Math.round(nativeEvent.contentOffset.x / width);
+              setIndex(Math.max(0, Math.min(pages.length - 1, current)));
+            }}>
+            {pages.map(({ number, image }, position) => (
+              <ScrollView
+                key={number}
+                style={{ width }}
+                contentContainerStyle={styles.page}
+                accessibilityElementsHidden={position !== index}
+                importantForAccessibility={position === index ? 'auto' : 'no-hide-descendants'}>
+                <Image source={image} resizeMode="contain" style={number === 7 ? styles.icon : styles.photo} />
+                <Text accessibilityRole="header" style={[styles.title, { color: dark ? '#F1F5F9' : '#0B1C30' }]}>
+                  {t(`tutorial.p${number}Title`)}
+                </Text>
+                <Text style={[styles.body, { color: dark ? '#94A3B8' : '#475569' }]}>
+                  {t(`tutorial.p${number}Body`)}
+                </Text>
+              </ScrollView>
+            ))}
+          </ScrollView>
+        )}
+      </View>
+      <View style={styles.dots}>
+        {pages.map(({ number }, position) => (
+          <View key={number} style={[styles.dot, position === index && styles.active]} />
+        ))}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={last ? finish : next}
+        style={({ pressed }) => [styles.button, pressed && { opacity: 0.8 }]}>
+        <Text style={styles.label}>{t(last ? 'tutorial.start' : 'tutorial.next')}</Text>
+      </Pressable>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  top: { height: 48, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: 24 },
+  page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
+  photo: { width: '100%', flexGrow: 1, flexBasis: 0, minHeight: 160, maxHeight: 480 },
+  icon: { width: 112, height: 112, borderRadius: 24 },
+  title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
+  body: { fontSize: 16, lineHeight: 25, textAlign: 'center', maxWidth: 480 },
+  dots: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginVertical: 16 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' },
+  active: { backgroundColor: '#13805B', width: 20 },
+  button: {
+    marginHorizontal: 24,
+    marginBottom: 16,
+    backgroundColor: '#13805B',
+    minHeight: 48,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  label: { color: '#FFFFFF', fontSize: 16, fontWeight: '700' },
+});

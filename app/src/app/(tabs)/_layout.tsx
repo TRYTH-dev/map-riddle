@@ -3,9 +3,11 @@ import { SymbolView } from 'expo-symbols';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useTutorialGate } from '@/hooks/use-tutorial-gate';
 import { useI18n } from '@/i18n';
 
 export default function TabsLayout() {
+  useTutorialGate();
   const colorScheme = useColorScheme();
   const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
   const { t } = useI18n();

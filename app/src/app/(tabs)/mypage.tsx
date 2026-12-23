@@ -407,6 +407,21 @@ export default function MyPageScreen() {
               <View style={[styles.notificationCard, { backgroundColor: palette.cardBg, borderColor: palette.cardBorder }]}>
                 <Pressable
                   accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/tutorial', params: { replay: '1' } })}
+                  style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}
+                >
+                  <Text style={{ color: palette.textMain }}>{t('tutorial.menuLabel')}</Text>
+                  <SymbolView
+                    name={{ ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' }}
+                    tintColor={palette.textSub}
+                    size={14}
+                  />
+                </Pressable>
+              </View>
+
+              <View style={[styles.notificationCard, { backgroundColor: palette.cardBg, borderColor: palette.cardBorder }]}>
+                <Pressable
+                  accessibilityRole="button"
                   onPress={() => router.push('/announcements')}
                   style={({ pressed }) => [styles.notificationRow, pressed && styles.pressed]}
                 >

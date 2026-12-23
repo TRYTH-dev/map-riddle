@@ -5,7 +5,7 @@ import { fetchRankingNickname } from '@/lib/ranking-api';
 interface NicknameGateState {
   // A restored session can have a token but no profile yet.
   userId: number | null | undefined;
-  result: 'unknown' | 'registered' | 'unregistered';
+  result: 'unknown' | 'failed' | 'registered' | 'unregistered';
   check: (userId: number | null | undefined) => Promise<void>;
   markRegistered: () => void;
 }
@@ -26,6 +26,7 @@ export const useNicknameGateStore = create<NicknameGateState>((set, get) => ({
         set({ result: nickname === null ? 'unregistered' : 'registered' });
       }
     } catch {
+      if (get() === pending) set({ result: 'failed' });
       // Fail open for this session, including on subsequent route changes.
     }
   },

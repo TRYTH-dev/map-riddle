@@ -100,6 +100,7 @@ export default function RootLayout() {
               <Stack screenOptions={{ headerShown: false }}>
                 <Stack.Protected guard={isSignedIn} redirectTo={{ name: 'login' }}>
                   <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="tutorial" />
                   <Stack.Screen
                     name="announcements"
                     options={{ headerShown: true, title: t('notifications.title'), headerBackTitle: t('nav.mypage') }}
