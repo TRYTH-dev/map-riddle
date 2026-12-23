@@ -7,12 +7,12 @@ import { useI18n } from '@/i18n';
 import { saveTutorialSeen } from '@/lib/tutorial';
 
 const pages = [
-  { number: 1, image: require('../../assets/images/tutorial-web.png') },
-  { number: 2, image: require('../../assets/images/tutorial/tutorial-p2-spots.jpg') },
-  { number: 3, image: require('../../assets/images/tutorial/tutorial-p3-quiz.jpg') },
-  { number: 4, image: require('../../assets/images/tutorial/tutorial-p4-stamps.jpg') },
-  { number: 5, image: require('../../assets/images/tutorial/tutorial-p5-avatar.jpg') },
-  { number: 6, image: require('../../assets/images/tutorial/tutorial-p6-footprints.jpg') },
+  { number: 1, image: require('../../assets/images/tutorial/tutorial-p1-welcome.jpg'), aspectRatio: 4 / 3 },
+  { number: 2, image: require('../../assets/images/tutorial/tutorial-p2-spots.jpg'), aspectRatio: 720 / 1565 },
+  { number: 3, image: require('../../assets/images/tutorial/tutorial-p3-quiz.jpg'), aspectRatio: 720 / 1565 },
+  { number: 4, image: require('../../assets/images/tutorial/tutorial-p4-stamps.jpg'), aspectRatio: 720 / 1565 },
+  { number: 5, image: require('../../assets/images/tutorial/tutorial-p5-avatar.jpg'), aspectRatio: 720 / 1565 },
+  { number: 6, image: require('../../assets/images/tutorial/tutorial-p6-footprints.jpg'), aspectRatio: 720 / 1565 },
   { number: 7, image: require('../../assets/images/icon.png') },
 ] as const;
 
@@ -23,7 +23,7 @@ export default function TutorialScreen() {
   const dark = useColorScheme() === 'dark';
   const carousel = useRef<ComponentRef<typeof ScrollView>>(null);
   const finishing = useRef(false);
-  const [width, setWidth] = useState(0);
+  const [{ width, height }, setSize] = useState({ width: 0, height: 0 });
   const [index, setIndex] = useState(0);
   const last = index === pages.length - 1;
 
@@ -50,8 +50,8 @@ export default function TutorialScreen() {
           </Pressable>
         )}
       </View>
-      <View style={styles.root} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
-        {width > 0 && (
+      <View style={styles.root} onLayout={(event) => setSize(event.nativeEvent.layout)}>
+        {width > 0 && height > 0 && (
           <ScrollView
             key={width}
             ref={carousel}
@@ -64,21 +64,28 @@ export default function TutorialScreen() {
               const current = Math.round(nativeEvent.contentOffset.x / width);
               setIndex(Math.max(0, Math.min(pages.length - 1, current)));
             }}>
-            {pages.map(({ number, image }, position) => (
-              <ScrollView
-                key={number}
-                style={{ width }}
-                contentContainerStyle={styles.page}
+            {pages.map((page, position) => (
+              <View
+                key={page.number}
+                style={[styles.page, { width, height }]}
                 accessibilityElementsHidden={position !== index}
                 importantForAccessibility={position === index ? 'auto' : 'no-hide-descendants'}>
-                <Image source={image} resizeMode="contain" style={number === 7 ? styles.icon : styles.photo} />
-                <Text accessibilityRole="header" style={[styles.title, { color: dark ? '#F1F5F9' : '#0B1C30' }]}>
-                  {t(`tutorial.p${number}Title`)}
-                </Text>
-                <Text style={[styles.body, { color: dark ? '#94A3B8' : '#475569' }]}>
-                  {t(`tutorial.p${number}Body`)}
-                </Text>
-              </ScrollView>
+                <View style={styles.imageArea}>
+                  {page.number === 7 ? (
+                    <Image source={page.image} resizeMode="contain" style={styles.icon} />
+                  ) : (
+                    <Image source={page.image} style={[styles.photo, { aspectRatio: page.aspectRatio }]} />
+                  )}
+                </View>
+                <View style={styles.textBlock}>
+                  <Text accessibilityRole="header" style={[styles.title, { color: dark ? '#F1F5F9' : '#0B1C30' }]}>
+                    {t(`tutorial.p${page.number}Title`)}
+                  </Text>
+                  <Text style={[styles.body, { color: dark ? '#94A3B8' : '#475569' }]}>
+                    {t(`tutorial.p${page.number}Body`)}
+                  </Text>
+                </View>
+              </View>
             ))}
           </ScrollView>
         )}
@@ -101,8 +108,10 @@ export default function TutorialScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   top: { height: 48, alignItems: 'flex-end', justifyContent: 'center', paddingHorizontal: 24 },
-  page: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 16 },
-  photo: { width: '100%', flexGrow: 1, flexBasis: 0, minHeight: 160, maxHeight: 480 },
+  page: { padding: 24, gap: 16 },
+  imageArea: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  textBlock: { flexShrink: 0, alignItems: 'center', gap: 16 },
+  photo: { width: '100%', maxHeight: '100%', resizeMode: 'cover', borderRadius: 24 },
   icon: { width: 112, height: 112, borderRadius: 24 },
   title: { fontSize: 24, fontWeight: '700', textAlign: 'center' },
   body: { fontSize: 16, lineHeight: 25, textAlign: 'center', maxWidth: 480 },
