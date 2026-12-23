@@ -4,7 +4,9 @@ import {
   ActivityIndicator,
   Alert,
   AppState,
+  BackHandler,
   type LayoutChangeEvent,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -356,6 +358,18 @@ export default function MapScreen() {
 
   const selectedSpot =
     selectedSpotId !== null ? (spotsById.get(selectedSpotId) ?? null) : null;
+  const isSpotCardOpen = selectedSpot !== null;
+
+  useEffect(() => {
+    if (Platform.OS === 'android' && isSpotCardOpen) {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!isSpotCardOpen) return false;
+        setSelectedSpotId(null);
+        return true;
+      });
+      return () => subscription.remove();
+    }
+  }, [isSpotCardOpen]);
 
   // Refresh spots/badges/item effects & player HUD when returning to the Map tab or foregrounding
   // the app (matches Web map.js `pageshow` / `visibilitychange` listeners, lines 3160-3182).
