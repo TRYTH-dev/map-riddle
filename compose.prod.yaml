@@ -7,6 +7,7 @@ services:
       - "127.0.0.1:50080:80"
     volumes:
       - ./html:/var/www/html
+      - ./secrets:/var/www/secrets:ro
       - ./docker/php/conf.d/map-riddle-session.ini:/usr/local/etc/php/conf.d/zz-map-riddle-session.ini:ro
       - php_sessions_prod:/var/lib/php/sessions
       - ./deploy/prod-stubs/notfound.html:/var/www/html/dashboard.html:ro
@@ -36,6 +37,11 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://map-riddle.zyuuuukak1n.dev/api/auth/google/callback.php}
+      APPLE_TEAM_ID: 6Z3X3UN8R6
+      APPLE_SERVICES_ID: dev.zyuuuukak1n.mapriddle.web
+      APPLE_KEY_ID: 92F3V57NXN
+      APPLE_PRIVATE_KEY_PATH: /var/www/secrets/AuthKey_92F3V57NXN.p8
+      APPLE_REDIRECT_URI: https://map-riddle.zyuuuukak1n.dev/api/auth/apple/callback.php
     depends_on:
       db:
         condition: service_healthy
