@@ -7,6 +7,9 @@ services:
       - "127.0.0.1:40080:80"
     volumes:
       - ./html:/var/www/html
+      - ./secrets:/var/www/secrets:ro
+      - ./docker/php/conf.d/map-riddle-session.ini:/usr/local/etc/php/conf.d/zz-map-riddle-session.ini:ro
+      - php_sessions_stage:/var/lib/php/sessions
     environment:
       DB_HOST: db
       DB_NAME: ${MYSQL_DATABASE:-tryth_db}
@@ -16,6 +19,12 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-https://stage-map-riddle.zyuuuukak1n.dev/api/auth/google/callback.php}
       KURO_OPINION_TOKEN: ${KURO_OPINION_TOKEN:-}
+      APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+      APPLE_SERVICES_ID: ${APPLE_SERVICES_ID:-}
+      APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+      APPLE_PRIVATE_KEY_PATH: ${APPLE_PRIVATE_KEY_PATH:-}
+      APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-}
+      DEBUG_MODE_PASSWORD_HASH: ${DEBUG_MODE_PASSWORD_HASH:-}
     depends_on:
       db:
         condition: service_healthy
@@ -41,3 +50,4 @@ services:
 
 volumes:
   db_stage_data:
+  php_sessions_stage:

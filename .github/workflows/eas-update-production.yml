@@ -1,0 +1,81 @@
+name: EAS Update (production)
+
+# main に app/ の変更が入ったら（週次リリース・ホットフィックス等）、
+# EAS Update を production チャンネルへ自動配信する。
+# production プロファイルのビルド（TestFlight／ストア配布版）に、
+# JS のみの変更を審査なしで届けるためのワークフロー。
+# OTA で配ってよいのは JS のみで完結する変更に限る（運用ルールは移行仕様書 §OTA 参照）。
+# 前提: リポジトリ Secrets に EXPO_TOKEN が登録されていること、
+#       かつ app に expo-updates が導入済みであること。
+# 未整備の間は publish をスキップして緑のまま終わる（移行期間中のノイズ防止）。
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/eas-update-production.yml"
+
+concurrency:
+  group: eas-update-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    name: Publish update to production channel
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    env:
+      # production プロファイル（本番）の API ベース URL と揃える
+      EXPO_PUBLIC_API_BASE_URL: "https://map-riddle.zyuuuukak1n.dev"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check prerequisites
+        id: prereq
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::warning::EXPO_TOKEN is not set in repository secrets; skipping EAS Update publish."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif ! grep -q '"expo-updates"' package.json; then
+            echo "::warning::expo-updates is not installed in app/package.json yet; skipping EAS Update publish."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.prereq.outputs.ready == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Setup Expo and EAS
+        if: steps.prereq.outputs.ready == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          expo-version: latest
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Install dependencies
+        if: steps.prereq.outputs.ready == 'true'
+        run: npm ci
+
+      - name: Ensure production channel exists
+        if: steps.prereq.outputs.ready == 'true'
+        run: eas channel:create production --non-interactive || true
+
+      - name: Publish update to production channel
+        if: steps.prereq.outputs.ready == 'true'
+        run: eas update --channel production --message "main@${{ github.sha }}"

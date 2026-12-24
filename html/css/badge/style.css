@@ -69,6 +69,25 @@
       }
     }
 
+    /* 空状態カード（検索結果0件）の下余白。スクロール領域の padding-bottom が
+       ブラウザによっては効かず、PC幅ではフローティングドック（下部ナビ）に
+       「条件を解除」ボタンが半分隠れることがあるため（Issue #382）、カード
+       自身の margin-bottom でナビの高さ分の余白を必ず確保する */
+    .stamp-empty-state {
+      margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+      scroll-margin-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+    }
+
+    /* PC幅では下部ナビがフローティングドック（bottom: 20px／height: 64px で
+       画面下端から84pxまでを占有）になるため、空状態カードの下余白は
+       ドック上端＋余裕分を実測基準で確保する（Issue #452） */
+    @media (min-width: 768px) {
+      .stamp-empty-state {
+        margin-bottom: 124px;
+        scroll-margin-bottom: 124px;
+      }
+    }
+
     .stamp-shine {
       background: linear-gradient(135deg, rgba(255,255,255,0.4) 0%, rgba(255,255,255,0) 60%);
     }
@@ -100,19 +119,30 @@
       z-index: 500;
     }
 
-    /* PC全画面時は下部ナビを画面下中央のフローティングドックに */
+    /* PC全画面時は下部ナビを画面下中央のフローティングドックに（マイページ側の広い方に合わせる） */
     @media (min-width: 768px) {
       .bottom-nav {
         position: absolute;
         bottom: 20px;
         left: 50%;
+        right: auto;
         transform: translateX(-50%);
-        width: 360px;
+        width: fit-content;
+        min-width: 360px;
+        max-width: calc(100vw - 32px);
         height: 64px;
-        padding-bottom: 0;
+        padding: 0 32px;
+        gap: 36px;
+        justify-content: center;
         border: 1px solid #cbd5e1;
         border-radius: 9999px;
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+      }
+      .bottom-nav .nav-item {
+        flex: 0 1 auto;
+        height: auto;
+        min-width: 88px;
+        padding: 6px 10px;
       }
     }
 
@@ -131,11 +161,11 @@
     }
 
     .nav-item:hover {
-      color: #059669;
+      color: #000000;
     }
 
     .nav-item.active {
-      color: #059669;
+      color: #000000;
       font-weight: 700;
     }
 
@@ -349,4 +379,33 @@
       color: #475569;
       line-height: 1.5;
       overflow-wrap: anywhere;
+    }
+
+    /* 共通の読み込み中表示（Issue #405: 他画面の #pageLoading と同じ定義） */
+    .page-loading-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 800;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.92);
+    }
+    .app-spinner {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 3px solid #cbd5e1;
+      border-top-color: #15803d;
+      animation: app-spin 0.8s linear infinite;
+    }
+    @keyframes app-spin {
+      to { transform: rotate(360deg); }
+    }
+    .page-loading-text {
+      font-size: 14px;
+      font-weight: 500;
+      color: #64748b;
     }

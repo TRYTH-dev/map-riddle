@@ -7,12 +7,25 @@ services:
       - "127.0.0.1:50080:80"
     volumes:
       - ./html:/var/www/html
+      - ./docker/php/conf.d/map-riddle-session.ini:/usr/local/etc/php/conf.d/zz-map-riddle-session.ini:ro
+      - php_sessions_prod:/var/lib/php/sessions
       - ./deploy/prod-stubs/notfound.html:/var/www/html/dashboard.html:ro
       - ./deploy/prod-stubs/notfound.json:/var/www/html/dashboard-data.json:ro
       - ./deploy/prod-stubs/notfound.html:/var/www/html/share.html:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/share_state.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_badges.php:ro
       - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug_reset.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/auth.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/toggle.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/state.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/location.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/grant.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/reset.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/nickname.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spots.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_update.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_create.php:ro
+      - ./deploy/prod-stubs/notfound.php:/var/www/html/api/debug/spot_delete.php:ro
       - ./deploy/prod-stubs/empty.js:/var/www/html/script/debug/debug.js:ro
       - ./deploy/prod-stubs/empty.css:/var/www/html/script/debug/debug.css:ro
     environment:
@@ -49,3 +62,4 @@ services:
 
 volumes:
   db_prod_data:
+  php_sessions_prod:

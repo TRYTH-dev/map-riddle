@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="../ico/ico.png" />
   <link rel="apple-touch-icon" href="../ico/ico.png" />
   <link rel="manifest" href="/manifest.json">
-  <link rel="stylesheet" href="css/mypage/style.css?v=14">
+  <link rel="stylesheet" href="css/mypage/style.css?v=15">
   <link rel="stylesheet" href="script/i18n/language.css">
   <link rel="stylesheet" href="script/debug/debug.css?v=2">
   <script src="script/i18n/catalog.js"></script>
@@ -30,6 +30,13 @@
 
   <!-- メインコンテンツ -->
   <main class="container">
+
+    <!-- ページ初期読み込み表示（Issue #271: #244／PR #258 の共通スピナーを適用。
+         各セクションは読み込み完了まで display:none で、従来は白画面になっていた） -->
+    <div id="pageLoading" class="page-loading" role="status" aria-live="polite">
+      <div class="app-spinner" aria-hidden="true"></div>
+      <p class="page-loading-text">読み込み中...</p>
+    </div>
 
     <!-- 画面内サブタブ（着せ替え／アイテム／ガチャ） -->
     <div class="avatar-page-tabs" id="avatarPageTabs" role="tablist" aria-label="アバターメニュー">
@@ -85,6 +92,10 @@
       <div class="section-card-header">
         <h2 class="section-card-title">アイテム</h2>
       </div>
+      <div class="gacha-summary-row">
+        <span class="gacha-coin-label">所持コイン</span>
+        <span class="gacha-coin-balance" id="itemCoinBalance">0 コイン</span>
+      </div>
       <div class="item-feedback" id="itemFeedback" role="status" aria-live="polite" style="display: none;"></div>
       <div class="item-subsection">
         <h3 class="item-subsection-title">所持アイテム</h3>
@@ -137,6 +148,18 @@
     </a>
   </nav>
 
+  <!-- ガチャ演出動画モーダル（再生後に結果モーダルを表示） -->
+  <div class="gacha-modal-backdrop" id="gachaVideoModal" role="dialog" aria-modal="true" aria-label="ガチャ演出" style="display: none;">
+    <div class="gacha-modal-dialog gacha-video-dialog">
+      <video class="gacha-video" id="gachaVideo" playsinline preload="auto"></video>
+      <p class="gacha-video-error" id="gachaVideoError" role="alert" style="display: none;"></p>
+      <button type="button" class="gacha-video-play-btn" id="gachaVideoPlayBtn" style="display: none;">▶ 演出を見る</button>
+      <div class="gacha-modal-actions">
+        <button type="button" class="gacha-modal-close-btn" id="gachaVideoSkipBtn">スキップ</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ガチャ結果モーダル -->
   <div class="gacha-modal-backdrop" id="gachaResultModal" role="dialog" aria-modal="true" aria-labelledby="gachaResultTitle" style="display: none;">
     <div class="gacha-modal-dialog">
@@ -160,7 +183,9 @@
   </div>
 
   <script src="script/debug/debug.js?v=1"></script>
-  <script src="script/avatar/script.js?v=1"></script>
+  <script src="script/common/sound.js?v=2"></script>
+  <script src="script/common/modal.js?v=1"></script>
+  <script src="script/avatar/script.js?v=8"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {

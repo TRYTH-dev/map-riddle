@@ -1,0 +1,166 @@
+name: iOS Build
+
+# iOS ラッパー（ios/）のビルド確認と TestFlight 配信。
+# ios/ と version.json（html/version.json）の変更時だけ動く。
+#
+# TestFlight ジョブについて:
+#   - 手動実行（workflow_dispatch）でのみ動く。通常の push / PR では
+#     署名なしビルド確認（build ジョブ）だけが走る。
+#   - 署名は App Store Connect API キーによる自動署名（クラウド署名）を使う。
+#     証明書・プロファイルの実物を Secrets に置く方式ではないため、
+#     必要な Secrets は次の3つだけ。
+#       ASC_KEY_ID        : App Store Connect API キーの Key ID
+#       ASC_ISSUER_ID     : 同 API キーの Issuer ID
+#       ASC_KEY_P8_BASE64 : .p8 ファイルを base64 化したもの
+#   - 実行方法: Actions タブ → 「iOS Build」→「Run workflow」で
+#     target を選んで実行する。
+#       staging    : 向き先をステージングにしてアップロード（既定）。
+#                    本番は Sign in with Apple が 2026-12-24 の週次リリース
+#                    まで無効なため、当面の実機テストはこちらを使う。
+#       production : 向き先を本番にする。12/24 リリース以降はこちら。
+#   - バージョンは html/version.json（sync_version.sh で反映）、
+#     ビルド番号は GitHub の run_number（単調増加）を使う。
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "html/version.json"
+      - ".github/workflows/ios-build.yml"
+  push:
+    branches:
+      - develop
+    paths:
+      - "ios/**"
+      - "html/version.json"
+      - ".github/workflows/ios-build.yml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "TestFlight ビルドの向き先"
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build (unsigned)
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Sync version from html/version.json
+        run: bash ios/scripts/sync_version.sh
+
+      # 署名なしビルド（コンパイル確認）。署名・TestFlight は下の
+      # testflight ジョブ（手動実行専用）が担当する。
+      - name: Build without signing
+        working-directory: ios
+        run: >
+          xcodebuild build
+          -project Kankore.xcodeproj
+          -scheme Kankore
+          -configuration Release
+          -destination "generic/platform=iOS"
+          CODE_SIGNING_ALLOWED=NO
+
+  testflight:
+    name: Archive & Upload to TestFlight
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: macos-15
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      DEVELOPMENT_TEAM: "6Z3X3UN8R6"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest stable Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Sync version from html/version.json
+        run: bash ios/scripts/sync_version.sh
+
+      - name: Resolve target base URL
+        run: |
+          if [ "${{ inputs.target }}" = "production" ]; then
+            echo "APP_BASE_URL=https://map-riddle.zyuuuukak1n.dev" >> "$GITHUB_ENV"
+          else
+            echo "APP_BASE_URL=https://stage-map-riddle.zyuuuukak1n.dev" >> "$GITHUB_ENV"
+          fi
+          echo "target=${{ inputs.target }} base_url=$APP_BASE_URL build=${{ github.run_number }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare App Store Connect API key
+        run: |
+          mkdir -p "$RUNNER_TEMP/private_keys" "$HOME/.appstoreconnect/private_keys"
+          echo -n "$ASC_KEY_P8_BASE64" | base64 --decode -o "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          cp "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          chmod 600 "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8" "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+
+      # アーカイブは署名なしで作る。archive の段階で自動署名を有効にすると
+      # 開発用プロファイルの生成が走り、チームに登録デバイスが無いと
+      # "Your team has no devices..." で失敗するため。署名（App Store 用
+      # プロファイル＋クラウド署名の配布証明書）は次の export で行う。
+      # App Store 用プロファイルはデバイス不要なのでこの問題は起きない。
+      - name: Archive (unsigned)
+        run: >
+          xcodebuild archive
+          -project ios/Kankore.xcodeproj
+          -scheme Kankore
+          -configuration Release
+          -destination "generic/platform=iOS"
+          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
+          CODE_SIGNING_ALLOWED=NO
+          CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          APP_BASE_URL="$APP_BASE_URL"
+
+      - name: Export IPA
+        run: >
+          xcodebuild -exportArchive
+          -archivePath "$RUNNER_TEMP/Kankore.xcarchive"
+          -exportPath "$RUNNER_TEMP/export"
+          -exportOptionsPlist ios/ExportOptions.plist
+          -allowProvisioningUpdates
+          -authenticationKeyPath "$RUNNER_TEMP/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          -authenticationKeyID "$ASC_KEY_ID"
+          -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Upload IPA artifact (for debugging)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kankore-ipa-${{ github.run_number }}
+          path: ${{ runner.temp }}/export
+          retention-days: 7
+
+      # altool は "UPLOAD FAILED" の場合でも終了コード 0 を返すことがあり、
+      # そのままだと Actions 上は success に見えるサイレント失敗になる
+      # （TestFlight 初回アップロード時に実際に発生した）。
+      # 出力に "UPLOAD SUCCEEDED" が含まれなければジョブを失敗させる。
+      - name: Upload to TestFlight
+        run: |
+          set -o pipefail
+          xcrun altool --upload-app \
+            -f "$RUNNER_TEMP/export/Kankore.ipa" \
+            -t ios \
+            --apiKey "$ASC_KEY_ID" \
+            --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee "$RUNNER_TEMP/altool-upload.log"
+          if ! grep -q "UPLOAD SUCCEEDED" "$RUNNER_TEMP/altool-upload.log"; then
+            echo "::error::altool upload did not report UPLOAD SUCCEEDED (see log above)"
+            exit 1
+          fi

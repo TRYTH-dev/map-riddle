@@ -54,7 +54,8 @@ try {
     // 外部キー（ON DELETE CASCADE）が無いテーブルは、先に明示的に削除する。
     // - app_login_codes: アプリ向けワンタイムコード（FK なし）
     // - user_unlocked_parts / user_avatar_parts: アバター部位の所持・装着（FK なし）
-    foreach (['app_login_codes', 'user_unlocked_parts', 'user_avatar_parts'] as $table) {
+    // - user_daily_distances / user_visited_cells: 足あと集計（日別距離・訪問セル）（FK なし）
+    foreach (['app_login_codes', 'user_unlocked_parts', 'user_avatar_parts', 'user_daily_distances', 'user_visited_cells'] as $table) {
         $stmt = $pdo->prepare("DELETE FROM {$table} WHERE user_id = :id");
         $stmt->execute([':id' => $userId]);
     }
@@ -68,6 +69,19 @@ try {
     if ((int)$hasIdentities > 0) {
         $stmt = $pdo->prepare('DELETE FROM auth_identities WHERE user_id = :id');
         $stmt->execute([':id' => $userId]);
+    }
+
+    // 通知関連のテーブルも、存在する場合のみ削除する。
+    $hasTable = $pdo->prepare(
+        "SELECT COUNT(*) FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?"
+    );
+    foreach (['push_tokens', 'announcement_reads'] as $table) {
+        $hasTable->execute([$table]);
+        if ((int)$hasTable->fetchColumn() > 0) {
+            $stmt = $pdo->prepare("DELETE FROM {$table} WHERE user_id = :id");
+            $stmt->execute([':id' => $userId]);
+        }
     }
 
     // 残りの関連データは users への外部キー ON DELETE CASCADE で一緒に削除される:

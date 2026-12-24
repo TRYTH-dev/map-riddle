@@ -11,6 +11,33 @@
   // 2. 認証確認が終わるまで画面を隠す
   document.documentElement.style.visibility = "hidden";
 
+  // 2b. 認証確認中であることが分かるよう、auth-guard 自身のローディング表示を出す（Issue #495）。
+  // 文書全体を hidden にしているため、オーバーレイ側は visibility:visible を明示して表示する。
+  const authLoadingStyle = document.createElement("style");
+  authLoadingStyle.textContent = "@keyframes auth-guard-spin{to{transform:rotate(360deg)}}";
+  document.documentElement.appendChild(authLoadingStyle);
+  const authLoading = document.createElement("div");
+  authLoading.id = "auth-guard-loading";
+  authLoading.setAttribute("role", "status");
+  authLoading.setAttribute("aria-live", "polite");
+  authLoading.style.cssText = "visibility:visible;position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#f8fafc;color:#334155;font-family:system-ui,sans-serif;";
+  const authSpinner = document.createElement("div");
+  authSpinner.style.cssText = "width:38px;height:38px;border-radius:50%;border:4px solid #cbd5e1;border-top-color:#13805b;animation:auth-guard-spin 0.9s linear infinite;";
+  const authLoadingText = document.createElement("p");
+  authLoadingText.textContent = "読み込み中...";
+  authLoadingText.style.cssText = "margin:0;font-size:14px;font-weight:600;";
+  const authLoadingHint = document.createElement("p");
+  authLoadingHint.textContent = "時間がかかっています。通信状態を確認するか、そのままお待ちください。";
+  authLoadingHint.style.cssText = "margin:0;font-size:12px;color:#64748b;display:none;padding:0 24px;text-align:center;";
+  authLoading.append(authSpinner, authLoadingText, authLoadingHint);
+  document.documentElement.appendChild(authLoading);
+  const authLoadingHintTimer = setTimeout(() => { authLoadingHint.style.display = "block"; }, 15000);
+  function hideAuthLoading() {
+    clearTimeout(authLoadingHintTimer);
+    authLoading.remove();
+    authLoadingStyle.remove();
+  }
+
   async function enforceLogin() {
     try {
       const res = await fetch("/api/retarn.php", {
@@ -50,7 +77,27 @@
         return;
       }
 
+      // ニックネーム未登録なら登録画面へ（登録画面自体では止める）
+      if (currentPath !== "/nickname.html") {
+        const nickRes = await fetch("/api/ranking_nickname.php", {
+          method: "GET",
+          credentials: "include",
+          cache: "no-store",
+          headers: { "Accept": "application/json" }
+        });
+        if (nickRes.ok) {
+          const nickData = await nickRes.json();
+          if (!nickData?.nickname) {
+            const next = encodeURIComponent(currentPath);
+            window.location.replace(`/nickname.html?next=${next}`);
+            return;
+          }
+        }
+        // ニックネーム確認に失敗した場合は画面を止めない（従来動作）
+      }
+
       // ログイン済みなら画面を表示（再読み込みしてもそのまま留まる）
+      hideAuthLoading();
       document.documentElement.style.visibility = "visible";
     } catch (err) {
       console.error("認証チェックエラー:", err);

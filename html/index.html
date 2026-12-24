@@ -220,6 +220,18 @@
               <span>Googleでログイン</span>
               <span id="loading-spinner" class="hidden animate-spin shrink-0 w-4 h-4 rounded-full border-2 border-light-primary border-t-transparent"></span>
             </button>
+            <button
+              id="apple-signin-btn"
+              type="button"
+              aria-label="Appleでサインイン"
+              class="w-full h-[48px] inline-flex items-center justify-center gap-gutter-md rounded-md bg-black text-white px-gutter-lg font-label text-label-lg shadow-sm transition-opacity duration-state-change hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer"
+            >
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.95 3.6 2.89 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.02 2.55-1.41 3.5-2.8 1.1-1.61 1.56-3.17 1.58-3.25-.03-.01-3.04-1.17-3.07-4.61ZM14.16 4.06c.8-.97 1.34-2.32 1.19-3.66-1.15.05-2.55.77-3.38 1.74-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.63Z" />
+              </svg>
+              <span>Appleでサインイン</span>
+              <span id="apple-loading-spinner" class="hidden animate-spin shrink-0 w-4 h-4 rounded-full border-2 border-white border-t-transparent"></span>
+            </button>
             <p class="font-label text-label-sm text-light-on-surface-variant text-center">
               ログインしてスタンプ帳の記録を保存しよう
             </p>
@@ -284,12 +296,12 @@
           </div>
 
           <div class="relative">
-            <!-- 左スライドボタン（無限ループ対応） -->
+            <!-- 左スライドボタン（先頭で無効化） -->
             <button
               type="button"
               id="btn-preview-prev"
               aria-label="前のプレビューへ"
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute left-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute left-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-light-surface/95 disabled:active:scale-100"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="15 18 9 12 15 6" />
@@ -305,14 +317,16 @@
               <img src="indexdata/quiz.png?v=20261215" alt="2. 50m以内でクイズに挑戦" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
               <img src="indexdata/badge.png?v=20261215" alt="3. スタンプ帳に記録" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
               <img src="indexdata/mypage.png?v=20261215" alt="4. マイページで進捗確認" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/abata.png?v=20261215" alt="アバターの着せ替え画面" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
+              <img src="indexdata/gacha.png?v=20261215" alt="ガチャ画面" class="snap-start shrink-0 w-[220px] md:w-[236px] h-auto object-contain rounded-xl shadow-xs select-none" />
             </div>
 
-            <!-- 右スライドボタン（無限ループ対応） -->
+            <!-- 右スライドボタン（末尾で無効化） -->
             <button
               type="button"
               id="btn-preview-next"
               aria-label="次のプレビューへ"
-              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute right-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer"
+              class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface/95 text-light-on-surface border border-light-outline-variant shadow-md backdrop-blur-xs absolute right-2 top-1/2 -translate-y-1/2 z-10 transition-transform duration-state-change hover:bg-light-surface active:scale-95 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-light-surface/95 disabled:active:scale-100"
             >
               <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
@@ -341,7 +355,7 @@
             <!-- Fallback prior to JSON load -->
             <article class="flex flex-col gap-gutter-xs">
               <div class="flex items-center justify-between gap-gutter-sm">
-                <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 2.0</span>
+                <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 2.1</span>
                 <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2026年12月17日</span>
               </div>
               <p class="font-body text-body-md text-light-on-surface text-pretty">
@@ -620,24 +634,13 @@
     ></div>
 
     <script src="script/debug/debug.js?v=1"></script>
-    <script src="script/lp/app-store.js?v=2"></script>
+    <script src="script/lp/app-store.js?v=3"></script>
     <script>
       (function () {
         const carousel = document.getElementById('preview-carousel');
         const prevBtn = document.getElementById('btn-preview-prev');
         const nextBtn = document.getElementById('btn-preview-next');
         if (!carousel || !prevBtn || !nextBtn) return;
-
-        const baseItems = Array.from(carousel.querySelectorAll('img'));
-        if (baseItems.length === 0) return;
-
-        // 無限ループ用に末尾へ複製を追加
-        baseItems.forEach(function (item) {
-          const clone = item.cloneNode(true);
-          clone.setAttribute('aria-hidden', 'true');
-          clone.draggable = false;
-          carousel.appendChild(clone);
-        });
 
         function getGap() {
           return parseFloat(getComputedStyle(carousel).columnGap || getComputedStyle(carousel).gap || '12') || 12;
@@ -649,52 +652,33 @@
           return firstItem.getBoundingClientRect().width + getGap();
         }
 
-        function getLoopWidth() {
-          const step = getScrollStep();
-          return step * baseItems.length;
-        }
+        function updateButtonStates() {
+          const threshold = 2;
+          const maxScrollLeft = carousel.scrollWidth - carousel.clientWidth;
 
-        function normalizeInfiniteScroll() {
-          const loopWidth = getLoopWidth();
-          if (loopWidth <= 0) return;
-          if (carousel.scrollLeft >= loopWidth) {
-            carousel.scrollTo({ left: carousel.scrollLeft - loopWidth, behavior: 'instant' });
-          } else if (carousel.scrollLeft < 0) {
-            carousel.scrollTo({ left: carousel.scrollLeft + loopWidth, behavior: 'instant' });
-          }
+          prevBtn.disabled = carousel.scrollLeft <= threshold;
+          nextBtn.disabled = maxScrollLeft <= threshold || carousel.scrollLeft >= maxScrollLeft - threshold;
         }
 
         prevBtn.addEventListener('click', function () {
-          const loopWidth = getLoopWidth();
-          const step = getScrollStep();
-          if (carousel.scrollLeft <= 2) {
-            carousel.scrollTo({ left: loopWidth, behavior: 'instant' });
-            requestAnimationFrame(function () {
-              carousel.scrollTo({ left: Math.max(0, loopWidth - step), behavior: 'smooth' });
-            });
-          } else {
-            carousel.scrollBy({ left: -step, behavior: 'smooth' });
-          }
+          if (prevBtn.disabled) return;
+          carousel.scrollBy({ left: -getScrollStep(), behavior: 'smooth' });
         });
 
         nextBtn.addEventListener('click', function () {
-          const loopWidth = getLoopWidth();
-          const step = getScrollStep();
-          if (carousel.scrollLeft >= loopWidth - 2) {
-            carousel.scrollTo({ left: 0, behavior: 'instant' });
-            requestAnimationFrame(function () {
-              carousel.scrollTo({ left: step, behavior: 'smooth' });
-            });
-          } else {
-            carousel.scrollBy({ left: step, behavior: 'smooth' });
-          }
+          if (nextBtn.disabled) return;
+          carousel.scrollBy({ left: getScrollStep(), behavior: 'smooth' });
         });
 
-        let scrollTimer = null;
-        carousel.addEventListener('scroll', function () {
-          clearTimeout(scrollTimer);
-          scrollTimer = setTimeout(normalizeInfiniteScroll, 140);
-        }, { passive: true });
+        carousel.addEventListener('scroll', updateButtonStates, { passive: true });
+        window.addEventListener('resize', updateButtonStates);
+
+        updateButtonStates();
+        carousel.querySelectorAll('img').forEach(function (img) {
+          if (!img.complete) {
+            img.addEventListener('load', updateButtonStates, { once: true });
+          }
+        });
       })();
 
       if ('serviceWorker' in navigator) {
@@ -708,6 +692,22 @@
           }
         });
       }
+    </script>
+    <script>
+      // アカウント削除完了後の通知（マイページの削除フローから遷移したときだけ表示）
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        if (params.get('account_deleted') !== '1') return;
+        var toast = document.getElementById('lp-toast');
+        if (toast) {
+          toast.textContent = 'アカウントを削除しました';
+          toast.classList.remove('opacity-0', 'pointer-events-none', 'translate-y-2');
+          setTimeout(function () {
+            toast.classList.add('opacity-0', 'pointer-events-none', 'translate-y-2');
+          }, 4000);
+        }
+        window.history.replaceState(null, '', window.location.pathname);
+      })();
     </script>
   </body>
 </html>

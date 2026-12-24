@@ -112,7 +112,7 @@ async function loadData() {
   let dbBadgeData = null;
 
   try {
-    const [stampsResult, dbBadgesResult] = await Promise.all([
+    const [stampsResult, dbBadgesResult, achievements] = await Promise.all([
       fetch("api/app_get_data.php?type=stamps", { credentials: "include", cache: "no-store" })
         .then(async res => {
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -127,8 +127,20 @@ async function loadData() {
           dbApiError = err;
           console.warn("DBバッジ同期スキップ（localStorageを使用）:", err);
           return null;
-        })
+        }),
+      fetch("api/achievements.php", { credentials: "include", cache: "no-store" })
+        .then(res => res.ok ? res.json() : null)
+        .catch(() => null)
     ]);
+
+    conqueredPrefectures.clear();
+    if (Array.isArray(achievements?.conquests)) {
+      for (const entry of achievements.conquests) {
+        if (entry?.achieved === true && ["prefecture", "pref"].includes(entry.type)) {
+          conqueredPrefectures.add(entry.name);
+        }
+      }
+    }
 
     if (!stampsResult || stampsResult.status !== "success" || !Array.isArray(stampsResult.data)) {
       throw new Error("Invalid stamps master API response");
@@ -533,6 +545,14 @@ function renderCurrentView() {
   renderPrefectureListView(container);
 }
 
+const conqueredPrefectures = new Set();
+
+function prefectureMark(name, completed = false) {
+  return completed || conqueredPrefectures.has(name)
+    ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">制覇</span>`
+    : "";
+}
+
 // 第1層：地方・都道府県一覧ビュー
 function renderPrefectureListView(container) {
   const regions = groupStampsByRegionAndPrefecture(appData.stamps);
@@ -565,7 +585,7 @@ function renderPrefectureListView(container) {
         ? "bg-gradient-to-br from-amber-50/80 to-emerald-50/50 border-amber-300 hover:border-amber-400"
         : "bg-white border-slate-200/90 hover:border-emerald-300";
       const barColorClass = pref.isCompleted ? "bg-amber-400" : "bg-emerald-500";
-      const statusHtml = pref.isCompleted
+      const statusHtml = pref.isCompleted || conqueredPrefectures.has(pref.prefecture)
         ? `<span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">★ 制覇済み</span>`
         : `<span class="text-[11px] text-slate-500 font-medium">${escapeHtml(pref.prefecture)}制覇まであと${pref.remaining}件</span>`;
 
@@ -574,7 +594,7 @@ function renderPrefectureListView(container) {
           <div class="flex items-center justify-between gap-2 mb-2">
             <div class="flex items-center gap-2 min-w-0">
               <span class="text-base font-bold text-slate-900">${escapeHtml(pref.prefecture)}</span>
-              ${pref.isCompleted ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">制覇</span>` : ""}
+              ${prefectureMark(pref.prefecture, pref.isCompleted)}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span class="text-sm font-extrabold text-slate-800">${pref.collected} <span class="text-xs font-medium text-slate-400">/ ${pref.total}</span></span>
@@ -618,7 +638,7 @@ function renderPrefectureDetailView(container, prefName) {
   const stats = buildPrefectureStats(prefName, prefStamps);
   const subAreas = groupPrefectureStampsBySubArea(prefStamps);
   const barColorClass = stats.isCompleted ? "bg-amber-400" : "bg-emerald-500";
-  const statusBadge = stats.isCompleted
+  const statusBadge = stats.isCompleted || conqueredPrefectures.has(prefName)
     ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">★ 制覇済み</span>`
     : `<span class="text-xs font-medium text-slate-500">${escapeHtml(prefName)}制覇まであと${stats.remaining}件</span>`;
 
@@ -633,7 +653,7 @@ function renderPrefectureDetailView(container, prefName) {
 
       <section class="bg-white rounded-2xl p-4 border ${stats.isCompleted ? "border-amber-300" : "border-slate-200/90"} shadow-xs space-y-2.5">
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-lg font-bold text-slate-900">${escapeHtml(prefName)}</h3>
+          <h3 class="text-lg font-bold text-slate-900">${escapeHtml(prefName)} ${prefectureMark(prefName)}</h3>
           <div class="text-right">
             <span class="text-base font-extrabold text-slate-900">${stats.collected}</span>
             <span class="text-xs text-slate-500 font-medium">/ ${stats.total} 箇所</span>
@@ -779,7 +799,7 @@ function renderFilteredResultView(container) {
 
   if (matched.length === 0) {
     container.innerHTML = `
-      <div class="bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
+      <div class="stamp-empty-state bg-white rounded-2xl border border-slate-200 p-8 text-center space-y-3 shadow-xs animate-fade-in">
         <div class="w-12 h-12 mx-auto rounded-full bg-slate-100 text-slate-400 flex items-center justify-center">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="7"></circle>
@@ -803,7 +823,7 @@ function renderFilteredResultView(container) {
         <div class="flex items-center justify-between px-0.5">
           <div class="flex items-center gap-2">
             <span class="w-1 h-4 rounded-full bg-emerald-600 inline-block"></span>
-            <h3 class="text-sm font-bold text-slate-800">${escapeHtml(group.prefecture)}</h3>
+            <h3 class="text-sm font-bold text-slate-800">${escapeHtml(group.prefecture)} ${prefectureMark(group.prefecture)}</h3>
           </div>
           <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">${group.total}件</span>
         </div>
@@ -1159,4 +1179,11 @@ document.addEventListener("change", (event) => {
 });
 
 document.head.insertAdjacentHTML("beforeend", "<style>.animate-fade-in { animation: fadeIn 0.3s ease-out; } @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }</style>");
-loadData();
+// 初期読み込み表示（#pageLoading）は、初期データ取得の成否にかかわらず
+// 最後に必ず隠す。万一取得が終わらない場合に備え20秒の保険も置く（Issue #405）。
+const hideBadgePageLoading = () => {
+  const el = document.getElementById("pageLoading");
+  if (el) el.style.display = "none";
+};
+setTimeout(hideBadgePageLoading, 20000);
+loadData().finally(hideBadgePageLoading);

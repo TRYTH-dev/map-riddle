@@ -89,6 +89,12 @@ const mypageGachaState = {
   handlersInitialized: false,
 };
 
+function playKankoreSound(name, options) {
+  if (window.KankoreSound) {
+    window.KankoreSound.play(name, options);
+  }
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -175,10 +181,14 @@ function formatAvatarUnlockCondition(part) {
   if (type === "gacha") {
     return "ガチャで入手";
   }
+  if (type === "season") {
+    return `${val}月限定`;
+  }
   return "";
 }
 
 function showAvatarFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("avatarFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -539,6 +549,10 @@ function initAvatarSectionHandlers() {
 
   if (gridEl) {
     gridEl.addEventListener("click", (event) => {
+      if (event.target.closest(".avatar-card.is-locked")) {
+        playKankoreSound("error");
+        return;
+      }
       const cardBtn = event.target.closest("button.avatar-card.is-unlocked");
       if (!cardBtn || mypageAvatarState.saving) return;
 
@@ -549,21 +563,25 @@ function initAvatarSectionHandlers() {
       const isNone = cardBtn.getAttribute("data-part-none") === "true";
       if (isNone) {
         if (!slotDef.nullable) return;
+        if (mypageAvatarState.previewEquipped[slotKey] == null) return;
         mypageAvatarState.previewEquipped[slotKey] = null;
         updatePreviewSlotLayer(slotKey, null);
         hideAvatarFeedback();
         renderAvatarSection(false);
+        playKankoreSound("avatarRemove");
         return;
       }
 
       const code = cardBtn.getAttribute("data-part-code") || "";
       const target = findPartBySlotAndCode(slotKey, code);
       if (!target || !target.unlocked) return;
+      if (mypageAvatarState.previewEquipped[slotKey] === target.code) return;
 
       mypageAvatarState.previewEquipped[slotKey] = target.code;
       updatePreviewSlotLayer(slotKey, target.code);
       hideAvatarFeedback();
       renderAvatarSection(false);
+      playKankoreSound("avatarSelect");
     });
   }
 
@@ -691,6 +709,7 @@ function formatMypageItemRemainingMinutes(remainingSec) {
 }
 
 function showItemFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("itemFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -719,10 +738,23 @@ function getMatchedItemEffects(item) {
   });
 }
 
+// アイテムごとの使い方・使用場所（Issue #373）。実在する使用導線にのみ案内する。
+const ITEM_USAGE_GUIDE = {
+  xp_boost: "使い方：この画面の「使う」ボタンから使います（30分間、獲得XPが1.5倍）",
+  range_ticket: "使い方：マップでスポットの詳細を開き、挑戦範囲の外にいるときに使います（30分間、挑戦範囲が200mに拡大）",
+  hint_ticket: "使い方：クイズ画面で使います（不正解の選択肢を1つ消します）",
+  peek_ticket: "使い方：スポットから離れているとき、クイズ画面の案内から使います（30分間、現地に行かなくてもクイズをおためし閲覧できます）",
+};
+
 function renderItemSection() {
   const listEl = document.getElementById("itemList");
   const exchangeEl = document.getElementById("exchangeArea");
   if (!listEl || !exchangeEl) return;
+
+  const balanceEl = document.getElementById("itemCoinBalance");
+  if (balanceEl) {
+    balanceEl.textContent = `${Math.max(0, Number(mypageItemState.coinBalance || 0)).toLocaleString("ja-JP")} コイン`;
+  }
 
   const items = Array.isArray(mypageItemState.items) ? mypageItemState.items : [];
 
@@ -752,6 +784,7 @@ function renderItemSection() {
             ${activeBadgeHtml}
           </div>
           <div class="item-desc">${escapeHtml(item.description || "")}</div>
+          ${ITEM_USAGE_GUIDE[item.code] ? `<div class="item-desc item-usage">${escapeHtml(ITEM_USAGE_GUIDE[item.code])}</div>` : ""}
         </div>
         <div class="item-row-right">
           <span class="item-qty">×${qty}</span>
@@ -769,6 +802,11 @@ function renderItemSection() {
     const isAtLimit = maxHold > 0 && qty >= maxHold;
     const isAffordable = mypageItemState.coinBalance >= price;
     const btnDisabled = mypageItemState.busy || !isAffordable || isAtLimit;
+    const shortageNote = isAtLimit
+      ? "所持上限に達しています"
+      : !isAffordable
+        ? `あと ${(price - mypageItemState.coinBalance).toLocaleString("ja-JP")} コインで交換できます`
+        : "";
 
     return `
       <div class="exchange-card">
@@ -777,6 +815,7 @@ function renderItemSection() {
           <div class="exchange-meta">
             <span class="exchange-price">${price.toLocaleString("ja-JP")} コイン</span>
             <span>所持：×${qty}${maxHold > 0 ? ` / ${maxHold}` : ""}</span>
+            ${shortageNote ? `<span class="exchange-shortage">${escapeHtml(shortageNote)}</span>` : ""}
           </div>
         </div>
         <button
@@ -916,6 +955,7 @@ async function loadItemSection(currentUser = null) {
 }
 
 function showGachaFeedback(message, isError) {
+  playKankoreSound(isError ? "error" : "success");
   const feedbackEl = document.getElementById("gachaFeedback");
   if (!feedbackEl) return;
   feedbackEl.textContent = message;
@@ -943,7 +983,9 @@ function renderGachaSection() {
     drawBtn.disabled = mypageGachaState.drawing || balance < GACHA_COST_COIN;
     drawBtn.textContent = mypageGachaState.drawing
       ? "抽選中…"
-      : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
+      : balance < GACHA_COST_COIN
+        ? `ガチャを引く（${GACHA_COST_COIN}コイン・あと ${(GACHA_COST_COIN - balance).toLocaleString("ja-JP")} コイン）`
+        : `ガチャを引く（${GACHA_COST_COIN}コイン）`;
   }
 }
 
@@ -987,6 +1029,113 @@ function openGachaResultModal(result) {
 
   bodyEl.innerHTML = `${mediaHtml}${nameHtml}${qtyHtml}${noteHtml}`;
   modalEl.style.display = "flex";
+}
+
+// 景品コードごとの演出動画（html/assets/gacha/ 配下）
+const GACHA_VIDEO_BY_CODE = {
+  hair_starlong: "assets/gacha/gacha_hair_starlong.mp4",
+  hat_festival: "assets/gacha/gacha_hat_festival.mp4",
+  hat_snow: "assets/gacha/gacha_hat_snow.mp4",
+  acc_starmuffler: "assets/gacha/gacha_acc_starmuffler.mp4",
+  range_ticket: "assets/gacha/gacha_range_ticket.mp4",
+  xp_boost: "assets/gacha/gacha_xp_boost.mp4",
+  hint_ticket: "assets/gacha/gacha_hint_ticket.mp4",
+  peek_ticket: "assets/gacha/gacha_peek_ticket.mp4",
+};
+
+// 演出動画を再生し、終了・スキップ・再生エラーのいずれかで解決する。
+// 動画が無い景品や再生できない環境では即座に解決し、結果表示を止めない。
+function playGachaVideo(result) {
+  const modalEl = document.getElementById("gachaVideoModal");
+  const videoEl = document.getElementById("gachaVideo");
+  const skipBtn = document.getElementById("gachaVideoSkipBtn");
+  const playBtn = document.getElementById("gachaVideoPlayBtn");
+  const errorEl = document.getElementById("gachaVideoError");
+  const src = result ? GACHA_VIDEO_BY_CODE[result.code] : null;
+  if (!modalEl || !videoEl || !src) {
+    return Promise.resolve({ status: "none", muted: false });
+  }
+
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (status = "ended") => {
+      if (done) return;
+      done = true;
+      const wasMuted = videoEl.muted;
+      window.clearTimeout(timer);
+      videoEl.removeEventListener("ended", onEnded);
+      videoEl.removeEventListener("error", onError);
+      if (skipBtn) skipBtn.removeEventListener("click", onSkip);
+      if (playBtn) {
+        playBtn.removeEventListener("click", onPlayClick);
+        playBtn.style.display = "none";
+      }
+      if (errorEl) errorEl.style.display = "none";
+      modalEl.removeEventListener("click", onBackdropClick);
+      try { videoEl.pause(); } catch (e) { /* noop */ }
+      videoEl.removeAttribute("src");
+      videoEl.load();
+      modalEl.style.display = "none";
+      resolve({ status, muted: wasMuted });
+    };
+    const onEnded = () => finish("ended");
+    const onSkip = () => finish("skipped");
+    const onPlayClick = () => {
+      if (playBtn) playBtn.style.display = "none";
+      if (errorEl) errorEl.style.display = "none";
+      timer = window.setTimeout(() => finish("timeout"), 9000);
+      videoEl.muted = false;
+      const p = videoEl.play();
+      if (p && typeof p.catch === "function") {
+        p.catch((err) => showFallback(err && err.name ? err.name : "再生エラー"));
+      }
+    };
+    // 読み込み・再生に失敗しても結果へ飛ばさず、理由を表示して
+    // タップ再生かスキップを選べるようにする（原因切り分け用）。
+    // 以前は error イベントで即 finish していたため、タップ再生
+    // ボタンが出る前に結果ポップアップへ進んでしまうことがあった。
+    const showFallback = (reason) => {
+      if (done) return;
+      window.clearTimeout(timer);
+      console.warn("[gacha video] 再生できませんでした:", result && result.code, src, reason);
+      if (errorEl) {
+        errorEl.textContent = "動画を再生できませんでした（" + reason + "）。ファイル: " + src;
+        errorEl.style.display = "block";
+      }
+      if (playBtn) playBtn.style.display = "block";
+      else finish("error");
+    };
+    const onError = () => showFallback("読み込みエラー");
+    const onBackdropClick = (event) => {
+      if (event.target === modalEl) finish("skipped");
+    };
+    // 動画が固まっても結果表示へ進めるよう上限を設ける（動画は約5.2秒）
+    let timer = window.setTimeout(() => finish("timeout"), 9000);
+
+    videoEl.addEventListener("ended", onEnded);
+    videoEl.addEventListener("error", onError);
+    if (skipBtn) skipBtn.addEventListener("click", onSkip);
+    if (playBtn) playBtn.addEventListener("click", onPlayClick);
+    modalEl.addEventListener("click", onBackdropClick);
+
+    modalEl.style.display = "flex";
+    videoEl.muted = false;
+    videoEl.src = src;
+    const playPromise = videoEl.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {
+        // 音声付き自動再生がブロックされたら、無音で再生し直す
+        videoEl.muted = true;
+        const retry = videoEl.play();
+        if (retry && typeof retry.catch === "function") {
+          retry.catch((err) => {
+            // それでも再生できない場合は理由とタップ再生ボタンを出す
+            showFallback(err && err.name ? err.name : "自動再生ブロック");
+          });
+        }
+      });
+    }
+  });
 }
 
 function closeGachaResultModal() {
@@ -1053,6 +1202,7 @@ async function openGachaRatesModal() {
     renderGachaRatesTable(data);
   } catch (err) {
     console.error("提供割合の取得エラー:", err);
+    playKankoreSound("error");
     bodyEl.innerHTML = `<div class="gacha-rates-error">提供割合の取得に失敗しました</div>`;
   }
 }
@@ -1103,7 +1253,22 @@ function initGachaSectionHandlers() {
         }
         await Promise.all(refreshTasks);
 
+        const videoOutcome = await playGachaVideo(data.result);
         openGachaResultModal(data.result);
+
+        const isAvatarResult =
+          data.result.type === "avatar" || data.result.type === "avatar_part";
+        const isNewAvatarResult = isAvatarResult && data.result.duplicate !== true;
+        const convertedCoin = Math.max(0, Number(data.result.converted_coin || 0));
+        if (convertedCoin > 0 || data.result.duplicate === true) {
+          playKankoreSound("coin");
+        } else if (
+          isNewAvatarResult ||
+          videoOutcome?.status !== "ended" ||
+          videoOutcome?.muted
+        ) {
+          playKankoreSound("gacha");
+        }
       } catch (err) {
         console.error("ガチャ実行エラー:", err);
         showGachaFeedback("通信エラーによりガチャを実行できませんでした", true);
@@ -1134,19 +1299,32 @@ function initGachaSectionHandlers() {
   if (ratesCloseBtn) {
     ratesCloseBtn.addEventListener("click", closeGachaRatesModal);
   }
-  if (ratesModal) {
-    ratesModal.addEventListener("click", (event) => {
-      if (event.target === ratesModal) {
-        closeGachaRatesModal();
-      }
+  // Esc / 背景タップでの閉じる操作は共通モーダル基盤へ統一 (Issue #406)
+  if (window.KankoreModal) {
+    if (ratesModal) {
+      window.KankoreModal.registerModal(ratesModal, { onClose: closeGachaRatesModal });
+    }
+    if (resultModal) {
+      // 結果モーダルは表示側で独自の背景クリック処理も持つため Esc のみ共通化する
+      window.KankoreModal.registerModal(resultModal, {
+        onClose: closeGachaResultModal,
+        closeOnBackdrop: false,
+      });
+    }
+  } else {
+    if (ratesModal) {
+      ratesModal.addEventListener("click", (event) => {
+        if (event.target === ratesModal) {
+          closeGachaRatesModal();
+        }
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape") return;
+      closeGachaResultModal();
+      closeGachaRatesModal();
     });
   }
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
-    closeGachaResultModal();
-    closeGachaRatesModal();
-  });
 }
 
 function initGachaSection(currentUser = null) {
@@ -1167,9 +1345,19 @@ function initGachaSection(currentUser = null) {
 }
 
 window.addEventListener("DOMContentLoaded", async () => {
-  initAvatarPageTabs();
-  const user = await fetchAvatarCurrentUser();
-  initGachaSection(user);
-  loadAvatarList(user);
-  loadItemSection(user);
+  // 初期読み込み表示（#pageLoading）は、初期データの取得が終わるまで出し続け、
+  // 成否にかかわらず最後に必ず隠す（Issue #271、マイページと同じ方式）
+  const hidePageLoading = () => {
+    const el = document.getElementById("pageLoading");
+    if (el) el.style.display = "none";
+  };
+
+  try {
+    initAvatarPageTabs();
+    const user = await fetchAvatarCurrentUser();
+    initGachaSection(user);
+    await Promise.allSettled([loadAvatarList(user), loadItemSection(user)]);
+  } finally {
+    hidePageLoading();
+  }
 });

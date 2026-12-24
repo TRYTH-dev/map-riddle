@@ -18,6 +18,12 @@ let isCurrentQuestionAnswered = false;
 const QUIZ_ALLOWED_RADIUS_M = 50;
 const GEOLOCATION_OPTIONS = { timeout: 10000, enableHighAccuracy: true };
 
+function playKankoreSound(name, options) {
+  if (window.KankoreSound) {
+    window.KankoreSound.play(name, options);
+  }
+}
+
 function localizeQuizSpotName(name) {
   if (!name) return "";
   return typeof KobeLanguage !== "undefined" && typeof KobeLanguage.text === "function"
@@ -211,13 +217,16 @@ async function loadQuizzesAndStart(coords, badgeInfoPromise) {
           });
           const useData = await useRes.json().catch(() => null);
           if (!useRes.ok || !useData || useData.status !== "success") {
+            playKankoreSound("error");
             alert(useData?.message || "おためしチケットの使用に失敗しました");
             btn.disabled = false;
             return;
           }
+          playKankoreSound("success");
           await loadQuizzesAndStart(coords, badgeInfoPromise);
         } catch (err) {
           console.error("おためしチケット使用エラー:", err);
+          playKankoreSound("error");
           alert("おためしチケットの使用に失敗しました");
           btn.disabled = false;
         }
@@ -267,7 +276,16 @@ async function loadQuizzesAndStart(coords, badgeInfoPromise) {
   setPeekBannerVisible(false);
 
   if (apiResult.kind === "ok") {
-    // APIは正常応答だが、対象スポットのクイズが0件
+    // APIは正常応答だが、対象スポットのクイズが0件。
+    // 本文だけでなく見出しも確定状態へ切り替える。見出しを初期値
+    // 「読み込み中...」のまま残すと、エラー確定後も読み込み中と
+    // 誤認して待ち続けるおそれがある（Issue #407）。
+    const titleEl407 = document.getElementById("spot-title");
+    if (titleEl407) {
+      titleEl407.textContent = paramSpotName
+        ? localizeQuizSpotName(paramSpotName)
+        : "クイズが登録されていません";
+    }
     document.getElementById("question-text").textContent = "このスポットのクイズは登録されていません。";
     document.getElementById("choices-box").innerHTML = '<a href="map.html" class="action-btn">マップに戻る</a>';
     return;
@@ -315,6 +333,16 @@ async function initQuizPage() {
 
   await loadQuizzesAndStart(coords, badgeInfoPromise);
 }
+
+// クイズ出題中の中断導線 (Issue #406): 確認ダイアログで保存されない旨を明示する
+(function setupQuizInterrupt() {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (!btn) return;
+  btn.addEventListener("click", () => {
+    const ok = window.confirm("クイズを中断してマップに戻りますか？\n途中解答は保存されません。");
+    if (ok) window.location.href = "map.html";
+  });
+})();
 
 if (!spotId) {
   const alertMsg = typeof KobeLanguage !== "undefined"
@@ -390,6 +418,7 @@ function renderHintArea() {
         });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data || data.status !== "success") {
+          playKankoreSound("error");
           alert(data?.message || "ヒントチケットの使用に失敗しました");
           if (!isCurrentQuestionAnswered) {
             hintBtn.disabled = false;
@@ -408,8 +437,10 @@ function renderHintArea() {
 
         applyEliminatedChoiceStyle(eliminatedChoice);
         renderHintArea();
+        playKankoreSound("success");
       } catch (err) {
         console.error("ヒントチケット使用エラー:", err);
+        playKankoreSound("error");
         alert("ヒントチケットの使用に失敗しました");
         if (!isCurrentQuestionAnswered) {
           hintBtn.disabled = false;
@@ -426,7 +457,13 @@ function renderHintArea() {
   hintArea.appendChild(emptyEl);
 }
 
+function setQuizInterruptVisible(visible) {
+  const btn = document.getElementById("quiz-interrupt-btn");
+  if (btn) btn.style.display = visible ? "" : "none";
+}
+
 function showQuestion() {
+  setQuizInterruptVisible(true);
   const q = quizzes[currentIndex];
   isCurrentQuestionAnswered = false;
   document.getElementById("question-progress").textContent = `${currentIndex + 1} / ${quizzes.length} 問目`;
@@ -460,6 +497,8 @@ function showQuestion() {
 }
 
 function checkAnswer(selectedNum, clickedBtn) {
+  if (isCurrentQuestionAnswered) return;
+  playKankoreSound("select");
   const q = quizzes[currentIndex];
   isCurrentQuestionAnswered = true;
   const allButtons = document.getElementById("choices-box").querySelectorAll("button");
@@ -661,11 +700,218 @@ function renderServerQuizResults(serverResults) {
   });
 }
 
+
+// 保存失敗の理由を、利用者が次に取る行動が分かる分類で返す（Issue #330）。
+// サーバー採点は位置検証を通過した場合にのみ返す設計のため、失敗時に
+// 正解数をクライアント側で推測表示はしない（正解情報を持っていない）。
+function describeSaveFailure(saveResult) {
+  const status = Number(saveResult?.status) || 0;
+  const serverMessage = typeof saveResult?.data?.message === "string" ? saveResult.data.message : "";
+  if (status === 0) {
+    return "通信に失敗しました。通信環境を確認してから、保存を再試行してください。";
+  }
+  if (status === 403) {
+    return "スポットから離れているため結果を保存できませんでした。スポットの近くで保存を再試行してください。";
+  }
+  if (status === 400) {
+    return "位置情報または送信データを確認できなかったため保存できませんでした。位置情報を許可した状態で保存を再試行してください。";
+  }
+  if (status >= 500) {
+    return serverMessage
+      ? `サーバー側の処理で失敗しました（${serverMessage}）。時間をおいて保存を再試行してください。`
+      : "サーバー側の処理で失敗しました。時間をおいて保存を再試行してください。";
+  }
+  return serverMessage
+    ? `結果を保存できませんでした（${serverMessage}）。保存を再試行してください。`
+    : "結果を保存できませんでした。保存を再試行してください。";
+}
+
+// 保存に失敗したときは、理由の分類と再試行ボタンを必ず表示する（Issue #330）。
+// 解答（answerRecords）は保持されているため、再試行は同じ解答で保存だけをやり直す。
+function showSaveFailure(saveResult) {
+  playKankoreSound("error");
+  const scoreEl = document.getElementById("score-text");
+  if (scoreEl) scoreEl.textContent = "結果を保存できませんでした";
+  const badgeMsgEl = document.getElementById("badge-result-msg");
+  if (!badgeMsgEl) return;
+  badgeMsgEl.innerHTML = "";
+
+  const msgEl = document.createElement("p");
+  msgEl.textContent = describeSaveFailure(saveResult);
+  badgeMsgEl.appendChild(msgEl);
+
+  const retryBtn = document.createElement("button");
+  retryBtn.type = "button";
+  retryBtn.className = "action-btn";
+  retryBtn.textContent = "保存を再試行する";
+  retryBtn.addEventListener("click", async () => {
+    retryBtn.disabled = true;
+    if (scoreEl) scoreEl.textContent = "保存を再試行中…";
+    const retryResult = await saveQuizResultToDb(spotId, answerRecords);
+    if (!retryResult.ok) {
+      showSaveFailure(retryResult);
+      return;
+    }
+    renderSuccessfulSaveResult(retryResult);
+  });
+  badgeMsgEl.appendChild(retryBtn);
+}
+
+// 保存に成功したときの結果表示（正解数・合否・バッジ等）。初回保存と再試行で共用する。
+function renderQuizRewards(data, correctCount) {
+  if (data?.status !== "success") return;
+  const { level, xp_total: total, xp_gained: gained, rewards = {} } = data;
+  if (![level, total, gained].every(Number.isInteger) || level < 1) return;
+
+  const t = localizeQuizSpotName;
+  const summary = document.getElementById("quiz-rewards");
+  const line = (parent, text) => {
+    const row = document.createElement("div");
+    row.textContent = text;
+    parent.append(row);
+  };
+  summary.replaceChildren();
+  line(summary, `+${gained} XP`);
+  // ブースト・獲得済み・実績などで通常の合計と異なる場合は内訳を省略。
+  const clearXp = data.is_cleared ? 50 : 0;
+  if (gained > 0 && gained === clearXp + correctCount * 30) {
+    const parts = [];
+    if (clearXp) parts.push(`${t("クリア")} +50`);
+    if (correctCount) parts.push(`${t("正解")} +30×${correctCount}`);
+    line(summary, parts.join("／"));
+  }
+
+  const base = 50 * level * (level - 1);
+  const next = base + 100 * level;
+  const bar = document.createElement("progress");
+  bar.max = next - base;
+  const caption = document.createElement("div");
+  caption.id = "quiz-xp-caption";
+  bar.setAttribute("aria-labelledby", caption.id);
+  summary.append(bar, caption);
+  function showProgress(maxed) {
+    bar.value = maxed ? bar.max : total - base;
+    const label = maxed ? t("最大レベル到達")
+      : t("次のレベルまであと {xp} XP").replace("{xp}", next - total);
+    caption.textContent = `Lv${level}／${label}`;
+  }
+  showProgress(total >= next);
+  // 上限はスポット数で変動するため、既存のプロフィール応答で確認する。
+  fetch("api/profile_summary.php", { cache: "no-store" })
+    .then(response => response.json())
+    .then(profile => {
+      if (profile.level === level && profile.next_level_xp === null) showProgress(true);
+    })
+    .catch(() => {}); // 取得できない場合は曲線からの計算を維持
+
+  const loot = document.createElement("div");
+  // coins は別枠で表示する一番乗り分を含む。
+  const coins = rewards.coins - (rewards.first_clear_bonus_coins ?? 0);
+  if (coins > 0) line(loot, `+${coins} ${t("コイン")}`);
+  for (const item of rewards.items ?? []) {
+    line(loot, `${t(item.name)} ×${item.quantity}`);
+  }
+  summary.append(loot);
+  if (Array.isArray(rewards.bonuses)) {
+    const labels = new Map([
+      ["daily_spots", "本日{ref}箇所クリアボーナス"],
+      ["streak", "{ref}日連続クリアボーナス"],
+      ["pref_conquest", "{ref}制覇ボーナス"],
+      ["category_conquest", "{ref}制覇ボーナス"],
+      ["no_hint_clear", "ノーヒントクリアボーナス"],
+      ["first_try_clear", "一発クリアボーナス"],
+    ]);
+    for (const bonus of rewards.bonuses) {
+      const label = labels.get(bonus?.code);
+      if (!label) continue;
+      const ref = bonus.ref;
+      if (label.includes("{ref}") && !Number.isFinite(ref) && !(typeof ref === "string" && ref.trim())) continue;
+      const parts = [];
+      if (bonus.coins > 0) parts.push(`+${bonus.coins} ${t("コイン")}`);
+      if (bonus.xp > 0) parts.push(`+${bonus.xp} XP`);
+      for (const item of Array.isArray(bonus.items) ? bonus.items : []) {
+        if (typeof item?.name === "string" && item.name.trim() && item.quantity > 0) {
+          parts.push(`${t(item.name)} ×${item.quantity}`);
+        }
+      }
+      if (parts.length) line(summary, t(label).replace("{ref}", () => ref) + " " + parts.join("／"));
+    }
+  }
+  summary.hidden = false;
+
+  if (data.level_up !== true) return;
+  const dialog = document.getElementById("level-up");
+  document.getElementById("level-up-title").textContent =
+    t("レベルアップ！ Lv{level} になりました").replace("{level}", level);
+  const details = document.getElementById("level-up-details");
+  details.replaceChildren();
+  const outfits = new Set([...(data.newly_unlocked ?? []), ...(rewards.avatars ?? [])]);
+  if (outfits.size) {
+    line(details, t("新しい衣装が解放されました"));
+    // save_quiz_result は衣装コードのみ返す。db/init.sql のレベル・バッジ報酬に対応。
+    const names = {
+      lv3_explorer: "探検家の服", lv5_sailor: "港町の服", lv8_shrine: "神社の装い",
+      lv12_castle: "城下町の装い", lv16_master: "旅の達人の装い",
+      badge10: "バッジコレクター", badge30: "バッジ30の証", badge80: "バッジ80の証",
+    };
+    for (const code of outfits) line(details, t(names[code] ?? code));
+  }
+  details.append(loot.cloneNode(true));
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  if (!dialog.open) dialog.showModal();
+}
+
+function renderSuccessfulSaveResult(saveResult) {
+  const badgeMsgEl = document.getElementById("badge-result-msg");
+  const spotTitle = canonicalSpotName;
+
+  const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
+  const correctCount = serverResults.filter((r) => r.is_correct === true).length;
+  document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${correctCount} 問正解！`;
+
+  renderServerQuizResults(serverResults);
+
+  const bonus = saveResult.data?.rewards?.first_clear_bonus_coins;
+  const bonusEl = document.getElementById("first-clear-bonus");
+  if (bonusEl && Number.isInteger(bonus) && bonus > 0) {
+    bonusEl.textContent = `🏆 ${localizeQuizSpotName("一番乗りボーナス")} +${bonus} ${localizeQuizSpotName("コイン")}`;
+    bonusEl.hidden = false;
+  }
+
+  const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
+
+  if (serverCleared) {
+    saveBadgeEarned(spotId, spotTitle);
+  }
+
+  if (badgeMsgEl) {
+    badgeMsgEl.innerHTML = "";
+    if (serverCleared) {
+      renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
+    } else {
+      badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
+    }
+  }
+
+  if (serverCleared) {
+    playKankoreSound("badge");
+  } else {
+    playKankoreSound("fail");
+  }
+  if (saveResult.ok) renderQuizRewards(saveResult.data, correctCount);
+  if (saveResult.data?.level_up === true) {
+    playKankoreSound("levelUp", { delayMs: serverCleared ? 1950 : 600 });
+  }
+}
+
 document.getElementById("next-btn").onclick = async () => {
   currentIndex++;
   if (currentIndex < quizzes.length) {
     showQuestion();
   } else {
+    setQuizInterruptVisible(false);
     document.getElementById("quiz-body").style.display = "none";
     document.getElementById("question-progress").textContent = "完了";
     document.getElementById("result-body").style.display = "block";
@@ -682,6 +928,7 @@ document.getElementById("next-btn").onclick = async () => {
       if (badgeMsgEl) {
         badgeMsgEl.textContent = "おためし中はバッジを獲得できません。現地で挑戦してみよう！";
       }
+      playKankoreSound("success");
       return;
     }
 
@@ -691,34 +938,11 @@ document.getElementById("next-btn").onclick = async () => {
     const saveResult = await saveQuizResultToDb(spotId, answerRecords);
 
     if (!saveResult.ok) {
-      document.getElementById("score-text").textContent = "";
-      if (badgeMsgEl) {
-        badgeMsgEl.textContent = saveResult.status === 403
-          ? "スポットから離れているため結果を保存できませんでした"
-          : "結果を保存できませんでした。";
-      }
+      showSaveFailure(saveResult);
       return;
     }
 
-    const serverResults = Array.isArray(saveResult.data?.results) ? saveResult.data.results : [];
-    const correctCount = serverResults.filter((r) => r.is_correct === true).length;
-    document.getElementById("score-text").textContent = `${quizzes.length} 問中 ${correctCount} 問正解！`;
-
-    renderServerQuizResults(serverResults);
-
-    const serverCleared = Boolean(saveResult.ok && saveResult.data && saveResult.data.is_cleared === true);
-
-    if (serverCleared) {
-      saveBadgeEarned(spotId, spotTitle);
-    }
-
-    if (badgeMsgEl) {
-      if (serverCleared) {
-        renderBadgeAnimation(badgeMsgEl, badgeData, spotTitle);
-      } else {
-        badgeMsgEl.textContent = "今回はバッジ未獲得です。もう一度挑戦してみよう！";
-      }
-    }
+    renderSuccessfulSaveResult(saveResult);
   }
 };
 

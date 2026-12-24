@@ -334,3 +334,45 @@ header h1 {
   opacity: 0.6;
   cursor: not-allowed;
 }
+/* クイズ中断導線 (Issue #406) */
+.quiz-interrupt-btn {
+  padding: 8px 14px;
+  background: #ffffff;
+  color: #0b6647;
+  border: 2px solid #0b6647;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: bold;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.quiz-interrupt-btn:hover {
+  background: #e6f4ee;
+}
+
+#quiz-rewards, #level-up {
+  width: min(86%, 24rem);
+  margin: 1rem auto;
+  border: 0;
+  border-radius: 1rem;
+  background: #fff6e5;
+  color: #653310;
+  text-align: center;
+  line-height: 1.7;
+}
+#quiz-rewards { padding: 1rem; }
+#quiz-rewards progress { width: 100%; accent-color: #db6100; }
+#level-up { margin: auto; padding: 0; }
+#level-up::backdrop { background: rgb(20 12 4 / 55%); }
+#level-up > div { padding: 1.5rem; }
+#level-up h2 { color: #b44900; margin-top: 0; }
+#level-up button {
+  margin-top: 1rem;
+  padding: .65rem 2rem;
+  border: 0;
+  border-radius: 2rem;
+  background: #ae4300;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}

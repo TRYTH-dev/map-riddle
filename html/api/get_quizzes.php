@@ -103,6 +103,13 @@ try {
     $email = $_SESSION['user']['email'] ?? $_SESSION['email'] ?? null;
     $isAdmin = (strtolower(trim((string)$email)) === 'tryth.dev@gmail.com');
 
+    // ステージング・デバッグモード: 半径チェックをバイパス（debugIsOn() は本番では常に false）。
+    require_once __DIR__ . '/lib/debug_guard.php';
+    $debugBypass = $loggedIn && debugIsOn($pdo, (int)$userId);
+    if ($debugBypass) {
+        debugAudit($pdo, (int)$userId, 'radius_bypass', 'spot:' . $spotId, null);
+    }
+
     $rangeEffect = $loggedIn ? progressGetActiveEffect($pdo, $userId, 'radius_expand', $spotId) : null;
     $peekEffect = $loggedIn ? progressGetActiveEffect($pdo, $userId, 'peek', $spotId) : null;
     $boostEffect = $loggedIn ? progressGetActiveEffect($pdo, $userId, 'xp_boost', null) : null;
@@ -134,7 +141,7 @@ try {
         }
     }
 
-    if ($isAdmin) {
+    if ($isAdmin || $debugBypass) {
         $mode = 'challenge';
     } elseif ($distance !== null && $distance <= $challengeRadius) {
         $mode = 'challenge';

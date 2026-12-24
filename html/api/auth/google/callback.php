@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 session_start();
+require_once dirname(__DIR__, 2) . '/lib/auth_return.php';
 
 function showLoginError(string $message): void {
     header('Content-Type: text/html; charset=utf-8');
@@ -113,15 +114,21 @@ try {
     $pdo = getDbConnection();
 
     // google_sub または email で既存ユーザーを検索
+    // ただし email 一致で拾うのは Google 由来のアカウント（google_sub あり）だけに
+    // 限る。Apple 専用アカウント（google_sub が NULL）は、メールアドレスが同じでも
+    // 別アカウントとして扱い、ここで google_sub を紐付けて統合してしまわない。
+    // 識別は auth_identities 側が正本で、こちらは後方互換のための検索。
     $stmt = $pdo->prepare(
         'SELECT id, google_sub, name, email, language
          FROM users
-         WHERE google_sub = :google_sub OR email = :email
+         WHERE google_sub = :google_sub OR (email = :email AND google_sub IS NOT NULL)
+         ORDER BY (google_sub = :google_sub_order) DESC
          LIMIT 1'
     );
     $stmt->execute([
-        ':google_sub' => $user['sub'],
-        ':email'      => trim((string)$user['email']),
+        ':google_sub'       => $user['sub'],
+        ':google_sub_order' => $user['sub'],
+        ':email'            => trim((string)$user['email']),
     ]);
     $existingUser = $stmt->fetch();
 
@@ -161,6 +168,21 @@ try {
         $userEmail = trim((string)$user['email']);
         $userLang = $defaultLanguage;
     }
+
+    // 認証プロバイダ分離テーブルへ Google の identity を記録する
+    // （既存ユーザーはログインのたびに補完される）。マイグレーション未適用の
+    // 環境でも Google ログイン自体は止めないよう、失敗はログのみに留める。
+    try {
+        $identityStmt = $pdo->prepare(
+            "INSERT IGNORE INTO auth_identities (user_id, provider, provider_sub)
+             VALUES (:uid, 'google', :sub)"
+        );
+        $identityStmt->execute([':uid' => $resolvedUserId, ':sub' => $user['sub']]);
+    } catch (Throwable $identityError) {
+        error_log('Google login identity backfill skipped: ' . $identityError->getMessage());
+    }
+
+    $returnTo = is_array($oauthAttempt) ? null : authReturnConsume();
 
     // 古いアカウントのセッション変数を完全にクリアしてから再生成
     $_SESSION = [];
@@ -214,7 +236,7 @@ try {
     }
 
     // 初回登録時は案内バナー付き、既存ユーザーは通常マップへリダイレクト
-    header('Location: ' . ($isNewUser ? '/map.html?welcome=1' : '/map.html'));
+    header('Location: ' . ($returnTo ?? ($isNewUser ? '/map.html?welcome=1' : '/map.html')));
 
     exit;
 
