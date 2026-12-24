@@ -34,7 +34,13 @@
       "enabled": true,
       "score": "4.8",
       "isPreview": true,
-      "bars": [80, 16, 4, 0, 0]
+      "bars": [
+        80,
+        16,
+        4,
+        0,
+        0
+      ]
     }
   },
   "updates": [
@@ -48,35 +54,53 @@
       },
       "isNew": true,
       "summary": {
-        "ja": "全国のスポットが229件に増えました。アップデート後に一度だけ再ログインが必要です。",
-        "en": "Explore 229 spots across Japan. You’ll need to sign in again once after updating.",
-        "zh-CN": "日本全国的景点增至229处。更新后需要重新登录一次。",
-        "ko": "일본 전국의 명소가 229곳으로 늘었습니다. 업데이트 후 한 번만 다시 로그인해 주세요."
+        "ja": "全国のスポットが265件に増えました。Sign in with Apple、足跡と歩数の記録、お知らせなどが加わりました。アップデート後に一度だけ再ログインが必要です。",
+        "en": "Spots across Japan have grown to 265. Sign in with Apple, footprint and step tracking, and announcements are now available. You'll need to sign in again once after updating.",
+        "zh-CN": "日本全国的景点增至265处。现已支持通过 Apple 登录、足迹与步数记录以及通知。更新后需要重新登录一次。",
+        "ko": "일본 전국의 명소가 265곳으로 늘었습니다. Apple 로그인, 발자취와 걸음 수 기록, 공지 기능을 이용할 수 있습니다. 업데이트 후 한 번만 다시 로그인해 주세요."
       },
       "highlights": [
         {
-          "ja": "マイページを整理し、旅の足跡と歩数を記録できるようにしました。",
-          "en": "Track your routes and steps on the redesigned My Page.",
-          "zh-CN": "个人主页焕然一新，可记录旅行足迹和步数。",
-          "ko": "새롭게 정리한 마이페이지에서 여행 경로와 걸음 수를 기록할 수 있습니다."
+          "ja": "スポットが157件から265件へ拡大しました",
+          "en": "Spots expanded from 157 to 265",
+          "zh-CN": "景点从157处扩大到265处",
+          "ko": "명소가 157곳에서 265곳으로 확대되었습니다"
         },
         {
-          "ja": "Appleでサインインできるようになりました。",
-          "en": "Sign in with Apple is now available.",
-          "zh-CN": "现已支持通过 Apple 登录。",
-          "ko": "Apple로 로그인할 수 있습니다."
+          "ja": "Appleでサインインできるようになりました",
+          "en": "Sign in with Apple is now available",
+          "zh-CN": "现已支持通过 Apple 登录",
+          "ko": "Apple로 로그인할 수 있습니다"
         },
         {
-          "ja": "観コレパレットで自分だけのオリジナルマップを作れます。",
-          "en": "Create your own map with Kankore Palette.",
-          "zh-CN": "用观光收藏调色板制作专属地图。",
-          "ko": "간코레 팔레트로 나만의 지도를 만들 수 있습니다."
+          "ja": "旅の足跡と歩数を記録できるようにしました",
+          "en": "You can now track your footprints and steps",
+          "zh-CN": "可以记录旅行足迹和步数了",
+          "ko": "여행 발자취와 걸음 수를 기록할 수 있습니다"
         },
         {
-          "ja": "クイズ結果で獲得XPや報酬を確認でき、レベルアップ時には新しい衣装も紹介します。",
-          "en": "See XP and rewards after each quiz and discover new outfits as you level up.",
-          "zh-CN": "在答题结果中查看获得的经验值和奖励，升级时还能看到新解锁的服装。",
-          "ko": "퀴즈 결과에서 획득한 XP와 보상을 확인하고 레벨이 오르면 새로 열린 의상도 만나 보세요."
+          "ja": "観コレ独自のオリジナルマップに対応しました",
+          "en": "Added Kankore's original map style",
+          "zh-CN": "新增了观光收藏原创地图",
+          "ko": "간코레 오리지널 지도를 지원합니다"
+        },
+        {
+          "ja": "お知らせと初回チュートリアル（遊び方）を追加しました",
+          "en": "Added announcements and a first-time tutorial",
+          "zh-CN": "新增了通知和首次使用教程",
+          "ko": "공지와 첫 실행 튜토리얼을 추가했습니다"
+        },
+        {
+          "ja": "旅行プランとボーナス機能を追加しました",
+          "en": "Added trip plans and bonus features",
+          "zh-CN": "新增了旅行计划和奖励功能",
+          "ko": "여행 플랜과 보너스 기능을 추가했습니다"
+        },
+        {
+          "ja": "軽微な修正と改善を行いました",
+          "en": "Minor fixes and improvements",
+          "zh-CN": "进行了细节修正与改善",
+          "ko": "사소한 수정과 개선을 했습니다"
         }
       ]
     },
