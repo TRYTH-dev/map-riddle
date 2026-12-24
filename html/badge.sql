@@ -270,4 +270,12 @@ INSERT INTO badge (id, spot_name, file_name, image_path) VALUES
   (262, '江埼灯台', 'spot_262.png', 'assets/badges/spot_262.png'),
   (263, '美湯 松帆の郷', 'spot_263.png', 'assets/badges/spot_263.png'),
   (264, '淡路夢舞台', 'spot_264.png', 'assets/badges/spot_264.png'),
-  (265, '淡路夢舞台公苑温室 あわじグリーン館', 'spot_265.png', 'assets/badges/spot_265.png');
+  (265, '淡路夢舞台公苑温室 あわじグリーン館', 'spot_265.png', 'assets/badges/spot_265.png'),
+  (266, 'ニジゲンノモリ', 'spot_266.png', 'assets/badges/spot_266.png'),
+  (267, '北淡震災記念公園（野島断層保存館）', 'spot_267.png', 'assets/badges/spot_267.png'),
+  (268, '淡路市立中浜稔猫美術館', 'spot_268.png', 'assets/badges/spot_268.png'),
+  (269, '淡路市立陶芸館', 'spot_269.png', 'assets/badges/spot_269.png'),
+  (270, '道の駅東浦ターミナルパーク', 'spot_270.png', 'assets/badges/spot_270.png'),
+  (271, '五斗長垣内遺跡', 'spot_271.png', 'assets/badges/spot_271.png'),
+  (272, '東山寺', 'spot_272.png', 'assets/badges/spot_272.png'),
+  (273, 'パルシェ香りの館', 'spot_273.png', 'assets/badges/spot_273.png');
