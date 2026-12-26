@@ -1,4 +1,4 @@
-const CACHE_NAME = 'map-riddle-v8';
+const CACHE_NAME = 'map-riddle-v9';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
@@ -7,7 +7,7 @@ const PRECACHE_URLS = [
   '/mypage.html',
   '/quiz.html',
   '/manifest.json',
-  '/ico/ico.png',
+  '/ico/ico.png?v=2',
   '/data/lp-updates.json'
 ];
 
