@@ -148,7 +148,7 @@ export const ja = {
 
   'lp.infoTitle': '情報',
   'lp.infoProviderLabel': '提供元',
-  'lp.infoProviderFallback': 'TRYTHチーム運営',
+  'lp.infoProviderFallback': '観光地コレクション運営事務局',
   'lp.infoVersionLabel': 'バージョン',
   'lp.infoLanguageValue': '日本語、英語、中国語、韓国語',
   'lp.infoAreaLabel': '対応エリア',
