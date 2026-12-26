@@ -23,18 +23,6 @@
       'zh-CN': (n) => `日本全国 观光景点 ${n} 处`,
       ko: (n) => `전국 관광 명소 ${n}곳`
     },
-    installedLabel: {
-      ja: 'ホーム画面に追加済み',
-      en: 'Added to Home Screen',
-      'zh-CN': '已添加到主屏幕',
-      ko: '홈 화면에 추가됨'
-    },
-    installLabel: {
-      ja: 'ホーム画面に追加',
-      en: 'Add to Home Screen',
-      'zh-CN': '添加到主屏幕',
-      ko: '홈 화면에 추가'
-    },
     shareTitle: {
       ja: '観コレ（観光地コレクション）',
       en: 'Landmark Collection',
@@ -75,7 +63,6 @@
 
   let cachedFeed = null;
   let liveSpotCount = null;
-  let deferredInstallPrompt = null;
   let activeModal = null;
   let lastFocusedElement = null;
   let toastTimer = null;
@@ -665,71 +652,9 @@
     });
   }
 
-  // PWA ホーム画面に追加 & アプリ共有
-  function updateInstallButtonState(isStandalone, lang) {
-    const installBtn = document.getElementById('btn-install-pwa');
-    const installLabelEl = document.getElementById('btn-install-pwa-label');
-    if (!installBtn || !installLabelEl) return;
-
-    if (isStandalone) {
-      installLabelEl.textContent = UI_LABELS.installedLabel[lang] || UI_LABELS.installedLabel.ja;
-      installBtn.classList.remove('bg-light-primary', 'text-light-on-primary');
-      installBtn.classList.add('bg-light-surface-container', 'text-light-on-surface-variant');
-      installBtn.setAttribute('aria-disabled', 'true');
-    } else {
-      installLabelEl.textContent = UI_LABELS.installLabel[lang] || UI_LABELS.installLabel.ja;
-      installBtn.classList.add('bg-light-primary', 'text-light-on-primary');
-      installBtn.classList.remove('bg-light-surface-container', 'text-light-on-surface-variant');
-      installBtn.removeAttribute('aria-disabled');
-    }
-  }
-
-  function isStandaloneMode() {
-    return (
-      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-      window.navigator.standalone === true
-    );
-  }
-
-  function initPwaAndShare() {
-    const installBtn = document.getElementById('btn-install-pwa');
+  // アプリ共有
+  function initShare() {
     const shareBtn = document.getElementById('btn-share-app');
-
-    updateInstallButtonState(isStandaloneMode(), getCurrentLang());
-
-    window.addEventListener('beforeinstallprompt', (event) => {
-      event.preventDefault();
-      deferredInstallPrompt = event;
-    });
-
-    window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
-      updateInstallButtonState(true, getCurrentLang());
-    });
-
-    if (installBtn) {
-      installBtn.addEventListener('click', async () => {
-        if (isStandaloneMode()) {
-          showToast(UI_LABELS.installedLabel[getCurrentLang()] || UI_LABELS.installedLabel.ja);
-          return;
-        }
-        if (deferredInstallPrompt) {
-          const promptEvent = deferredInstallPrompt;
-          deferredInstallPrompt = null;
-          try {
-            await promptEvent.prompt();
-            const choice = await promptEvent.userChoice;
-            if (choice && choice.outcome === 'accepted') {
-              updateInstallButtonState(true, getCurrentLang());
-            }
-          } catch (_) {
-            openModal('pwa-install-modal');
-          }
-          return;
-        }
-        openModal('pwa-install-modal');
-      });
-    }
 
     if (shareBtn) {
       shareBtn.addEventListener('click', async () => {
@@ -784,7 +709,6 @@
       if (!event.target || !event.target.matches('[data-language]')) return;
       const nextLang = normalizeLang(event.target.value);
       window.requestAnimationFrame(() => {
-        updateInstallButtonState(isStandaloneMode(), nextLang);
         if (cachedFeed) {
           renderFeed(cachedFeed, nextLang);
         }
@@ -795,7 +719,7 @@
   document.addEventListener('DOMContentLoaded', () => {
     initAuthFlow();
     initModals();
-    initPwaAndShare();
+    initShare();
     initLanguageSync();
     loadUpdatesFeed();
     loadLiveSpotCount();

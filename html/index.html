@@ -178,14 +178,7 @@
                 <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">全国の観光地クイズ＆バッジ収集</p>
               </div>
 
-              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm">
-                <button
-                  type="button"
-                  id="btn-install-pwa"
-                  class="inline-flex items-center justify-center rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm font-label text-label-md transition-opacity duration-state-change hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 cursor-pointer"
-                >
-                  <span id="btn-install-pwa-label">ホーム画面に追加</span>
-                </button>
+              <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
 
                 <button
                   type="button"
@@ -515,7 +508,7 @@
           <dl class="divide-y divide-light-outline-variant">
             <div class="py-gutter-md flex items-baseline justify-between gap-gutter-lg">
               <dt class="font-body text-body-sm text-light-on-surface-variant shrink-0">提供元</dt>
-              <dd class="font-body text-body-sm text-light-on-surface text-right">TRYTHチーム運営</dd>
+              <dd class="font-body text-body-sm text-light-on-surface text-right">観光地コレクション運営事務局</dd>
             </div>
             <div class="py-gutter-md flex items-baseline justify-between gap-gutter-lg">
               <dt class="font-body text-body-sm text-light-on-surface-variant shrink-0">カテゴリ</dt>
@@ -577,54 +570,6 @@
       </div>
     </div>
 
-    <!-- PWA Install Guide Modal (fallback for iOS Safari / browsers without prompt event) -->
-    <div id="pwa-install-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" aria-hidden="true" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div data-modal-backdrop class="fixed inset-0 bg-black/40"></div>
-      <div class="relative w-full max-w-[430px] sm:max-w-[480px] bg-light-surface rounded-t-xl sm:rounded-xl border border-light-outline-variant shadow-xl flex flex-col overflow-hidden">
-        <div class="px-page-margin py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-          <h2 id="pwa-install-title" class="font-headline text-title-lg text-light-on-surface">ホーム画面に追加</h2>
-          <button
-            type="button"
-            data-modal-close
-            aria-label="閉じる"
-            class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant hover:bg-light-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer"
-          >
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div class="px-page-margin py-gutter-lg flex flex-col gap-gutter-md">
-          <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
-            ブラウザからホーム画面へ追加すると、アプリのようにフルスクリーンですばやく起動できます。
-          </p>
-          <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-            <p class="font-title text-title-md text-light-on-surface">iPhone（Safari）の場合</p>
-            <ol class="pl-4 list-decimal space-y-1 font-body text-body-sm text-light-on-surface-variant">
-              <li>画面下部の共有ボタン（四角から上矢印）をタップ</li>
-              <li>メニューを下にスクロールして「ホーム画面に追加」を選択</li>
-              <li>右上の「追加」をタップして完了</li>
-            </ol>
-          </div>
-          <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-            <p class="font-title text-title-md text-light-on-surface">Android（Chrome）の場合</p>
-            <ol class="pl-4 list-decimal space-y-1 font-body text-body-sm text-light-on-surface-variant">
-              <li>画面右上のメニューボタン（⋮）をタップ</li>
-              <li>「アプリをインストール」または「ホーム画面に追加」を選択</li>
-            </ol>
-          </div>
-          <button
-            type="button"
-            data-modal-close
-            class="w-full rounded-full bg-light-primary text-light-on-primary py-gutter-sm font-label text-label-md hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer"
-          >
-            閉じる
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- Accessible Status Toast -->
     <div
       id="lp-toast"
@@ -634,7 +579,7 @@
     ></div>
 
     <script src="script/debug/debug.js?v=1"></script>
-    <script src="script/lp/app-store.js?v=3"></script>
+    <script src="script/lp/app-store.js?v=4"></script>
     <script>
       (function () {
         const carousel = document.getElementById('preview-carousel');
