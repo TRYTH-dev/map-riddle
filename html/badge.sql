@@ -278,4 +278,14 @@ INSERT INTO badge (id, spot_name, file_name, image_path) VALUES
   (270, '道の駅東浦ターミナルパーク', 'spot_270.png', 'assets/badges/spot_270.png'),
   (271, '五斗長垣内遺跡', 'spot_271.png', 'assets/badges/spot_271.png'),
   (272, '東山寺', 'spot_272.png', 'assets/badges/spot_272.png'),
-  (273, 'パルシェ香りの館', 'spot_273.png', 'assets/badges/spot_273.png');
+  (273, 'パルシェ香りの館', 'spot_273.png', 'assets/badges/spot_273.png'),
+  (274, 'あわじ花の歳時記園', 'spot_274.png', 'assets/badges/spot_274.png'),
+  (275, '兵庫県立淡路景観園芸学校 アルファガーデン', 'spot_275.png', 'assets/badges/spot_275.png'),
+  (276, '淡路ハイウェイオアシス', 'spot_276.png', 'assets/badges/spot_276.png'),
+  (277, 'のじまスコーラ', 'spot_277.png', 'assets/badges/spot_277.png'),
+  (278, 'HELLO KITTY SMILE', 'spot_278.png', 'assets/badges/spot_278.png'),
+  (279, 'CRAFT CIRCUS', 'spot_279.png', 'assets/badges/spot_279.png'),
+  (280, '吹き戻しの里', 'spot_280.png', 'assets/badges/spot_280.png'),
+  (281, '千年一酒造', 'spot_281.png', 'assets/badges/spot_281.png'),
+  (282, '浦県民サンビーチ', 'spot_282.png', 'assets/badges/spot_282.png'),
+  (283, 'おのころ島神社', 'spot_283.png', 'assets/badges/spot_283.png');
