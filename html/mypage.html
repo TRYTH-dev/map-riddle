@@ -121,14 +121,21 @@
         </div>
         <a href="avatar.html" class="avatar-page-link" data-i18n="progress_dress">アバターを着せ替える</a>
         <a href="ranking.html" class="ranking-page-link" data-i18n="progress_rank">ランキングを表示する</a>
-    <section id="weather-card" style="background:#fff;border-radius:16px;padding:16px;margin:16px 0;width:100%;box-sizing:border-box;box-shadow:0 2px 8px rgba(0,0,0,.08);">
-    <strong>旅行先の天気予報</strong>
-    <input id="weather-search" type="search" placeholder="市町村名で検索（例：神戸市）"
-      style="width:100%;margin-top:10px;padding:10px;border:1px solid #cbd5e1;border-radius:10px;box-sizing:border-box;">
-    <div id="weather-results" style="margin-top:8px;"></div>
-    <div id="weather-body" style="margin-top:12px;color:#334155;overflow-x:auto;"></div>
-    <div id="weather-advice" style="margin-top:8px;font-size:13px;color:#059669;"></div>
-    </section>
+    
+<section id="achievement-card" style="background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.08);border-radius:16px;padding:16px;margin:16px 0;width:100%;box-sizing:border-box;color:#1e293b;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <strong style="font-size:18px;">累計クリア実績</strong>
+    <span id="achievement-count" style="background:#dbeafe;color:#1d4ed8;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:700;">- / 8 達成</span>
+  </div>
+  <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-top:14px;">
+    <div id="achievement-next">読み込み中...</div>
+    <div id="achievement-now" style="color:#2563eb;margin-top:6px;"></div>
+    <div style="background:#e2e8f0;border-radius:999px;height:6px;margin-top:10px;overflow:hidden;">
+      <div id="achievement-bar" style="background:#3b82f6;height:100%;width:0%;"></div>
+    </div>
+  </div>
+  <div id="achievement-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;"></div>
+</section>
 
         <!-- 観光プラン（時刻・食事・行きたい場所・バッジ） -->
         <section class="card plan-card" id="planCard">
@@ -241,155 +248,53 @@
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/mypage/script.js?v=21"></script>
   <script src="script/mypage/lang.js?v=8"></script>
-  <script src="script/mypage/plan-card.js?v=11"></script>
+  <script src="script/mypage/plan-card.js?v=12"></script>
   <script>
-    (function () {
-  var CODES = {
-    0: ['快晴', '☀️'], 1: ['晴れ', '🌤️'], 2: ['晴れ時々曇り', '⛅'], 3: ['曇り', '☁️'],
-    45: ['霧', '🌫️'], 48: ['霧', '🌫️'], 51: ['小雨', '🌦️'], 53: ['小雨', '🌦️'], 55: ['小雨', '🌦️'],
-    61: ['雨', '🌧️'], 63: ['雨', '🌧️'], 65: ['大雨', '🌧️'],
-    71: ['雪', '🌨️'], 73: ['雪', '🌨️'], 75: ['大雪', '❄️'],
-    80: ['にわか雨', '🌦️'], 81: ['にわか雨', '🌦️'], 82: ['激しいにわか雨', '🌧️'],
-    95: ['雷雨', '⛈️'], 96: ['雷雨', '⛈️'], 99: ['雷雨', '⛈️']
-  };
-  var cities = []; // { name, prefecture, lat, lng, count }
-  var search = document.getElementById('weather-search');
-  var results = document.getElementById('weather-results');
-  var body = document.getElementById('weather-body');
-  var advice = document.getElementById('weather-advice');
-
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  // スポット一覧から市町村ごとにまとめる（座標はその市町村のスポットの平均）
-  fetch('api/spots.php').then(function (r) { return r.json(); })
-    .then(function (data) {
-      var map = {};
-      (data.spots || []).forEach(function (s) {
-        if (!s.city) return;
-        var key = (s.prefecture || '') + '|' + s.city;
-        if (!map[key]) {
-          map[key] = { name: s.city, prefecture: s.prefecture || '', latSum: 0, lngSum: 0, count: 0 };
-        }
-        map[key].latSum += parseFloat(s.latitude);
-        map[key].lngSum += parseFloat(s.longitude);
-        map[key].count++;
+ (function () {
+    var MILESTONES = [
+      { count: 10, xp: 100 }, { count: 30, xp: 200 },
+      { count: 50, xp: 300 }, { count: 100, xp: 500 },
+      { count: 200, xp: 800 }, { count: 300, xp: 1200 },
+      { count: 500, xp: 2000 }, { count: 1000, xp: 5000 }
+    ];
+    fetch('api/spots.php', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        var cleared = (data.spots || []).filter(function (s) { return s.is_acquired; }).length;
+        render(cleared);
+      })
+      .catch(function () {
+        document.getElementById('achievement-next').textContent = '実績を読み込めませんでした。';
       });
-      cities = Object.keys(map).map(function (key) {
-        var c = map[key];
-        return {
-          name: c.name, prefecture: c.prefecture, count: c.count,
-          lat: c.latSum / c.count, lng: c.lngSum / c.count
-        };
-      }).sort(function (a, b) { return b.count - a.count; });
-    })
-    .catch(function () { body.textContent = 'スポットを読み込めませんでした。'; });
 
-  search.addEventListener('input', function () {
-    var q = search.value.trim();
-    results.innerHTML = '';
-    if (!q) return;
-    cities.filter(function (c) {
-      return c.name.indexOf(q) !== -1 || c.prefecture.indexOf(q) !== -1;
-    }).slice(0, 8).forEach(function (c) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.textContent = c.prefecture + c.name + '（スポット' + c.count + '件）';
-      btn.style.cssText = 'display:block;width:100%;text-align:left;padding:10px;margin-top:6px;'
-        + 'border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;cursor:pointer;';
-      btn.addEventListener('click', function () { showWeather(c); });
-      results.appendChild(btn);
-    });
-  });
-
-  function showWeather(city) {
-    results.innerHTML = '';
-    search.value = city.prefecture + city.name;
-    body.textContent = '天気を取得中...';
-    advice.textContent = '';
-    var url = 'https://api.open-meteo.com/v1/forecast?latitude=' + city.lat
-      + '&longitude=' + city.lng
-      + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-      + '&hourly=precipitation_probability'
-      + '&timezone=Asia%2FTokyo&forecast_days=7';
-    fetch(url).then(function (r) { return r.json(); })
-      .then(function (data) { render(city, data); })
-      .catch(function () { body.textContent = '天気を取得できませんでした。'; });
-  }
-
-  function render(city, data) {
-    var daily = data.daily;
-    var hourly = data.hourly;
-    var days = ['日', '月', '火', '水', '木', '金', '土'];
-    var cell = 'padding:8px 6px;text-align:center;border:1px solid #e2e8f0;min-width:76px;';
-    var head = 'padding:8px 6px;text-align:center;border:1px solid #e2e8f0;background:#f1f5f9;min-width:76px;';
-
-    function bandProb(dayIndex, band) {
-      var max = 0;
-      for (var h = band * 6; h < band * 6 + 6; h++) {
-        var v = hourly.precipitation_probability[dayIndex * 24 + h];
-        if (v != null && v > max) max = v;
+    function render(cleared) {
+      var done = MILESTONES.filter(function (m) { return cleared >= m.count; }).length;
+      document.getElementById('achievement-count').textContent = done + ' / 8 達成';
+      var next = MILESTONES.filter(function (m) { return cleared < m.count; })[0];
+      if (next) {
+        document.getElementById('achievement-next').textContent =
+          '次の実績（' + next.count + 'スポット）まであと ' + (next.count - cleared) + ' スポット';
+        document.getElementById('achievement-bar').style.width =
+          Math.min(100, Math.round(cleared / next.count * 100)) + '%';
+      } else {
+        document.getElementById('achievement-next').textContent = 'すべての実績を達成しました！';
+        document.getElementById('achievement-bar').style.width = '100%';
       }
-      return max;
+      document.getElementById('achievement-now').textContent = '現在 ' + cleared + '件';
+      document.getElementById('achievement-grid').innerHTML = MILESTONES.map(function (m) {
+        var achieved = cleared >= m.count;
+        var isNext = next && m.count === next.count;
+        var border = isNext ? '#3b82f6' : '#e2e8f0';
+        var state = achieved ? '達成' : (isNext ? 'あと' + (m.count - cleared) + '件' : '未達成');
+        var stateColor = achieved ? '#059669' : (isNext ? '#2563eb' : '#94a3b8');
+        return '<div style="background:#ffffff;border:1px solid ' + border + ';border-radius:12px;padding:12px;">'
+          + '<div style="display:flex;justify-content:space-between;align-items:center;">'
+          + '<strong style="font-size:17px;">' + m.count.toLocaleString() + '件</strong>'
+          + '<span style="color:' + stateColor + ';font-size:13px;">' + state + '</span></div>'
+          + '<div style="color:#475569;margin-top:4px;">+' + m.xp.toLocaleString() + ' XP</div></div>';
+      }).join('');
     }
-
-    var html = '<div style="font-weight:700;margin-bottom:8px;">'
-      + esc(city.prefecture + city.name) + 'の天気</div>';
-    html += '<table style="border-collapse:collapse;width:100%;font-size:13px;">';
-
-    html += '<tr><th style="' + head + '">日付</th>';
-    for (var i = 0; i < daily.time.length; i++) {
-      var d = new Date(daily.time[i] + 'T00:00:00');
-      var color = d.getDay() === 0 ? '#dc2626' : (d.getDay() === 6 ? '#2563eb' : '#334155');
-      html += '<th style="' + head + 'color:' + color + ';">'
-        + (d.getMonth() + 1) + '/' + d.getDate() + '<br>（' + days[d.getDay()] + '）</th>';
-    }
-    html += '</tr>';
-
-    html += '<tr><td style="' + cell + 'background:#f8fafc;">天気</td>';
-    for (var i = 0; i < daily.time.length; i++) {
-      var c = CODES[daily.weather_code[i]] || ['—', ''];
-      html += '<td style="' + cell + '"><div style="font-size:22px;">' + c[1] + '</div>' + c[0] + '</td>';
-    }
-    html += '</tr>';
-
-    html += '<tr><td style="' + cell + 'background:#f8fafc;">気温</td>';
-    for (var i = 0; i < daily.time.length; i++) {
-      html += '<td style="' + cell + '"><span style="color:#dc2626;font-weight:700;">'
-        + Math.round(daily.temperature_2m_max[i]) + '℃</span> / '
-        + '<span style="color:#2563eb;font-weight:700;">'
-        + Math.round(daily.temperature_2m_min[i]) + '℃</span></td>';
-    }
-    html += '</tr>';
-
-    var bands = ['0-6時', '6-12時', '12-18時', '18-24時'];
-    for (var b = 0; b < 4; b++) {
-      html += '<tr><td style="' + cell + 'background:#f8fafc;">' + (b === 0 ? '降水確率<br>' : '') + bands[b] + '</td>';
-      for (var i = 0; i < daily.time.length; i++) {
-        var p = bandProb(i, b);
-        html += '<td style="' + cell + (p >= 50 ? 'color:#2563eb;font-weight:700;' : '') + '">' + p + '%</td>';
-      }
-      html += '</tr>';
-    }
-    html += '</table>';
-    body.innerHTML = html;
-
-    var best = -1;
-    for (var i = 0; i < daily.time.length; i++) {
-      if (daily.precipitation_probability_max[i] < 30) { best = i; break; }
-    }
-    if (best >= 0) {
-      var bd = new Date(daily.time[best] + 'T00:00:00');
-      advice.textContent = '行くなら ' + (bd.getMonth() + 1) + '/' + bd.getDate()
-        + '（' + days[bd.getDay()] + '）が晴れそうです。';
-    } else {
-      advice.textContent = '今週は雨が多そうです。屋内スポットも検討してみてください。';
-    }
-  }
-})();
+  })();
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         try {
