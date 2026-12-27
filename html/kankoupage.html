@@ -659,12 +659,24 @@
           });
 
           if (filtered.length === 0) {
+            const hasActiveFilter = kw !== "" || activeCategoryId !== 0;
             listGrid.innerHTML = `
               <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200/70">
                 <p class="text-sm font-bold text-slate-600">表示できる観光スポット情報がありません</p>
                 <p class="text-xs text-slate-400 mt-1">別のエリアタブやキーワードでお試しください</p>
+                ${hasActiveFilter ? `<button type="button" id="spot-clear-filters-btn" class="mt-4 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">条件を解除</button>` : ""}
               </div>
             `;
+            const clearFiltersBtn = listGrid.querySelector("#spot-clear-filters-btn");
+            if (clearFiltersBtn) {
+              clearFiltersBtn.addEventListener("click", () => {
+                searchKeyword = "";
+                if (searchInput) searchInput.value = "";
+                activeCategoryId = 0;
+                renderCategoryTabs();
+                renderSpotCards();
+              });
+            }
             return;
           }
 
