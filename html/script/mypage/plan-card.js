@@ -76,11 +76,13 @@
     return spot.is_acquired ? t('plan_badge_acquired') : t('plan_badge_target');
   }
 
-  function spotRow(spot, labelText, added) {
+  function spotRow(spot, labelText, added, showCheck) {
     var meta = [spot.category, badgeLabel(spot)].filter(Boolean).join(' ・ ');
+    var check = showCheck === false ? ''
+      : '<input type="checkbox" class="plan-want-check" data-spot-id="' + spot.id + '"'
+        + (added ? ' checked' : '') + '>';
     return '<label class="plan-spot-row">'
-      + '<input type="checkbox" class="plan-want-check" data-spot-id="' + spot.id + '"'
-      + (added ? ' checked' : '') + '>'
+      + check
       + '<div><div class="plan-spot-name">' + escapeHtml(spot.name)
       + (spot.is_acquired ? '' : ' <span class="plan-spot-badge">' + t('plan_unvisited_chip') + '</span>')
       + '</div><div class="plan-spot-meta">' + escapeHtml(meta) + '</div></div>'
@@ -115,7 +117,7 @@
     var shown = state.expanded ? state.unvisited : state.unvisited.slice(0, PREVIEW_COUNT);
     list.innerHTML = shown.map(function (spot) {
       var added = state.wantIds.has(spot.id);
-      return spotRow(spot, '', added);
+      return spotRow(spot, '', added, false);
     }).join('');
 
     $('planMoreBtn').style.display = rest > PREVIEW_COUNT ? '' : 'none';
