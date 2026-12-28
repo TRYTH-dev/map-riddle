@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>アンケート | 観コレ</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png" />
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="css/mypage/style.css?v=17">
+  <script src="/script/auth-guard.js?v=7"></script>
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <style>
+    #survey { color:#1e293b; overflow-wrap:anywhere; }
+    .survey-card { background:#ffffff; box-shadow:0 2px 8px rgba(0,0,0,.08); border-radius:16px; padding:16px; margin:12px 0; }
+    .survey-card h2 { font-size:20px; margin:0; }
+    .description { white-space:pre-wrap; line-height:1.7; margin:8px 0 0; }
+    .question { font-weight:700; margin-bottom:12px; }
+    .choices { display:grid; gap:8px; }
+    .rating { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    .choices label, #survey textarea { border:1px solid #cbd5e1; border-radius:10px; padding:12px; }
+    .choices label { display:flex; align-items:center; gap:8px; cursor:pointer; min-width:0; }
+    .choices label:has(:checked) { border-color:#2563eb; background:#eff6ff; }
+    .rating label { flex-direction:column; padding:8px 0; }
+    .choices input { margin:0; accent-color:#2563eb; }
+    #survey textarea { width:100%; box-sizing:border-box; min-height:100px; font:inherit; }
+    .survey-action { display:inline-block; padding:14px 16px; border:0; border-radius:12px; background:#2563eb; color:#fff; font:inherit; font-weight:700; text-decoration:none; cursor:pointer; }
+    #survey form button { width:100%; }
+    #survey button:disabled { opacity:.6; cursor:wait; }
+    .survey-error { color:#b91c1c; }
+  </style>
+</head>
+<body>
+  <main style="max-width:720px;margin:0 auto;padding:16px 16px 96px;box-sizing:border-box;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="announcements.html" aria-label="お知らせに戻る" style="color:#1e293b;text-decoration:none;font-size:20px;">‹</a>
+      <h1 style="font-size:20px;margin:0;">アンケート</h1>
+    </div>
+    <div id="survey"><p style="color:#64748b;">読み込み中...</p></div>
+  </main>
+  <nav class="bottom-nav">
+    <a href="map.html" class="nav-item"><span class="nav-icon">⌖</span><span>マップ</span></a>
+    <a href="badge.html" class="nav-item"><span class="nav-icon">▤</span><span>スタンプ帳</span></a>
+    <a href="avatar.html" class="nav-item"><span class="nav-icon">♙</span><span>アバター</span></a>
+    <a href="mypage.html" class="nav-item active"><span class="nav-icon">♙</span><span>マイページ</span></a>
+  </nav>
+  <script>
+    (function () {
+      const container = document.getElementById('survey');
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+
+      const rawId = new URLSearchParams(location.search).get('id');
+      const id = Number(rawId);
+      const loadError = '<p class="survey-error">アンケートを読み込めませんでした</p>';
+      const responded = '<p>このアンケートには回答済みです</p>';
+
+      function questionCard(q) {
+        const name = Number(q.id);
+        const label = 'question-' + name;
+        let input;
+        if (q.type === 'text') {
+          input = '<textarea name="' + name + '" aria-labelledby="' + label + '" maxlength="1000"></textarea>';
+        } else {
+          const rating = q.type === 'rating';
+          const type = q.type === 'multi' ? 'checkbox' : 'radio';
+          const options = rating ? [1, 2, 3, 4, 5] : (q.options || []);
+          input = '<div class="choices' + (rating ? ' rating' : '') + '">'
+            + options.map(function (option) {
+              return '<label><input type="' + type + '" name="' + name + '" value="' + esc(option) + '">'
+                + '<span>' + esc(option) + '</span></label>';
+            }).join('') + '</div>';
+        }
+        return '<div class="survey-card" role="group" aria-labelledby="' + label + '">'
+          + '<div class="question" id="' + label + '">' + esc(q.title) + (q.is_required ? ' *' : '') + '</div>'
+          + input + '</div>';
+      }
+
+      function renderForm(survey, questions) {
+        container.innerHTML = '<div class="survey-card"><h2>' + esc(survey.title || 'アンケート') + '</h2>'
+          + (survey.description ? '<p class="description">' + esc(survey.description) + '</p>' : '')
+          + '</div><form>' + questions.map(questionCard).join('')
+          + '<p class="survey-error" role="alert"></p>'
+          + '<button class="survey-action" type="submit">回答する</button></form>';
+
+        const form = container.querySelector('form');
+        const button = form.querySelector('button');
+        const error = form.querySelector('.survey-error');
+        form.addEventListener('submit', async function (event) {
+          event.preventDefault();
+          if (button.disabled) return;
+          const fields = new FormData(form);
+          const answers = {};
+          for (const q of questions) {
+            const key = String(Number(q.id));
+            const values = fields.getAll(key);
+            const multi = q.type === 'multi';
+            if (!values.length || (!multi && !values[0].trim())) {
+              if (q.is_required) {
+                error.textContent = '必須の質問に回答してください';
+                return;
+              }
+              continue;
+            }
+            if (multi) answers[key] = Array.from(new Set(values));
+            else if (q.type === 'rating') answers[key] = Number(values[0]);
+            else answers[key] = values[0];
+          }
+
+          button.disabled = true;
+          error.textContent = '';
+          try {
+            const response = await fetch('api/surveys/submit.php', {
+              method: 'POST',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ survey_id: id, answers: answers })
+            });
+            if (response.status === 409) {
+              container.innerHTML = responded;
+              return;
+            }
+            const data = await response.json();
+            if (!response.ok || data.status !== 'ok') throw new Error();
+            const coins = Number(data.reward_coins);
+            container.innerHTML = '<div class="survey-card"><h2>回答ありがとうございました</h2>'
+              + (coins > 0 ? '<p>' + coins + 'コインを受け取りました</p>' : '')
+              + '</div><a class="survey-action" href="announcements.html">お知らせに戻る</a>';
+          } catch {
+            error.textContent = 'エラー';
+            button.disabled = false;
+          }
+        });
+      }
+
+      async function load() {
+        container.innerHTML = '<p style="color:#64748b;">読み込み中...</p>';
+        try {
+          const response = await fetch('api/surveys/get.php?id=' + id, {
+            credentials: 'include',
+            cache: 'no-store'
+          });
+          const data = await response.json();
+          if (!response.ok || data.status !== 'ok') throw new Error();
+          if (data.already_responded) container.innerHTML = responded;
+          else renderForm(data.survey, data.questions);
+        } catch {
+          container.innerHTML = loadError + '<button class="survey-action">再試行</button>';
+          container.querySelector('button').addEventListener('click', load);
+        }
+      }
+
+      if (/^\d+$/.test(rawId) && Number.isSafeInteger(id) && id > 0) load();
+      else container.innerHTML = loadError;
+    })();
+  </script>
+</body>
+</html>

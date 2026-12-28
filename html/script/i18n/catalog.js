@@ -1,4 +1,12 @@
 window.KobeMessages = {
+ "アンケート": ["问卷调查","설문조사","Survey"],
+ "回答する": ["提交答卷","응답 제출","Submit answers"],
+ "回答ありがとうございました": ["感谢您的参与！","설문에 참여해 주셔서 감사합니다.","Thank you for your feedback!"],
+ "必須の質問に回答してください": ["请回答所有必答题","필수 질문에 모두 답해 주세요.","Please answer all required questions."],
+ "このアンケートには回答済みです": ["您已提交过这份问卷","이미 참여한 설문조사입니다.","You've already completed this survey."],
+ "アンケートを読み込めませんでした": ["无法加载问卷","설문조사를 불러오지 못했습니다.","Couldn't load the survey."],
+ "再試行": ["重试","다시 시도","Retry"],
+ "お知らせに戻る": ["返回通知","공지로 돌아가기","Back to announcements"],
  "クリア": ["通关","클리어","Clear"],
  "正解": ["答对","정답","Correct"],
  "最大レベル到達": ["已达到最高等级","최고 레벨 달성","Max level reached"],

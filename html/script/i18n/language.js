@@ -16,6 +16,7 @@
   const attributes = ["placeholder", "aria-label", "title", "alt"];
   const skip = 'script,style,textarea,[contenteditable="true"],[data-language] option';
   const formats = [
+    [/^(\d+)コインを受け取りました$/, '您获得了 $1 枚金币', '코인 $1개를 받았습니다', 'Coins earned: $1'],
     [/^(\d+) \/ (\d+) 問目$/, '第$1题 / 共$2题', '$2문제 중 $1번', "Question $1 of $2"],
     [/^(\d+) 問中 (\d+) 問正解！$/, '共$1题，答对$2题！', '총 $1문제 중 $2문제 정답!', "You got $2 out of $1 right!"],
     [/^❌ 不正解（正解は (\d+) 番）$/, '❌ 答错了（正确答案是第$1项）', '❌ 오답입니다 (정답은 $1번)', "\u274c Incorrect (the correct answer is option $1)"],
