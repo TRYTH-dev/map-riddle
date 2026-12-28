@@ -238,8 +238,8 @@
 
     const titleEl = document.createElement('p');
     titleEl.className = isWarning
-      ? 'font-label text-label-md text-amber-900'
-      : 'font-label text-label-md text-light-on-primary-container';
+      ? 'font-label text-label-md text-amber-900 font-bold'
+      : 'font-label text-label-md text-light-on-primary-container font-bold';
     titleEl.textContent = titleText || bodyText;
     topRow.appendChild(titleEl);
 
@@ -254,7 +254,7 @@
 
     if (titleText && bodyText) {
       const bodyEl = document.createElement('p');
-      bodyEl.className = 'font-body text-body-sm text-light-on-surface text-pretty';
+      bodyEl.className = 'font-body text-[12.5px] leading-[18px] text-light-on-surface text-pretty';
       bodyEl.textContent = bodyText;
       card.appendChild(bodyEl);
     }
@@ -263,7 +263,7 @@
     if (safeHref) {
       const linkEl = document.createElement('a');
       linkEl.href = safeHref;
-      linkEl.className = 'self-start font-label text-label-sm text-light-primary hover:underline mt-0.5';
+      linkEl.className = 'self-start font-label text-[12px] font-bold text-light-primary hover:underline mt-0.5';
       linkEl.textContent = pickLocalized(announcement.linkLabel, lang) || '詳しく見る';
       card.appendChild(linkEl);
     }
@@ -304,7 +304,7 @@
     const dateText = pickLocalized(entry.date, lang);
     if (dateText) {
       const dateEl = document.createElement('span');
-      dateEl.className = 'font-body text-body-sm text-light-on-surface-variant tabular-nums shrink-0';
+      dateEl.className = 'font-body text-[12.5px] text-light-on-surface-variant tabular-nums shrink-0';
       dateEl.textContent = dateText;
       headerRow.appendChild(dateEl);
     }
@@ -323,7 +323,7 @@
 
     if (showAllHighlights && Array.isArray(entry.highlights) && entry.highlights.length > 0) {
       const list = document.createElement('ul');
-      list.className = 'mt-1 pl-4 list-disc space-y-1 text-body-sm text-light-on-surface-variant';
+      list.className = 'mt-1 pl-4 list-disc space-y-1 text-[12.5px] text-light-on-surface-variant';
       for (const item of entry.highlights) {
         const itemText = pickLocalized(item, lang);
         if (!itemText) continue;
@@ -484,11 +484,11 @@
       topRow.className = 'flex items-center justify-between gap-gutter-sm';
 
       const titleEl = document.createElement('h3');
-      titleEl.className = 'font-title text-title-md text-light-on-surface';
+      titleEl.className = 'font-title text-[14.5px] font-bold text-light-on-surface';
       titleEl.textContent = pickLocalized(rev.title, lang);
 
       const dateEl = document.createElement('span');
-      dateEl.className = 'font-label text-label-sm text-light-on-surface-variant shrink-0';
+      dateEl.className = 'font-label text-[11.5px] text-light-on-surface-variant shrink-0';
       dateEl.textContent = pickLocalized(rev.dateLabel, lang);
 
       topRow.appendChild(titleEl);
@@ -507,7 +507,7 @@
       }
 
       const authorEl = document.createElement('span');
-      authorEl.className = 'font-label text-label-sm text-light-on-surface-variant';
+      authorEl.className = 'font-label text-[11.5px] text-light-on-surface-variant';
       authorEl.textContent = typeof rev.author === 'string' ? rev.author : '';
 
       metaRow.appendChild(starsWrap);
