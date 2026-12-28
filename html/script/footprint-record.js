@@ -1,12 +1,8 @@
 // 足あと記録（Web版）: ONの間、ページを開いている間だけ現在地を記録し、
 // 日ごとの移動距離と訪問セル（geohash精度7）を api/footprint_aggregates.php へ送る。
-// 通った道筋のポイント列はブラウザ内（localStorage）にだけ保存し、サーバーへは送らない。
 (function () {
   var ENABLED_KEY = 'kankore_footprint_enabled';
   var STATE_KEY = 'kankore_footprint_state';
-  var TRAIL_KEY = 'kankore_footprint_trail';
-  var TRAIL_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
-  var TRAIL_MAX_POINTS = 20000;
   var watchId = null;
   var lastPoint = null;
   var lastSentAt = 0;
@@ -23,26 +19,6 @@
     return { daily: {}, cells: {} };
   }
   function saveState(s) { localStorage.setItem(STATE_KEY, JSON.stringify(s)); }
-  function loadTrail() {
-    try {
-      var a = JSON.parse(localStorage.getItem(TRAIL_KEY) || '[]');
-      if (Array.isArray(a)) return a;
-    } catch (e) {}
-    return [];
-  }
-  function appendTrailPoint(point) {
-    var cutoff = Date.now() - TRAIL_MAX_AGE_MS;
-    var trail = loadTrail().filter(function (p) { return p && p.t >= cutoff; });
-    trail.push({
-      t: Date.now(),
-      lat: Math.round(point.lat * 1e6) / 1e6,
-      lng: Math.round(point.lng * 1e6) / 1e6
-    });
-    if (trail.length > TRAIL_MAX_POINTS) {
-      trail = trail.slice(trail.length - TRAIL_MAX_POINTS);
-    }
-    try { localStorage.setItem(TRAIL_KEY, JSON.stringify(trail)); } catch (e) {}
-  }
   function isEnabled() { return localStorage.getItem(ENABLED_KEY) === '1'; }
 
   function encodeGeohash(lat, lng, precision) {
@@ -102,7 +78,6 @@
       }
     }
     lastPoint = point;
-    appendTrailPoint(point);
     var cell = encodeGeohash(point.lat, point.lng, 7);
     if (!state.cells[cell]) state.cells[cell] = { first: today, last: today };
     else state.cells[cell].last = today;
@@ -130,16 +105,8 @@
       localStorage.setItem(ENABLED_KEY, on ? '1' : '0');
       if (on) start(); else stop();
     },
-    getTrail: function () {
-      var cutoff = Date.now() - TRAIL_MAX_AGE_MS;
-      return loadTrail().filter(function (p) {
-        return p && p.t >= cutoff &&
-          isFinite(p.lat) && isFinite(p.lng);
-      });
-    },
     deleteLocalData: function () {
       localStorage.removeItem(STATE_KEY);
-      localStorage.removeItem(TRAIL_KEY);
       lastPoint = null;
     }
   };

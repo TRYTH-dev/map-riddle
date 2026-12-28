@@ -23,6 +23,16 @@
   <script src="script/i18n/catalog.js?v=120"></script>
   <script src="script/i18n/language.js"></script>
   <script src="/script/auth-guard.js?v=7"></script>
+  <style>
+    #footprint-map-btn { display:inline-flex; align-items:center; height:30px; padding:0 14px; border-radius:10px; background:#f1f5f9; border:1px solid #cbd5e1; color:#0f172a; font-size:13px; font-weight:600; text-decoration:none; }
+      #header-back-btn, .map-language, #layout-toggle-btn { display:none !important; }
+    #nearby-list-container { display:none; }
+    #nearby-list-container.is-open { display:block; }
+    #nearby-toggle-btn { margin-top:10px; padding:7px 16px; border-radius:999px; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a; font-size:13px; cursor:pointer; }
+      /* 地図タイルの継ぎ目（格子）対策 */
+    .leaflet-tile { outline: 1px solid transparent; }
+    #map-fog { filter: blur(0.5px); }
+  </style>
 </head>
 
 <body>
@@ -47,7 +57,7 @@
           </svg>
         </button>
 
-        <span class="font-bold text-base text-slate-900 tracking-tight truncate" data-i18n="page_title_map">観光クイズマップ</span>
+        <span class="font-bold text-base text-slate-900 tracking-tight truncate">マップ</span>
       </div>
 
       <div id="top-header-controls" class="flex items-center gap-2 shrink-0">
@@ -218,6 +228,7 @@
           地図周辺の施設を読み込んでいます…
         </div>
       
+      <button type="button" id="nearby-toggle-btn">一覧を表示</button>
       <div id="nearby-list-container" class="mt-2 pt-2 border-t border-slate-200">
           <div class="text-[11px] font-bold text-slate-500 mb-1 flex justify-between items-center">
             <span>📍 近くの観光地</span>
@@ -315,5 +326,17 @@
     })();
   </script>
   <script src="script/footprint-record.js?v=2"></script>
+  <script src="script/map-fog.js?v=8"></script>
+  <script>
+    (function () {
+      var btn = document.getElementById('nearby-toggle-btn');
+      var box = document.getElementById('nearby-list-container');
+      if (!btn || !box) return;
+      btn.addEventListener('click', function () {
+        var open = box.classList.toggle('is-open');
+        btn.textContent = open ? '一覧を隠す' : '一覧を表示';
+      });
+    })();
+  </script>
 </body>
 </html>
