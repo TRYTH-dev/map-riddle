@@ -19,7 +19,6 @@ $allowed_pages = [
     '/terms.html',
     '/share.html',
     '/quiz.html',
-    '/announcements.html',
     '/footprints.html'
 ];
 
