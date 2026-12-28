@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>遊び方 | 観コレ</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png" />
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="css/mypage/style.css?v=17">
+  <script src="/script/auth-guard.js?v=8"></script>
+  <link rel="stylesheet" href="script/i18n/language.css">
+  <script src="script/i18n/catalog.js"></script>
+  <script src="script/i18n/language.js"></script>
+  <style>
+    body { background:white; height:100vh; height:100dvh; display:flex; flex-direction:column;
+      padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    button { border:0; background:none; font:inherit; font-size:16px; font-weight:700; cursor:pointer; }
+    #skip { align-self:flex-end; min-height:48px; padding:0 24px; color:#13805b; }
+    #pages { flex:1; min-height:0; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+    section { flex:0 0 100%; min-width:0; scroll-snap-align:start; overflow-y:auto; padding:16px 24px;
+      display:flex; flex-direction:column; align-items:center; text-align:center; }
+    section img { margin-top:auto; max-width:100%; max-height:52vh; width:auto; min-height:80px;
+      object-fit:cover; border-radius:24px; }
+    section:first-child img { aspect-ratio:4/3; width:min(100%,480px,69vh); }
+    section:last-child img { width:112px; height:112px; object-fit:contain; flex-shrink:0; }
+    h2 { margin:16px 0 8px; font-size:24px; font-weight:700; }
+    p { max-width:480px; font-size:16px; line-height:25px; color:#475569; margin-bottom:auto; }
+    #dots { display:flex; justify-content:center; gap:8px; margin:12px 0 20px; }
+    #dots span { width:8px; height:8px; border-radius:4px; background:#cbd5e1; }
+    #dots .active { width:20px; background:#13805b; }
+    #advance { margin:0 24px 24px; min-height:48px; border-radius:12px; background:#13805b; color:white; }
+  </style>
+</head>
+<body>
+  <button id="skip">スキップ</button>
+  <main id="pages">
+    <section>
+      <img src="assets/images/tutorial/tutorial-p1-welcome.jpg" alt="街が、冒険になる。">
+      <h2>街が、冒険になる。</h2>
+      <p>観コレは、全国の観光スポットを巡るGPS観光アプリです。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p2-spots.jpg" alt="スポットを探そう">
+      <h2>スポットを探そう</h2>
+      <p>地図のピンや検索・一覧から、行きたいスポットを見つけよう。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p3-quiz.jpg" alt="現地でチェックイン＆クイズ">
+      <h2>現地でチェックイン＆クイズ</h2>
+      <p>スポットの近く（50m以内）に行くとクイズに挑戦できます。正解すると、ご当地バッジがもらえます。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p4-stamps.jpg" alt="バッジとスタンプ帳">
+      <h2>バッジとスタンプ帳</h2>
+      <p>集めたバッジはスタンプ帳に記録されます。都道府県やカテゴリの制覇を目指そう。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p5-avatar.jpg" alt="アバターとレベル">
+      <h2>アバターとレベル</h2>
+      <p>クイズでXPとコインが貯まります。コインでガチャや着せ替えができ、レベルアップも楽しめます。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p6-footprints.jpg" alt="足跡">
+      <h2>足跡</h2>
+      <p>歩いた道のりが地図で色づきます。記録は設定でONにしたときだけ残ります（任意）。</p>
+    </section>
+    <section>
+      <img src="assets/images/tutorial/tutorial-p7-icon.png" alt="さあ、冒険をはじめよう">
+      <h2>さあ、冒険をはじめよう</h2>
+      <p>まずは近くのスポットを探してみよう。位置情報の許可は、このあと案内します。</p>
+    </section>
+  </main>
+  <div id="dots" aria-hidden="true"></div>
+  <button id="advance"><span>次へ</span><span hidden>はじめる</span></button>
+  <script src="script/tutorial.js?v=1"></script>
+</body>
+</html>
