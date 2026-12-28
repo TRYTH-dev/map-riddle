@@ -256,12 +256,16 @@ setTimeout(() => {
   map.invalidateSize();
 }, 300);
 
-L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-  maxZoom: 19,
-  attribution:
-    '© <a href="https://www.openstreetmap.org/copyright">' +
-    'OpenStreetMap 貢献者</a>'
-}).addTo(map);
+if (window.KankoreBaseMap) {
+  window.KankoreBaseMap.mount(map);
+} else {
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    attribution:
+      '© <a href="https://www.openstreetmap.org/copyright">' +
+      'OpenStreetMap 貢献者</a>'
+  }).addTo(map);
+}
 
 // =====================================
 // 距離判定・ポップアップ生成の共通ヘルパー
@@ -4063,6 +4067,7 @@ if (keyword) {
   // MapLibre 読み込み
   // ---------------------------------
   function loadMapLibre() {
+    if (window.KankoreBaseMap) return window.KankoreBaseMap.loadMapLibre();
 
     return new Promise((resolve, reject) => {
 
@@ -4103,6 +4108,8 @@ if (keyword) {
     try {
 
       await loadMapLibre();
+      const custom = window.KankoreCustomStyle;
+      const baseStyle = await custom?.ready();
 
       const center = map.getCenter();
       const zoom = map.getZoom();
@@ -4111,7 +4118,7 @@ if (keyword) {
 
         container: map3DElement,
 
-        style: "https://tiles.openfreemap.org/styles/liberty",
+        style: baseStyle ? custom.getGradedStyle() : "https://tiles.openfreemap.org/styles/liberty",
 
         center: [center.lng, center.lat],
 
@@ -4165,7 +4172,7 @@ if (keyword) {
 
               paint: {
 
-                "fill-extrusion-color": "#b8c3d1",
+                "fill-extrusion-color": baseStyle ? custom.gradeColorFor("#b8c3d1") : "#b8c3d1",
 
                 "fill-extrusion-height": [
                   "to-number",
@@ -4193,6 +4200,22 @@ if (keyword) {
 
         }
 
+        if (baseStyle) {
+          const unsubscribe = custom.onBlendChange(() => {
+            for (const { id, paint } of custom.getGradedStyle().layers) {
+              if (!paint || !map3D.getLayer(id)) continue;
+              for (const key of Object.keys(paint)) {
+                if (key.includes("color") || (id === "natural_earth" && key === "raster-opacity")) {
+                  map3D.setPaintProperty(id, key, paint[key]);
+                }
+              }
+            }
+            if (map3D.getLayer("custom-3d-buildings")) {
+              map3D.setPaintProperty("custom-3d-buildings", "fill-extrusion-color", custom.gradeColorFor("#b8c3d1"));
+            }
+          });
+          map3D.once("remove", unsubscribe);
+        }
       });
 
       map3D.on("error", event => {
