@@ -18,7 +18,9 @@ $allowed_pages = [
     '/delete-account.html',
     '/terms.html',
     '/share.html',
-    '/quiz.html'
+    '/quiz.html',
+    '/announcements.html',
+    '/footprints.html'
 ];
 
 // ルート（/）にアクセスされた場合は /index.html として扱う
