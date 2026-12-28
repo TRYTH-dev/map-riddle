@@ -25,6 +25,7 @@
     </div>
   </main>
   <script src="script/footprint-record.js?v=1"></script>
+  <script src="script/map/fog-membrane.js?v=1"></script>
   <script>
     (function () {
       var map = L.map('footprint-map').setView([34.69, 135.19], 12);
@@ -33,41 +34,28 @@
       }).addTo(map);
       var status = document.getElementById('footprint-status');
 
-      function decodeGeohashBounds(cell) {
-        var base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
-        var latRange = [-90, 90], lngRange = [-180, 180], even = true;
-        for (var i = 0; i < cell.length; i++) {
-          var ch = base32.indexOf(cell[i]);
-          if (ch < 0) return null;
-          for (var bit = 4; bit >= 0; bit--) {
-            var range = even ? lngRange : latRange;
-            var mid = (range[0] + range[1]) / 2;
-            if ((ch >> bit) & 1) range[0] = mid; else range[1] = mid;
-            even = !even;
-          }
-        }
-        return { minLat: latRange[0], maxLat: latRange[1], minLng: lngRange[0], maxLng: lngRange[1] };
-      }
-
       function draw(cells) {
-        var bounds = [];
-        cells.forEach(function (c) {
-          var b = decodeGeohashBounds(c.cell);
-          if (!b) return;
-          L.rectangle([[b.minLat, b.minLng], [b.maxLat, b.maxLng]], {
-            color: '#15803d', weight: 1, fillColor: '#22c55e', fillOpacity: 0.35
-          }).addTo(map);
-          bounds.push([b.minLat, b.minLng], [b.maxLat, b.maxLng]);
-        });
-        if (bounds.length) map.fitBounds(bounds, { padding: [40, 40] });
+        const extent = [];
+        for (const { bounds: b } of cells) {
+          extent.push([b.minLat, b.minLng], [b.maxLat, b.maxLng]);
+        }
+        if (extent.length) map.fitBounds(extent, { padding: [40, 40], animate: false });
         status.textContent = cells.length
           ? '訪問エリア ' + cells.length + 'か所'
           : 'まだ足あとがありません。マイページで記録をONにして歩いてみよう。';
+
+        const layer = L.geoJSON(null, { style: KankoreFog.leafletStyle, interactive: false }).addTo(map);
+        function render() {
+          const viewport = cells.length ? KankoreFog.viewportBounds(map) : null;
+          const data = KankoreFog.buildFogGeoJson(cells, viewport, [135.19, 34.69]);
+          layer.clearLayers().addData(data);
+        }
+        render();
+        map.on('moveend', KankoreFog.debounceViewport(render));
       }
 
-      fetch('api/footprint_summary.php', { credentials: 'include', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) { draw((d && d.cells) || []); })
+      KankoreFog.loadFogData()
+        .then(({ cells }) => draw(cells))
         .catch(function () { status.textContent = '足あとを読み込めませんでした。'; });
     })();
   </script>
