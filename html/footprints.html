@@ -33,42 +33,27 @@
       }).addTo(map);
       var status = document.getElementById('footprint-status');
 
-      function decodeGeohashBounds(cell) {
-        var base32 = '0123456789bcdefghjkmnpqrstuvwxyz';
-        var latRange = [-90, 90], lngRange = [-180, 180], even = true;
-        for (var i = 0; i < cell.length; i++) {
-          var ch = base32.indexOf(cell[i]);
-          if (ch < 0) return null;
-          for (var bit = 4; bit >= 0; bit--) {
-            var range = even ? lngRange : latRange;
-            var mid = (range[0] + range[1]) / 2;
-            if ((ch >> bit) & 1) range[0] = mid; else range[1] = mid;
-            even = !even;
-          }
+      function drawTrail(points) {
+        if (!points.length) {
+          status.textContent = 'まだ足あとがありません。マイページで記録をONにして歩いてみよう。';
+          return;
         }
-        return { minLat: latRange[0], maxLat: latRange[1], minLng: lngRange[0], maxLng: lngRange[1] };
-      }
-
-      function draw(cells) {
-        var bounds = [];
-        cells.forEach(function (c) {
-          var b = decodeGeohashBounds(c.cell);
-          if (!b) return;
-          L.rectangle([[b.minLat, b.minLng], [b.maxLat, b.maxLng]], {
-            color: '#15803d', weight: 1, fillColor: '#22c55e', fillOpacity: 0.35
+        var latlngs = points.map(function (p) { return [p.lat, p.lng]; });
+        if (latlngs.length === 1) {
+          L.circleMarker(latlngs[0], {
+            radius: 6, color: '#15803d', weight: 2, fillColor: '#22c55e', fillOpacity: 0.9
           }).addTo(map);
-          bounds.push([b.minLat, b.minLng], [b.maxLat, b.maxLng]);
-        });
-        if (bounds.length) map.fitBounds(bounds, { padding: [40, 40] });
-        status.textContent = cells.length
-          ? '訪問エリア ' + cells.length + 'か所'
-          : 'まだ足あとがありません。マイページで記録をONにして歩いてみよう。';
+          map.setView(latlngs[0], 16);
+        } else {
+          var line = L.polyline(latlngs, {
+            color: '#16a34a', weight: 5, opacity: 0.85
+          }).addTo(map);
+          map.fitBounds(line.getBounds(), { padding: [40, 40] });
+        }
+        status.textContent = '道筋 ' + points.length + '点';
       }
 
-      fetch('api/footprint_summary.php', { credentials: 'include', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) { draw((d && d.cells) || []); })
-        .catch(function () { status.textContent = '足あとを読み込めませんでした。'; });
+      drawTrail(window.KankoreFootprint ? window.KankoreFootprint.getTrail() : []);
     })();
   </script>
 </body>
