@@ -639,7 +639,7 @@ export const ja = {
   'mypage.footprintDeleteBtn': '足跡データを削除',
   'mypage.footprintDeleteConfirmTitle': '足跡データを削除',
   'mypage.footprintDeleteConfirmBody':
-    '足跡データを削除しますか？記録した軌跡・距離・訪問エリアがこの端末から消えます。',
+    '足跡の履歴をすべて削除しますか？\n訪問エリア・移動距離・歩数・この端末の軌跡が消え、元に戻せません。',
   'mypage.footprintDeleteConfirmBtn': '削除する',
   'mypage.footprintDeleteCancelBtn': 'キャンセル',
   'mypage.footprintMapLink': '足跡マップを見る',

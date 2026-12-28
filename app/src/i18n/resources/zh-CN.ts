@@ -627,7 +627,7 @@ export const zhCN: TranslationDict = {
   'mypage.footprintDeleteBtn': '删除足迹数据',
   'mypage.footprintDeleteConfirmTitle': '删除足迹数据',
   'mypage.footprintDeleteConfirmBody':
-    '确定要删除足迹数据吗？此设备上记录的轨迹、距离和到访区域将被清除。',
+    '确定要删除所有足迹记录吗？\n到访区域、移动距离、步数和本设备上的轨迹都将被删除，且无法恢复。',
   'mypage.footprintDeleteConfirmBtn': '删除',
   'mypage.footprintDeleteCancelBtn': '取消',
   'mypage.footprintMapLink': '查看足迹地图',

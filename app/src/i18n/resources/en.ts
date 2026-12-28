@@ -635,7 +635,7 @@ export const en: TranslationDict = {
   'mypage.footprintDeleteBtn': 'Delete Footprint Data',
   'mypage.footprintDeleteConfirmTitle': 'Delete Footprint Data',
   'mypage.footprintDeleteConfirmBody':
-    'Delete your footprint data? Recorded trajectories, distances, and visited areas will be removed from this device.',
+    'Delete all footprint history?\nYour visited areas, distance traveled, step counts, and the track recorded on this device will be deleted. This cannot be undone.',
   'mypage.footprintDeleteConfirmBtn': 'Delete',
   'mypage.footprintDeleteCancelBtn': 'Cancel',
   'mypage.footprintMapLink': 'View Footprint Map',

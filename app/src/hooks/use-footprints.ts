@@ -1,7 +1,9 @@
 import * as Location from 'expo-location';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 
+import { useI18n } from '@/i18n';
+import { ApiError, apiFetchRaw } from '@/lib/api';
 import { syncFootprintAggregates } from '@/lib/footprint-sync';
 import {
   deleteAllFootprintData,
@@ -12,6 +14,7 @@ import {
   stopFootprintRecording,
   subscribeFootprintUpdates,
 } from '@/lib/footprints';
+import { getCachedSessionToken } from '@/lib/session';
 
 export type FootprintPermissionNote = 'none' | 'incomplete' | 'denied';
 
@@ -88,6 +91,7 @@ async function getLocationPermissionSnapshot(): Promise<{
  * - Local footprint data deletion
  */
 export function useFootprints(enabled: boolean): UseFootprintsResult {
+  const { t } = useI18n();
   const isSupported = Platform.OS !== 'web';
   const [isLoading, setIsLoading] = useState(true);
   const [isEnabled, setIsEnabled] = useState(false);
@@ -329,6 +333,19 @@ export function useFootprints(enabled: boolean): UseFootprintsResult {
 
     setIsBusy(true);
     try {
+      if (getCachedSessionToken()) {
+        try {
+          const response = await apiFetchRaw<{ status: string }>('/api/footprint_delete.php', {
+            method: 'POST',
+          });
+          if (response.status !== 401 && (!response.ok || response.data?.status !== 'success')) {
+            throw new Error(`Footprint deletion failed (HTTP ${response.status})`);
+          }
+        } catch (err) {
+          // apiFetchRaw throws for non-JSON error responses.
+          if (!(err instanceof ApiError && err.status === 401)) throw err;
+        }
+      }
       await deleteAllFootprintData();
       if (mountedRef.current) {
         deniedInSessionRef.current = false;
@@ -338,12 +355,15 @@ export function useFootprints(enabled: boolean): UseFootprintsResult {
       }
     } catch (err) {
       console.warn('[footprints] failed to delete footprint data:', err);
+      if (mountedRef.current) {
+        Alert.alert(t('common.error'), t('mypage.footprintDeleteConfirmTitle'));
+      }
     } finally {
       if (mountedRef.current) {
         setIsBusy(false);
       }
     }
-  }, [isBusy, isSupported]);
+  }, [isBusy, isSupported, t]);
 
   return {
     isLoading,
