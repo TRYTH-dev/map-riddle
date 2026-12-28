@@ -12,7 +12,11 @@ try {
     $userId = progressResolveSessionUserId($pdo);
 
     if ($userId === null) {
-        $cells = [];
+        echo json_encode(['status' => 'guest', 'logged_in' => false], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $cells = [];
     try {
         $stmtCells = $pdo->prepare(
             'SELECT cell, first_date, last_date FROM user_visited_cells WHERE user_id = :user_id'
@@ -27,10 +31,6 @@ try {
         }
     } catch (Throwable $e) {
         error_log('footprint_summary cells error: ' . $e->getMessage());
-    }
-
-    echo json_encode(['status' => 'guest', 'logged_in' => false], JSON_UNESCAPED_UNICODE);
-        exit;
     }
 
     $today = date('Y-m-d');

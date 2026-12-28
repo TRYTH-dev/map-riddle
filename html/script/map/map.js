@@ -4748,6 +4748,9 @@ updateUserLocation = function(...args) {
     sync3DPins();
     sync3DUserLocation();
     sync3DRoute(false);
+    if (typeof window.__kankoreFootprintSync3D === "function") {
+      window.__kankoreFootprintSync3D();
+    }
   };
 
  if (map3D.loaded()) {
@@ -4802,6 +4805,7 @@ updateUserLocation = function(...args) {
 
   window.__kuroMap3D = {
     isActive: () => is3D,
+    getMap: () => map3D,
     zoomIn: () => { if (map3D) map3D.zoomIn(); },
     zoomOut: () => { if (map3D) map3D.zoomOut(); },
     resetView: () => { if (map3D) map3D.easeTo({ bearing: -20, pitch: 55 }); }
