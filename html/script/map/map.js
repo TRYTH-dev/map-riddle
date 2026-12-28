@@ -3426,8 +3426,8 @@ function updateNearbySpotsList(entries = []) {
   // 距離が近い順
   items.sort((a, b) => a.distance - b.distance);
 
-  // 最大10件
-  const topItems = items.slice(0, 10);
+  // 件数制限なしで全部出す
+  const topItems = items;
 
   listEl.innerHTML = "";
 

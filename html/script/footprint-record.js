@@ -1,12 +1,10 @@
 // 足あと記録（Web版）: ONの間、ページを開いている間だけ現在地を記録し、
 // 日ごとの移動距離と訪問セル（geohash精度7）を api/footprint_aggregates.php へ送る。
-// 通った道筋のポイント列はブラウザ内（localStorage）にだけ保存し、サーバーへは送らない。
 (function () {
   var ENABLED_KEY = 'kankore_footprint_enabled';
   var STATE_KEY = 'kankore_footprint_state';
-  var TRAIL_KEY = 'kankore_footprint_trail';
-  var TRAIL_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
-  var TRAIL_MAX_POINTS = 20000;
+  var TRAIL_KEY = 'kankore_trail';
+  var LEGACY_TRAIL_KEY = 'kankore_footprint_trail';
   var watchId = null;
   var lastPoint = null;
   var lastSentAt = 0;
@@ -23,26 +21,6 @@
     return { daily: {}, cells: {} };
   }
   function saveState(s) { localStorage.setItem(STATE_KEY, JSON.stringify(s)); }
-  function loadTrail() {
-    try {
-      var a = JSON.parse(localStorage.getItem(TRAIL_KEY) || '[]');
-      if (Array.isArray(a)) return a;
-    } catch (e) {}
-    return [];
-  }
-  function appendTrailPoint(point) {
-    var cutoff = Date.now() - TRAIL_MAX_AGE_MS;
-    var trail = loadTrail().filter(function (p) { return p && p.t >= cutoff; });
-    trail.push({
-      t: Date.now(),
-      lat: Math.round(point.lat * 1e6) / 1e6,
-      lng: Math.round(point.lng * 1e6) / 1e6
-    });
-    if (trail.length > TRAIL_MAX_POINTS) {
-      trail = trail.slice(trail.length - TRAIL_MAX_POINTS);
-    }
-    try { localStorage.setItem(TRAIL_KEY, JSON.stringify(trail)); } catch (e) {}
-  }
   function isEnabled() { return localStorage.getItem(ENABLED_KEY) === '1'; }
 
   function encodeGeohash(lat, lng, precision) {
@@ -102,7 +80,6 @@
       }
     }
     lastPoint = point;
-    appendTrailPoint(point);
     var cell = encodeGeohash(point.lat, point.lng, 7);
     if (!state.cells[cell]) state.cells[cell] = { first: today, last: today };
     else state.cells[cell].last = today;
@@ -131,15 +108,34 @@
       if (on) start(); else stop();
     },
     getTrail: function () {
-      var cutoff = Date.now() - TRAIL_MAX_AGE_MS;
-      return loadTrail().filter(function (p) {
-        return p && p.t >= cutoff &&
-          isFinite(p.lat) && isFinite(p.lng);
-      });
+      var points = [];
+      try {
+        var fogTrail = JSON.parse(localStorage.getItem(TRAIL_KEY) || '[]');
+        if (Array.isArray(fogTrail)) {
+          fogTrail.forEach(function (p) {
+            if (Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) {
+              points.push({ t: Number(p[2]) || 0, lat: Number(p[0]), lng: Number(p[1]) });
+            }
+          });
+        }
+      } catch (e) {}
+      try {
+        var legacy = JSON.parse(localStorage.getItem(LEGACY_TRAIL_KEY) || '[]');
+        if (Array.isArray(legacy)) {
+          legacy.forEach(function (p) {
+            if (p && isFinite(p.lat) && isFinite(p.lng)) {
+              points.push({ t: Number(p.t) || 0, lat: Number(p.lat), lng: Number(p.lng) });
+            }
+          });
+        }
+      } catch (e) {}
+      points.sort(function (a, b) { return a.t - b.t; });
+      return points;
     },
     deleteLocalData: function () {
       localStorage.removeItem(STATE_KEY);
       localStorage.removeItem(TRAIL_KEY);
+      localStorage.removeItem(LEGACY_TRAIL_KEY);
       lastPoint = null;
     }
   };
