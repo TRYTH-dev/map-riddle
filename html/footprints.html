@@ -8,11 +8,148 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
   <link rel="stylesheet" href="css/mypage/style.css?v=17">
   <script src="/script/auth-guard.js?v=7"></script>
   <style>
     #footprint-map { position:absolute; inset:0; }
     .footprint-head { position:absolute; top:12px; left:12px; z-index:1000; background:#ffffff; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,.15); padding:10px 14px; color:#1e293b; }
+    .footprint-panel {
+      position: absolute;
+      top: 68px;
+      left: 12px;
+      z-index: 1000;
+      width: min(300px, calc(100% - 24px));
+      max-height: calc(100dvh - 80px);
+      overflow-y: auto;
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,.15);
+      padding: 8px;
+      color: #1e293b;
+      font-size: 12px;
+    }
+    .footprint-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 8px 2px;
+      border-block: 1px solid #e2e8f0;
+    }
+    .footprint-summary strong { font-size: 14px; }
+    .footprint-summary small { grid-column: 1 / -1; color: #64748b; font-size: 11px; }
+    .footprint-panel-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .footprint-presets button {
+      flex: 1;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #1e293b;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 4px;
+      cursor: pointer;
+    }
+    .footprint-presets button.is-active {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .footprint-date-label {
+      flex: 1;
+      font-size: 13px;
+    }
+    .footprint-date {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .footprint-step {
+      width: 36px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: #1e293b;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .footprint-step:disabled {
+      opacity: 0.3;
+      cursor: default;
+    }
+    .footprint-status {
+      padding: 4px 2px 2px;
+      color: #475569;
+      font-weight: 600;
+    }
+    .footprint-status a {
+      color: #15803d;
+      font-weight: 700;
+    }
+    .footprint-selected {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+    }
+    .footprint-selected[hidden] {
+      display: none;
+    }
+    .footprint-selected-text {
+      flex: 1;
+      min-width: 0;
+    }
+    .footprint-selected-name {
+      font-size: 14px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+    .footprint-selected-date {
+      color: #475569;
+      font-weight: 600;
+    }
+    .footprint-selected-close {
+      width: 36px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: #1e293b;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .footprint-visited-pin {
+      background: transparent;
+      border: none;
+    }
+    .footprint-visited-pin span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #15803d;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      box-sizing: border-box;
+    }
+    .footprint-visited-pin.is-selected span {
+      width: 32px;
+      height: 32px;
+      box-shadow: 0 0 0 6px rgba(21, 128, 61, 0.25), 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
   </style>
 </head>
 <body>
@@ -21,43 +158,43 @@
     <div class="footprint-head">
       <a href="mypage.html" aria-label="マイページに戻る" style="color:#1e293b;text-decoration:none;font-size:18px;">‹</a>
       <strong style="margin-left:6px;">足跡マップ</strong>
-      <div id="footprint-status" style="font-size:12px;color:#64748b;margin-top:2px;">読み込み中...</div>
+    </div>
+    <div class="footprint-panel" id="footprint-panel">
+      <div class="footprint-panel-row footprint-presets" role="group" aria-label="足跡の期間">
+        <button type="button" data-preset="today">今日</button>
+        <button type="button" data-preset="week">今週</button>
+        <button type="button" data-preset="month">今月</button>
+        <button type="button" data-preset="all">全期間</button>
+      </div>
+      <div class="footprint-panel-row">
+        <span class="footprint-date-label">開始日</span>
+        <button type="button" class="footprint-step" data-step-start="-1" aria-label="開始日を1日戻す">‹</button>
+        <span class="footprint-date" id="footprint-start-date"></span>
+        <button type="button" class="footprint-step" data-step-start="1" aria-label="開始日を1日進める">›</button>
+      </div>
+      <div class="footprint-panel-row">
+        <span class="footprint-date-label">終了日</span>
+        <button type="button" class="footprint-step" data-step-end="-1" aria-label="終了日を1日戻す">‹</button>
+        <span class="footprint-date" id="footprint-end-date"></span>
+        <button type="button" class="footprint-step" data-step-end="1" aria-label="終了日を1日進める">›</button>
+      </div>
+      <div class="footprint-summary">
+        <div>歩数 <strong id="footprint-steps">—</strong></div>
+        <div>距離 <strong id="footprint-distance">—</strong></div>
+        <small>※ 歩数・距離の集計は今日・今週のみ対応しています（全期間は距離のみ）</small>
+      </div>
+      <div class="footprint-status" id="footprint-status" role="status" aria-live="polite"></div>
+      <div class="footprint-selected" id="footprint-selected" hidden>
+        <div class="footprint-selected-text">
+          <div class="footprint-selected-name" id="footprint-selected-name"></div>
+          <div class="footprint-selected-date" id="footprint-selected-date"></div>
+        </div>
+        <button type="button" class="footprint-selected-close" id="footprint-selected-close" aria-label="閉じる">×</button>
+      </div>
     </div>
   </main>
   <script src="script/footprint-record.js?v=1"></script>
   <script src="script/map/fog-membrane.js?v=1"></script>
-  <script>
-    (function () {
-      var map = L.map('footprint-map').setView([34.69, 135.19], 12);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
-      }).addTo(map);
-      var status = document.getElementById('footprint-status');
-
-      function draw(cells) {
-        const extent = [];
-        for (const { bounds: b } of cells) {
-          extent.push([b.minLat, b.minLng], [b.maxLat, b.maxLng]);
-        }
-        if (extent.length) map.fitBounds(extent, { padding: [40, 40], animate: false });
-        status.textContent = cells.length
-          ? '訪問エリア ' + cells.length + 'か所'
-          : 'まだ足あとがありません。マイページで記録をONにして歩いてみよう。';
-
-        const layer = L.geoJSON(null, { style: KankoreFog.leafletStyle, interactive: false }).addTo(map);
-        function render() {
-          const viewport = cells.length ? KankoreFog.viewportBounds(map) : null;
-          const data = KankoreFog.buildFogGeoJson(cells, viewport, [135.19, 34.69]);
-          layer.clearLayers().addData(data);
-        }
-        render();
-        map.on('moveend', KankoreFog.debounceViewport(render));
-      }
-
-      KankoreFog.loadFogData()
-        .then(({ cells }) => draw(cells))
-        .catch(function () { status.textContent = '足あとを読み込めませんでした。'; });
-    })();
-  </script>
+  <script src="script/map/footprints-page.js?v=1"></script>
 </body>
 </html>
