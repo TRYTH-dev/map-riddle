@@ -64,7 +64,7 @@ function buildFrontAvatarLayers(frontPaths?: readonly string[]): AvatarComposite
 /**
  * Reproduces Web `html/mypage.html` `#profileCard` and `html/script/mypage/script.js`
  * (`updateCurrentUserUI`, `initProfileNameEditor`, `initSpotAdminLink`, `loadProfileProgress`):
- * - Profile avatar photo (or default person silhouette) + Google badge
+ * - Profile avatar photo (or default person silhouette) + linked provider badges
  * - Display name + inline editor (`POST /api/update_profile.php`, max 50 chars)
  * - Email + account link status badge
  * - Account action buttons: Spot Admin (allowlisted only), Switch Account, Logout
@@ -149,7 +149,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
       errorText: isDark ? '#F87171' : '#DC2626',
       errorBg: isDark ? '#450A0A' : '#FEF2F2',
       errorBorder: isDark ? '#7F1D1D' : '#FCA5A5',
-      googleBadgeBg: isDark ? '#1E293B' : '#FFFFFF',
+      providerBadgeBg: isDark ? '#1E293B' : '#FFFFFF',
     }),
     [isDark]
   );
@@ -159,10 +159,15 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
     [avatarState?.layers.front]
   );
 
+  // Existing accounts may predate first-run display name synchronization.
+  const profileName = user?.name === 'ゲストユーザー' && user.nickname ? user.nickname : user?.name;
+  const hasApple = isLinked && user?.providers?.includes('apple');
+  const hasGoogle = isLinked && user?.providers?.includes('google');
+
   const displayName = isLoadingUser && !user
     ? t('common.loadingEllipsis')
     : isLinked && user
-      ? user.name || t('mypage.nameUnset')
+      ? profileName || t('mypage.nameUnset')
       : t('mypage.guestUser');
 
   const displayEmail = isLinked && user
@@ -174,7 +179,10 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   const linkStatusText = isLoadingUser && !user
     ? t('common.loadingEllipsis')
     : isLinked
-      ? t('mypage.googleLinked')
+      ? [
+          hasApple && t('mypage.appleLinked'),
+          hasGoogle && t('mypage.googleLinked'),
+        ].filter(Boolean).join('\n') || t('mypage.accountLinked')
       : t('mypage.notLinked');
 
   const clearFeedbackTimer = () => {
@@ -197,7 +205,7 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
   const handleOpenEditName = () => {
     clearFeedbackTimer();
     setNameFeedback(null);
-    setDraftName((user?.name ?? '').trim());
+    setDraftName((profileName ?? '').trim());
     setIsEditingName(true);
   };
 
@@ -278,9 +286,26 @@ export const ProfileHeaderCard = memo(function ProfileHeaderCard({
               size={32}
             />
           )}
-          <View style={[styles.googleBadge, { backgroundColor: palette.googleBadgeBg }]}>
-            <Text style={styles.googleBadgeText}>G</Text>
-          </View>
+          {hasApple ? (
+            <View style={[styles.providerBadge, { backgroundColor: palette.providerBadgeBg }]}>
+              <Image
+                source={require('../../../assets/images/apple-logo.svg')}
+                style={styles.appleLogo}
+                tintColor={isDark ? '#FFFFFF' : '#000000'}
+              />
+            </View>
+          ) : null}
+          {hasGoogle ? (
+            <View
+              style={[
+                styles.providerBadge,
+                { backgroundColor: palette.providerBadgeBg },
+                hasApple && styles.secondProviderBadge,
+              ]}
+            >
+              <Text style={styles.googleBadgeText}>G</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.userInfo}>
@@ -644,7 +669,7 @@ const styles = StyleSheet.create({
     height: 64,
     borderRadius: 32,
   },
-  googleBadge: {
+  providerBadge: {
     position: 'absolute',
     bottom: -2,
     right: -2,
@@ -658,6 +683,13 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.15,
     shadowRadius: 4,
     elevation: 2,
+  },
+  secondProviderBadge: {
+    right: 24,
+  },
+  appleLogo: {
+    width: 15,
+    height: 15,
   },
   googleBadgeText: {
     fontSize: 12,

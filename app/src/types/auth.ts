@@ -14,6 +14,8 @@ export interface AuthUser {
   email: string;
   language: string;
   picture: string;
+  nickname?: string | null;
+  providers?: AuthProvider[];
 }
 
 export interface ExchangeSessionSuccessResponse {
