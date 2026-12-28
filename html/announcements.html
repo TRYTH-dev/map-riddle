@@ -14,6 +14,7 @@
     .announcement-date { font-size:12px; color:#64748b; }
     .announcement-title { font-weight:700; font-size:16px; margin:4px 0 8px; }
     .announcement-body { font-size:14px; line-height:1.7; white-space:pre-wrap; }
+    .announcement-action { display:inline-block; margin-top:12px; padding:12px 16px; border-radius:10px; background:#2563eb; color:#fff; font-weight:700; text-decoration:none; }
   </style>
 </head>
 <body>
@@ -38,6 +39,16 @@
           return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
         });
       }
+      function action(a) {
+        var value = a.link_value;
+        if (a.link_type === 'survey' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) {
+          return '<a class="announcement-action" href="survey.html?id=' + Number(value) + '">アンケートに回答する</a>';
+        }
+        if (a.link_type === 'url' && /^https?:\/\//i.test(value)) {
+          return '<a class="announcement-action" href="' + esc(value) + '" target="_blank" rel="noopener noreferrer">リンクを開く</a>';
+        }
+        return '';
+      }
       fetch('api/announcements/list.php', { credentials: 'include', cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
@@ -52,6 +63,7 @@
               + '<div class="announcement-date">' + esc(date) + (a.is_read ? '' : ' ・ 未読') + '</div>'
               + '<div class="announcement-title">' + esc(a.title) + '</div>'
               + '<div class="announcement-body">' + esc(a.body) + '</div>'
+              + action(a)
               + '</article>';
           }).join('');
           items.filter(function (a) { return !a.is_read; }).forEach(function (a) {
