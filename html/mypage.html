@@ -154,20 +154,6 @@
   </div>
   <div id="footprint-note" style="font-size:12px;color:#64748b;margin-top:10px;">歩数・距離はアプリで記録した分が表示されます。</div>
 </section>
-<section id="bonus-card" style="background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.08);border-radius:16px;padding:16px;margin:16px 0;width:100%;box-sizing:border-box;color:#1e293b;display:none;">
-  <div style="font-weight:700;font-size:16px;margin-bottom:10px;">ボーナス</div>
-  <div id="bonus-today"></div>
-  <div id="bonus-streak" style="margin-top:6px;"></div>
-</section>
-<section id="mypage-menu-card" style="background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.08);border-radius:16px;padding:8px 16px;margin:16px 0;width:100%;box-sizing:border-box;color:#1e293b;">
-  <a href="announcements.html" style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;color:#1e293b;text-decoration:none;border-bottom:1px solid #f1f5f9;">
-    <span>お知らせ</span>
-    <span id="announcements-unread" style="display:none;background:#ef4444;color:#ffffff;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;"></span>
-  </a>
-  <a href="map.html?welcome=1" style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;color:#1e293b;text-decoration:none;">
-    <span>チュートリアルを見る</span><span aria-hidden="true">›</span>
-  </a>
-</section>
 <section id="achievement-card" style="background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.08);border-radius:16px;padding:16px;margin:16px 0;width:100%;box-sizing:border-box;color:#1e293b;">
   <div style="display:flex;justify-content:space-between;align-items:center;">
     <strong style="font-size:18px;">累計クリア実績</strong>
@@ -314,15 +300,6 @@
         if (!isFinite(m)) return '-';
         return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
       }
-      fetch('api/announcements/list.php', { credentials: 'include', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (!d || !d.unread_count) return;
-          var badge = document.getElementById('announcements-unread');
-          badge.textContent = d.unread_count;
-          badge.style.display = '';
-        })
-        .catch(function () {});
       fetch('api/footprint_summary.php', { credentials: 'include', cache: 'no-store' })
         .then(function (r) { return r.json(); })
         .then(function (d) {
@@ -330,21 +307,6 @@
           document.getElementById('footprint-today-steps').textContent = d.today_steps.toLocaleString() + ' 歩';
           document.getElementById('footprint-week-steps').textContent = d.week_steps.toLocaleString() + ' 歩';
           document.getElementById('footprint-today-distance').textContent = fmtDistance(d.today_distance_m);
-        })
-        .catch(function () {});
-      fetch('api/mypage_progress.php', { credentials: 'include', cache: 'no-store' })
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          var bonus = d && d.bonus;
-          if (!bonus) return;
-          var today = '今日 ' + bonus.today_clears + '件クリア';
-          if (bonus.next_daily_stage === null) today += '（全ステージ達成）';
-          else if (Number.isInteger(bonus.next_daily_stage)) today += '（次のステージ ' + bonus.next_daily_stage + '件まであと' + bonus.to_next_daily_stage + '件）';
-          var streak = bonus.streak_days + '日連続';
-          if (Number.isInteger(bonus.next_streak_milestone)) streak += '（次の節目 ' + bonus.next_streak_milestone + '日）';
-          document.getElementById('bonus-today').textContent = today;
-          document.getElementById('bonus-streak').textContent = streak;
-          document.getElementById('bonus-card').style.display = '';
         })
         .catch(function () {});
     })();
