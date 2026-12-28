@@ -634,7 +634,7 @@ export const ko: TranslationDict = {
   'mypage.footprintDeleteBtn': '발자취 데이터 삭제',
   'mypage.footprintDeleteConfirmTitle': '발자취 데이터 삭제',
   'mypage.footprintDeleteConfirmBody':
-    '발자취 데이터를 삭제하시겠습니까? 기록된 경로, 거리, 방문 구역이 이 기기에서 삭제됩니다.',
+    '발자취 기록을 모두 삭제하시겠습니까?\n방문 구역, 이동 거리, 걸음 수 및 이 기기에 기록된 경로가 삭제되며 복구할 수 없습니다.',
   'mypage.footprintDeleteConfirmBtn': '삭제하기',
   'mypage.footprintDeleteCancelBtn': '취소',
   'mypage.footprintMapLink': '발자취 지도 보기',
