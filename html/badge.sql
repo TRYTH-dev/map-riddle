@@ -302,4 +302,15 @@ INSERT INTO badge (id, spot_name, file_name, image_path) VALUES
   (294, '広田梅林ふれあい公園', 'spot_294.png', 'assets/badges/spot_294.png'),
   (295, '若人の広場公園', 'spot_295.png', 'assets/badges/spot_295.png'),
   (296, '南あわじリフレッシュ交流ハウス ゆーぷる', 'spot_296.png', 'assets/badges/spot_296.png'),
-  (297, '覚住寺', 'spot_297.png', 'assets/badges/spot_297.png');
+  (297, '覚住寺', 'spot_297.png', 'assets/badges/spot_297.png'),
+  (298, '龍寶山智積寺', 'spot_298.png', 'assets/badges/spot_298.png'),
+  (299, '淡路国分寺', 'spot_299.png', 'assets/badges/spot_299.png'),
+  (300, '大塚国際美術館', 'spot_300.png', 'assets/badges/spot_300.png'),
+  (301, '大鳴門橋架橋記念館エディ', 'spot_301.png', 'assets/badges/spot_301.png'),
+  (302, '鳴門公園 千畳敷展望台', 'spot_302.png', 'assets/badges/spot_302.png'),
+  (303, '霊山寺', 'spot_303.png', 'assets/badges/spot_303.png'),
+  (304, '大麻比古神社', 'spot_304.png', 'assets/badges/spot_304.png'),
+  (305, '鳴門市ドイツ館', 'spot_305.png', 'assets/badges/spot_305.png'),
+  (306, '道の駅くるくるなると', 'spot_306.png', 'assets/badges/spot_306.png'),
+  (307, '鳴門市賀川豊彦記念館', 'spot_307.png', 'assets/badges/spot_307.png'),
+  (308, '撫養城跡（岡崎城跡）', 'spot_308.png', 'assets/badges/spot_308.png');
