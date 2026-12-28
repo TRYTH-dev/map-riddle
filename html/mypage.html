@@ -311,7 +311,7 @@
         .catch(function () {});
     })();
   </script>
-  <script src="script/footprint-record.js?v=3"></script>
+  <script src="script/footprint-record.js?v=1"></script>
   <script>
     (function () {
       var sw = document.getElementById('footprint-record-switch');
@@ -333,27 +333,13 @@
         window.KankoreFootprint.setEnabled(sw.checked);
         paint();
       });
+      offRadio.addEventListener('change', function () {
+        if (offRadio.checked) window.KankoreFootprint.setEnabled(false);
+      });
       document.getElementById('footprint-delete-btn').addEventListener('click', function () {
-        if (!confirm('足跡の履歴をすべて削除しますか？\n訪問エリア・移動距離・歩数・この端末の軌跡が消え、元に戻せません。')) return;
-        var btn = this;
-        btn.disabled = true;
-        fetch('api/footprint_delete.php', { method: 'POST', credentials: 'include', cache: 'no-store' })
-          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, status: r.status, data: d }; }); })
-          .then(function (res) {
-            if (!res.ok && res.status !== 401) throw new Error('delete failed');
-            window.KankoreFootprint.deleteLocalData();
-            window.KankoreFootprint.setEnabled(false);
-            sw.checked = false;
-            paint();
-            document.getElementById('footprint-today-steps').textContent = '0 歩';
-            document.getElementById('footprint-week-steps').textContent = '0 歩';
-            document.getElementById('footprint-today-distance').textContent = '0 m';
-            alert(res.status === 401 ? 'この端末の足跡を削除しました。' : '足跡の履歴をすべて削除しました。');
-          })
-          .catch(function () {
-            alert('削除に失敗しました。時間をおいてもう一度お試しください。');
-          })
-          .then(function () { btn.disabled = false; });
+        if (!confirm('足跡データを削除しますか？')) return;
+        window.KankoreFootprint.deleteLocalData();
+        alert('削除しました。');
       });
     })();
   </script>
