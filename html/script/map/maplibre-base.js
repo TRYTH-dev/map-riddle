@@ -1,7 +1,7 @@
 (function () {
   'use strict';
 
-  let loading;
+  let loading, gl;
   let fallback = false;
 
   function loadMapLibre() {
@@ -30,7 +30,7 @@
 
   async function mount(map) {
     const styles = window.KankoreCustomStyle;
-    let container, gl, unsubscribe, timeout;
+    let container, unsubscribe, timeout;
     let animating = false;
     const attribution = '© OpenMapTiles © OpenStreetMap contributors';
 
@@ -69,6 +69,7 @@
       map.off(events);
       unsubscribe?.();
       gl?.remove();
+      gl = null;
       container?.remove();
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
@@ -103,6 +104,7 @@
   window.KankoreBaseMap = {
     mount: map => map.whenReady(() => mount(map)),
     loadMapLibre,
+    getGLMap: () => gl || null,
     isFallback: () => fallback
   };
 })();
