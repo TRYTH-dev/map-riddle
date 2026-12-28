@@ -9,6 +9,16 @@
       --hud-height: 32px;
     }
 
+    /* スマホは下部メニューバー（高さ70px）が重なるので、右下ボタン列をその上へ上げる */
+    @media (max-width: 767px) {
+      :root {
+        --ctrl-stack-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      }
+      #footprint-preview {
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+
     * {
       box-sizing: border-box;
     }
