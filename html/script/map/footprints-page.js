@@ -118,9 +118,11 @@
     }
   }
 
+  var periodCache = new Map();
   var requestId = 0;
   async function loadData() {
     var id = ++requestId;
+    periodCache.clear();
     state.loading = true;
     renderPanel();
     var [summary, badgeData, spotData, fogData] = await Promise.all([
@@ -251,14 +253,39 @@
     });
   }
 
-  function renderSummary() {
+  async function loadPeriod(range, key, id) {
+    periodCache.set(key, null); // Reserve this range while the request is pending.
+    var query = new URLSearchParams({ from: range.startKey, to: range.endKey });
+    var data = await fetchData("api/footprint_summary.php?" + query);
+    if (id !== requestId) return;
+    if (!Number.isFinite(data?.period_steps) || !Number.isFinite(data?.period_distance_m)) {
+      periodCache.delete(key);
+      return;
+    }
+    periodCache.set(key, { steps: data.period_steps, meters: data.period_distance_m });
+    if (state.period.kind !== "custom" && state.period.preset !== "month") return;
+    var current = resolveRange();
+    if (current.startKey === range.startKey && current.endKey === range.endKey) {
+      renderSummary(current);
+    }
+  }
+
+  function renderSummary(range) {
     var preset = state.period.preset;
     var summary = state.summary;
     var steps = preset === "today" ? summary.today_steps :
-      preset === "week" ? summary.week_steps : null;
+      preset === "week" ? summary.week_steps :
+      preset === "all" ? summary.total_steps : null;
     var meters = preset === "today" ? summary.today_distance_m :
       preset === "week" ? summary.week_distance_m :
       preset === "all" ? summary.total_distance_m : null;
+    if (preset === "month" || state.period.kind === "custom") {
+      var key = range.startKey + ".." + range.endKey;
+      if (!state.loading && !periodCache.has(key)) loadPeriod(range, key, requestId);
+      var period = periodCache.get(key);
+      steps = period?.steps;
+      meters = period?.meters;
+    }
     panel.querySelector("#footprint-steps").textContent = Number.isFinite(steps)
       ? steps.toLocaleString("ja-JP") + " 歩" : "—";
     panel.querySelector("#footprint-distance").textContent = !Number.isFinite(meters)
@@ -294,7 +321,7 @@
       button.disabled = next < range.startKey || next > todayKey;
     });
 
-    renderSummary();
+    renderSummary(range);
     if (state.loading) {
       statusEl.textContent = "足跡を読み込み中...";
     } else if (state.loadError) {
