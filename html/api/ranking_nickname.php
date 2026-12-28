@@ -68,8 +68,15 @@ try {
         exit;
     }
 
-    $stmt = $pdo->prepare('UPDATE users SET nickname = :nickname WHERE id = :id');
-    $stmt->execute([':nickname' => $nickname, ':id' => $userId]);
+    // Check the previous nickname before assigning it so later ranking edits stay independent.
+    $stmt = $pdo->prepare("UPDATE users
+        SET name = CASE
+            WHEN BINARY name = 'ゲストユーザー' AND (nickname IS NULL OR nickname = '') THEN :display_name
+            ELSE name
+        END,
+        nickname = :nickname
+        WHERE id = :id");
+    $stmt->execute([':display_name' => $nickname, ':nickname' => $nickname, ':id' => $userId]);
 
     echo json_encode(['status' => 'ok', 'nickname' => $nickname], JSON_UNESCAPED_UNICODE);
 } catch (Throwable $e) {
