@@ -1,11 +1,9 @@
 // 霧表示（Web版）: 歩いたエリアだけ霧が晴れて見える。
-// 訪問セル（geohash精度7）と現在地の周りを透明にくり抜く。2D・3D両対応。
+// 訪問セル（geohash精度7）と現在地の周りを透明にくり抜く。
 (function () {
   var mapEl = document.getElementById('map');
   if (!mapEl || typeof L === 'undefined') return;
-  var parentEl = mapEl.parentElement || mapEl;
 
-  // 2D用霧キャンバス（Leafletマップ内）
   var canvas = document.createElement('canvas');
   canvas.id = 'map-fog';
   canvas.setAttribute('aria-hidden', 'true');
@@ -14,31 +12,167 @@
   mapEl.appendChild(canvas);
   var ctx = canvas.getContext('2d');
 
-  // 3D用霧キャンバス（MapLibreマップの直後。検索パネルや操作ボタンより下）
-  var canvas3d = document.createElement('canvas');
-  canvas3d.id = 'map-fog-3d';
-  canvas3d.setAttribute('aria-hidden', 'true');
-  canvas3d.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:500;display:none;';
-  var map3dEl = document.getElementById('map-3d');
-  if (map3dEl && map3dEl.parentElement === parentEl) {
-    map3dEl.insertAdjacentElement('afterend', canvas3d);
-  } else {
-    parentEl.appendChild(canvas3d);
-  }
-  var ctx3d = canvas3d.getContext('2d');
-
   var cells = [];
   var currentPos = null;
   var trail = [];
   try { trail = JSON.parse(localStorage.getItem('kankore_trail') || '[]'); } catch (e) {}
   var trailLine = null;
-
-  // 足跡記録中の表示は2D・3Dどちらでも見えるよう、マップの外側に置く
   var preview = document.createElement('div');
   preview.id = 'footprint-preview';
-  preview.style.cssText = 'position:absolute;left:12px;bottom:52px;z-index:660;background:rgba(255,255,255,.95);border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;font-size:12px;color:#0f172a;display:none;pointer-events:none;box-shadow:0 4px 16px rgba(15,23,42,.15);';
-  parentEl.appendChild(preview);
+  preview.style.cssText = 'position:absolute;left:12px;bottom:96px;z-index:660;background:rgba(255,255,255,.95);border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;font-size:12px;color:#0f172a;display:none;pointer-events:none;box-shadow:0 4px 16px rgba(15,23,42,.15);';
+  (mapEl.parentElement || mapEl).appendChild(preview);
 
+  var panel = document.createElement('div');
+  panel.id = 'footprint-play-panel';
+  panel.style.cssText = 'position:absolute;left:12px;top:190px;z-index:670;background:rgba(255,255,255,.97);border:1px solid #cbd5e1;border-radius:16px;padding:12px 14px;font-size:13px;color:#0f172a;display:none;box-shadow:0 8px 24px rgba(15,23,42,.18);min-width:260px;';
+  panel.innerHTML =
+    '<div style="display:flex;gap:14px;align-items:center;margin-bottom:10px;">' +
+    ['今日','今週','今月','全期間'].map(function (label, i) {
+      return '<button type="button" data-range="' + i + '" style="border:none;background:' + (i===3?'#2563eb':'transparent') + ';color:' + (i===3?'#fff':'#0f172a') + ';border-radius:8px;padding:5px 10px;font-size:13px;cursor:pointer;">' + label + '</button>';
+    }).join('') +
+    '<button type="button" id="footprint-panel-toggle" style="margin-left:auto;border:none;background:transparent;cursor:pointer;font-size:13px;">▲</button></div>' +
+    '<div style="display:flex;align-items:center;margin:8px 0;"><span style="width:64px;">開始日</span><span style="flex:1;text-align:center;"><span style="color:#94a3b8;margin-right:12px;">‹</span><span id="footprint-start">-</span><span style="color:#94a3b8;margin-left:12px;">›</span></span></div>' +
+    '<div style="display:flex;align-items:center;margin:8px 0;"><span style="width:64px;">終了日</span><span style="flex:1;text-align:center;"><span style="color:#94a3b8;margin-right:12px;">‹</span><span id="footprint-end">-</span><span style="color:#94a3b8;margin-left:12px;">›</span></span></div>' +
+    '<button type="button" id="footprint-play" style="border:none;background:#2563eb;color:#fff;border-radius:8px;padding:7px 18px;font-size:13px;cursor:pointer;">再生</button>';
+  (mapEl.parentElement || mapEl).appendChild(panel);
+  var rangeDays = [0, 7, 30, Infinity];
+  var selectedRange = 3;
+  function fmtDate(ts) {
+    var d = new Date(ts);
+    return d.getFullYear() + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + String(d.getDate()).padStart(2,'0');
+  }
+  function recordedTrail() {
+    var pts = trail.slice();
+    if (window.KankoreFootprint && typeof window.KankoreFootprint.getTrail === 'function') {
+      try {
+        window.KankoreFootprint.getTrail().forEach(function (pt) {
+          if (pt && isFinite(Number(pt.lat)) && isFinite(Number(pt.lng))) {
+            pts.push([Number(pt.lat), Number(pt.lng), Number(pt.t) || Date.now()]);
+          }
+        });
+      } catch (e) {}
+    }
+    pts.sort(function (a, b) { return (a[2] || 0) - (b[2] || 0); });
+    return pts;
+  }
+  function filteredTrail() {
+    var all = recordedTrail();
+    var days = rangeDays[selectedRange];
+    if (!isFinite(days)) return all;
+    var from = Date.now() - days * 86400000;
+    if (days === 0) { var d = new Date(); d.setHours(0,0,0,0); from = d.getTime(); }
+    return all.filter(function (pt) { return (pt[2] || 0) >= from; });
+  }
+  function placePanel() {
+    var search = document.querySelector('.search-panel');
+    if (!search) return;
+    var mapRect = (panel.parentElement || mapEl).getBoundingClientRect();
+    var rect = search.getBoundingClientRect();
+    panel.style.top = (rect.bottom - mapRect.top + 10) + 'px';
+    panel.style.left = Math.max(12, rect.left - mapRect.left) + 'px';
+    panel.style.width = rect.width + 'px';
+    panel.style.boxSizing = 'border-box';
+  }
+  function refreshPanel() {
+    placePanel();
+    var pts = filteredTrail();
+    var startEl = document.getElementById('footprint-start');
+    var endEl = document.getElementById('footprint-end');
+    var statsEl = document.getElementById('footprint-panel-stats');
+    if (pts.length) {
+      startEl.textContent = fmtDate(pts[0][2] || Date.now());
+      endEl.textContent = fmtDate(pts[pts.length-1][2] || Date.now());
+    } else { startEl.textContent = fmtDate(Date.now()); endEl.textContent = fmtDate(Date.now()); }
+    if (statsEl) statsEl.textContent = '';
+    if (trailLine) trailLine.setLatLngs(pts.map(function (pt) { return [pt[0], pt[1]]; }));
+  }
+  var collapsed = false;
+  document.getElementById('footprint-panel-toggle').addEventListener('click', function () {
+    collapsed = !collapsed;
+    var playBtn = document.getElementById('footprint-play');
+    var headerRow = panel.querySelector('[data-range]').parentElement;
+    var dateRows = panel.querySelectorAll('div');
+    if (collapsed) {
+      // 1行表示: 今日 今週 今月 全期間 再生 ▼
+      headerRow.appendChild(playBtn);
+      headerRow.appendChild(this);
+      panel.querySelectorAll('#footprint-start, #footprint-end').forEach(function (el) {
+        el.parentElement.style.display = 'none';
+      });
+      this.textContent = '▼';
+    } else {
+      panel.appendChild(playBtn);
+      headerRow.appendChild(this);
+      panel.querySelectorAll('#footprint-start, #footprint-end').forEach(function (el) {
+        el.parentElement.style.display = '';
+      });
+      this.textContent = '▲';
+    }
+  });
+  panel.querySelectorAll('[data-range]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      selectedRange = Number(btn.getAttribute('data-range'));
+      panel.querySelectorAll('[data-range]').forEach(function (b) {
+        var active = b === btn;
+        b.style.background = active ? '#2563eb' : 'transparent';
+        b.style.color = active ? '#fff' : '#0f172a';
+      });
+      refreshPanel();
+    });
+  });
+  var playTimer = null, playMarker = null;
+  document.getElementById('footprint-play').addEventListener('click', function () {
+    var pts = filteredTrail();
+    var leafletMap = getMap();
+    if (!leafletMap || pts.length < 2) return;
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
+    if (playMarker) { leafletMap.removeLayer(playMarker); }
+    // 3D表示中は3Dマップ側でも再生する
+    var map3dEl = document.getElementById('map-3d');
+    var is3dVisible = map3dEl && map3dEl.style.display !== 'none' && map3dEl.offsetParent !== null;
+    var map3d = (window.__kuroMap3D && (window.__kuroMap3D.isActive() || is3dVisible)) ? window.__kuroMap3D.getMap() : null;
+    if (map3d) {
+      var coords = pts.map(function (pt) { return [pt[1], pt[0]]; });
+      var lineData = { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } };
+      if (map3d.getSource('footprint-play-line')) map3d.getSource('footprint-play-line').setData(lineData);
+      else {
+        map3d.addSource('footprint-play-line', { type: 'geojson', data: lineData });
+        map3d.addLayer({ id: 'footprint-play-line', type: 'line', source: 'footprint-play-line',
+          paint: { 'line-color': '#16a34a', 'line-width': 5, 'line-opacity': 0.85 } });
+      }
+      var bounds = coords.reduce(function (b, c) {
+        return [[Math.min(b[0][0], c[0]), Math.min(b[0][1], c[1])], [Math.max(b[1][0], c[0]), Math.max(b[1][1], c[1])]];
+      }, [coords[0].slice(), coords[0].slice()]);
+      map3d.fitBounds(bounds, { padding: 40 });
+      var markerEl = document.createElement('div');
+      markerEl.style.cssText = 'width:18px;height:18px;border-radius:50%;background:#3b82f6;border:3px solid #2563eb;';
+      var marker3d = new maplibregl.Marker({ element: markerEl }).setLngLat(coords[0]).addTo(map3d);
+      var j = 0;
+      playTimer = setInterval(function () {
+        j++;
+        if (j >= coords.length) { clearInterval(playTimer); playTimer = null; return; }
+        marker3d.setLngLat(coords[j]);
+        map3d.panTo(coords[j], { animate: false });
+      }, 300);
+      return;
+    }
+    leafletMap.fitBounds(pts.map(function (pt) { return [pt[0], pt[1]]; }), { padding: [40, 40] });
+    playMarker = L.circleMarker([pts[0][0], pts[0][1]], { radius: 9, color: '#2563eb', fillColor: '#3b82f6', fillOpacity: 1 }).addTo(leafletMap);
+    var i = 0;
+    playTimer = setInterval(function () {
+      i++;
+      if (i >= pts.length) { clearInterval(playTimer); playTimer = null; return; }
+      playMarker.setLatLng([pts[i][0], pts[i][1]]);
+      leafletMap.panTo([pts[i][0], pts[i][1]], { animate: false });
+    }, 300);
+  });
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('#footprint-map-btn, button, a');
+    if (!btn || btn.textContent.trim() !== '足跡') return;
+    var open = panel.style.display !== 'block';
+    panel.style.display = open ? 'block' : 'none';
+    if (open) refreshPanel();
+  });
   function trailDistanceM() {
     var total = 0;
     for (var i = 1; i < trail.length; i++) {
@@ -48,10 +182,36 @@
     }
     return total;
   }
+  var recordingNotification = null;
+  function updateRecordingNotification(enabled) {
+    if (!('Notification' in window)) return;
+    if (!enabled) {
+      if (recordingNotification) { recordingNotification.close(); recordingNotification = null; }
+      return;
+    }
+    if (recordingNotification) return;
+    function show() {
+      try {
+        recordingNotification = new Notification('観コレ', {
+          body: '足跡を記録しています',
+          tag: 'kankore-footprint-recording',
+          renotify: false
+        });
+        recordingNotification.onclose = function () { recordingNotification = null; };
+      } catch (e) {}
+    }
+    if (Notification.permission === 'granted') show();
+    else if (Notification.permission !== 'denied') {
+      Notification.requestPermission().then(function (result) {
+        if (result === 'granted') show();
+      });
+    }
+  }
   function updatePreview() {
     var enabled = false;
     try { enabled = localStorage.getItem('kankore_footprint_enabled') === '1'; } catch (e) {}
     preview.style.display = enabled ? 'block' : 'none';
+    updateRecordingNotification(enabled);
     if (!enabled) return;
     var dist = trailDistanceM();
     var distText = dist >= 1000 ? (dist / 1000).toFixed(2) + ' km' : Math.round(dist) + ' m';
@@ -59,21 +219,9 @@
   }
   function drawTrail() {
     var leafletMap = getMap();
-    if (!leafletMap) return;
-    // 位置情報が取得できていない間は、足跡の線も出さず曇りのままにする。
-    if (!currentPos) {
-      if (trailLine) { leafletMap.removeLayer(trailLine); trailLine = null; }
-      return;
-    }
-    if (trail.length < 2) return;
-    // 霧キャンバス（z-index 650）より上に線を描く。
-    if (!leafletMap.getPane('kankore-trail')) {
-      var pane = leafletMap.createPane('kankore-trail');
-      pane.style.zIndex = 660;
-      pane.style.pointerEvents = 'none';
-    }
+    if (!leafletMap || trail.length < 2) return;
     if (trailLine) trailLine.setLatLngs(trail);
-    else trailLine = L.polyline(trail, { color: '#16a34a', weight: 5, opacity: 0.85, lineCap: 'round', pane: 'kankore-trail', interactive: false }).addTo(leafletMap);
+    else trailLine = L.polyline(trail, { color: '#16a34a', weight: 5, opacity: 0.85, lineCap: 'round' }).addTo(leafletMap);
   }
   function recordTrail(lat, lng) {
     var last = trail[trail.length - 1];
@@ -86,7 +234,6 @@
     if (trail.length > 5000) trail = trail.slice(-5000);
     try { localStorage.setItem('kankore_trail', JSON.stringify(trail)); } catch (e) {}
     drawTrail();
-    draw();
     updatePreview();
   }
 
@@ -113,93 +260,42 @@
   function getMap() {
     try { return map; } catch (e) { return null; }
   }
-  function getMap3D() {
-    try {
-      if (window.__kuroMap3D && window.__kuroMap3D.isActive()) {
-        return window.__kuroMap3D.getMap();
-      }
-    } catch (e) {}
-    return null;
-  }
 
-  // project(lat, lng, radiusM) -> {x, y, r} で霧を描く共通処理
-  function drawFog(c, targetCanvas, rect, project) {
+  function draw() {
+    var leafletMap = getMap();
+    var rect = mapEl.getBoundingClientRect();
+    if (!leafletMap || rect.width === 0) return;
     var dpr = window.devicePixelRatio || 1;
-    targetCanvas.width = rect.width * dpr;
-    targetCanvas.height = rect.height * dpr;
-    targetCanvas.style.width = rect.width + 'px';
-    targetCanvas.style.height = rect.height + 'px';
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    canvas.style.width = rect.width + 'px';
+    canvas.style.height = rect.height + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    c.globalCompositeOperation = 'source-over';
-    c.clearRect(0, 0, rect.width, rect.height);
-    c.fillStyle = 'rgba(128,128,128,0.35)';
-    c.fillRect(0, 0, rect.width, rect.height);
-    // 位置情報が取得できていない間は、歩いた所も晴れさせず全体を曇りのままにする。
-    if (!currentPos) return;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    ctx.fillStyle = 'rgba(128,128,128,0.35)';
+    ctx.fillRect(0, 0, rect.width, rect.height);
 
-    c.globalCompositeOperation = 'destination-out';
+    ctx.globalCompositeOperation = 'destination-out';
     function clearCircle(lat, lng, radiusM) {
-      var p = project(lat, lng, radiusM);
-      if (!p) return;
-      var grad = c.createRadialGradient(p.x, p.y, p.r * 0.55, p.x, p.y, p.r);
+      var p = leafletMap.latLngToContainerPoint([lat, lng]);
+      var edge = leafletMap.latLngToContainerPoint([lat + radiusM / 111320, lng]);
+      var r = Math.max(12, Math.abs(p.y - edge.y));
+      var grad = ctx.createRadialGradient(p.x, p.y, r * 0.55, p.x, p.y, r);
       grad.addColorStop(0, 'rgba(0,0,0,1)');
       grad.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = grad;
-      c.beginPath();
-      c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      c.fill();
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
     }
-    cells.forEach(function (cell) {
-      var center = decodeCenter(cell.cell || cell);
+    cells.forEach(function (c) {
+      var center = decodeCenter(c.cell || c);
       if (center) clearCircle(center.lat, center.lng, center.latSpan * 111320 * 0.9);
     });
     trail.forEach(function (pt) { clearCircle(pt[0], pt[1], 70); });
     if (currentPos) clearCircle(currentPos.lat, currentPos.lng, 90);
-  }
-
-  function draw() {
-    var map3D = getMap3D();
-    if (map3D) {
-      // 3D表示中は3D用キャンバスに、2Dと同じ霧と足跡ラインを描く
-      canvas3d.style.display = 'block';
-      var rect3d = parentEl.getBoundingClientRect();
-      if (rect3d.width === 0) return;
-      var project3d = function (lat, lng, radiusM) {
-        try {
-          var p = map3D.project([lng, lat]);
-          var edge = map3D.project([lng, lat + radiusM / 111320]);
-          var r = Math.max(12, Math.abs(p.y - edge.y));
-          return { x: p.x, y: p.y, r: r };
-        } catch (e) { return null; }
-      };
-      drawFog(ctx3d, canvas3d, rect3d, project3d);
-      // 足跡ラインを霧の上に描く（位置情報取得中のみ）
-      if (currentPos && trail.length >= 2) {
-        ctx3d.globalCompositeOperation = 'source-over';
-        ctx3d.strokeStyle = 'rgba(22,163,74,0.85)';
-        ctx3d.lineWidth = 5;
-        ctx3d.lineCap = 'round';
-        ctx3d.lineJoin = 'round';
-        ctx3d.beginPath();
-        trail.forEach(function (pt, i) {
-          var p = project3d(pt[0], pt[1], 0);
-          if (!p) return;
-          if (i === 0) ctx3d.moveTo(p.x, p.y); else ctx3d.lineTo(p.x, p.y);
-        });
-        ctx3d.stroke();
-      }
-      return;
-    }
-    canvas3d.style.display = 'none';
-    var leafletMap = getMap();
-    var rect = mapEl.getBoundingClientRect();
-    if (!leafletMap || rect.width === 0) return;
-    drawFog(ctx, canvas, rect, function (lat, lng, radiusM) {
-      var p = leafletMap.latLngToContainerPoint([lat, lng]);
-      var edge = leafletMap.latLngToContainerPoint([lat + radiusM / 111320, lng]);
-      return { x: p.x, y: p.y, r: Math.max(12, Math.abs(p.y - edge.y)) };
-    });
   }
 
   function loadCells() {
@@ -218,19 +314,6 @@
       .catch(function () {});
   }
 
-  var bound3D = null;
-  function bind3D() {
-    var map3D = null;
-    try {
-      if (window.__kuroMap3D) map3D = window.__kuroMap3D.getMap();
-    } catch (e) {}
-    if (!map3D || bound3D === map3D) return;
-    bound3D = map3D;
-    ['move', 'zoom', 'pitch', 'rotate', 'resize'].forEach(function (ev) {
-      map3D.on(ev, draw);
-    });
-  }
-
   function bind() {
     var leafletMap = getMap();
     if (!leafletMap) { setTimeout(bind, 500); return; }
@@ -239,16 +322,50 @@
     loadCells();
   }
   bind();
-  setInterval(function () { bind3D(); draw(); drawTrail(); updatePreview(); }, 2000);
+  setInterval(function () { draw(); drawFog3d(); updatePreview(); }, 2000);
+  var fog3dCanvas = null;
+  function drawFog3d() {
+    var el = document.getElementById('map-3d');
+    if (!el || el.style.display === 'none' || el.offsetParent === null) return;
+    var map3d = window.__kuroMap3D ? window.__kuroMap3D.getMap() : null;
+    if (!map3d) return;
+    if (!fog3dCanvas) {
+      fog3dCanvas = document.createElement('canvas');
+      fog3dCanvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:5;';
+      el.appendChild(fog3dCanvas);
+    }
+    var rect = el.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    fog3dCanvas.width = rect.width * dpr;
+    fog3dCanvas.height = rect.height * dpr;
+    fog3dCanvas.style.width = rect.width + 'px';
+    fog3dCanvas.style.height = rect.height + 'px';
+    var c = fog3dCanvas.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.clearRect(0, 0, rect.width, rect.height);
+    c.fillStyle = 'rgba(128,128,128,0.35)';
+    c.fillRect(0, 0, rect.width, rect.height);
+    c.globalCompositeOperation = 'destination-out';
+    function clear3d(lat, lng, radiusM) {
+      var p = map3d.project([lng, lat]);
+      var edge = map3d.project([lng, lat + radiusM / 111320]);
+      var r = Math.max(12, Math.abs(p.y - edge.y));
+      var grad = c.createRadialGradient(p.x, p.y, r * 0.55, p.x, p.y, r);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      c.fillStyle = grad;
+      c.beginPath(); c.arc(p.x, p.y, r, 0, Math.PI * 2); c.fill();
+    }
+    cells.forEach(function (cell) {
+      var center = decodeCenter(cell.cell || cell);
+      if (center) clear3d(center.lat, center.lng, center.latSpan * 111320 * 0.9);
+    });
+    recordedTrail().forEach(function (pt) { clear3d(pt[0], pt[1], 70); });
+    if (currentPos) clear3d(currentPos.lat, currentPos.lng, 90);
+  }
   window.addEventListener('resize', draw);
   document.addEventListener('kankore-footprint-updated', loadCells);
-  var toggle3d = document.getElementById('map-3d-toggle');
-  if (toggle3d) {
-    toggle3d.addEventListener('click', function () {
-      setTimeout(function () { bind3D(); draw(); updatePreview(); }, 350);
-      setTimeout(draw, 1000);
-    });
-  }
   if (navigator.geolocation) {
     navigator.geolocation.watchPosition(function (pos) {
       currentPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
@@ -256,9 +373,6 @@
       try { enabled = localStorage.getItem('kankore_footprint_enabled') === '1'; } catch (e) {}
       if (enabled && pos.coords.accuracy <= 100) recordTrail(currentPos.lat, currentPos.lng);
       draw();
-    }, function () {
-      currentPos = null;
-      draw();
-    }, { enableHighAccuracy: true, maximumAge: 10000 });
+    }, function () {}, { enableHighAccuracy: true, maximumAge: 10000 });
   }
 })();
