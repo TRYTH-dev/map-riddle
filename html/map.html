@@ -228,13 +228,12 @@
           地図周辺の施設を読み込んでいます…
         </div>
       
-      <button type="button" id="nearby-toggle-btn">一覧を表示</button>
-      <div id="nearby-list-container" class="mt-2 pt-2 border-t border-slate-200">
+      <div id="nearby-list-container" class="is-open mt-2 pt-2 border-t border-slate-200">
           <div class="text-[11px] font-bold text-slate-500 mb-1 flex justify-between items-center">
             <span>📍 近くの観光地</span>
             <span id="nearby-list-note" class="font-normal text-[10px]">タップでピンへ移動</span>
           </div>
-          <ul id="nearby-list" class="max-h-36 overflow-y-auto divide-y divide-slate-100 text-xs">
+          <ul id="nearby-list" class="max-h-[50vh] overflow-y-auto divide-y divide-slate-100 text-xs">
             <!-- JSでここにリストが自動挿入されます -->
           </ul>
         </div>
@@ -277,8 +276,8 @@
 
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/common/sound.js?v=2"></script>
-  <script src="script/map/map.js?v=131"></script>
-  <script src="script/map/footprint-overlay.js?v=4"></script>
+  <script src="script/map/map.js?v=132"></script>
+  <script src="script/map/footprint-overlay.js?v=6"></script>
 
 
   <footer style="display:none">
@@ -325,18 +324,7 @@
       setInterval(update, 60000);
     })();
   </script>
-  <script src="script/footprint-record.js?v=2"></script>
-  <script src="script/map-fog.js?v=8"></script>
-  <script>
-    (function () {
-      var btn = document.getElementById('nearby-toggle-btn');
-      var box = document.getElementById('nearby-list-container');
-      if (!btn || !box) return;
-      btn.addEventListener('click', function () {
-        var open = box.classList.toggle('is-open');
-        btn.textContent = open ? '一覧を隠す' : '一覧を表示';
-      });
-    })();
-  </script>
+  <script src="script/footprint-record.js?v=3"></script>
+  <script src="script/map-fog.js?v=11"></script>
 </body>
 </html>

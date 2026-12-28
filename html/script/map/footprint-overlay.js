@@ -350,32 +350,18 @@
     if (!state.visible || typeof L === "undefined" || typeof map === "undefined") return;
 
     var group = L.layerGroup();
-    cells.forEach(function (cell) {
-      var bounds = decodeGeohashBounds(cell.cell);
-      if (!bounds) return;
-      L.circle(
-        [(bounds.minLat + bounds.maxLat) / 2, (bounds.minLng + bounds.maxLng) / 2],
-        {
-          radius: (bounds.maxLat - bounds.minLat) * 111320 / 2,
-          color: "#15803d",
-          weight: 1,
-          fillColor: "#22c55e",
-          fillOpacity: 0.18,
-          interactive: false
-        }
+    if (trail && trail.length >= 2) {
+      if (!map.getPane("kankore-trail")) {
+        var trailPane = map.createPane("kankore-trail");
+        trailPane.style.zIndex = 660;
+        trailPane.style.pointerEvents = "none";
+      }
+      L.polyline(
+        trail.map(function (point) { return [Number(point.lat), Number(point.lng)]; }),
+        { color: "#16a34a", weight: 5, opacity: 0.85, lineCap: "round",
+          pane: "kankore-trail", interactive: false }
       ).addTo(group);
-    });
-
-    (trail || []).forEach(function (point) {
-      L.circle([Number(point.lat), Number(point.lng)], {
-        radius: 18,
-        color: "#15803d",
-        weight: 0,
-        fillColor: "#16a34a",
-        fillOpacity: 0.55,
-        interactive: false
-      }).addTo(group);
-    });
+    }
 
     items.forEach(function (item) {
       var selected = Number(item.spot.spot_id) === state.selectedSpotId;
@@ -457,13 +443,27 @@
     };
   }
 
+  function trailLineGeoJson(trail) {
+    var coords = (trail || []).map(function (point) {
+      return [Number(point.lng), Number(point.lat)];
+    });
+    return {
+      type: "FeatureCollection",
+      features: coords.length >= 2 ? [{
+        type: "Feature",
+        properties: {},
+        geometry: { type: "LineString", coordinates: coords }
+      }] : []
+    };
+  }
+
   function remove3DLayers(map3D) {
-    ["footprint-visited-circle", "footprint-trail-circle",
+    ["footprint-visited-circle", "footprint-trail-circle", "footprint-trail-line",
      "footprint-cells-line", "footprint-cells-fill"]
       .forEach(function (layerId) {
         if (map3D.getLayer(layerId)) map3D.removeLayer(layerId);
       });
-    ["footprint-visited", "footprint-trail", "footprint-cells"].forEach(function (sourceId) {
+    ["footprint-visited", "footprint-trail", "footprint-trail-line", "footprint-cells"].forEach(function (sourceId) {
       if (map3D.getSource(sourceId)) map3D.removeSource(sourceId);
     });
   }
@@ -492,41 +492,20 @@
     var items = visitedItems(range);
     last3DItems = items;
 
-    var cellData = cellsGeoJson(cells);
     var visitedData = visitedGeoJson(items);
 
-    if (map3D.getSource("footprint-cells")) {
-      map3D.getSource("footprint-cells").setData(cellData);
+    var trailList = trailPoints(range);
+    var trailLineData = trailLineGeoJson(trailList);
+    if (map3D.getSource("footprint-trail-line")) {
+      map3D.getSource("footprint-trail-line").setData(trailLineData);
     } else {
-      map3D.addSource("footprint-cells", { type: "geojson", data: cellData });
+      map3D.addSource("footprint-trail-line", { type: "geojson", data: trailLineData });
       map3D.addLayer({
-        id: "footprint-cells-fill",
-        type: "fill",
-        source: "footprint-cells",
-        paint: { "fill-color": "#22c55e", "fill-opacity": 0.18 }
-      });
-      map3D.addLayer({
-        id: "footprint-cells-line",
+        id: "footprint-trail-line",
         type: "line",
-        source: "footprint-cells",
-        paint: { "line-color": "#15803d", "line-width": 1 }
-      });
-    }
-
-    var trailData = trailGeoJson(trailPoints(range));
-    if (map3D.getSource("footprint-trail")) {
-      map3D.getSource("footprint-trail").setData(trailData);
-    } else {
-      map3D.addSource("footprint-trail", { type: "geojson", data: trailData });
-      map3D.addLayer({
-        id: "footprint-trail-circle",
-        type: "circle",
-        source: "footprint-trail",
-        paint: {
-          "circle-radius": ["interpolate", ["linear"], ["zoom"], 14, 3, 16, 7, 18, 16],
-          "circle-color": "#16a34a",
-          "circle-opacity": 0.55
-        }
+        source: "footprint-trail-line",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": "#16a34a", "line-width": 5, "line-opacity": 0.85 }
       });
     }
 
@@ -598,7 +577,7 @@
     } else if (state.loadError) {
       statusEl.textContent = "足跡を読み込めませんでした。";
     } else if (state.loaded && cells && items) {
-      if (!cells.length && !items.length && !(trail && trail.length)) {
+      if (!items.length && !(trail && trail.length)) {
         statusEl.textContent = "";
         var message = document.createElement("span");
         message.textContent = "この期間の足跡はありません。";
@@ -611,7 +590,7 @@
             !window.KankoreFootprint.isEnabled()) {
           guide.textContent = "マイページで記録をONにして歩くと、ここに表示されます。";
         } else {
-          guide.textContent = "記録ONのまま少し歩くと、通った道筋に丸が表示されます。";
+          guide.textContent = "記録ONのまま少し歩くと、通った道筋に線が表示されます。";
         }
         statusEl.appendChild(document.createElement("br"));
         statusEl.appendChild(guide);
@@ -625,8 +604,8 @@
           statusEl.appendChild(link);
         }
       } else {
-        statusEl.textContent = "訪問エリア " + cells.length + "か所・道筋 " +
-          (trail ? trail.length : 0) + "点・訪問スポット " + items.length + "件";
+        statusEl.textContent = "道筋 " + (trail ? trail.length : 0) +
+          "点・訪問スポット " + items.length + "件";
       }
     }
   }

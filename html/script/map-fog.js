@@ -19,7 +19,7 @@
   var trailLine = null;
   var preview = document.createElement('div');
   preview.id = 'footprint-preview';
-  preview.style.cssText = 'position:absolute;left:12px;bottom:96px;z-index:660;background:rgba(255,255,255,.95);border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;font-size:12px;color:#0f172a;display:none;pointer-events:none;box-shadow:0 4px 16px rgba(15,23,42,.15);';
+  preview.style.cssText = 'position:absolute;left:12px;bottom:52px;z-index:660;background:rgba(255,255,255,.95);border:1px solid #cbd5e1;border-radius:12px;padding:8px 12px;font-size:12px;color:#0f172a;display:none;pointer-events:none;box-shadow:0 4px 16px rgba(15,23,42,.15);';
   mapEl.appendChild(preview);
 
   function trailDistanceM() {
@@ -42,9 +42,21 @@
   }
   function drawTrail() {
     var leafletMap = getMap();
-    if (!leafletMap || trail.length < 2) return;
+    if (!leafletMap) return;
+    // 位置情報が取得できていない間は、足跡の線も出さず曇りのままにする。
+    if (!currentPos) {
+      if (trailLine) { leafletMap.removeLayer(trailLine); trailLine = null; }
+      return;
+    }
+    if (trail.length < 2) return;
+    // 霧キャンバス（z-index 650）より上に線を描く。
+    if (!leafletMap.getPane('kankore-trail')) {
+      var pane = leafletMap.createPane('kankore-trail');
+      pane.style.zIndex = 660;
+      pane.style.pointerEvents = 'none';
+    }
     if (trailLine) trailLine.setLatLngs(trail);
-    else trailLine = L.polyline(trail, { color: '#16a34a', weight: 5, opacity: 0.85, lineCap: 'round' }).addTo(leafletMap);
+    else trailLine = L.polyline(trail, { color: '#16a34a', weight: 5, opacity: 0.85, lineCap: 'round', pane: 'kankore-trail', interactive: false }).addTo(leafletMap);
   }
   function recordTrail(lat, lng) {
     var last = trail[trail.length - 1];
@@ -99,6 +111,8 @@
     ctx.clearRect(0, 0, rect.width, rect.height);
     ctx.fillStyle = 'rgba(128,128,128,0.35)';
     ctx.fillRect(0, 0, rect.width, rect.height);
+    // 位置情報が取得できていない間は、歩いた所も晴れさせず全体を曇りのままにする。
+    if (!currentPos) return;
 
     ctx.globalCompositeOperation = 'destination-out';
     function clearCircle(lat, lng, radiusM) {
@@ -145,7 +159,7 @@
     loadCells();
   }
   bind();
-  setInterval(function () { draw(); updatePreview(); }, 2000);
+  setInterval(function () { draw(); drawTrail(); updatePreview(); }, 2000);
   window.addEventListener('resize', draw);
   document.addEventListener('kankore-footprint-updated', loadCells);
   if (navigator.geolocation) {
@@ -155,6 +169,9 @@
       try { enabled = localStorage.getItem('kankore_footprint_enabled') === '1'; } catch (e) {}
       if (enabled && pos.coords.accuracy <= 100) recordTrail(currentPos.lat, currentPos.lng);
       draw();
-    }, function () {}, { enableHighAccuracy: true, maximumAge: 10000 });
+    }, function () {
+      currentPos = null;
+      draw();
+    }, { enableHighAccuracy: true, maximumAge: 10000 });
   }
 })();
