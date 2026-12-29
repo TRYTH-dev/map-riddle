@@ -1,3 +1,4 @@
+import { mapPolygonRings, traceCellPolygons } from './cellTracing';
 import type { LngLatBounds } from '@maplibre/maplibre-react-native';
 import type { FogCell } from './fogGeometry';
 
@@ -199,6 +200,8 @@ export function buildCorridorFogGeoJson(
   const s1 = dilate(s0, s0.size);
   const s2 = s1 && dilate(s1, s0.size);
   const outer = s2 ?? s1 ?? s0;
+  const nearCells: [number, number][] = [];
+  const midCells: [number, number][] = [];
   for (const [key, [i, j]] of outer) {
     const minLng = longitude(i);
     const maxLng = longitude(i + 1);
@@ -214,11 +217,20 @@ export function buildCorridorFogGeoJson(
     ];
     coordinates.push(ring);
     if (s0.has(key)) continue;
-    result.features.push({
-      type: 'Feature',
-      properties: { zone: s1?.has(key) ? 'near' : 'mid' },
-      geometry: { type: 'Polygon', coordinates: [ring.slice().reverse()] },
-    });
+    (s1?.has(key) ? nearCells : midCells).push([i, j]);
+  }
+
+  const project = ([x, y]: [number, number]): [number, number] => [longitude(x), latitude(y)];
+  for (const [zone, cells] of [['near', nearCells], ['mid', midCells]] as const) {
+    for (const polygon of traceCellPolygons(cells)) {
+      const rings = mapPolygonRings(polygon, project);
+      if (!rings) continue;
+      result.features.push({
+        type: 'Feature',
+        properties: { zone },
+        geometry: { type: 'Polygon', coordinates: rings },
+      });
+    }
   }
   return result;
 }
