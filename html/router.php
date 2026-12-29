@@ -21,8 +21,8 @@ $allowed_pages = [
     '/quiz.html',
     '/footprints.html',
     '/tutorial.html',
-    '/survey.html',
-    '/announcements.html'
+    '/announcements.html',
+    '/survey.html'
 ];
 
 // ルート（/）にアクセスされた場合は /index.html として扱う
