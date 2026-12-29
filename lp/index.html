@@ -244,6 +244,25 @@
     .sec-head h2{font-size:1.55rem;}
     footer.site .copy{margin-left:0;}
   }
+  /* ---------- sponsors ---------- */
+.sponsors{display:flex; flex-wrap:wrap; gap:20px 32px; align-items:center; justify-content:center;
+  background:#fff; border:1px solid var(--line); border-radius:16px; padding:28px 24px;}
+.sponsors a{display:inline-flex; align-items:center;}
+.sponsors img{height:44px; width:auto; max-width:180px; object-fit:contain;}
+.sponsor-slot{display:flex; align-items:center; justify-content:center; width:180px; height:72px;
+  border:2px dashed var(--line); border-radius:12px; color:var(--ink-soft);
+  font-weight:800; font-size:.85rem; letter-spacing:.08em; background:#f9f9fb;}
+.sponsor-cta{text-align:center; margin-top:22px;}
+.sponsor-cta a{display:inline-block; background:var(--green-deep); color:#fff; font-weight:800;
+  padding:13px 34px; border-radius:999px; text-decoration:none;}
+.sponsor-cta p{color:var(--ink-soft); font-weight:600; font-size:.9rem; margin-top:12px;}
+.sponsor-card{background:linear-gradient(135deg,#ecfdf5 0%,#fffbeb 100%); border:1px solid var(--line);
+  border-radius:20px; padding:36px 28px; text-align:center;}
+.sponsor-card .lead{font-size:1.25rem; font-weight:900; color:var(--ink); margin-bottom:8px;}
+.sponsor-card .sub{color:var(--ink-soft); font-weight:600; margin-bottom:26px;}
+.sponsor-benefits{display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin:26px 0 6px;}
+.sponsor-benefits span{background:#fff; border:1px solid var(--line); border-radius:999px;
+  padding:8px 18px; font-weight:800; font-size:.88rem; color:var(--green-deep);}
 </style>
 </head>
 <body>
@@ -258,6 +277,7 @@
       <a href="#features">特徴</a>
       <a href="#screenshots">画面紹介</a>
       <a href="#download">ダウンロード</a>
+      <a href="#sponsors">協賛</a>
     </nav>
   </div>
 </header>
@@ -443,9 +463,28 @@
       </div>
     </div>
   </section>
+  <section class="block" id="sponsors">
+  <div class="wrap">
+    <div class="sec-head">
+      <span class="tag">SPONSORS</span>
+      <h2>スポンサー</h2>
+    </div>
+    <div class="sponsor-card">
+      <p class="lead">あなたの会社のロゴを、ここに。</p>
+      <p class="sub">観コレを応援してくださる企業・団体を募集しています。</p>
 
+      <div class="sponsor-benefits">
+        <span>公式LPにロゴ掲載</span>
+        <span>全国の観光地を盛り上げる</span>
+      </div>
+      <div class="sponsor-cta">
+        <a href="https://forms.gle/PBn1gbf14F8cyj367">スポンサーになる</a>
+        <p>フォームからお申し込みください。確認後、この枠にロゴを掲載します。</p>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
-
 <footer class="site">
   <div class="wrap">
     <p class="fbrand"><img src="assets/app-icon.png" alt="" width="30" height="30">観コレ</p>
@@ -494,6 +533,7 @@
       store.replaceWith(b);
     }
   })();
+  
 </script>
 </body>
 </html>
