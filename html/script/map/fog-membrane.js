@@ -258,6 +258,8 @@
     const s1 = dilate(s0, s0.size);
     const s2 = s1 && dilate(s1, s0.size);
     const outer = s2 ?? s1 ?? s0;
+    const nearCells = [];
+    const midCells = [];
     for (const [key, [i, j]] of outer) {
       const minLng = longitude(i);
       const maxLng = longitude(i + 1);
@@ -273,11 +275,20 @@
       ];
       coordinates.push(ring);
       if (s0.has(key)) continue;
-      result.features.push({
-        type: 'Feature',
-        properties: { zone: s1?.has(key) ? 'near' : 'mid' },
-        geometry: { type: 'Polygon', coordinates: [ring.slice().reverse()] },
-      });
+      (s1?.has(key) ? nearCells : midCells).push([i, j]);
+    }
+
+    const project = ([x, y]) => [longitude(x), latitude(y)];
+    for (const [zone, cells] of [['near', nearCells], ['mid', midCells]]) {
+      for (const polygon of window.KankoreCellTracing.traceCellPolygons(cells)) {
+        const rings = window.KankoreCellTracing.mapPolygonRings(polygon, project);
+        if (!rings) continue;
+        result.features.push({
+          type: 'Feature',
+          properties: { zone },
+          geometry: { type: 'Polygon', coordinates: rings },
+        });
+      }
     }
     return result;
   }
@@ -427,16 +438,33 @@
     const s1 = dilate(s0);
     const s2 = s1 && dilate(s1);
     const outer = s2 ?? s1 ?? s0;
+    const nearCells = [];
+    const midCells = [];
     for (const [id, rect] of outer) {
       const ring = cellBoundsToHoleRing(rect);
       if (!ring) continue;
       coordinates.push(ring);
       if (s0.has(id)) continue;
-      result.features.push({
-        type: 'Feature',
-        properties: { zone: s1?.has(id) ? 'near' : 'mid' },
-        geometry: { type: 'Polygon', coordinates: [ring.slice().reverse()] },
-      });
+      const [ix, iy] = id.split(':').map(Number);
+      (s1?.has(id) ? nearCells : midCells).push([ix, iy]);
+    }
+
+    const [id0, rect0] = s0.entries().next().value;
+    const [ix0, iy0] = id0.split(':').map(Number);
+    const project = ([x, y]) => [
+      Math.max(-180, Math.min(180, rect0.minLng + (x - ix0) * spanLng)),
+      Math.max(-85, Math.min(85, rect0.minLat + (y - iy0) * spanLat)),
+    ];
+    for (const [zone, cells] of [['near', nearCells], ['mid', midCells]]) {
+      for (const polygon of window.KankoreCellTracing.traceCellPolygons(cells)) {
+        const rings = window.KankoreCellTracing.mapPolygonRings(polygon, project);
+        if (!rings) continue;
+        result.features.push({
+          type: 'Feature',
+          properties: { zone },
+          geometry: { type: 'Polygon', coordinates: rings },
+        });
+      }
     }
     return result;
   }
