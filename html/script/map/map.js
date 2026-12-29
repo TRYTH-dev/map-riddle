@@ -3348,7 +3348,11 @@ function hideMapPageLoading() {
   if (el) el.classList.add("is-hidden");
 }
 
-renderAreaFilterChips();
+try {
+  renderAreaFilterChips();
+} catch (error) {
+  console.error('[kankore-client-error] renderAreaFilterChips failed', error);
+}
 // 初期読み込み表示（Issue #372）は、スポット取得とプレイヤー情報取得が
 // 成否にかかわらず終わったら必ず消す。長時間化した場合の保険として
 // 20秒でも消し、以降の案内は既存のステータス表示に任せる。

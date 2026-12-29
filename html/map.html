@@ -8,6 +8,48 @@
   <link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
   <link rel="manifest" href="/manifest.json">
 
+  <!-- Issue #554: 後続のスクリプトが例外を投げても20秒以内にローディング表示を解除し、調査用にクライアントエラーをコンソールに出力する。 -->
+  <script>
+    setTimeout(() => {
+      const overlay = document.getElementById('pageLoading');
+      if (overlay && !overlay.classList.contains('is-hidden')) {
+        overlay.classList.add('is-hidden');
+      }
+    }, 20000);
+
+    window.addEventListener('error', (event) => {
+      try {
+        console.error('[kankore-client-error]', {
+          kind: 'error',
+          message: event.message,
+          filename: event.filename,
+          lineno: event.lineno,
+          colno: event.colno,
+          stack: event.error?.stack,
+          href: location.href,
+          userAgent: navigator.userAgent
+        });
+      } catch {}
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      try {
+        const reason = event.reason;
+        const error = reason instanceof Error ? reason : null;
+        console.error('[kankore-client-error]', {
+          kind: 'unhandledrejection',
+          message: error ? error.message : String(reason),
+          filename: error?.fileName,
+          lineno: error?.lineNumber,
+          colno: error?.columnNumber,
+          stack: error?.stack,
+          href: location.href,
+          userAgent: navigator.userAgent
+        });
+      } catch {}
+    });
+  </script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -278,7 +320,7 @@
   <script src="script/common/sound.js?v=2"></script>
   <script src="script/map/custom-style.js?v=1"></script>
   <script src="script/map/maplibre-base.js?v=2"></script>
-  <script src="script/map/map.js?v=133"></script>
+  <script src="script/map/map.js?v=134"></script>
   <script src="script/map/footprint-overlay.js?v=6"></script>
 
 
