@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>観コレ（かんこれ）｜街が、冒険になる。GPS観光コレクションアプリ</title>
+<meta name="description" content="観コレは、実際に観光地へ足を運んでチェックインし、ご当地クイズに挑戦してバッジを集めるGPS観光コレクションアプリです。全国270以上のスポットを収録。2027年1月中旬リリース予定。Android版はクローズドテスト実施中。">
+<!--
+  ============================================================
+  【iOS版 App Store リンク差し替え箇所】
+  iOS版が App Store で公開されたら、下の <script> 内の
+  IOS_APP_URL に App Store のURL（https://apps.apple.com/...）を
+  入れるだけで、ページ内のiOSボタンが自動で有効なリンクに
+  切り替わります。直すのはこの1箇所だけです。
+  ============================================================
+-->
+<script>
+  /* ★差し替えはここだけ★ iOS版 App Store のURL（公開後に設定） */
+  const IOS_APP_URL = "";
+</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="観コレ">
+<meta property="og:title" content="観コレ｜街が、冒険になる。">
+<meta property="og:description" content="現地に行ってチェックイン、ご当地クイズに挑んでバッジを集めるGPS観光コレクションアプリ。全国270以上のスポット収録。2027年1月中旬リリース予定／Android版クローズドテスト実施中。">
+<meta property="og:url" content="https://kankore.zyuuuukak1n.dev/">
+<meta property="og:image" content="https://kankore.zyuuuukak1n.dev/assets/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="観コレ｜街が、冒険になる。">
+<meta name="twitter:description" content="現地に行ってチェックイン、ご当地クイズに挑んでバッジを集めるGPS観光コレクションアプリ。2027年1月中旬リリース予定。">
+<meta name="twitter:image" content="https://kankore.zyuuuukak1n.dev/assets/og.jpg">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/favicon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#0b8a5f">
+<style>
+  :root{
+    --green:#059669; --green-dark:#047857; --green-deep:#065f46;
+    --sky:#1b9be4; --sky-deep:#0b6fb8;
+    --ink:#17323e; --ink-soft:#43606d;
+    --paper:#f6fbf8; --card:#ffffff;
+    --gold:#f5b301; --line:#dcebe2;
+    --radius:20px;
+    --shadow:0 10px 30px rgba(11,111,184,.14);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic UI","Yu Gothic",system-ui,-apple-system,"Segoe UI",sans-serif;
+    color:var(--ink); background:var(--paper); line-height:1.75;
+    -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%; display:block;}
+  a{color:var(--green-dark);}
+  :focus-visible{outline:3px solid var(--gold); outline-offset:2px; border-radius:6px;}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 20px;}
+
+  /* ---------- header ---------- */
+  header.site{
+    position:sticky; top:0; z-index:50;
+    background:rgba(255,255,255,.92); backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .site .wrap{display:flex; align-items:center; gap:12px; min-height:60px;}
+  .brand{display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); font-weight:800; font-size:1.25rem; letter-spacing:.04em; white-space:nowrap; flex:none;}
+  .brand img{width:38px; height:38px; border-radius:10px;}
+  .brand small{display:block; font-size:.62rem; font-weight:700; color:var(--ink-soft); letter-spacing:.14em; line-height:1.2;}
+  nav.main{margin-left:auto; display:flex; gap:4px;}
+  nav.main a{
+    color:var(--ink); text-decoration:none; font-weight:700; font-size:.92rem; white-space:nowrap;
+    padding:10px 14px; border-radius:999px; min-height:44px; display:inline-flex; align-items:center;
+  }
+  nav.main a:hover{background:#e7f5ee;}
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative; overflow:hidden; color:#fff;
+    background:var(--sky) url("assets/hero.jpg") center 38%/cover no-repeat;
+  }
+  .hero::before{
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(90deg, rgba(6,74,110,.62) 0%, rgba(6,74,110,.38) 42%, rgba(6,74,110,0) 68%);
+  }
+  .hero-inner{position:relative; padding:64px 0 150px; max-width:600px;}
+  .hero .icon{width:104px; height:104px; border-radius:26px; box-shadow:0 14px 34px rgba(0,40,70,.35); margin-bottom:18px;}
+  .hero h1{font-size:3rem; font-weight:900; letter-spacing:.06em; line-height:1.15; text-shadow:0 3px 14px rgba(0,50,80,.45);}
+  .hero h1 .kana{font-size:1rem; font-weight:700; letter-spacing:.3em; display:block; margin-bottom:6px; text-shadow:0 2px 8px rgba(0,50,80,.5);}
+  .catch{font-size:1.9rem; font-weight:900; letter-spacing:.05em; margin-top:10px; text-shadow:0 3px 14px rgba(0,50,80,.5);}
+  .catch .accent{color:#ffe066;}
+  .hero p.lead{margin-top:16px; font-size:1.02rem; font-weight:600; max-width:34em; text-shadow:0 2px 10px rgba(0,50,80,.55);}
+  .release-badge{
+    display:inline-flex; align-items:center; gap:8px; margin-top:22px;
+    background:var(--gold); color:#4a3200; font-weight:900; letter-spacing:.03em;
+    padding:9px 18px; border-radius:999px; font-size:1rem; box-shadow:0 8px 20px rgba(0,40,70,.25);
+  }
+  .cta-row{display:flex; flex-wrap:wrap; gap:12px; margin-top:22px;}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    min-height:54px; padding:12px 24px; border-radius:16px;
+    font-weight:800; font-size:1rem; text-decoration:none; line-height:1.35; text-align:left;
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .btn small{display:block; font-size:.72rem; font-weight:700; opacity:.85; letter-spacing:.05em;}
+  .btn-android{background:var(--green-dark); color:#fff; box-shadow:0 10px 24px rgba(4,80,55,.35);}
+  .btn-android:hover{background:var(--green-deep); transform:translateY(-2px);}
+  .btn-ios{
+    background:rgba(20,30,38,.82); color:#e8eef2; border:1px solid rgba(255,255,255,.35);
+    cursor:not-allowed; box-shadow:none;
+  }
+  .btn-ios.is-live{background:#111; color:#fff; cursor:pointer; border-color:#111;}
+  .btn-ios.is-live:hover{transform:translateY(-2px);}
+  .btn svg{flex:none;}
+
+  /* ---------- stats ---------- */
+  .stats{margin-top:-72px; position:relative; z-index:2;}
+  .stats .grid{
+    display:grid; grid-template-columns:repeat(3,1fr); gap:14px;
+    background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow);
+    padding:26px 28px; border:1px solid var(--line);
+  }
+  .stat{text-align:center;}
+  .stat .num{font-size:1.9rem; font-weight:900; color:var(--green-dark); line-height:1.2;}
+  .stat .num span{font-size:1rem; font-weight:800;}
+  .stat .label{font-size:.88rem; color:var(--ink-soft); font-weight:700; margin-top:4px;}
+
+  /* ---------- sections ---------- */
+  section.block{padding:72px 0 8px;}
+  .sec-head{text-align:center; margin-bottom:34px;}
+  .sec-head .tag{
+    display:inline-block; background:#e0f4ea; color:var(--green-deep);
+    font-weight:800; font-size:.8rem; letter-spacing:.16em; padding:5px 14px; border-radius:999px; margin-bottom:12px;
+  }
+  .sec-head h2{font-size:1.9rem; font-weight:900; letter-spacing:.03em;}
+  .sec-head p{color:var(--ink-soft); margin-top:8px; font-weight:600;}
+
+  .features{display:grid; grid-template-columns:repeat(2,1fr); gap:18px;}
+  .feature{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:28px; box-shadow:0 4px 16px rgba(11,111,184,.06);
+  }
+  .feature .ficon{
+    width:56px; height:56px; border-radius:16px; display:grid; place-items:center; margin-bottom:14px;
+    background:linear-gradient(135deg, #34c98e, var(--green-dark)); color:#fff;
+  }
+  .feature h3{font-size:1.2rem; font-weight:900; margin-bottom:8px;}
+  .feature p{color:var(--ink-soft); font-size:.97rem;}
+
+  /* ---------- screenshots ---------- */
+  .gallery-shell{position:relative;}
+  .gallery{
+    display:flex; gap:18px; overflow-x:auto; scroll-snap-type:x mandatory;
+    padding:6px 4px 18px; scrollbar-width:thin;
+  }
+  .shot{flex:0 0 auto; width:250px; scroll-snap-align:start; text-align:center;}
+  .shot img{
+    width:250px; height:auto; border-radius:22px; box-shadow:var(--shadow);
+    border:1px solid var(--line); background:#fff;
+  }
+  .shot figcaption{margin-top:10px; font-weight:800; font-size:.95rem;}
+  .shot figcaption span{display:block; font-weight:600; font-size:.82rem; color:var(--ink-soft);}
+  .gbtn{
+    position:absolute; top:38%; width:48px; height:48px; border-radius:50%;
+    border:1px solid var(--line); background:#fff; color:var(--green-dark);
+    font-size:1.3rem; font-weight:900; cursor:pointer; box-shadow:var(--shadow);
+    display:grid; place-items:center; z-index:3;
+  }
+  .gbtn:hover{background:#e7f5ee;}
+  .gbtn.prev{left:-8px;} .gbtn.next{right:-8px;}
+
+  /* ---------- download ---------- */
+  .dl-grid{display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch;}
+  .dl-card{
+    background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:30px; box-shadow:0 4px 16px rgba(11,111,184,.06); display:flex; flex-direction:column;
+  }
+  .dl-card h3{font-size:1.35rem; font-weight:900; display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .pill{
+    font-size:.75rem; font-weight:900; letter-spacing:.05em; padding:4px 12px; border-radius:999px;
+  }
+  .pill-test{background:#fff3cf; color:#7a5200; border:1px solid #f0d48a;}
+  .pill-soon{background:#e8eef2; color:#43565f; border:1px solid #cfdde5;}
+  .dl-card p.desc{color:var(--ink-soft); margin-top:10px; font-size:.97rem;}
+  .steps{list-style:none; margin-top:18px; display:grid; gap:14px; counter-reset:step;}
+  .steps li{display:flex; gap:12px; align-items:flex-start;}
+  .steps .no{
+    flex:none; width:34px; height:34px; border-radius:50%; background:var(--green); color:#fff;
+    font-weight:900; display:grid; place-items:center; margin-top:2px;
+  }
+  .steps .body{flex:1;}
+  .steps .body strong{display:block; font-size:1rem;}
+  .steps .body span{color:var(--ink-soft); font-size:.9rem;}
+  .steps a.step-link{
+    display:inline-flex; align-items:center; gap:6px; margin-top:6px;
+    background:var(--green-dark); color:#fff; text-decoration:none; font-weight:800; font-size:.92rem;
+    padding:10px 18px; border-radius:12px; min-height:48px;
+  }
+  .steps a.step-link:hover{background:var(--green-deep);}
+  .note{margin-top:16px; font-size:.85rem; color:var(--ink-soft); background:#f2f8f4; border-radius:12px; padding:12px 14px;}
+  .dl-card .spacer{flex:1;}
+  .btn-store{
+    display:inline-flex; align-items:center; gap:12px; margin-top:20px;
+    background:#9fb3bd; color:#fff; border-radius:14px; padding:12px 22px; min-height:58px;
+    font-weight:800; line-height:1.3; cursor:not-allowed; text-decoration:none; width:fit-content;
+  }
+  .btn-store small{display:block; font-size:.72rem; font-weight:700; letter-spacing:.04em;}
+  .btn-store.is-live{background:#111; cursor:pointer;}
+  .feedback-link{
+    display:inline-flex; align-items:center; gap:8px; margin-top:16px; font-weight:800;
+    min-height:48px; padding:8px 4px;
+  }
+
+  /* ---------- about / footer ---------- */
+  .about{
+    margin:72px 0 0; background:linear-gradient(135deg, var(--green-deep), var(--green-dark));
+    color:#eafaf2; border-radius:var(--radius); padding:34px 30px;
+  }
+  .about h2{font-size:1.3rem; font-weight:900; margin-bottom:10px; color:#fff;}
+  .about p{font-size:.95rem; max-width:46em;}
+  footer.site{margin-top:56px; border-top:1px solid var(--line); padding:30px 0 42px; color:var(--ink-soft);}
+  footer.site .wrap{display:flex; flex-wrap:wrap; gap:10px 26px; align-items:center;}
+  footer.site .fbrand{display:flex; align-items:center; gap:10px; font-weight:800; color:var(--ink);}
+  footer.site .fbrand img{width:30px; height:30px; border-radius:8px;}
+  footer.site p{font-size:.86rem;}
+  footer.site .copy{margin-left:auto; font-size:.86rem;}
+
+  /* ---------- responsive ---------- */
+  @media (max-width:760px){
+    .site .wrap{gap:8px; padding:0 12px;}
+    .brand{font-size:1.02rem; gap:7px;}
+    .brand img{width:32px; height:32px; border-radius:9px;}
+    .brand small{font-size:.55rem;}
+    nav.main{gap:0;}
+    nav.main a{padding:8px 7px; font-size:.8rem;}
+    .hero-inner{padding:44px 0 128px;}
+    .hero::before{background:linear-gradient(180deg, rgba(6,74,110,.66) 0%, rgba(6,74,110,.42) 55%, rgba(6,74,110,.12) 100%);}
+    .hero h1{font-size:2.3rem;}
+    .catch{font-size:1.45rem;}
+    .hero .icon{width:84px; height:84px; border-radius:22px;}
+    .stats .grid{grid-template-columns:1fr; gap:18px; padding:22px;}
+    .features,.dl-grid{grid-template-columns:1fr;}
+    .gbtn{display:none;}
+    .btn{font-size:.93rem; padding:12px 18px;}
+    .shot{width:216px;} .shot img{width:216px;}
+    section.block{padding-top:54px;}
+    .sec-head h2{font-size:1.55rem;}
+    footer.site .copy{margin-left:0;}
+  }
+</style>
+</head>
+<body>
+
+<header class="site">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="観コレ トップへ">
+      <img src="assets/app-icon.png" alt="" width="38" height="38">
+      <span>観コレ<small>KANKORE</small></span>
+    </a>
+    <nav class="main" aria-label="ページ内メニュー">
+      <a href="#features">特徴</a>
+      <a href="#screenshots">画面紹介</a>
+      <a href="#download">ダウンロード</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ===== Hero ===== -->
+  <div class="hero">
+    <div class="wrap">
+      <div class="hero-inner">
+        <img class="icon" src="assets/app-icon.png" alt="観コレのアプリアイコン（地図ピンの形をしたバッジに城と富士山と鳥居が描かれている）" width="104" height="104">
+        <h1><span class="kana">かんこれ</span>観コレ</h1>
+        <p class="catch">街が、<span class="accent">冒険</span>になる。</p>
+        <p class="lead">実際に観光地へ足を運んでチェックインし、ご当地クイズに挑戦してバッジを集める、GPS連動の観光コレクションアプリです。</p>
+        <p><span class="release-badge">2027年1月中旬 リリース予定</span></p>
+        <div class="cta-row">
+          <a class="btn btn-android" href="#download">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.2 3.9 4.6 2.3a.5.5 0 0 1 .7-.7l1.7 1.7a6.3 6.3 0 0 1 10 0l1.7-1.7a.5.5 0 1 1 .7.7L17.8 3.9a6.4 6.4 0 0 1 1.2 3.8H5c0-1.4.4-2.7 1.2-3.8ZM7.2 6.2a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8Zm9.6 0a.9.9 0 1 0 0-1.8.9.9 0 0 0 0 1.8ZM5 9v7.5A1.5 1.5 0 0 0 6.5 18h.5v3.2a1.3 1.3 0 0 0 2.6 0V18h4.8v3.2a1.3 1.3 0 0 0 2.6 0V18h.5A1.5 1.5 0 0 0 19 16.5V9H5Zm-2.2.3A1.3 1.3 0 0 0 1.5 10.6v4.2a1.3 1.3 0 1 0 2.6 0V10.6A1.3 1.3 0 0 0 2.8 9.3Zm18.4 0a1.3 1.3 0 0 0-1.3 1.3v4.2a1.3 1.3 0 1 0 2.6 0v-4.2a1.3 1.3 0 0 0-1.3-1.3Z"/></svg>
+            <span><small>Android版</small>クローズドテストに参加する</span>
+          </a>
+          <!-- iOS版ボタン：IOS_APP_URL が設定されると下のスクリプトで自動的にリンク化されます -->
+          <span class="btn btn-ios" id="ios-cta" role="img" aria-label="iOS版はApp Storeで2027年1月中旬に公開予定です">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.94 3.6 2.88 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.02 2.55-1.41 3.5-2.8 1.1-1.61 1.56-3.17 1.58-3.25-.03-.02-3.04-1.17-3.07-4.66ZM14.16 4.06c.8-.97 1.34-2.31 1.19-3.65-1.15.05-2.55.77-3.38 1.73-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.63Z"/></svg>
+            <span><small>iOS版</small>App Storeで 2027年1月中旬 公開予定</span>
+          </span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Stats ===== -->
+  <div class="stats">
+    <div class="wrap">
+      <div class="grid">
+        <div class="stat"><p class="num">270<span>以上</span></p><p class="label">全国の観光スポットを収録（拡大中）</p></div>
+        <div class="stat"><p class="num">50<span>m以内</span></p><p class="label">現地に近づいてチェックイン＆クイズ</p></div>
+        <div class="stat"><p class="num">2<span>問</span></p><p class="label">スポットごとのご当地クイズ</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Features ===== -->
+  <section class="block" id="features">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tag">FEATURES</span>
+        <h2>歩いて、解いて、集める。</h2>
+        <p>観コレの楽しさは「実際にその場所へ行くこと」から始まります。</p>
+      </div>
+      <div class="features">
+        <article class="feature">
+          <div class="ficon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-5.5-7-11a7 7 0 0 1 14 0c0 5.5-7 11-7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+          </div>
+          <h3>GPSチェックイン＆ご当地クイズ</h3>
+          <p>地図で近くの観光スポットを探し、現地の50m以内に近づくとチェックインできます。その場所にちなんだご当地クイズに挑戦して、正解するとバッジ獲得です。家からは解けない、現地ならではの体験をどうぞ。</p>
+        </article>
+        <article class="feature">
+          <div class="ficon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12a1 1 0 0 1 1 1v17l-3.2-2.1a1.6 1.6 0 0 0-1.8 0L12 20l-2-1.1a1.6 1.6 0 0 0-1.8 0L5 21V4a1 1 0 0 1 1-1Z"/><path d="M9 8h6M9 12h6"/></svg>
+          </div>
+          <h3>ご当地バッジとスタンプ帳</h3>
+          <p>スポットごとに用意されたオリジナルバッジを集めて、スタンプ帳にコレクション。都道府県やカテゴリごとの達成率が一目で分かり、「あと少しで制覇」が次の旅のきっかけになります。</p>
+        </article>
+        <article class="feature">
+          <div class="ficon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.5 3 6l2 4.5L7 9v11a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V9l2 1.5L21 6l-5.5-2.5a3.4 3.4 0 0 1-7 0Z"/></svg>
+          </div>
+          <h3>アバター着せ替え</h3>
+          <p>旅で集めたコインでアバターのパーツをゲット。帽子や服を着せ替えて、自分だけの旅の相棒に育てましょう。レベルアップで新しい楽しみも広がります。</p>
+        </article>
+        <article class="feature">
+          <div class="ficon" aria-hidden="true">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19c3-1 4-4 4-7l3-1c1 2 3 3 5 3l1 3c-4 2-9 3-13 2Z"/><circle cx="5.5" cy="5.5" r="1.6"/><path d="M9 5.5h4l2 2"/></svg>
+          </div>
+          <h3>足跡マップ</h3>
+          <p>歩いた場所が地図の上で色づいていく「足跡」機能。訪れたスポットがピンで残り、自分の旅の軌跡をあとから眺める楽しさも。3Dマップ表示で街を立体的に眺めることもできます。</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Screenshots ===== -->
+  <section class="block" id="screenshots">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tag">SCREENSHOTS</span>
+        <h2>アプリの画面</h2>
+        <p>実際のアプリ画面です。横にスクロールしてご覧ください。</p>
+      </div>
+      <div class="gallery-shell">
+        <button class="gbtn prev" type="button" id="gal-prev" aria-label="前のスクリーンショットへ">‹</button>
+        <div class="gallery" id="gallery" tabindex="0" aria-label="アプリのスクリーンショット一覧">
+          <figure class="shot">
+            <img src="assets/shot-01-map.jpg" alt="マップ画面：地図の上に観光スポットのバッジがピン表示され、近くのスポットを探せる" width="600" height="1304" loading="lazy">
+            <figcaption>マップ<span>近くの観光スポットを探そう</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/shot-02-quiz.jpg" alt="観光クイズ画面：現地でスポットにちなんだ4択クイズに挑戦できる" width="600" height="1304" loading="lazy">
+            <figcaption>ご当地クイズ<span>現地で挑む、その場所のクイズ</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/shot-03-stamps.jpg" alt="スタンプ帳画面：集めたバッジと都道府県ごとの達成率が表示される" width="600" height="1304" loading="lazy">
+            <figcaption>スタンプ帳<span>集めたバッジが旅の記録になる</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/shot-04-avatar.jpg" alt="アバター画面：集めたパーツでアバターを着せ替えできる" width="600" height="1304" loading="lazy">
+            <figcaption>アバター<span>着せ替えて、自分だけの相棒に</span></figcaption>
+          </figure>
+          <figure class="shot">
+            <img src="assets/shot-05-map3d.jpg" alt="3Dマップ画面：街並みを立体的に表示した地図" width="600" height="1304" loading="lazy">
+            <figcaption>3Dマップ<span>街を立体的に眺める</span></figcaption>
+          </figure>
+        </div>
+        <button class="gbtn next" type="button" id="gal-next" aria-label="次のスクリーンショットへ">›</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Download ===== -->
+  <section class="block" id="download">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="tag">DOWNLOAD</span>
+        <h2>ダウンロード・テスト参加</h2>
+        <p>正式リリースは2027年1月中旬予定。Android版は一足先にクローズドテストで体験できます。</p>
+      </div>
+      <div class="dl-grid">
+
+        <article class="dl-card" aria-labelledby="dl-android-h">
+          <h3 id="dl-android-h">Android版 <span class="pill pill-test">クローズドテスト実施中</span></h3>
+          <p class="desc">正式リリースに先がけて、クローズドテストを実施しています。次の3ステップで、どなたでもテスターとして参加できます（Googleアカウントが必要です）。</p>
+          <ol class="steps">
+            <li>
+              <span class="no" aria-hidden="true">1</span>
+              <div class="body">
+                <strong>Googleグループに参加する</strong>
+                <span>テスター用グループ「kankore-testers」に参加してください。</span><br>
+                <a class="step-link" href="https://groups.google.com/g/kankore-testers" target="_blank" rel="noopener">グループに参加する</a>
+              </div>
+            </li>
+            <li>
+              <span class="no" aria-hidden="true">2</span>
+              <div class="body">
+                <strong>テストに参加する（テスターになる）</strong>
+                <span>テスト参加ページを開き、「テスターになる」を選んでください。</span><br>
+                <a class="step-link" href="https://play.google.com/apps/testing/com.mapriddle.android" target="_blank" rel="noopener">テスト参加ページを開く</a>
+              </div>
+            </li>
+            <li>
+              <span class="no" aria-hidden="true">3</span>
+              <div class="body">
+                <strong>Google Playからインストールする</strong>
+                <span>手順2のページからGoogle Playへ進み、「観コレ」をインストールしてください。あとは街へ出かけるだけです。</span>
+              </div>
+            </li>
+          </ol>
+          <p class="note">ご注意：手順1（グループ参加）→手順2（テスト参加）の順番で進めてください。順番が前後すると、テスト版が表示されない場合があります。</p>
+          <div class="spacer"></div>
+          <a class="feedback-link" href="https://docs.google.com/forms/d/e/1FAIpQLSfznh3MZi1eCS-dIWSn45j0RsXEtQRQgChTXhMTam6-4Jn7FQ/viewform" target="_blank" rel="noopener">
+            テスターの方はフィードバックをお寄せください（任意）
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+          </a>
+        </article>
+
+        <article class="dl-card" aria-labelledby="dl-ios-h">
+          <h3 id="dl-ios-h">iOS版 <span class="pill pill-soon">公開準備中</span></h3>
+          <p class="desc">iOS版はApp Storeでの公開に向けて準備中です。公開は2027年1月中旬を予定しています。公開され次第、このページからダウンロードできるようになります。</p>
+          <!-- iOS版ボタン（ダウンロード側）：IOS_APP_URL が設定されると自動でリンク化されます -->
+          <span class="btn-store" id="ios-store-btn" role="img" aria-label="iOS版はApp Storeで2027年1月中旬に公開予定です">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.05 12.54c-.03-2.89 2.36-4.27 2.47-4.34-1.35-1.97-3.44-2.24-4.18-2.27-1.78-.18-3.47 1.05-4.37 1.05-.9 0-2.29-1.02-3.77-1-1.94.03-3.72 1.13-4.72 2.86-2.01 3.49-.51 8.66 1.45 11.5.96 1.39 2.1 2.94 3.6 2.88 1.45-.06 2-.93 3.74-.93s2.24.93 3.77.9c1.56-.02 2.55-1.41 3.5-2.8 1.1-1.61 1.56-3.17 1.58-3.25-.03-.02-3.04-1.17-3.07-4.66ZM14.16 4.06c.8-.97 1.34-2.31 1.19-3.65-1.15.05-2.55.77-3.38 1.73-.74.86-1.39 2.23-1.22 3.55 1.29.1 2.6-.65 3.41-1.63Z"/></svg>
+            <span><small>App Store</small>2027年1月中旬 公開予定</span>
+          </span>
+          <p class="note">Android版はクローズドテスト実施中です（「Android版」カードから参加できます）。iPhoneをお使いの方も、公開までもう少しだけお待ちください。</p>
+          <div class="spacer"></div>
+        </article>
+
+      </div>
+
+      <div class="about">
+        <h2>このアプリについて</h2>
+        <p>「観コレ」は、神戸電子専門学校 ITエキスパート学科のチーム開発で生まれたアプリです。開発チーム TRYTH-dev が、企画から開発・運営までを手がけています。本サイトは期末発表会の展示サイトも兼ねています。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <p class="fbrand"><img src="assets/app-icon.png" alt="" width="30" height="30">観コレ</p>
+    <p>開発：TRYTH-dev（神戸電子専門学校 ITエキスパート学科 チーム開発）</p>
+    <p class="copy">© 2026 TRYTH-dev</p>
+  </div>
+</footer>
+
+<script>
+  // スクリーンショットギャラリーの前後ボタン（軽いスクロール操作のみ）
+  (function () {
+    var gal = document.getElementById('gallery');
+    var step = 268;
+    document.getElementById('gal-prev').addEventListener('click', function () {
+      gal.scrollBy({ left: -step, behavior: 'smooth' });
+    });
+    document.getElementById('gal-next').addEventListener('click', function () {
+      gal.scrollBy({ left: step, behavior: 'smooth' });
+    });
+  })();
+
+  // iOS版リンクの有効化：冒頭の IOS_APP_URL にURLが入っていれば、
+  // 「公開予定」表示のボタンをApp Storeへのリンクに切り替える。
+  (function () {
+    if (typeof IOS_APP_URL === 'undefined' || !IOS_APP_URL) return;
+    var hero = document.getElementById('ios-cta');
+    if (hero) {
+      var a = document.createElement('a');
+      a.className = 'btn btn-ios is-live';
+      a.href = IOS_APP_URL;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      a.innerHTML = hero.innerHTML.replace('App Storeで 2027年1月中旬 公開予定', 'App Storeでダウンロード');
+      a.setAttribute('aria-label', 'iOS版をApp Storeでダウンロード');
+      hero.replaceWith(a);
+    }
+    var store = document.getElementById('ios-store-btn');
+    if (store) {
+      var b = document.createElement('a');
+      b.className = 'btn-store is-live';
+      b.href = IOS_APP_URL;
+      b.target = '_blank';
+      b.rel = 'noopener';
+      b.innerHTML = store.innerHTML.replace('2027年1月中旬 公開予定', 'ダウンロード');
+      b.setAttribute('aria-label', 'iOS版をApp Storeでダウンロード');
+      store.replaceWith(b);
+    }
+  })();
+</script>
+</body>
+</html>
