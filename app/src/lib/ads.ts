@@ -1,13 +1,11 @@
 import { Platform, TurboModuleRegistry } from 'react-native';
 import type { TurboModule } from 'react-native';
 
-// Google TEST banner unit IDs. After AdMob registration, replace these here
-// with production unit IDs from the AdMob console. The separate TEST app IDs
-// live in the react-native-google-mobile-ads plugin entry in app.json.
+// Production AdMob banner unit IDs.
 export const BANNER_AD_UNIT_ID =
   Platform.OS === 'ios'
-    ? 'ca-app-pub-3940256099942544/2934735716'
-    : 'ca-app-pub-3940256099942544/6300978111';
+    ? 'ca-app-pub-5421685824522475/5334883731'
+    : 'ca-app-pub-5421685824522475/9656225943';
 
 type GoogleMobileAds = typeof import('react-native-google-mobile-ads');
 
