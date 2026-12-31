@@ -812,6 +812,12 @@ function renderFilteredResultView(container) {
         </div>
         <button type="button" data-action="clear-filters" class="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">条件を解除</button>
       </div>`;
+    // #556: 空状態カードが下部ナビに隠れて「条件を解除」ボタンが見えないことがあるため、
+    // 表示直後にカード自体が見える位置までスクロールする
+    const emptyState = container.querySelector(".stamp-empty-state");
+    if (emptyState && typeof emptyState.scrollIntoView === "function") {
+      emptyState.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
     return;
   }
 
