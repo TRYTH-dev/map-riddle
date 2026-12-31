@@ -45,6 +45,66 @@
   },
   "updates": [
     {
+      "version": "2.2",
+      "date": {
+        "ja": "2026年12月31日",
+        "en": "Dec 31, 2026",
+        "zh-CN": "2026年12月31日",
+        "ko": "2026년 12월 31일"
+      },
+      "isNew": true,
+      "summary": {
+        "ja": "全国のスポットが329件に増えました。Web版のマップや足跡がアプリ版に近づき、お知らせやチュートリアルもWebで使えるようになりました。",
+        "en": "Spots across Japan have grown to 329. The web map and footprints are now closer to the app, and announcements and the tutorial are available on the web too.",
+        "zh-CN": "日本全国的景点增至329处。网页版的地图和足迹更接近应用版，通知和教程也可以在网页版使用。",
+        "ko": "일본 전국의 명소가 329곳으로 늘었습니다. 웹 버전의 지도와 발자취가 앱 버전에 가까워졌고, 공지와 튜토리얼도 웹에서 이용할 수 있습니다."
+      },
+      "highlights": [
+        {
+          "ja": "スポットが265件から329件へ拡大しました",
+          "en": "Spots expanded from 265 to 329",
+          "zh-CN": "景点从265处扩大到329处",
+          "ko": "명소가 265곳에서 329곳으로 확대되었습니다"
+        },
+        {
+          "ja": "Web版のマップをアプリ版と同じ地図スタイルに載せ替えました",
+          "en": "The web map now uses the same map style as the app",
+          "zh-CN": "网页版地图已换成与应用版相同的地图样式",
+          "ko": "웹 버전 지도를 앱 버전과 같은 지도 스타일로 교체했습니다"
+        },
+        {
+          "ja": "Web版でも足跡の記録や期間ごとのまとめが見られるようになりました",
+          "en": "You can now view footprint records and period summaries on the web too",
+          "zh-CN": "网页版也可以查看足迹记录和按期间汇总",
+          "ko": "웹 버전에서도 발자취 기록과 기간별 요약을 볼 수 있습니다"
+        },
+        {
+          "ja": "Web版にお知らせポップアップとチュートリアル（遊び方）を追加しました",
+          "en": "Added announcement popups and the tutorial to the web version",
+          "zh-CN": "网页版新增了通知弹窗和教程",
+          "ko": "웹 버전에 공지 팝업과 튜토리얼을 추가했습니다"
+        },
+        {
+          "ja": "アンケートへの回答がWeb版からもできるようになりました",
+          "en": "You can now answer surveys from the web version too",
+          "zh-CN": "也可以从网页版回答问卷了",
+          "ko": "설문에 웹 버전에서도 답변할 수 있습니다"
+        },
+        {
+          "ja": "マイページに累計クリア実績カードを追加しました",
+          "en": "Added a total clear achievements card to My Page",
+          "zh-CN": "在我的页面新增了累计通关实绩卡",
+          "ko": "마이페이지에 누적 클리어 실적 카드를 추가했습니다"
+        },
+        {
+          "ja": "軽微な修正と改善を行いました",
+          "en": "Minor fixes and improvements",
+          "zh-CN": "进行了细节修正与改善",
+          "ko": "사소한 수정과 개선을 했습니다"
+        }
+      ]
+    },
+    {
       "version": "2.1",
       "date": {
         "ja": "2026年12月24日",
@@ -52,7 +112,7 @@
         "zh-CN": "2026年12月24日",
         "ko": "2026년 12월 24일"
       },
-      "isNew": true,
+      "isNew": false,
       "summary": {
         "ja": "全国のスポットが265件に増えました。Sign in with Apple、足跡と歩数の記録、お知らせなどが加わりました。アップデート後に一度だけ再ログインが必要です。",
         "en": "Spots across Japan have grown to 265. Sign in with Apple, footprint and step tracking, and announcements are now available. You'll need to sign in again once after updating.",
