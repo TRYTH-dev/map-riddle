@@ -2,13 +2,14 @@
   "expo": {
     "name": "観コレ",
     "slug": "kankore",
-    "version": "2.0.0",
+    "version": "2.2.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mapriddle",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.mapriddle.ios",
+      "usesAppleSignIn": true,
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -18,7 +19,7 @@
       "package": "com.mapriddle.android",
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
-        "backgroundColor": "#EFEDE1",
+        "backgroundColor": "#63A0D1",
         "foregroundImage": "./assets/images/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
@@ -41,14 +42,14 @@
       [
         "react-native-google-mobile-ads",
         {
-          "androidAppId": "ca-app-pub-3940256099942544~3347511713",
-          "iosAppId": "ca-app-pub-3940256099942544~1458002511"
+          "androidAppId": "ca-app-pub-5421685824522475~8732358217",
+          "iosAppId": "ca-app-pub-5421685824522475~9465700439"
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#EFEDE1",
+          "backgroundColor": "#63A0D1",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200
         }

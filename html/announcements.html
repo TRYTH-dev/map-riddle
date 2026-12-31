@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>お知らせ | 観コレ</title>
+  <link rel="icon" type="image/png" href="../ico/ico.png" />
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="css/mypage/style.css?v=17">
+  <script src="/script/auth-guard.js?v=8"></script>
+  <style>
+    .announcement-card { background:#ffffff; box-shadow:0 2px 8px rgba(0,0,0,.08); border-radius:16px; padding:16px; margin:12px 0; color:#1e293b; }
+    .announcement-card.unread { border-left:4px solid #2563eb; }
+    .announcement-date { font-size:12px; color:#64748b; }
+    .announcement-title { font-weight:700; font-size:16px; margin:4px 0 8px; }
+    .announcement-body { font-size:14px; line-height:1.7; white-space:pre-wrap; }
+    .announcement-action { display:inline-block; margin-top:12px; padding:12px 16px; border-radius:10px; background:#2563eb; color:#fff; font-weight:700; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <main style="max-width:720px;margin:0 auto;padding:16px 16px 96px;box-sizing:border-box;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <a href="mypage.html" aria-label="マイページに戻る" style="color:#1e293b;text-decoration:none;font-size:20px;">‹</a>
+      <h1 style="font-size:20px;margin:0;">お知らせ</h1>
+    </div>
+    <div id="announcements-list"><p style="color:#64748b;">読み込み中...</p></div>
+  </main>
+  <nav class="bottom-nav">
+    <a href="map.html" class="nav-item"><span class="nav-icon">⌖</span><span>マップ</span></a>
+    <a href="badge.html" class="nav-item"><span class="nav-icon">▤</span><span>スタンプ帳</span></a>
+    <a href="avatar.html" class="nav-item"><span class="nav-icon">♙</span><span>アバター</span></a>
+    <a href="mypage.html" class="nav-item active"><span class="nav-icon">♙</span><span>マイページ</span></a>
+  </nav>
+  <script>
+    (function () {
+      var list = document.getElementById('announcements-list');
+      function esc(s) {
+        return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function action(a) {
+        var value = a.link_value;
+        if (a.link_type === 'survey' && /^\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) > 0) {
+          return '<a class="announcement-action" href="survey.html?id=' + Number(value) + '">アンケートに回答する</a>';
+        }
+        if (a.link_type === 'url' && /^https?:\/\//i.test(value)) {
+          return '<a class="announcement-action" href="' + esc(value) + '" target="_blank" rel="noopener noreferrer">リンクを開く</a>';
+        }
+        return '';
+      }
+      fetch('api/announcements/list.php', { credentials: 'include', cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          var items = (d && d.announcements) || [];
+          if (!items.length) {
+            list.innerHTML = '<p style="color:#64748b;">お知らせはありません。</p>';
+            return;
+          }
+          list.innerHTML = items.map(function (a) {
+            var date = a.created_at ? String(a.created_at).slice(0, 10) : '';
+            return '<article class="announcement-card' + (a.is_read ? '' : ' unread') + '">'
+              + '<div class="announcement-date">' + esc(date) + (a.is_read ? '' : ' ・ 未読') + '</div>'
+              + '<div class="announcement-title">' + esc(a.title) + '</div>'
+              + '<div class="announcement-body">' + esc(a.body) + '</div>'
+              + action(a)
+              + '</article>';
+          }).join('');
+          items.filter(function (a) { return !a.is_read; }).forEach(function (a) {
+            fetch('api/announcements/read.php', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ announcement_id: a.id })
+            }).catch(function () {});
+          });
+        })
+        .catch(function () {
+          list.innerHTML = '<p style="color:#64748b;">お知らせを読み込めませんでした。</p>';
+        });
+    })();
+  </script>
+  <script src="script/announcement-popup.js?v=1"></script>
+</body>
+</html>

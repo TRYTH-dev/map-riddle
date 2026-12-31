@@ -1,3 +1,4 @@
+import { mapPolygonRings, traceCellPolygons } from './cellTracing';
 import type { LngLatBounds } from '@maplibre/maplibre-react-native';
 import type { GeohashBounds } from '@/lib/footprints';
 
@@ -178,16 +179,33 @@ export function buildFogGeoJson(
   const s1 = dilate(s0);
   const s2 = s1 && dilate(s1);
   const outer = s2 ?? s1 ?? s0;
+  const nearCells: [number, number][] = [];
+  const midCells: [number, number][] = [];
   for (const [id, rect] of outer) {
     const ring = cellBoundsToHoleRing(rect);
     if (!ring) continue;
     coordinates.push(ring);
     if (s0.has(id)) continue;
-    result.features.push({
-      type: 'Feature',
-      properties: { zone: s1?.has(id) ? 'near' : 'mid' },
-      geometry: { type: 'Polygon', coordinates: [ring.slice().reverse()] },
-    });
+    const [ix, iy] = id.split(':').map(Number);
+    (s1?.has(id) ? nearCells : midCells).push([ix, iy]);
+  }
+
+  const [id0, rect0] = s0.entries().next().value!;
+  const [ix0, iy0] = id0.split(':').map(Number);
+  const project = ([x, y]: [number, number]): [number, number] => [
+    Math.max(-180, Math.min(180, rect0.minLng + (x - ix0) * spanLng)),
+    Math.max(-85, Math.min(85, rect0.minLat + (y - iy0) * spanLat)),
+  ];
+  for (const [zone, cells] of [['near', nearCells], ['mid', midCells]] as const) {
+    for (const polygon of traceCellPolygons(cells)) {
+      const rings = mapPolygonRings(polygon, project);
+      if (!rings) continue;
+      result.features.push({
+        type: 'Feature',
+        properties: { zone },
+        geometry: { type: 'Polygon', coordinates: rings },
+      });
+    }
   }
   return result;
 }

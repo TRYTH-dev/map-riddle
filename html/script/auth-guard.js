@@ -79,21 +79,41 @@
 
       // ニックネーム未登録なら登録画面へ（登録画面自体では止める）
       if (currentPath !== "/nickname.html") {
-        const nickRes = await fetch("/api/ranking_nickname.php", {
-          method: "GET",
-          credentials: "include",
-          cache: "no-store",
-          headers: { "Accept": "application/json" }
-        });
-        if (nickRes.ok) {
-          const nickData = await nickRes.json();
-          if (!nickData?.nickname) {
-            const next = encodeURIComponent(currentPath);
-            window.location.replace(`/nickname.html?next=${next}`);
-            return;
+        try {
+          const nickRes = await fetch("/api/ranking_nickname.php", {
+            method: "GET",
+            credentials: "include",
+            cache: "no-store",
+            headers: { "Accept": "application/json" }
+          });
+          if (nickRes.ok) {
+            const nickData = await nickRes.json();
+            if (!nickData?.nickname) {
+              const next = encodeURIComponent(currentPath);
+              window.location.replace(`/nickname.html?next=${next}`);
+              return;
+            }
           }
-        }
+        } catch (_) {}
         // ニックネーム確認に失敗した場合は画面を止めない（従来動作）
+      }
+
+      if (currentPath !== "/tutorial.html" && currentPath !== "/nickname.html") {
+        let seen = true;
+        let opened = false;
+        try {
+          seen = localStorage.getItem("kankore_tutorial_seen_v1") === "1";
+        } catch (_) {}
+        try {
+          opened = sessionStorage.getItem("kankore_tutorial_opened_v1") === "1";
+        } catch (_) {}
+        if (!seen && !opened) {
+          try {
+            sessionStorage.setItem("kankore_tutorial_opened_v1", "1");
+          } catch (_) {}
+          window.location.replace("/tutorial.html?next=" + encodeURIComponent(currentPath + window.location.search));
+          return;
+        }
       }
 
       // ログイン済みなら画面を表示（再読み込みしてもそのまま留まる）

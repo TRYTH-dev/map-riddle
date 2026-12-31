@@ -8,6 +8,48 @@
   <link rel="apple-touch-icon" href="../ico/ico.png?v=1" />
   <link rel="manifest" href="/manifest.json">
 
+  <!-- Issue #554: 後続のスクリプトが例外を投げても20秒以内にローディング表示を解除し、調査用にクライアントエラーをコンソールに出力する。 -->
+  <script>
+    setTimeout(() => {
+      const overlay = document.getElementById('pageLoading');
+      if (overlay && !overlay.classList.contains('is-hidden')) {
+        overlay.classList.add('is-hidden');
+      }
+    }, 20000);
+
+    window.addEventListener('error', (event) => {
+      try {
+        console.error('[kankore-client-error]', {
+          kind: 'error',
+          message: event.message,
+          filename: event.filename,
+          lineno: event.lineno,
+          colno: event.colno,
+          stack: event.error?.stack,
+          href: location.href,
+          userAgent: navigator.userAgent
+        });
+      } catch {}
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      try {
+        const reason = event.reason;
+        const error = reason instanceof Error ? reason : null;
+        console.error('[kankore-client-error]', {
+          kind: 'unhandledrejection',
+          message: error ? error.message : String(reason),
+          filename: error?.fileName,
+          lineno: error?.lineNumber,
+          colno: error?.columnNumber,
+          stack: error?.stack,
+          href: location.href,
+          userAgent: navigator.userAgent
+        });
+      } catch {}
+    });
+  </script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
@@ -17,12 +59,22 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
   <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
-  <link rel="stylesheet" href="css/map/style.css?v=8">
+  <link rel="stylesheet" href="css/map/style.css?v=11">
   <link rel="stylesheet" href="script/debug/debug.css?v=3">
   <link rel="stylesheet" href="script/i18n/language.css">
-  <script src="script/i18n/catalog.js?v=120"></script>
+  <script src="script/i18n/catalog.js?v=121"></script>
   <script src="script/i18n/language.js"></script>
-  <script src="/script/auth-guard.js?v=7"></script>
+  <script src="/script/auth-guard.js?v=8"></script>
+  <style>
+    #footprint-map-btn { display:inline-flex; align-items:center; height:30px; padding:0 14px; border-radius:10px; background:#f1f5f9; border:1px solid #cbd5e1; color:#0f172a; font-size:13px; font-weight:600; text-decoration:none; }
+      #header-back-btn, .map-language, #layout-toggle-btn { display:none !important; }
+    #nearby-list-container { display:none; }
+    #nearby-list-container.is-open { display:block; }
+    #nearby-toggle-btn { margin-top:10px; padding:7px 16px; border-radius:999px; background:#ffffff; border:1px solid #cbd5e1; color:#0f172a; font-size:13px; cursor:pointer; }
+      /* 地図タイルの継ぎ目（格子）対策 */
+    .leaflet-tile { outline: 1px solid transparent; }
+      .footprint-panel { display:none !important; }
+  </style>
 </head>
 
 <body>
@@ -47,7 +99,7 @@
           </svg>
         </button>
 
-        <span class="font-bold text-base text-slate-900 tracking-tight truncate" data-i18n="page_title_map">観光クイズマップ</span>
+        <span class="font-bold text-base text-slate-900 tracking-tight truncate">マップ</span>
       </div>
 
       <div id="top-header-controls" class="flex items-center gap-2 shrink-0">
@@ -88,6 +140,8 @@
       </div>
 
       <div id="map"></div>
+      <!-- 時間帯の明るさ（Android版 MainMapBrightness 相当） -->
+      <div id="map-brightness" aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;z-index:350;background:#ffffff;opacity:0;"></div>
 
       <!-- ページ初期読み込み表示（Issue #372: #244／PR #258・#276 の共通スピナーをマップにも適用） -->
       <div id="pageLoading" class="page-loading-overlay" role="status" aria-live="polite">
@@ -216,12 +270,12 @@
           地図周辺の施設を読み込んでいます…
         </div>
       
-      <div id="nearby-list-container" class="mt-2 pt-2 border-t border-slate-200">
+      <div id="nearby-list-container" class="is-open mt-2 pt-2 border-t border-slate-200">
           <div class="text-[11px] font-bold text-slate-500 mb-1 flex justify-between items-center">
             <span>📍 近くの観光地</span>
             <span id="nearby-list-note" class="font-normal text-[10px]">タップでピンへ移動</span>
           </div>
-          <ul id="nearby-list" class="max-h-36 overflow-y-auto divide-y divide-slate-100 text-xs">
+          <ul id="nearby-list" class="max-h-[50vh] overflow-y-auto divide-y divide-slate-100 text-xs">
             <!-- JSでここにリストが自動挿入されます -->
           </ul>
         </div>
@@ -264,7 +318,10 @@
 
   <script src="script/debug/debug.js?v=1"></script>
   <script src="script/common/sound.js?v=2"></script>
-  <script src="script/map/map.js?v=130"></script>
+  <script src="script/map/custom-style.js?v=1"></script>
+  <script src="script/map/maplibre-base.js?v=2"></script>
+  <script src="script/map/map.js?v=134"></script>
+  <script src="script/map/footprint-overlay.js?v=6"></script>
 
 
   <footer style="display:none">
@@ -283,5 +340,37 @@
       });
     }
   </script>
+  <script>
+    // Android版 brightnessModel.ts と同じ計算（座標なし版）
+    (function () {
+      var el = document.getElementById('map-brightness');
+      if (!el) return;
+      function ramp(v, s, e) {
+        var x = Math.max(0, Math.min(1, (v - s) / (e - s)));
+        return x * x * (3 - 2 * x);
+      }
+      function mixRgb(from, to, t) {
+        return '#' + [1, 3, 5].map(function (o) {
+          var a = parseInt(from.slice(o, o + 2), 16);
+          var b = parseInt(to.slice(o, o + 2), 16);
+          return Math.round(a + (b - a) * t).toString(16).padStart(2, '0');
+        }).join('');
+      }
+      function update() {
+        var now = new Date();
+        var minute = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+        var warmth = minute > 1170 ? 0 : ramp(minute, 990, 1050);
+        var darkness = 1 - ramp(minute, 330, 390) + ramp(minute, 1110, 1170);
+        el.style.background = mixRgb('#ff9a3c', '#0b1026', darkness);
+        el.style.opacity = String(0.16 * warmth * (1 - darkness) + 0.26 * darkness);
+      }
+      update();
+      setInterval(update, 60000);
+    })();
+  </script>
+  <script src="script/footprint-record.js?v=3"></script>
+  <script src="script/map/cell-tracing.js?v=1"></script>
+  <script src="script/map/fog-membrane.js?v=2"></script>
+  <script src="script/announcement-popup.js?v=1"></script>
 </body>
 </html>

@@ -1,0 +1,31 @@
+-- 2026-12-27 日次バッチ（スポット284〜297）のクイズ出典URL設定
+-- 前提: 20261216_add_quiz_source_url.sql 適用済み。スポット/クイズ本体は seed_spots_quiz.sql の 284〜297 INSERT を先に適用すること。
+SET NAMES utf8mb4;
+UPDATE quizzes SET source_url = 'https://eki.uzunokuni.com/' WHERE spot_id = 284 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://eki.uzunokuni.com/' WHERE spot_id = 284 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://kinen.uzunokuni.com/' WHERE spot_id = 285 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://kinen.uzunokuni.com/' WHERE spot_id = 285 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.uzu-shio.com/' WHERE spot_id = 286 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E9%B3%B4%E9%96%80%E3%81%AE%E6%B8%A6%E6%BD%AE' WHERE spot_id = 286 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://awajiningyoza.com/' WHERE spot_id = 287 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://awajiningyoza.com/ningyoza/history/' WHERE spot_id = 287 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www2.hyogo-c.ed.jp/weblog2/museum-ac/facility/' WHERE spot_id = 288 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www2.hyogo-c.ed.jp/weblog2/museum-ac/facility/' WHERE spot_id = 288 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://tachikawa-suisen.com/' WHERE spot_id = 289 AND question_order = 1;
+UPDATE quizzes SET source_url = 'http://web.pref.hyogo.lg.jp/awk11/documents/awajisima-hyakkei073.pdf' WHERE spot_id = 289 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://kunishitei.bunka.go.jp/heritage/detail/401/1951' WHERE spot_id = 290 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/745' WHERE spot_id = 290 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/784' WHERE spot_id = 291 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/784' WHERE spot_id = 291 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/785' WHERE spot_id = 292 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/785' WHERE spot_id = 292 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/772' WHERE spot_id = 293 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/772' WHERE spot_id = 293 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%BA%83%E7%94%B0%E6%A2%85%E6%9E%97%E3%81%B5%E3%82%8C%E3%81%82%E3%81%84%E5%85%AC%E5%9C%92' WHERE spot_id = 294 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://ja.wikipedia.org/wiki/%E5%BA%83%E7%94%B0%E6%A2%85%E6%9E%97%E3%81%B5%E3%82%8C%E3%81%82%E3%81%84%E5%85%AC%E5%9C%92' WHERE spot_id = 294 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/755' WHERE spot_id = 295 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/755' WHERE spot_id = 295 AND question_order = 2;
+UPDATE quizzes SET source_url = 'http://awaji-island.com/yupuru/' WHERE spot_id = 296 AND question_order = 1;
+UPDATE quizzes SET source_url = 'http://awaji-island.com/yupuru/' WHERE spot_id = 296 AND question_order = 2;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/762' WHERE spot_id = 297 AND question_order = 1;
+UPDATE quizzes SET source_url = 'https://www.hyogo-tourism.jp/spot/result/762' WHERE spot_id = 297 AND question_order = 2;

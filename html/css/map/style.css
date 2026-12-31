@@ -9,6 +9,16 @@
       --hud-height: 32px;
     }
 
+    /* スマホは下部メニューバー（高さ70px）が重なるので、右下ボタン列をその上へ上げる */
+    @media (max-width: 767px) {
+      :root {
+        --ctrl-stack-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+      }
+      #footprint-preview {
+        bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+      }
+    }
+
     * {
       box-sizing: border-box;
     }
@@ -644,4 +654,154 @@
   font-size: 14px;
   font-weight: 500;
   color: #64748b;
+}
+
+/* 足跡表示（言語選択の横のトグル＋期間パネル） */
+.footprint-toggle-btn {
+  height: 30px;
+  min-width: 48px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.footprint-toggle-btn.is-active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+.footprint-panel {
+  position: absolute;
+  left: var(--ui-inset-x, 12px);
+  bottom: 96px;
+  z-index: 620;
+  width: min(300px, calc(100% - 84px));
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  padding: 8px;
+  color: #1e293b;
+  font-size: 12px;
+}
+.footprint-panel[hidden] {
+  display: none;
+}
+.footprint-panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.footprint-presets button {
+  flex: 1;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 7px 4px;
+  cursor: pointer;
+}
+.footprint-presets button.is-active {
+  background: #2563eb;
+  color: #ffffff;
+}
+.footprint-date-label {
+  flex: 1;
+  font-size: 13px;
+}
+.footprint-date {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.footprint-step {
+  width: 36px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.footprint-step:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.footprint-status {
+  padding: 4px 2px 2px;
+  color: #475569;
+  font-weight: 600;
+}
+.footprint-status a {
+  color: #15803d;
+  font-weight: 700;
+}
+.footprint-selected {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid #e2e8f0;
+}
+.footprint-selected[hidden] {
+  display: none;
+}
+.footprint-selected-text {
+  flex: 1;
+  min-width: 0;
+}
+.footprint-selected-name {
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.footprint-selected-date {
+  color: #475569;
+  font-weight: 600;
+}
+.footprint-selected-close {
+  width: 36px;
+  height: 34px;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.footprint-visited-pin {
+  background: transparent;
+  border: none;
+}
+.footprint-visited-pin span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #15803d;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  box-sizing: border-box;
+}
+.footprint-visited-pin.is-selected span {
+  width: 32px;
+  height: 32px;
+  box-shadow: 0 0 0 6px rgba(21, 128, 61, 0.25), 0 2px 8px rgba(0, 0, 0, 0.35);
 }

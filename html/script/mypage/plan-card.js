@@ -1,9 +1,3 @@
-/* 今日の観光プラン（マイページ追加カード）
- * 一般的な観光行程表（時刻・昼食・夕食・行きたい場所）に、
- * 観コレのバッジ要素（未獲得バッジ優先・獲得見込み表示）を足したもの。
- * 既存 api/spots.php を使う。is_acquired=false が未訪問＝未獲得バッジ。
- * 移動時間は直線距離からの目安。営業時間データは無いため各自確認。
- */
 (function () {
   'use strict';
 
@@ -82,11 +76,13 @@
     return spot.is_acquired ? t('plan_badge_acquired') : t('plan_badge_target');
   }
 
-  function spotRow(spot, labelText, added) {
+  function spotRow(spot, labelText, added, showCheck) {
     var meta = [spot.category, badgeLabel(spot)].filter(Boolean).join(' ・ ');
+    var check = showCheck === false ? ''
+      : '<input type="checkbox" class="plan-want-check" data-spot-id="' + spot.id + '"'
+        + (added ? ' checked' : '') + '>';
     return '<label class="plan-spot-row">'
-      + '<input type="checkbox" class="plan-want-check" data-spot-id="' + spot.id + '"'
-      + (added ? ' checked' : '') + '>'
+      + check
       + '<div><div class="plan-spot-name">' + escapeHtml(spot.name)
       + (spot.is_acquired ? '' : ' <span class="plan-spot-badge">' + t('plan_unvisited_chip') + '</span>')
       + '</div><div class="plan-spot-meta">' + escapeHtml(meta) + '</div></div>'
@@ -121,7 +117,7 @@
     var shown = state.expanded ? state.unvisited : state.unvisited.slice(0, PREVIEW_COUNT);
     list.innerHTML = shown.map(function (spot) {
       var added = state.wantIds.has(spot.id);
-      return spotRow(spot, '', added);
+      return spotRow(spot, '', added, false);
     }).join('');
 
     $('planMoreBtn').style.display = rest > PREVIEW_COUNT ? '' : 'none';
@@ -152,7 +148,7 @@
       .sort(function (a, b) { return a.start - b.start; });
 
     var wants = state.spots.filter(function (s) { return state.wantIds.has(s.id); });
-    var fillers = state.unvisited.filter(function (s) { return !state.wantIds.has(s.id); });
+    var fillers = [];
     var usedIds = new Set();
     var rows = [];
     var now = start;
@@ -230,6 +226,10 @@
   }
 
   function renderPlan() {
+    if(state.wantIds.size === 0){
+      alert('行きたい場所を１つ以上チェックしてください。');
+      return;
+    }
     var box = $('planResult');
     if (state.spots.length === 0) {
       box.innerHTML = '<p class="plan-card-status">' + t('plan_result_loading') + '</p>';

@@ -65,9 +65,9 @@
               'mono': ['"Spline Sans Mono"', 'monospace']
             },
             fontSize: {
-              'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.02em', fontWeight: '800' }],
-              'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '700' }],
-              'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.01em', fontWeight: '700' }],
+              'display-lg-mobile': ['34px', { lineHeight: '38px', letterSpacing: '-0.02em', fontWeight: '800' }],
+              'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.01em', fontWeight: '800' }],
+              'headline-md': ['19px', { lineHeight: '25px', letterSpacing: '-0.01em', fontWeight: '700' }],
               'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '600' }],
               'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0em', fontWeight: '600' }],
               'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0em', fontWeight: '400' }],
@@ -129,7 +129,7 @@
             <circle cx="12" cy="12" r="10" />
             <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
           </svg>
-          <span class="font-label text-label-sm text-light-on-surface-variant truncate">Landmark Collection</span>
+          <span class="font-label text-[12px] text-light-on-surface-variant truncate">Landmark Collection</span>
         </div>
 
         <div class="relative inline-flex items-center shrink-0">
@@ -144,7 +144,7 @@
             data-language
             aria-label="言語切替"
             style="appearance: none; -webkit-appearance: none; background-image: none;"
-            class="bg-light-surface-container text-light-on-surface font-label text-label-sm rounded-full pl-gutter-sm pr-6 py-gutter-xs border border-light-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary cursor-pointer"
+            class="bg-light-surface-container text-light-on-surface font-label text-[12px] rounded-full pl-gutter-sm pr-6 py-gutter-xs border border-light-outline-variant focus:outline-none focus:ring-2 focus:ring-light-primary cursor-pointer"
           >
             <option lang="ja" value="ja">日本語</option>
             <option lang="zh-CN" value="zh-CN">简体中文</option>
@@ -166,7 +166,7 @@
         <section class="px-page-margin pt-gutter-sm pb-gutter-lg flex flex-col gap-gutter-lg">
           <div class="flex items-start gap-gutter-lg">
             <!-- Rounded-square App Icon -->
-            <div class="w-24 h-24 shrink-0 rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container-low">
+            <div class="w-[92px] h-[92px] shrink-0 rounded-[22px] overflow-hidden border border-light-outline-variant bg-light-surface-container-low">
               <img src="/ico/ico.png?v=1" alt="観コレ アプリアイコン" class="w-full h-full object-cover" />
             </div>
 
@@ -174,18 +174,11 @@
             <div class="flex-1 min-w-0 flex flex-col gap-gutter-xs">
               <div>
                 <h1 class="font-headline text-headline-lg text-light-on-surface text-balance">観コレ</h1>
-                <p class="font-title text-title-md text-light-on-surface-variant">観光地コレクション</p>
-                <p class="font-body text-body-sm text-light-on-surface-variant mt-gutter-xs">全国の観光地クイズ＆バッジ収集</p>
+                <p class="font-title text-[14px] text-light-on-surface-variant">観光地コレクション</p>
+                <p class="font-body text-[12.5px] leading-[18px] text-light-on-surface-variant mt-gutter-xs">全国の観光地クイズ＆バッジ収集</p>
               </div>
 
-              <div class="flex items-center justify-between gap-gutter-sm pt-gutter-sm">
-                <button
-                  type="button"
-                  id="btn-install-pwa"
-                  class="inline-flex items-center justify-center rounded-full bg-light-primary text-light-on-primary px-gutter-lg py-gutter-sm font-label text-label-md transition-opacity duration-state-change hover:opacity-90 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2 cursor-pointer"
-                >
-                  <span id="btn-install-pwa-label">ホーム画面に追加</span>
-                </button>
+              <div class="flex items-center justify-end gap-gutter-sm pt-gutter-sm">
 
                 <button
                   type="button"
@@ -232,7 +225,7 @@
               <span>Appleでサインイン</span>
               <span id="apple-loading-spinner" class="hidden animate-spin shrink-0 w-4 h-4 rounded-full border-2 border-white border-t-transparent"></span>
             </button>
-            <p class="font-label text-label-sm text-light-on-surface-variant text-center">
+            <p class="font-label text-[11.5px] text-light-on-surface-variant text-center">
               ログインしてスタンプ帳の記録を保存しよう
             </p>
           </div>
@@ -245,8 +238,8 @@
         <section aria-label="アプリ基本情報" class="py-gutter-md overflow-x-auto no-scrollbar">
           <div id="lp-info-strip-grid" class="px-page-margin grid grid-cols-5 min-w-[350px] divide-x divide-light-outline-variant text-center">
             <div id="lp-rating-strip-item" class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant">評価</span>
-              <span id="lp-strip-rating-score" class="font-title text-title-md text-light-on-surface tabular-nums">4.8</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">評価</span>
+              <span id="lp-strip-rating-score" class="font-title text-title-md text-light-on-surface tabular-nums font-bold">4.8</span>
               <div class="flex items-center gap-0.5 text-star" aria-label="5つ星中4.8">
                 <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
                 <svg class="w-2.5 h-2.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
@@ -257,31 +250,31 @@
             </div>
 
             <div class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant">年齢</span>
-              <span class="font-title text-title-md text-light-on-surface tabular-nums">4+</span>
-              <span class="font-label text-label-sm text-light-on-surface-variant">歳</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">年齢</span>
+              <span class="font-title text-title-md text-light-on-surface tabular-nums font-bold">4+</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">歳</span>
             </div>
 
             <div class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant">カテゴリ</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">カテゴリ</span>
               <svg class="w-[18px] h-[18px] text-light-on-surface" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M6 20h0a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h0" />
                 <path d="M8 18V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v14" />
                 <path d="M10 20h4" />
               </svg>
-              <span class="font-label text-label-sm text-light-on-surface-variant">旅行</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">旅行</span>
             </div>
 
             <div class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant">スポット</span>
-              <span data-lp-spot-count class="font-title text-title-md text-light-on-surface tabular-nums">—</span>
-              <span class="font-label text-label-sm text-light-on-surface-variant">箇所</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">スポット</span>
+              <span data-lp-spot-count class="font-title text-title-md text-light-on-surface tabular-nums font-bold">—</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">箇所</span>
             </div>
 
             <div class="px-gutter-xs flex flex-col items-center justify-center gap-gutter-xs">
-              <span class="font-label text-label-sm text-light-on-surface-variant">言語</span>
-              <span class="font-title text-title-md text-light-on-surface">JA</span>
-              <span class="font-label text-label-sm text-light-on-surface-variant">日本語 他</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">言語</span>
+              <span class="font-title text-title-md text-light-on-surface font-bold">JA</span>
+              <span class="font-label text-[10.5px] text-light-on-surface-variant">日本語 他</span>
             </div>
           </div>
         </section>
@@ -356,7 +349,7 @@
             <article class="flex flex-col gap-gutter-xs">
               <div class="flex items-center justify-between gap-gutter-sm">
                 <span class="font-label text-label-md text-light-on-surface-variant tabular-nums">バージョン 2.1</span>
-                <span class="font-body text-body-sm text-light-on-surface-variant tabular-nums">2026年12月17日</span>
+                <span class="font-body text-[12.5px] text-light-on-surface-variant tabular-nums">2026年12月17日</span>
               </div>
               <p class="font-body text-body-md text-light-on-surface text-pretty">
                 全国のスポットが157件に増えました。全国版への改修に加え、レベルやコインが貯まるやり込み要素、3Dマップ、アバターの着せ替えなどが加わりました。
@@ -386,7 +379,7 @@
                 </svg>
               </span>
               <div class="flex flex-col gap-gutter-xs">
-                <span class="font-title text-title-md text-light-on-surface">GPSチェックイン</span>
+                <span class="font-title text-[14.5px] font-bold text-light-on-surface">GPSチェックイン</span>
                 <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
                   観光スポットの半径50m以内に近づくとクイズに挑戦できます
                 </p>
@@ -402,7 +395,7 @@
                 </svg>
               </span>
               <div class="flex flex-col gap-gutter-xs">
-                <span class="font-title text-title-md text-light-on-surface">スポットごとのクイズ</span>
+                <span class="font-title text-[14.5px] font-bold text-light-on-surface">スポットごとのクイズ</span>
                 <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
                   歴史や見どころにまつわる4択クイズと解説を楽しめます
                 </p>
@@ -417,7 +410,7 @@
                 </svg>
               </span>
               <div class="flex flex-col gap-gutter-xs">
-                <span class="font-title text-title-md text-light-on-surface">バッジ収集</span>
+                <span class="font-title text-[14.5px] font-bold text-light-on-surface">バッジ収集</span>
                 <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
                   全問正解で獲得したバッジをエリア別にコレクションできます
                 </p>
@@ -482,8 +475,8 @@
             <article class="snap-start shrink-0 w-[290px] md:w-[320px] rounded-lg bg-light-surface-container p-gutter-lg flex flex-col gap-gutter-sm">
               <header class="flex flex-col gap-gutter-xs">
                 <div class="flex items-center justify-between gap-gutter-sm">
-                  <h3 class="font-title text-title-md text-light-on-surface">神戸の街歩きが10倍楽しくなった！</h3>
-                  <span class="font-label text-label-sm text-light-on-surface-variant shrink-0">12月5日</span>
+                  <h3 class="font-title text-[14.5px] font-bold text-light-on-surface">神戸の街歩きが10倍楽しくなった！</h3>
+                  <span class="font-label text-[11.5px] text-light-on-surface-variant shrink-0">12月5日</span>
                 </div>
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-0.5 text-star" aria-label="5つ星中5">
@@ -493,7 +486,7 @@
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
                     <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.25l2.95 5.98 6.6.96-4.77 4.65 1.13 6.57L12 17.31l-5.91 3.1 1.13-6.57L2.45 9.19l6.6-.96L12 2.25z"/></svg>
                   </div>
-                  <span class="font-label text-label-sm text-light-on-surface-variant">kobe_walker</span>
+                  <span class="font-label text-[11.5px] text-light-on-surface-variant">kobe_walker</span>
                 </div>
               </header>
               <div>
@@ -515,7 +508,7 @@
           <dl class="divide-y divide-light-outline-variant">
             <div class="py-gutter-md flex items-baseline justify-between gap-gutter-lg">
               <dt class="font-body text-body-sm text-light-on-surface-variant shrink-0">提供元</dt>
-              <dd class="font-body text-body-sm text-light-on-surface text-right">TRYTHチーム運営</dd>
+              <dd class="font-body text-body-sm text-light-on-surface text-right">観光地コレクション運営事務局</dd>
             </div>
             <div class="py-gutter-md flex items-baseline justify-between gap-gutter-lg">
               <dt class="font-body text-body-sm text-light-on-surface-variant shrink-0">カテゴリ</dt>
@@ -545,10 +538,10 @@
           <span class="text-light-outline-variant" aria-hidden="true">|</span>
           <a href="privacy.html" class="font-label text-label-md text-light-primary hover:underline">プライバシーポリシー</a>
         </div>
-        <p class="font-label text-label-sm text-light-on-surface-variant">
+        <p class="font-label text-[11.5px] text-light-on-surface-variant">
           観コレは神戸生まれのアプリです
         </p>
-        <p class="font-label text-label-sm text-light-on-surface-variant">
+        <p class="font-label text-[11.5px] text-light-on-surface-variant">
           © 2026 観コレ
         </p>
       </footer>
@@ -577,54 +570,6 @@
       </div>
     </div>
 
-    <!-- PWA Install Guide Modal (fallback for iOS Safari / browsers without prompt event) -->
-    <div id="pwa-install-modal" role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" aria-hidden="true" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center">
-      <div data-modal-backdrop class="fixed inset-0 bg-black/40"></div>
-      <div class="relative w-full max-w-[430px] sm:max-w-[480px] bg-light-surface rounded-t-xl sm:rounded-xl border border-light-outline-variant shadow-xl flex flex-col overflow-hidden">
-        <div class="px-page-margin py-gutter-md border-b border-light-outline-variant flex items-center justify-between gap-gutter-md">
-          <h2 id="pwa-install-title" class="font-headline text-title-lg text-light-on-surface">ホーム画面に追加</h2>
-          <button
-            type="button"
-            data-modal-close
-            aria-label="閉じる"
-            class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant hover:bg-light-surface-container-high focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer"
-          >
-            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18" />
-              <line x1="6" y1="6" x2="18" y2="18" />
-            </svg>
-          </button>
-        </div>
-        <div class="px-page-margin py-gutter-lg flex flex-col gap-gutter-md">
-          <p class="font-body text-body-sm text-light-on-surface-variant text-pretty">
-            ブラウザからホーム画面へ追加すると、アプリのようにフルスクリーンですばやく起動できます。
-          </p>
-          <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-            <p class="font-title text-title-md text-light-on-surface">iPhone（Safari）の場合</p>
-            <ol class="pl-4 list-decimal space-y-1 font-body text-body-sm text-light-on-surface-variant">
-              <li>画面下部の共有ボタン（四角から上矢印）をタップ</li>
-              <li>メニューを下にスクロールして「ホーム画面に追加」を選択</li>
-              <li>右上の「追加」をタップして完了</li>
-            </ol>
-          </div>
-          <div class="rounded-lg bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
-            <p class="font-title text-title-md text-light-on-surface">Android（Chrome）の場合</p>
-            <ol class="pl-4 list-decimal space-y-1 font-body text-body-sm text-light-on-surface-variant">
-              <li>画面右上のメニューボタン（⋮）をタップ</li>
-              <li>「アプリをインストール」または「ホーム画面に追加」を選択</li>
-            </ol>
-          </div>
-          <button
-            type="button"
-            data-modal-close
-            class="w-full rounded-full bg-light-primary text-light-on-primary py-gutter-sm font-label text-label-md hover:opacity-90 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary cursor-pointer"
-          >
-            閉じる
-          </button>
-        </div>
-      </div>
-    </div>
-
     <!-- Accessible Status Toast -->
     <div
       id="lp-toast"
@@ -634,7 +579,7 @@
     ></div>
 
     <script src="script/debug/debug.js?v=1"></script>
-    <script src="script/lp/app-store.js?v=3"></script>
+    <script src="script/lp/app-store.js?v=5"></script>
     <script>
       (function () {
         const carousel = document.getElementById('preview-carousel');
