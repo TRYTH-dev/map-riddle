@@ -69,6 +69,9 @@
 
     let authState = "pending"; // "pending" | "admin" | "denied"
     const pendingGeoOps = [];
+    // 認証チェックが詰まっても位置情報が止まらないよう、保留キューの解放は1回だけ・時間制限付きにする
+    const GEO_AUTH_TIMEOUT_MS = 3000;
+    let pendingGeoFlushed = false;
     let nextWatchId = 1;
     const activeWatchers = new Map(); // watchId -> { success, error, options, realWatchId }
     const coordListeners = new Set();
@@ -209,6 +212,35 @@
         if (origGetCurrent) geo.getCurrentPosition = origGetCurrent;
         if (origWatchPosition) geo.watchPosition = origWatchPosition;
         if (origClearWatch) geo.clearWatch = origClearWatch;
+      }
+    };
+
+    // 保留中キューを管理者向け実行で解放する（認証が admin で確定したとき）
+    const flushPendingGeoOpsAsAdmin = () => {
+      if (pendingGeoFlushed) return;
+      pendingGeoFlushed = true;
+      while (pendingGeoOps.length > 0) {
+        const op = pendingGeoOps.shift();
+        if (op.type === "get") {
+          executeGetCurrent(op.success, op.error, op.options);
+        } else if (op.type === "watch" && activeWatchers.has(op.watchId)) {
+          startWatchEntry(op.watchId, op.entry);
+        }
+      }
+    };
+
+    // 保留中キューをネイティブ実装へそのまま流す（認証が denied / 失敗 / 時間切れのとき）
+    const flushPendingGeoOpsToNative = () => {
+      if (pendingGeoFlushed) return;
+      pendingGeoFlushed = true;
+      restoreRealGeolocation();
+      while (pendingGeoOps.length > 0) {
+        const op = pendingGeoOps.shift();
+        if (op.type === "get" && origGetCurrent) {
+          origGetCurrent(op.success, op.error, op.options);
+        } else if (op.type === "watch" && origWatchPosition && activeWatchers.has(op.watchId)) {
+          op.entry.realWatchId = origWatchPosition(op.entry.success, op.entry.error, op.entry.options);
+        }
       }
     };
 
@@ -1174,6 +1206,14 @@
     };
 
     // G2. 管理アカウントガード（サーバー側 retarn.php で本人確認）
+    // 認証チェックが時間内に終わらない場合は、保留中の位置情報呼び出しをネイティブ実装へ流す
+    const geoAuthTimer = setTimeout(() => {
+      if (authState !== "pending") return;
+      authState = "denied";
+      flushPendingGeoOpsToNative();
+      console.warn("Debug auth check timed out: pending geolocation calls released to native implementation.");
+    }, GEO_AUTH_TIMEOUT_MS);
+
     fetch("/api/retarn.php", {
       method: "GET",
       credentials: "include",
@@ -1181,42 +1221,21 @@
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
+        clearTimeout(geoAuthTimer);
         const email = (data?.user?.email || "").trim().toLowerCase();
         if (data?.isLinked === true && email === ADMIN_EMAIL) {
           authState = "admin";
-          while (pendingGeoOps.length > 0) {
-            const op = pendingGeoOps.shift();
-            if (op.type === "get") {
-              executeGetCurrent(op.success, op.error, op.options);
-            } else if (op.type === "watch" && activeWatchers.has(op.watchId)) {
-              startWatchEntry(op.watchId, op.entry);
-            }
-          }
+          flushPendingGeoOpsAsAdmin();
           initAdminDebugUI(data.user);
         } else {
           authState = "denied";
-          restoreRealGeolocation();
-          while (pendingGeoOps.length > 0) {
-            const op = pendingGeoOps.shift();
-            if (op.type === "get" && origGetCurrent) {
-              origGetCurrent(op.success, op.error, op.options);
-            } else if (op.type === "watch" && origWatchPosition && activeWatchers.has(op.watchId)) {
-              op.entry.realWatchId = origWatchPosition(op.entry.success, op.entry.error, op.entry.options);
-            }
-          }
+          flushPendingGeoOpsToNative();
         }
       })
       .catch((err) => {
+        clearTimeout(geoAuthTimer);
         authState = "denied";
-        restoreRealGeolocation();
-        while (pendingGeoOps.length > 0) {
-          const op = pendingGeoOps.shift();
-          if (op.type === "get" && origGetCurrent) {
-            origGetCurrent(op.success, op.error, op.options);
-          } else if (op.type === "watch" && origWatchPosition && activeWatchers.has(op.watchId)) {
-            op.entry.realWatchId = origWatchPosition(op.entry.success, op.error, op.options);
-          }
-        }
+        flushPendingGeoOpsToNative();
         console.warn("Debug auth check skipped:", err);
       });
   } catch (err) {
