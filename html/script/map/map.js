@@ -245,7 +245,8 @@ async function initAdminRadiusToggle() {
 // 1. 地図を初期化（神戸周辺）
 // =====================================
 const map = L.map("map", {
-  zoomControl: false
+  zoomControl: false,
+  maxZoom: 19
 }).setView([34.7025, 135.1955], 15);
 
 map.attributionControl.setPosition("bottomleft");
@@ -1661,14 +1662,22 @@ function refreshSpotPopups(userPos = null) {
 // 2. PHP API設定 & 現在地（GPS）追跡
 // =====================================
 const API_URL = "api/spots.php";
-const markers = typeof L.markerClusterGroup === "function"
-  ? L.markerClusterGroup({
-      maxClusterRadius: 60,
-      disableClusteringAtZoom: 16,
-      spiderfyOnMaxZoom: true,
-      showCoverageOnHover: false
-    }).addTo(map)
-  : L.layerGroup().addTo(map);
+let markers;
+try {
+  markers = typeof L.markerClusterGroup === "function"
+    ? L.markerClusterGroup({
+        maxClusterRadius: 60,
+        disableClusteringAtZoom: 16,
+        spiderfyOnMaxZoom: true,
+        showCoverageOnHover: false
+      }).addTo(map)
+    : L.layerGroup().addTo(map);
+} catch (e) {
+  // markerClusterGroup の初期化で例外が出た場合も、初期化全体を止めずに
+  // 通常レイヤーへフォールバックする（#554）
+  console.warn("[kankore] markerClusterGroup fallback:", e);
+  markers = L.layerGroup().addTo(map);
+}
 map.on("dragstart", cancelInitialView);
 map.on("zoomstart", cancelInitialView);
 if (typeof markers.on === "function") {
