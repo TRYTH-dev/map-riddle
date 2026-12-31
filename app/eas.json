@@ -25,5 +25,21 @@
         "KANKORE_DISABLE_UPDATES": "1"
       }
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6848486543",
+        "appleTeamId": "6Z3X3UN8R6",
+        "ascApiKeyId": "JB6S5C95AK",
+        "ascApiKeyIssuerId": "f1b3f776-90b4-4097-b800-25de2b6ff1f7",
+        "ascApiKeyPath": "C:\\Users\\YanoY\\AuthKey_JB6S5C95AK.p8"
+      },
+      "android": {
+        "serviceAccountKeyPath": "C:\\Users\\YanoY\\build9\\play-service-account.json",
+        "track": "alpha",
+        "releaseStatus": "completed"
+      }
+    }
   }
 }
