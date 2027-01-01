@@ -84,8 +84,11 @@
     }
 
     #map {
+      /* HUD・検索パネルの下まで地図を広げ、上側に水色の帯を残さない（#574） */
+      position: absolute;
+      inset: 0;
       width: 100%;
-      flex: 1;
+      height: 100%;
       min-height: 0;
       background: #e8eaed;
       z-index: 1;

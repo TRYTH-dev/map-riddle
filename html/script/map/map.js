@@ -4066,7 +4066,8 @@ if (keyword) {
 
   map3DElement.style.cssText = `
     position: absolute;
-    inset: 0;
+    left: 0;
+    top: 0;
     width: 100%;
     height: 100%;
     z-index: 500;
@@ -4074,7 +4075,40 @@ if (keyword) {
     background: #dbeafe;
   `;
 
+  // 3D表示領域を2Dマップ（#map）と全く同じ位置・大きさに合わせる。
+  // 親要素いっぱいに広げるとHUD分だけずれて、上側が途切れたり
+  // 下側に空白の帯が出たりするため（#574）。
+  function fitMap3DElement() {
+    // offsetTopは基準になる親が環境で変わるため、画面上の実位置の差で合わせる
+    // 2Dと同じく、HUD・検索パネルの下まで含めた表示領域いっぱいに広げる
+    const parentRect = parent.getBoundingClientRect();
+    map3DElement.style.top = "0px";
+    map3DElement.style.left = "0px";
+    map3DElement.style.width = parentRect.width + "px";
+    map3DElement.style.height = parentRect.height + "px";
+    if (typeof map3D !== "undefined" && map3D) map3D.resize();
+  }
+  fitMap3DElement();
+
   mapElement.insertAdjacentElement("afterend", map3DElement);
+
+  // 表示領域のサイズが変わったら3Dキャンバスも追従させる。
+  // これがないと、切替直後やHUD等の高さ変化でキャンバスだけ古い高さのまま残り、
+  // マップの下側が背景色の帯になって地図が表示されないことがある（#574）。
+  if (typeof ResizeObserver === "function") {
+    let resizeRaf = 0;
+    const resizeObserver = new ResizeObserver(() => {
+      if (!is3D || !map3D) return;
+      cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        fitMap3DElement();
+        if (is3D && map3D) map3D.resize();
+      });
+    });
+    resizeObserver.observe(map3DElement);
+    resizeObserver.observe(mapElement);
+    resizeObserver.observe(parent);
+  }
 
   // ---------------------------------
   // MapLibre 読み込み
@@ -4749,6 +4783,7 @@ updateUserLocation = function(...args) {
   const center = map.getCenter();
   const zoom = map.getZoom();
 
+  fitMap3DElement();
   map3DElement.style.display = "block";
   mapElement.style.visibility = "hidden";
 
@@ -4781,6 +4816,10 @@ updateUserLocation = function(...args) {
 
   const syncWhenReady = () => {
     map3D.resize();
+    // 切替直後はレイアウト確定前の場合があるため、次フレームでも合わせ直す
+    requestAnimationFrame(() => {
+      if (is3D && map3D) map3D.resize();
+    });
     sync3DPins();
     sync3DUserLocation();
     sync3DRoute(false);
