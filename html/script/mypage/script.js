@@ -528,38 +528,35 @@ let renderProgressXp;
 let progressBonus;
 
 function renderProgressBonus(t) {
-  const block = document.getElementById("progressBonus");
-  if (!block) return;
-  block.replaceChildren();
-  block.hidden = true;
+  const card = document.getElementById("bonus-card");
+  const todayLine = document.getElementById("bonusTodayLine");
+  const streakLine = document.getElementById("bonusStreakLine");
+  if (!card || !todayLine || !streakLine) return;
+  todayLine.textContent = "";
+  streakLine.textContent = "";
+  card.hidden = true;
   const bonus = progressBonus;
   if (!bonus) return;
 
-  const line = text => {
-    const row = document.createElement("div");
-    row.textContent = text;
-    block.append(row);
-  };
   if (Number.isInteger(bonus.today_clears)) {
     let today = t("progress_today").replace("{n}", bonus.today_clears);
     if (bonus.next_daily_stage === null) {
-      today += " · " + t("progress_all");
+      today += " " + t("progress_all");
     } else if (Number.isInteger(bonus.next_daily_stage) && Number.isInteger(bonus.to_next_daily_stage)) {
-      today += " · " + t("progress_stage").replace("{n}", bonus.next_daily_stage)
+      today += " " + t("progress_stage").replace("{n}", bonus.next_daily_stage)
         .replace("{left}", bonus.to_next_daily_stage);
     }
-    line(today);
+    todayLine.textContent = today;
   }
   if (Number.isInteger(bonus.streak_days)) {
     let streak = t("progress_streak").replace("{n}", bonus.streak_days);
     if (Number.isInteger(bonus.next_streak_milestone)) {
-      streak += " · " + t("progress_milestone").replace("{n}", bonus.next_streak_milestone);
+      streak += " " + t("progress_milestone").replace("{n}", bonus.next_streak_milestone);
     }
-    line(streak);
+    streakLine.textContent = streak;
   }
-  block.hidden = !block.childElementCount;
+  card.hidden = !(todayLine.textContent || streakLine.textContent);
 }
-
 function applyProgressLanguage(lang = getMypageLang()) {
   progressLanguage = lang;
   const t = key => window.progressText(key, lang);
