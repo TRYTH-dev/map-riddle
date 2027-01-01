@@ -116,7 +116,6 @@
             <div class="progress-xp-bar" id="progressXpBar" style="width: 0%;"></div>
           </div>
           <div class="progress-xp-text" id="progressXpText">0 XP</div>
-          <div class="progress-xp-text" id="progressBonus" hidden></div>
         </div>
         <a href="avatar.html" class="avatar-page-link" data-i18n="progress_dress">アバターを着せ替える</a>
         <a href="ranking.html" class="ranking-page-link" data-i18n="progress_rank">ランキングを表示する</a>
@@ -168,6 +167,11 @@
     </div>
   </div>
   <div id="achievement-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;"></div>
+</section>
+<section id="bonus-card" hidden style="background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,.08);border-radius:16px;padding:16px;margin:16px 0;width:100%;box-sizing:border-box;color:#1e293b;">
+  <div style="font-weight:700;font-size:16px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;" data-i18n="progress_bonus_title">ボーナス</div>
+  <div id="bonusTodayLine" style="margin-top:12px;"></div>
+  <div id="bonusStreakLine" style="margin-top:8px;"></div>
 </section>
 
       </div>
@@ -235,8 +239,8 @@
 
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="script/debug/debug.js?v=2"></script>
-  <script src="script/mypage/script.js?v=21"></script>
-  <script src="script/mypage/lang.js?v=8"></script>
+  <script src="script/mypage/script.js?v=22"></script>
+  <script src="script/mypage/lang.js?v=9"></script>
   <script>
  (function () {
     var MILESTONES = [

@@ -2,6 +2,7 @@
   const translations = {
     ja: {
       progress_coins_label: "観コレコイン",
+      progress_bonus_title: "ボーナス",
       progress_today: "本日{n}箇所クリア",
       progress_stage: "次は{n}箇所（あと{left}箇所）",
       progress_all: "本日の全ステージ達成！",
@@ -110,6 +111,7 @@
     },
     en: {
       progress_coins_label: "Kankore Coins",
+      progress_bonus_title: "Bonuses",
       progress_today: "Spots cleared today: {n}",
       progress_stage: "Next stage: {n} ({left} remaining)",
       progress_all: "All daily stages achieved!",
@@ -218,6 +220,7 @@
     },
     zh: {
       progress_coins_label: "观光收藏币",
+      progress_bonus_title: "奖励",
       progress_today: "今日通关{n}处",
       progress_stage: "下一阶段：{n}处（还差{left}处）",
       progress_all: "今日所有阶段已达成！",
@@ -330,6 +333,7 @@
   translations.ko = {
     ...translations.ja,
       progress_coins_label: "간코레 코인",
+      progress_bonus_title: "보너스",
       progress_today: "오늘 {n}곳 클리어",
       progress_stage: "다음 단계: {n}곳 ({left}곳 남음)",
       progress_all: "오늘의 모든 단계 달성!",
