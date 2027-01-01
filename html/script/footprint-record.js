@@ -82,7 +82,9 @@
 
   function onPosition(pos) {
     var point = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-    if (pos.coords.accuracy && pos.coords.accuracy > 100) return;
+    // RN版 MAX_RECORD_ACCURACY_M = 30 に統一（app/src/lib/footprints.ts）
+    var accuracy = pos.coords.accuracy;
+    if (typeof accuracy !== 'number' || !isFinite(accuracy) || accuracy > 30) return;
     var state = loadState();
     var today = todayKey();
     if (lastPoint) {
