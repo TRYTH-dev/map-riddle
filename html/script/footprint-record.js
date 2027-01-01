@@ -3,6 +3,8 @@
 (function () {
   var ENABLED_KEY = 'kankore_footprint_enabled';
   var STATE_KEY = 'kankore_footprint_state';
+  var TRAIL_KEY = 'kankore_trail';
+  var LEGACY_TRAIL_KEY = 'kankore_footprint_trail';
   var watchId = null;
   var lastPoint = null;
   var lastSentAt = 0;
@@ -44,6 +46,20 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   }
 
+  function appendTrail(point) {
+    try {
+      var raw = localStorage.getItem(TRAIL_KEY);
+      var trail = [];
+      try {
+        var stored = JSON.parse(raw || '[]');
+        if (Array.isArray(stored)) trail = stored;
+      } catch (e) {}
+      trail.push([point.lat, point.lng, Date.now()]);
+      if (trail.length > 5000) trail = trail.slice(-5000);
+      localStorage.setItem(TRAIL_KEY, JSON.stringify(trail));
+    } catch (e) {}
+  }
+
   function sendAggregates(force) {
     var now = Date.now();
     if (!force && now - lastSentAt < 60000) return;
@@ -78,6 +94,7 @@
       }
     }
     lastPoint = point;
+    appendTrail(point);
     var cell = encodeGeohash(point.lat, point.lng, 7);
     if (!state.cells[cell]) state.cells[cell] = { first: today, last: today };
     else state.cells[cell].last = today;
@@ -105,8 +122,35 @@
       localStorage.setItem(ENABLED_KEY, on ? '1' : '0');
       if (on) start(); else stop();
     },
+    getTrail: function () {
+      var points = [];
+      try {
+        var fogTrail = JSON.parse(localStorage.getItem(TRAIL_KEY) || '[]');
+        if (Array.isArray(fogTrail)) {
+          fogTrail.forEach(function (p) {
+            if (Array.isArray(p) && isFinite(p[0]) && isFinite(p[1])) {
+              points.push({ t: Number(p[2]) || 0, lat: Number(p[0]), lng: Number(p[1]) });
+            }
+          });
+        }
+      } catch (e) {}
+      try {
+        var legacy = JSON.parse(localStorage.getItem(LEGACY_TRAIL_KEY) || '[]');
+        if (Array.isArray(legacy)) {
+          legacy.forEach(function (p) {
+            if (p && isFinite(p.lat) && isFinite(p.lng)) {
+              points.push({ t: Number(p.t) || 0, lat: Number(p.lat), lng: Number(p.lng) });
+            }
+          });
+        }
+      } catch (e) {}
+      points.sort(function (a, b) { return a.t - b.t; });
+      return points;
+    },
     deleteLocalData: function () {
       localStorage.removeItem(STATE_KEY);
+      localStorage.removeItem(TRAIL_KEY);
+      localStorage.removeItem(LEGACY_TRAIL_KEY);
       lastPoint = null;
     }
   };
