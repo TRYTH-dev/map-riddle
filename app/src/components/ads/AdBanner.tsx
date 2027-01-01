@@ -49,11 +49,18 @@ function NativeAdBanner({ ads }: { ads: GoogleMobileAds }) {
     <View
       style={[
         styles.strip,
-        loaded ? { backgroundColor: colors.background, paddingBottom: bottom } : styles.hidden,
+        loaded
+          ? {
+              backgroundColor: colors.background,
+              borderTopWidth: 3,
+              borderTopColor: colors.textSecondary,
+              paddingBottom: bottom,
+            }
+          : styles.hidden,
       ]}>
       <BannerAd
         unitId={BANNER_AD_UNIT_ID}
-        size={BannerAdSize.ANCHORED_ADAPTIVE_BANNER}
+        size={BannerAdSize.BANNER}
         requestOptions={requestOptions}
         onAdLoaded={() => setLoaded(true)}
         onAdFailedToLoad={() => setLoaded(false)}
