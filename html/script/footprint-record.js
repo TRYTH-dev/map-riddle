@@ -46,6 +46,20 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   }
 
+  function appendTrail(point) {
+    try {
+      var raw = localStorage.getItem(TRAIL_KEY);
+      var trail = [];
+      try {
+        var stored = JSON.parse(raw || '[]');
+        if (Array.isArray(stored)) trail = stored;
+      } catch (e) {}
+      trail.push([point.lat, point.lng, Date.now()]);
+      if (trail.length > 5000) trail = trail.slice(-5000);
+      localStorage.setItem(TRAIL_KEY, JSON.stringify(trail));
+    } catch (e) {}
+  }
+
   function sendAggregates(force) {
     var now = Date.now();
     if (!force && now - lastSentAt < 60000) return;
@@ -80,6 +94,7 @@
       }
     }
     lastPoint = point;
+    appendTrail(point);
     var cell = encodeGeohash(point.lat, point.lng, 7);
     if (!state.cells[cell]) state.cells[cell] = { first: today, last: today };
     else state.cells[cell].last = today;

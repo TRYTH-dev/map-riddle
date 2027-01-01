@@ -4105,7 +4105,6 @@ if (keyword) {
         if (is3D && map3D) map3D.resize();
       });
     });
-    resizeObserver.observe(map3DElement);
     resizeObserver.observe(mapElement);
     resizeObserver.observe(parent);
   }
