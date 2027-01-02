@@ -4683,6 +4683,9 @@ window.addEventListener("route-updated", (event) => {
   closeButton: true,
   closeOnClick: false
 }).setDOMContent(popupContent);
+    popup.on("close", () => {
+      if (openPopupMarkerKey === entry.key) openPopupMarkerKey = null;
+    });
     const marker = new maplibregl.Marker({
       element: element,
       anchor: "bottom"
@@ -4770,6 +4773,60 @@ updateUserLocation = function(...args) {
 
     return result;
 
+  };
+
+  // 3D表示中は2D（Leaflet）側のポップアップを開いても、#map が
+  // visibility:hidden で #map-3d に覆われるため画面に出ず、2Dへ戻した
+  // 時点で初めて見えていた（Issue #594）。一覧・カード・検索など全ての
+  // 入口は openSpotMarkerPopup を経由するため、ここで包み、3D中は
+  // 対応する MapLibre マーカーのポップアップを開く。
+  const originalOpenSpotMarkerPopupFor3D = openSpotMarkerPopup;
+  openSpotMarkerPopup = function (marker, onShown = null) {
+    if (!is3D || !map3D || !marker) {
+      return originalOpenSpotMarkerPopupFor3D(marker, onShown);
+    }
+    const entry = spotMarkerEntries.find((e) => e.marker === marker)
+      || spotMarkerEntries.find((e) => e.key === (marker._pinMeta && marker._pinMeta.key));
+    const key = entry ? entry.key : (marker._pinMeta && marker._pinMeta.key);
+    if (!entry || !key) {
+      return originalOpenSpotMarkerPopupFor3D(marker, onShown);
+    }
+    if (!map3DMarkers.has(key)) {
+      try { sync3DPins(); } catch (error) { console.warn("3Dピンの同期に失敗しました:", error); }
+    }
+    const marker3D = map3DMarkers.get(key);
+    if (!marker3D) {
+      return originalOpenSpotMarkerPopupFor3D(marker, onShown);
+    }
+    if (typeof onShown === "function") {
+      try { onShown(marker); } catch (error) { console.warn("ポップアップ表示後の処理に失敗しました:", error); }
+    }
+    // 呼び出し側の map.setView は隠れた2D地図にしか効かないため、3D側も
+    // スポット位置へ寄せる（ズームは現在の3D表示を維持する）。
+    try {
+      const latLng = typeof marker.getLatLng === "function" ? marker.getLatLng() : null;
+      if (latLng) map3D.jumpTo({ center: [latLng.lng, latLng.lat] });
+    } catch (error) {
+      console.warn("3Dマップの移動に失敗しました:", error);
+    }
+    const popup3D = typeof marker3D.getPopup === "function" ? marker3D.getPopup() : null;
+    if (!popup3D) return;
+    // 開く直前に内容を作り直し、距離・挑戦可否を最新状態にする
+    // （2D側で popupopen 時に内容を差し替える挙動と揃える）。
+    try {
+      if (typeof entry.createPopupContent === "function" && typeof popup3D.setDOMContent === "function") {
+        popup3D.setDOMContent(entry.createPopupContent());
+      }
+    } catch (error) {
+      console.warn("3Dポップアップ内容の更新に失敗しました:", error);
+    }
+    openPopupMarkerKey = key;
+    try {
+      const alreadyOpen = typeof popup3D.isOpen === "function" ? popup3D.isOpen() : false;
+      if (!alreadyOpen) marker3D.togglePopup();
+    } catch (error) {
+      console.warn("3Dポップアップの表示に失敗しました:", error);
+    }
   };
 
   async function toggleMap() {
